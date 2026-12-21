@@ -163,12 +163,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (node == null) return
         tierMachines = findTierMachines(node)
         addonCatalogView.invalidateCache()
-        // Keep the selected category only if this machine offers it
-        val validCats = addonCatalogView.categories(node)
-        if (selectedCategory != null && selectedCategory !in validCats) {
-            selectedCategory = getDefaultCategoryForNode(node)
-            if (selectedCategory != null && selectedCategory !in validCats) selectedCategory = null
-        }
+        keepTab(node)
         resetCombustionParallel(node)
         activeAddonsView.resetScroll()
         addonCatalogView.init()
@@ -177,6 +172,12 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         categoryChips.reveal = Toggle.ON
         for (row in headerChips) row.reveal = Toggle.ON
         CompatStarTech.syncThreadingAddons(node)
+    }
+
+    /** Leaves a tab this machine does not have (any more) for its default one, else its first. */
+    fun keepTab(node: CoreModelNode) {
+        val tabs = addonCatalogView.categories(node)
+        if (selectedCategory !in tabs) selectedCategory = getDefaultCategoryForNode(node)?.takeIf { it in tabs } ?: tabs.firstOrNull()
     }
 
     /** Combustion engines never run in parallel. */
@@ -250,14 +251,16 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             activeAddonsView.draw(k, node, innerX, top, innerW)
             top += 30
         }
-        k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
-        categoryChips.draw(this, k, addonCatalogView.categories(node).map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
+        val tabs = addonCatalogView.categories(node)
+        if (tabs.isNotEmpty()) k.box(x + 6, top, w - 12, 20, Theme.CARD, Theme.LINE)
+        if (tabs.isNotEmpty()) categoryChips.draw(this, k, tabs.map { cat -> ChipRow.Chip(text(if (cat != null) cat.translatableKey else if (boxed) "gui.gtcalcboard.addon_cat.parts" else "gui.gtcalcboard.addon_cat.all"), if (selectedCategory === cat) Toggle.ON else Toggle.OFF, Toggle.OFF, { setSelectedCategory(cat) }, null) }, innerX, top + 2, innerW, 16, 0)
         top += 24
-        k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
+        if (tabs.isNotEmpty()) k.box(x + 6, top, w - 12, f.h - (top - y) - 6, Theme.SLOT, Theme.LINE)
         val bodyY = top + 4
         val bodyH = f.h - (top - y) - 14
         // The lower body: a special view for some categories, else the add-on catalog.
         when {
+            tabs.isEmpty() -> {}
             selectedCategory === Category.CUSTOM -> customAddonBuilderView.draw(k, node, innerX, bodyY, innerW)
             selectedCategory === Category.MANUAL_OVERRIDE -> recipeOverrideView.draw(k, innerX, bodyY, innerW, bodyH)
             selectedCategory === Category.STRUCTURE -> structureView.draw(k, node, innerX, bodyY, innerW, bodyH)
@@ -329,6 +332,16 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
     }
 
+    /** The mouse in dialog space, and the dialog's box: only the title and the header when the machine has no tabs. */
+    fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
+        val scale = currentFontScale.scale
+        val cx = screenWidth / 2
+        val cy = screenHeight / 2
+        val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
+        val h = if (node?.let { addonCatalogView.categories(it).isEmpty() } == true) BARE_HEIGHT else Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
+        return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (screenWidth - w) / 2, (screenHeight - h) / 2, w, h)
+    }
+
     /** Clips drawing to a box given in dialog space. */
     fun enableScaledScissor(graphics: GuiGraphics, x1: Int, y1: Int, x2: Int, y2: Int) {
         val scale = currentFontScale.scale
@@ -350,6 +363,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun changed() {
         node?.markOverclockDirty()
         addonCatalogView.invalidateCache()
+        node?.let { keepTab(it) }
         syncCompoundIfApplicable()
         parent.markSummaryDirty()
     }
@@ -653,6 +667,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
     companion object {
         const val DIALOG_WIDTH = 500
         const val DIALOG_HEIGHT = 295
+        const val BARE_HEIGHT = 72
         /** Width of the result block on the right of the header. */
         const val RESULT_W = 132
         var currentFontScale = FontScale.NORMAL
@@ -670,15 +685,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         fun findTierMachines(node: CoreModelNode): Map<CoreModelTypes.Voltage, ResourceLocation> {
             if (CoreModelNodeLogic.Workstations.isMultiblockOnly(node)) return mapOf()
             return CoreModelTypes.Voltage.entries.filter { node.isGenerator || it >= node.recipeTier }.mapNotNull { t -> CompatGregtechMachines.Workstations.electricMachineForTier(node, t)?.takeIf { !stackOf(it).isEmpty }?.let { t to it } }.toMap()
-        }
-
-        fun frame(mouseX: Double, mouseY: Double, screenWidth: Int, screenHeight: Int): Frame {
-            val scale = currentFontScale.scale
-            val cx = screenWidth / 2
-            val cy = screenHeight / 2
-            val w = Math.min(680, Math.max(DIALOG_WIDTH, screenWidth - 24))
-            val h = Math.min(480, Math.max(DIALOG_HEIGHT, screenHeight - 24))
-            return Frame(Math.round((mouseX - cx) / scale + cx).toInt(), Math.round((mouseY - cy) / scale + cy).toInt(), (screenWidth - w) / 2, (screenHeight - h) / 2, w, h)
         }
 
         fun getDefaultCategoryForNode(node: CoreModelNode): Category? = when {

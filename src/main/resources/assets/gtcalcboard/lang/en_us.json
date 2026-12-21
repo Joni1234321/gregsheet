@@ -182,7 +182,6 @@
   "gui.gtcalcboard.config.singleblock_parallel_fixed": "Base Parallel: 1x (Fixed Singleblock)",
   "gui.gtcalcboard.config.singleblock_parallel_desc": "Singleblock machines process 1 recipe batch at a time.",
   "gui.gtcalcboard.config.singleblock_no_addons": "Singleblock machines cannot equip multiblock addons.",
-  "gui.gtcalcboard.config.singleblock_custom_hint": "Use the [Custom] tab for custom modifiers.",
   "gui.gtcalcboard.config.steam_tier": "Steam Tier",
   "gui.gtcalcboard.config.voltage_tier": "Voltage Tier",
   "gui.gtcalcboard.tooltip.switch_machine_hint": "Click to switch machine or multiblock controller",

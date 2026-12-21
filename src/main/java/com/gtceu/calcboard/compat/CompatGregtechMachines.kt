@@ -481,7 +481,8 @@ object CompatGregtechMachines {
             val b = matrix.getOrCreateBuilder(catId)
             b.addWorkstation(mId, if (isMb) Toggle.ON else Toggle.OFF)
             if (usesCoils) b.canUseCoils = Toggle.ON
-            if (isSteamDefinition(def, mId)) {
+            // Single blocks only: a steam multiblock is a machine of its own, not the HP version of another
+            if (!isMb && isSteamDefinition(def, mId)) {
                 if (isHighPressureDefinition(def, mId)) {
                     b.hasHighPressureSteamOption = Toggle.ON
                     b.highPressureWorkstation = mId

@@ -454,20 +454,21 @@ object ClientDialogAddons {
     }
 
     // ---- Category chips ----
-    /** Parts (or All), the categories this machine can use, then Structure, Recipe Override and Custom. boxes is ON when its parts are boxes on the Parts tab. */
+    /** Parts (or All), the categories this machine can use, then Structure; empty when there is nothing to set. Recipe Override shows only for a recipe that could not be read or was changed, Custom only while such a part is in. boxes is ON when its parts are boxes on the Parts tab. */
     fun categoriesForFilter(node: CoreModelNode, boxes: Toggle): List<Category?> {
         val adapter = CoreMods.getAdapterForNode(node)
         val activeCategories = HashSet<Category>()
         for (r in adapter.getResetAddonCards(node)) { if (adapter.isAddonCompatible(node, r)) activeCategories.add(r.category) }
         for (a in CoreCatalogAddon.Catalog.getInstance().getAllAddons()) { if (a.isCompatibleWith(node)) activeCategories.add(a.category) }
-        val list = arrayListOf<Category?>(null)
+        val list = ArrayList<Category?>()
         for (cat in CoreCatalogAddon.getRelevantCategories(node)) {
             if (cat == Category.CUSTOM || cat == Category.MANUAL_OVERRIDE || cat == Category.STRUCTURE || cat in ROW_CATEGORIES || (boxes == Toggle.ON && cat in BOX_CATEGORIES) || list.contains(cat)) continue
             if (cat == Category.THREADING || cat == Category.MCF_MODULE || cat == Category.BACTERIA_STATS || (cat == Category.HEATER && CompatCreate.Properties.isCreateBoiler(node)) || activeCategories.contains(cat)) { list.add(cat) }
         }
+        if (boxes == Toggle.ON || list.isNotEmpty()) list.add(0, null)
         if (node.isMultiblock && CompatGregtechMultiblocks.Patterns.layout(node.machineIcon) != null) list.add(Category.STRUCTURE)
-        list.add(Category.MANUAL_OVERRIDE)
-        list.add(Category.CUSTOM)
+        if (node.isManualOverride || node.properties.get(CoreModelProps.IS_GENERIC_UNSUPPORTED)) list.add(Category.MANUAL_OVERRIDE)
+        if (node.addons.any { it.category == Category.CUSTOM }) list.add(Category.CUSTOM)
         return list
     }
 
@@ -528,11 +529,6 @@ object ClientDialogAddons {
         }
 
         fun draw(k: Kit, node: CoreModelNode, startX: Int, startY: Int, width: Int, height: Int) {
-            if (!node.hasMultiblockOption() && !CoreMods.getAdapterForNode(node).supportsAddons(node)) {
-                k.textCenter(text("gui.gtcalcboard.config.singleblock_no_addons"), startX + width / 2, startY + 12, Theme.MUTED)
-                k.textCenter(text("gui.gtcalcboard.config.singleblock_custom_hint"), startX + width / 2, startY + 28, Theme.FAINT)
-                return
-            }
             val filtered = getFilteredCatalog(node)
             val searchW = width - 4 - 110
             dialog.place(searchBox, startX + 2, startY, searchW)

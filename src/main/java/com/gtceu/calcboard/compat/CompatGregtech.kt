@@ -133,17 +133,12 @@ open class CompatGregtech : CoreMods.Adapter {
     override fun getDefaultParallel(node: CoreModelNode?) = CompatGregtechPower.getDefaultParallel(node)
     override fun autoTuneParallel(node: CoreModelNode?) { CompatGregtechPower.autoTuneParallel(node!!) }
 
+    /** Whether the node runs on steam, or its recipe has a single block that does. */
     override fun supportsSteamMode(node: CoreModelNode?): Boolean {
-        if (node!!.steamMode.isSteam) return true
-        if (CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon) || CoreCatalogMultiblocks.isSteamMultiblock(node.multiblockWorkstation)) return true
+        if (node!!.steamMode.isSteam || CoreCatalogMultiblocks.isSteamMultiblock(node.machineIcon)) return true
         val catId = node.recipeCategoryId
         if (catId != null && (CoreCatalogCapabilities.INSTANCE.getCapability(catId).supportsSteamMode() || catId in VANILLA_COOKING_RECIPE_TYPES)) return true
-        for (ws in node.availableWorkstations) {
-            val path = ws.path
-            if (CoreCatalogMultiblocks.isSteamMultiblock(ws) || path.startsWith("steam_") || path.startsWith("lp_steam_") || path.startsWith("hp_steam_")) return true
-            if (ws.namespace == "gtceu" && CompatGregtechReflection.getMachineDefinition(ws)?.let { CompatGregtechMachines.Capabilities.isSteamDefinition(it, ws) } == true) return true
-        }
-        return false
+        return node.availableWorkstations.any { ws -> !CoreCatalogMultiblocks.isMultiblock(ws) && (ws.path.startsWith("lp_steam_") || ws.path.startsWith("hp_steam_") || (ws.namespace == "gtceu" && CompatGregtechReflection.getMachineDefinition(ws)?.let { CompatGregtechMachines.Capabilities.isSteamDefinition(it, ws) } == true)) }
     }
 
     override fun getMultiblockWorkstations(node: CoreModelNode?) = CompatGregtechMachines.Workstations.getMultiblockWorkstations(node!!)

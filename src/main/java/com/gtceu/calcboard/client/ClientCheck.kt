@@ -492,7 +492,7 @@ object ClientCheck {
                 for (l in layout?.legend.orEmpty()) report.append("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}\n")
             }
             shot("structure")
-            for (name in listOf("distillation tower", "macerator")) {
+            for (name in listOf("distillation tower", "centrifuge", "macerator")) {
                 onGame {
                     dialog.close()
                     board.dialogManager.searchDialog!!.show(name)
@@ -505,11 +505,16 @@ object ClientCheck {
                         for (i in 1..12) n.addOutput(CoreModelRecipe.Stack.fluid(id("minecraft:water"), "Water", 10.0 * i))
                         dialog.changed()
                     }
-                    report.append("${n.name}: multiblock ${n.isMultiblock}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes\n")
+                    report.append("${n.name}: multiblock ${n.isMultiblock}, ${if (parts.shows(n)) parts.boxes(n).size else 0} boxes, steam single block ${n.supportsSteamMode()} (expected only for the macerator), tabs ${dialog.addonCatalogView.categories(n).joinToString { it?.name() ?: "PARTS/ALL" }.ifEmpty { "none" }}\n")
                 }
                 shot(name.replace(' ', '_'))
                 onGame {
                     val n = dialog.node!!
+                    if (name == "macerator") {
+                        n.steamMode = SteamMode.HIGH_PRESSURE
+                        report.append("  HP steam: ${n.machineIcon}, multiblock ${n.isMultiblock} (expected hp_steam_macerator, false)\n")
+                        n.steamMode = SteamMode.NONE
+                    }
                     if (n.isMultiblock) {
                         dialog.mouseScrolled(board.width / 2.0, board.height / 2.0, -3.0)
                         report.append("  the wheel scrolls the columns: ${parts.scroll.offset > 0} (expected true)\n")

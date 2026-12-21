@@ -509,7 +509,8 @@ class CoreCatalogCapabilities {
             return cats
         }
 
-        fun supportsSteamMode() = hasLowPressureSteamOption == Toggle.ON || hasHighPressureSteamOption == Toggle.ON
+        /** Whether a single block runs this recipe type on steam. */
+        fun supportsSteamMode() = listOfNotNull(lowPressureWorkstation, highPressureWorkstation).any { !CoreCatalogMultiblocks.isMultiblock(it) }
 
         companion object {
             val DEFAULT = Capability(null, emptyList(), null, Toggle.ON, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, Toggle.OFF, null, null, null, 0.0)
