@@ -46,6 +46,7 @@ object ClientCheck {
             "families" -> families(out)
             "generic" -> generic(out)
             "products" -> products(out)
+            "switch" -> switch(out)
             "multiblock" -> multiblock(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, moduleinside, modulenested, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, slow, export, gregtech, recipes, search, machine, multiblock"
         }
@@ -947,6 +948,19 @@ object ClientCheck {
                 dialog.hide()
                 report.append("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)\n")
             }
+        }
+    }
+
+    /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */
+    fun switch(out: Path): String {
+        val g = CoreModelGraph()
+        val oven = machine(g, "gtceu:pyrolyse_oven", "Pyrolyse Oven", 1.0, 0.0, 0.0, "minecraft:dark_oak_log", "minecraft:charcoal")
+        val report = StringBuilder()
+        return onTempPage("Check: switch", g, report, { it.dialogManager.searchDialog!!.openForSwitch(oven) }, {
+            report.append("The box holds \"${it.dialogManager.searchDialog!!.searchBox.value}\": the picture must show all of it\n")
+        }) { board, pictures ->
+            pictures.add(picture(out, "switch"))
+            onGame { board.dialogManager.searchDialog!!.hide() }
         }
     }
 

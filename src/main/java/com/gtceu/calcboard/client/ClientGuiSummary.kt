@@ -716,6 +716,18 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             setMaxLength(maxLength)
         }
 
+        /** Sets a box's width and scrolls it again: text put in before the box was drawn was scrolled for the width it had then, and its start stayed hidden. */
+        fun widen(box: EditBox, width: Int) {
+            val cursor = box.cursorPosition
+            val marked = box.highlighted
+            box.setWidth(width)
+            box.setHighlightPos(0)
+            box.setHighlightPos(cursor)
+            if (marked.isNotEmpty()) {
+                box.setHighlightPos(cursor + (if (cursor >= marked.length && box.value.startsWith(marked, cursor - marked.length)) -marked.length else marked.length))
+            }
+        }
+
         /** Draws a text box in the board's colours instead of the game's black one, and moves it there. */
         fun field(graphics: GuiGraphics, box: EditBox, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int, partialTicks: Float) {
             graphics.fill(x, y, x + w, y + h, Theme.SLOT)
@@ -724,7 +736,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             box.setTextColor(Theme.TEXT)
             box.setX(x + 4)
             box.setY(y + (h - 8) / 2)
-            box.setWidth(w - 8)
+            if (box.width != w - 8) { widen(box, w - 8) }
             box.render(graphics, mouseX, mouseY, partialTicks)
         }
     }

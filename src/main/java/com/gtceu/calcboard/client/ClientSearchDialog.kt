@@ -571,7 +571,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
         ClientRender.Ingredients.render(k.g, productStacks.getOrPut(row.id) { if (item(row.id).let { it != null && it !== Items.AIR }) CoreModelRecipe.Stack.item(row.id, row.name, 1.0) else CoreModelRecipe.Stack.fluid(row.id, row.name, 1.0) }, x + 6, y + 8)
         k.text(k.fit(row.name, w - 56), x + 28, y + 5, Theme.TEXT)
-        k.text(k.fit(tr("search.product_row", row.recipes), w - 56), x + 28, y + 17, Theme.MUTED)
+        k.text(k.fit(if (row.recipes == 1) tr("search.product_row_one") else tr("search.product_row", row.recipes), w - 56), x + 28, y + 17, Theme.MUTED)
         k.text("▶", x + w - 16, y + 12, if (lit == Toggle.ON) Theme.TEXT else Theme.FAINT)
     }
 
