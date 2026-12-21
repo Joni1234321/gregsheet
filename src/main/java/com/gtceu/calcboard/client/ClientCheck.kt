@@ -466,10 +466,17 @@ object ClientCheck {
             for (row in dialog.rows.take(8)) report.append(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials\n" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}\n")
             report.append("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names\n")
             report.append("Expected: family rows such as Crushed … Ore → Purified … Ore [Ore Washer]\n")
+            (dialog.rows.firstOrNull { it is CoreModelRecipe.Searchable } as? CoreModelRecipe.Searchable)?.let { sr -> report.append("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialIn(it) }}\n") }
         }) { board, pictures ->
             val dialog = board.dialogManager.searchDialog!!
             pictures.add(picture(out, "families-folded"))
-            onGame { dialog.pick(dialog.rows.first { it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified") }) }
+            val washing = dialog.rows.firstOrNull { it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified") }
+            if (washing == null) {
+                report.append("No Crushed … → Purified … family row: stopped\n")
+                onGame { dialog.hide() }
+                return@onTempPage
+            }
+            onGame { dialog.pick(washing) }
             pictures.add(picture(out, "families-open"))
             onGame {
                 report.append("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed\n")
