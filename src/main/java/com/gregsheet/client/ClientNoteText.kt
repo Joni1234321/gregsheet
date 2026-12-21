@@ -15,9 +15,23 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and two things of our own: {red coloured} text and :symbols:.
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and three things of our own: {red coloured} text, :symbols:, and a line
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with.
  */
-class ClientNoteText(val text: String, val width: Int) {
+class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
+    /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
+    data class Filter(val typed: String = "", val picks: Map<String, String> = mapOf()) {
+        /** Whether that row stays, whatever is picked in the column [but]. */
+        fun keeps(row: List<String>, heads: List<String>, but: String = "") = picks.all { (head, value) -> head == but || row.getOrNull(heads.indexOf(head)) == value } &&
+            lower(MARKS.replace(row.joinToString(" "), "")).let { shown -> lower(typed).split(' ').all { it in shown } }
+
+        /** Picks what a [PICK] link says, or lets go of it; one that names no column clears everything. */
+        fun pick(link: String): Filter {
+            val (head, value) = link.removePrefix(PICK).split("=", limit = 2)
+            return if (head.isEmpty()) Filter() else copy(picks = if (picks[head] == value) picks - head else picks + (head to value))
+        }
+    }
+
     /** A piece that is never broken, drawn at 0, 0. With a space of 0 after it the next one stays on its line. */
     class Word(val width: Int, val space: Int, val link: String? = null, val tip: String? = null, val height: Int = 9, val draw: (GuiGraphics) -> Unit)
     class Placed(val word: Word, val x: Int, val y: Int, val scale: Float)
@@ -66,9 +80,13 @@ class ClientNoteText(val text: String, val width: Int) {
                 line.trimStart().startsWith("|") -> {
                     val end = (i until lines.size).firstOrNull { !lines[it].trimStart().startsWith("|") } ?: lines.size
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
-                    if (rows.isNotEmpty()) y = table(rows.map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { words(it.trim()) } }, y)
+                        .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
+                    val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
+                    if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
+                    else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
+                FILTER.matches(line) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
                     val x = indent.length / 2 * 12 + 2
@@ -136,8 +154,68 @@ class ClientNoteText(val text: String, val width: Int) {
         return cy + lineH
     }
 
-    /** Columns get the width they need; when that is too much, the narrow ones do and the others share the rest. */
-    fun table(rows: List<List<List<Word>>>, top: Int): Int {
+    /**
+     * What narrows the table under it down. The first column's values are tiles with a picture per row, in the colour of its text in the last of the columns; the
+     * other columns' values are buttons. All count the rows left by what else is picked. Returns the y under them.
+     */
+    fun filters(by: List<String>, heads: List<String>, rows: List<List<String>>, top: Int): Int {
+        fun cell(row: List<String>, head: String) = row.getOrNull(heads.indexOf(head)).orEmpty()
+        fun color(row: List<String>) = COLOR.find(cell(row, by.last()))?.let { color(it.groupValues[1]) } ?: Theme.MUTED
+        fun button(head: String, value: String, x: Int, y: Int, w: Int, h: Int) = put(Word(w, 0, "$PICK$head=$value", height = h) {
+            val on = filter.picks[head] == value
+            it.fill(0, 0, w, h, if (on) Theme.ROW_HOVER else Theme.CARD)
+            it.renderOutline(0, 0, w, h, if (on) Theme.SELECTED else Theme.CARD_LINE)
+        }, x, y)
+        fun number(n: Int) = plain(n.toString(), Look(color = if (n > 0) Theme.TEXT else Theme.FAINT), 0)
+        val tiles = rows.groupBy { cell(it, by[0]) }.toList()
+        val across = Math.min(tiles.size, (width + GAP) / (TILE_W + GAP))
+        val tileW = (width + GAP) / across - GAP
+        val icons = (tileW - 6) / ICON
+        val tileH = 21 + tiles.maxOf { (it.second.size + icons - 1) / icons } * ICON
+        tiles.forEachIndexed { n, (value, inside) ->
+            val x = n % across * (tileW + GAP)
+            val y = top + n / across * (tileH + GAP)
+            button(by[0], value, x, y, tileW, tileH)
+            flow(words(value), x + 4, y + 5, width)
+            number(inside.count { filter.keeps(it, heads, by[0]) }).let { put(it, x + tileW - 4 - it.width, y + 5) }
+            inside.forEachIndexed { i, row ->
+                val left = filter.keeps(row, heads, by[0])
+                val picture = words(row[0]).firstOrNull { it.tip != null }
+                val name = MARKS.replace(row.joinToString("\n"), "").lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+                put(Word(ICON - 1, 0, tip = if (left) name else null, height = ICON - 1) {
+                    it.fill(0, 0, ICON - 1, ICON - 1, if (left) Theme.alpha(color(row), 0x38) else Theme.SLOT)
+                    if (left) {
+                        it.fill(0, ICON - 2, ICON - 1, ICON - 1, color(row))
+                        if (picture != null) it.at(1, 1, 1f) { picture.draw(it) }
+                    }
+                }, x + 4 + i % icons * ICON, y + 18 + i / icons * ICON)
+            }
+        }
+        var x = 0
+        var y = top + ((tiles.size + across - 1) / across) * (tileH + GAP) + 2
+        for (head in by.drop(1)) {
+            for ((value, inside) in rows.groupBy { cell(it, head) }) {
+                val shown = words(value) + plain("", Look(), 6) + number(inside.count { filter.keeps(it, heads, head) })
+                val w = shown.sumOf { it.width + it.space } + 12
+                if (x > 0 && x + w > width) {
+                    x = 0
+                    y += 20
+                }
+                button(head, value, x, y, w, 16)
+                flow(shown, x + 6, y + 4, width)
+                x += w + GAP
+            }
+            x = 0
+            y += 21
+        }
+        val left = rows.count { filter.keeps(it, heads) }
+        return if (left == rows.size) y else flow(words(tr("notes.filtered", left, rows.size) + " · ", Look(color = Theme.MUTED)) +
+            words(tr("notes.show_all"), Look(color = Theme.INPUT, link = "$PICK=")), 0, y + 1, width) + 3
+    }
+
+    /** The [shown] ones of the rows. Columns get the width all rows need; when that is too much, the narrow ones do and the others share the rest. */
+    fun table(all: List<List<String>>, shown: List<List<String>>, top: Int): Int {
+        val rows = all.map { row -> row.map { words(it) } }
         val columns = rows.maxOf { it.size }
         val widths = IntArray(columns)
         var room = width - columns * 2 * CELL
@@ -148,7 +226,7 @@ class ClientNoteText(val text: String, val width: Int) {
         }
         val total = widths.sum() + columns * 2 * CELL
         var y = top
-        for ((r, row) in rows.withIndex()) {
+        for ((r, row) in shown.map { rows[all.indexOf(it)] }.withIndex()) {
             val at = placed.size
             var x = 0
             var bottom = y + LINE_H
@@ -164,7 +242,7 @@ class ClientNoteText(val text: String, val width: Int) {
         return y + 4
     }
 
-    /** Draws the part of the page between top and bottom. A click on a link, or on a tick box, goes to [follow]. */
+    /** Draws the part of the page between top and bottom. A click on a link, a tick box, an item or a filter goes to [follow]. */
     fun draw(k: Kit, x: Int, y: Int, top: Int, bottom: Int, follow: (String) -> Unit) {
         for (p in placed) {
             val px = x + p.x
@@ -173,8 +251,14 @@ class ClientNoteText(val text: String, val width: Int) {
             val h = Math.round(p.word.height * p.scale)
             if (py + h < top || py > bottom) continue
             k.g.at(px, py, p.scale) { p.word.draw(k.g) }
-            if (p.word.link != null && k.hit(px, py - 1, w, h + 2) { follow(p.word.link) }) k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT)
-            if (p.word.tip != null && k.hover(px, py - 1, w, h + 2)) k.tooltip = listOf(Component.literal(p.word.tip))
+            val link = p.word.link
+            if (link != null && k.hit(px, py - 1, w, h + 2) { follow(link) }) {
+                if (link.startsWith(PICK) && p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
+                else { k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT) }
+            }
+            if (p.word.tip != null && k.hover(px, py, w, h)) {
+                k.tooltip = listOf(Component.literal(p.word.tip + (if (link?.startsWith(ITEM_LINK) == true) "\n" + tr("notes.item_click") else "")))
+            }
         }
     }
 
@@ -184,6 +268,18 @@ class ClientNoteText(val text: String, val width: Int) {
         const val CELL = 6
         /** The link of a tick box: this and its line. */
         const val TICK = "tick:"
+        /** The link of an item or fluid: this and its :name:. */
+        const val ITEM_LINK = "item:"
+        /** The link of a filter: this, its column, = and the cell's text. */
+        const val PICK = "pick:"
+        /** A filter's tiles: the least width, the room between two, and a picture's box with the room after it. */
+        const val TILE_W = 66
+        const val GAP = 4
+        const val ICON = 14
+        val FILTER = Regex("filter: *(.+)")
+        val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
+        /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
+        val MARKS = Regex(":[a-z0-9_./-]+(:[a-z0-9_./-]+)?:|\\*\\*|\\{(#[0-9A-Fa-f]{6}|[a-z]+) |}")
         val HEADING = Regex("(#{1,4}) +(.*)")
         val ITEM = Regex("( *)([-*]|\\d+\\.) +(\\[[ xX]] )?(.*)")
         val RULE = Regex("-{3,}\\s*")
@@ -253,7 +349,7 @@ class ClientNoteText(val text: String, val width: Int) {
             Symbols.tier(name)?.let { tier -> return Word(TierLabel.WIDTH, 0, link) { TierLabel.draw(it, tier, 0, -1) } }
             Symbols.picture("$name.png")?.let { return small(it) }
             val stack = Symbols.stack(name) ?: return null
-            return Word(11, 0, link, stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
+            return Word(11, 0, link ?: (ITEM_LINK + name), stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
         }
     }
 

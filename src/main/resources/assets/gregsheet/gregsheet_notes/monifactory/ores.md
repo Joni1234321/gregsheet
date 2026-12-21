@@ -42,6 +42,6 @@ All of them give 2 dust per ore. The numbers are the byproduct dust you get on t
 - :gtceu:lv_electromagnetic_separator: **Electromagnetic Separator:** takes the purified pile of magnetic ores in place of the Centrifuge.
 - :gtceu:lv_sifter: **Sifter:** turns purified gem ore into gems, up to exquisite ones.
 
-At :iv: the [large machines](multiblocks/iv) run many recipes at once, and the slow steps stop mattering.
+At :iv: the [large machines](multiblocks) run many recipes at once, and the slow steps stop mattering.
 
 {grey Chances and times from the code of GregTech 7.5.3, routes from the Monifactory 0.14.1 quest book, December 2026.}

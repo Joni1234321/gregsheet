@@ -2,6 +2,7 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.*
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
+import com.gregsheet.viewer.Viewer
 import java.net.URI
 import java.nio.file.*
 import net.minecraft.Util
@@ -65,6 +66,8 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
         /** The buttons over the text; what each types is in the lang key with .text after it. */
         val PIECES = listOf("notes.piece_heading", "notes.piece_bold", "notes.piece_list", "notes.piece_ticks", "notes.piece_table", "notes.piece_quote",
             "notes.piece_color")
+        /** What a page with a filtered table has. */
+        val FILTERED = Regex("(?m)^filter: .+\\n *\\|")
         /** The page read last, until the game closes. */
         var lastRead = "power"
     }
@@ -73,12 +76,16 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     var openKey = lastRead
     /** The pages read before this one, for the back button. */
     val before = ArrayDeque<String>()
-    val folded = hashSetOf("manual", "monifactory/multiblocks")
+    val folded = hashSetOf("manual")
     val listScroll = Scroll()
     val pageScroll = Scroll()
     val symbolScroll = Scroll()
     val searchBox = ClientGuiDock.newField(label("notes.search"), 60)
     val titleBox = ClientGuiDock.newField(label("notes.title_hint"), 60)
+    /** Narrows down the page's filtered table; what is typed and picked is kept per page. */
+    val filterBox = ClientGuiDock.newField(label("notes.filter"), 60)
+    val filters = HashMap<String, ClientNoteText.Filter>()
+    val filter get() = filters[page.key] ?: ClientNoteText.Filter()
     val symbolBox = ClientGuiDock.newField(label("notes.symbol_hint"), 60)
     var editing = Toggle.OFF
     /** Whether the symbols to pick from show in place of the preview. */
@@ -119,15 +126,25 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     fun turnTo(key: String) {
         openKey = key
         lastRead = key
+        filterBox.value = filter.typed
         folded.remove(page.parent)
         pageScroll.toTop()
     }
 
-    /** A web address, a tick box, or a page: beside this one, under it, or by its full name. */
+    /** A web address, a tick box, an item, a filter, or a page: beside this one, under it, or by its full name. */
     fun follow(link: String) {
         if (link.startsWith("http://") || link.startsWith("https://")) { return Util.getPlatform().openUri(URI.create(link)) }
         val here = page
         if (link.startsWith(ClientNoteText.TICK)) { return tick(here, link.removePrefix(ClientNoteText.TICK).toInt()) }
+        if (link.startsWith(ClientNoteText.PICK)) {
+            filters[here.key] = filter.pick(link)
+            filterBox.value = filter.typed
+            return
+        }
+        if (link.startsWith(ClientNoteText.ITEM_LINK)) {
+            ClientNoteText.Symbols.stack(link.removePrefix(ClientNoteText.ITEM_LINK))?.let(Viewer.activeAdapter::displayRecipes)
+            return
+        }
         val name = link.removeSuffix(".md").removePrefix("/")
         listOf(here.key.substringBeforeLast('/', "") + "/" + name, here.key + "/" + name, name).map { it.removePrefix("/") }
             .firstOrNull { key -> pages.any { it.key == key } }?.let(::go)
@@ -254,6 +271,11 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             k.button(tr("notes.delete"), right, y, deleteW, 16, Kit.Style.DANGER, ::delete)
             k.button(tr("notes.edit"), x + w - editW, y, editW, 16, Kit.Style.PRIMARY, ::edit)
         }
+        if (FILTERED in p.text) {
+            right -= 160
+            k.input(filterBox, right, y, 154, 16)
+            if (filterBox.value != filter.typed) filters[p.key] = filter.copy(typed = filterBox.value)
+        }
         k.g.at(x + 26, y + 2, 1.5f) { ClientNoteText.title(k, p.title, 0, 0, (right - x - 34) * 2 / 3, Theme.TEXT) }
         k.g.fill(x, y + 21, x + w, y + 22, Theme.LINE)
         // A page with pages under it ends in a list of them.
@@ -264,7 +286,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     /** Lines get no longer than is easy to read. */
     fun drawText(k: Kit, s: String, x: Int, y: Int, w: Int, h: Int, follow: (String) -> Unit) {
         val wide = Math.min(w - 14, 640)
-        val shown = laidOut?.takeIf { it.text == s && it.width == wide } ?: ClientNoteText(s, wide).also { laidOut = it }
+        val shown = laidOut?.takeIf { it.text == s && it.width == wide && it.filter == filter } ?: ClientNoteText(s, wide, filter).also { laidOut = it }
         k.area(pageScroll, x, y, w, h, 24) { top ->
             shown.draw(k, x + 2, top + 6, y, y + h, follow)
             top + shown.height + 14

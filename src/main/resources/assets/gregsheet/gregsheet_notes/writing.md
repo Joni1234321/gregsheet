@@ -44,6 +44,7 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 
 - `| a | b |` makes a table; the **Table** button writes one
 - `---` draws a line across
+- `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
 
 ## Outside the Game
 

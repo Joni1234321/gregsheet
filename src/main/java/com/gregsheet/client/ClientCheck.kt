@@ -1075,8 +1075,11 @@ object ClientCheck {
                 val notes = board.dialogManager.notesDialog!!
                 val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") },
                     "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
-                    "walls" to { notes.go("monifactory/multiblocks/sharing-walls") }, "ev" to { notes.go("monifactory/multiblocks/ev") },
-                    "iv" to { notes.go("monifactory/multiblocks/iv") }, "mine" to {
+                    "multiblocks-power" to { notes.follow(ClientNoteText.PICK + "Kind={yellow Power}") },
+                    "multiblocks-ev" to { notes.follow(ClientNoteText.PICK + "Stage=:ev:") }, "multiblocks-typed" to {
+                        notes.follow(ClientNoteText.PICK + "=")
+                        notes.filterBox.value = "ore wash"
+                    }, "building" to { notes.go("monifactory/multiblocks/building") }, "mine" to {
                         notes.go(ClientNotebook.Shelf.keyOf(file))
                         notes.follow(ClientNoteText.TICK + 2)
                         report.append("Ticked: ${"- [x] :mv:" in notes.page.text} (expected true)\n")

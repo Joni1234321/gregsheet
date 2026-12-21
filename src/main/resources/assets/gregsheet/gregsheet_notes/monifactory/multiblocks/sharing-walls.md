@@ -1,6 +1,6 @@
 ---
 parent: monifactory/multiblocks
-position: 0
+position: 1
 ---
 
 # Sharing Walls
