@@ -1,0 +1,31 @@
+package com.gtceu.calcboard
+import com.gtceu.calcboard.core.CoreModelRecipe.Families
+import com.gtceu.calcboard.core.CoreModelRecipe.Searchable
+import com.gtceu.calcboard.core.CoreModelTypes.Toggle
+import com.gtceu.calcboard.core.CoreUtil.id
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+/** Recipes that repeat per material are one family, told by item names alone. */
+@ExtendWith(TestMinecraftBootstrap::class)
+class RecipeFamiliesTest {
+    fun recipe(category: String, inputs: List<String>, outputs: List<String>) = Searchable(null, null, inputs[0], "gtceu", category, category, null, null, inputs.map { id("gtceu:$it")!! }.toTypedArray(), outputs.map { id("gtceu:$it")!! }.toTypedArray(), null, null, Toggle.ON)
+    fun wash(material: String, water: String, byproduct: String) = recipe("ore_washer", listOf("crushed_${material}_ore", water), listOf("purified_${material}_ore", "${byproduct}_dust", "stone_dust"))
+
+    @Test
+    fun foldsPerMaterial() {
+        Families.materials = setOf("iron", "gold", "copper", "tin", "platinum", "quartz", "nether_quartz", "nickel", "water", "distilled_water", "stone", "bronze")
+        val washes = listOf(wash("iron", "water", "nickel"), wash("gold", "water", "copper"), wash("nether_quartz", "water", "quartz"), wash("platinum", "water", "nickel"))
+        val distilled = listOf(wash("iron", "distilled_water", "nickel"), wash("gold", "distilled_water", "copper"), wash("tin", "distilled_water", "iron"))
+        val loners = listOf(recipe("alloy_smelter", listOf("copper_ingot", "tin_dust"), listOf("bronze_ingot")), recipe("bender", listOf("iron_ingot"), listOf("iron_plate")), recipe("bender", listOf("gold_ingot"), listOf("gold_plate")))
+        val members = Families.build(washes + distilled + loners)
+        val family = members[washes[0]]!!.family
+        assertTrue(washes.all { members[it]?.family === family }, "washing with water is one family, whatever the byproduct")
+        assertEquals(4, family.materialCount)
+        assertEquals("Crushed … Ore → Purified … Ore", family.title)
+        assertEquals("nether_quartz", members[washes[2]]!!.material, "the longest material name wins")
+        assertEquals("platinum", members[washes[3]]!!.material, "tin is not found inside platinum")
+        assertTrue(distilled.all { members[it] != null && members[it]!!.family !== family } && members[distilled[0]]!!.family === members[distilled[2]]!!.family, "distilled water is a family of its own")
+        assertTrue(loners.none { it in members }, "an alloy has no material on both sides, and two materials are too few")
+    }
+}

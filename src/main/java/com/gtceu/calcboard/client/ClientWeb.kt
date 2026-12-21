@@ -215,7 +215,7 @@ object ClientWeb {
         val params = queryParams(exchange)
         val context = try { GameThread.call { searchContext(params) } } catch (ignored: Exception) { return sendError(exchange, 503, "The game is busy. Try again.") }
         val recipes = JsonArray()
-        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, Toggle.OFF, null).recipes.asSequence().filter { it.recipeId != null }.take(MAX_RECIPE_RESULTS).forEach { sr -> recipes.add(obj("id" to sr.recipeId.toString(), "name" to sr.displayName, "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == Toggle.ON), "inputs" to stackIcons(sr.inputIds), "outputs" to stackIcons(sr.outputIds))) }
+        ClientSearch.Query().computeSearchResults(params["q"] ?: "", context, Toggle.OFF, null, null, Toggle.OFF).recipes.asSequence().filter { it.recipeId != null }.take(MAX_RECIPE_RESULTS).forEach { sr -> recipes.add(obj("id" to sr.recipeId.toString(), "name" to sr.displayName, "machine" to (if (sr.categoryName.isEmpty()) sr.categoryId else sr.categoryName), "supported" to (sr.isSupported == Toggle.ON), "inputs" to stackIcons(sr.inputIds), "outputs" to stackIcons(sr.outputIds))) }
         sendJson(exchange, 200, obj("loading" to (ClientSearch.Cache.cachedRecipeCount == 0), "recipes" to recipes))
     }
 

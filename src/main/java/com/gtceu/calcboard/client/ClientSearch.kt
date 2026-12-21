@@ -4,7 +4,9 @@ import com.google.gson.reflect.TypeToken
 import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.client.ClientSearchDialog.ContextualWireTarget
+import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelRecipe.Families.Family
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.blank
 import com.gtceu.calcboard.core.CoreUtil.has
@@ -399,17 +401,17 @@ object ClientSearch {
             pendingSearchTask = null
         }
 
-        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, onResults: (Results) -> Unit) {
+        fun scheduleSearch(query: String?, contextualTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, onResults: (Results) -> Unit) {
             val currentVersion = searchVersion.incrementAndGet()
             cancelPendingSearch()
             if (query.isNullOrBlank()) {
-                onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory))
+                onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON))
                 return
             }
             pendingSearchTask = SEARCH_SCHEDULER.schedule(Runnable {
                 try {
                     if (currentVersion == searchVersion.get()) {
-                        val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory)
+                        val results = computeSearchResults(query, contextualTarget, showFavoritesOnly, onlyCategory, family, Toggle.ON)
                         if (currentVersion == searchVersion.get()) { Minecraft.getInstance().execute { if (currentVersion == searchVersion.get()) onResults(results) } }
                     }
                 } catch (t: Throwable) { t.printStackTrace() }
@@ -419,13 +421,19 @@ object ClientSearch {
         data class ScoredRecipe(val recipe: CoreModelRecipe.Searchable, val score: Int, val contextualScore: Int, val isDefault: Toggle, val isFavorite: Toggle)
         /** One machine tab above the results: a recipe type and how many matches it has. */
         data class Tab(val categoryId: String?, val name: String, val count: Int)
-        /** The recipes to list (only the chosen tab's) and the tabs for every match. */
-        data class Results(val recipes: List<CoreModelRecipe.Searchable>, val tabs: List<Tab>, val machines: List<Machine>) { companion object { val EMPTY = Results(listOf(), listOf(), listOf()) } }
+        /** The rows to list (only the chosen tab's): recipes and folded families, best first; and the tabs for every match. */
+        data class Results(val rows: List<Any>, val tabs: List<Tab>, val machines: List<Machine>) {
+            val recipes get() = rows.filterIsInstance<CoreModelRecipe.Searchable>()
+            companion object { val EMPTY = Results(listOf(), listOf(), listOf()) }
+        }
+
+        /** One row for a recipe that repeats per material: a click lists its members. materials: how many of them match the search. */
+        data class FamilyRow(val family: Family, val materials: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
         data class Machine(val categoryId: String, val name: String, val count: Int, val first: CoreModelRecipe.Searchable)
 
-        /** onlyCategory: the tab's category id, or null for all. */
-        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?): Results {
+        /** onlyCategory: the tab's category id, or null for all. family: list only this family's members. fold: matches of one family, three materials or more, become one row. */
+        fun computeSearchResults(query: String?, contextualWireTarget: ContextualWireTarget?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, fold: Toggle): Results {
             val parsedQuery = parseQuery(query)
             currentParsedQuery = parsedQuery
             val sourceList = if (ClientTutorial.active == Toggle.ON) tutorialDummyRecipes else Cache.globalRecipes.ifEmpty {
@@ -441,7 +449,8 @@ object ClientSearch {
             val hasQuery = toggle(!query.isNullOrBlank())
             val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
             currentContextualDefaultRecipeId = contextualDefaultId
-            val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
+            val members = if (ClientTutorial.active == Toggle.ON) mapOf() else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
+            val candidates = sourceList.parallelStream().filter { sr -> (family == null || members[sr]?.family === family) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
                 val cat = sr.categoryId
                 /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
@@ -460,8 +469,11 @@ object ClientSearch {
             val tabs = counts.entries.map { Tab(it.key, names[it.key]!!, it.value) }.sortedWith(compareByDescending<Tab> { it.count }.thenBy { it.name })
             val only = onlyCategory?.takeIf { it in counts }
             /** Default-recipe lookup is not thread-safe, so it runs here on the top candidates only. */
-            val resolved = candidates.filter { only == null || only == it.recipe.categoryId }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = toggle(CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null), contextualDefaultId, hasQuery, parsedQuery))) }
-            return Results(resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).take(150).map { it.recipe }, tabs, if (target == null && only == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
+            val listed = candidates.filter { only == null || only == it.recipe.categoryId }
+            val folded = if (fold == Toggle.OFF || family != null || showFavoritesOnly == Toggle.ON) listOf() else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) -> FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size, matches.maxOf { it.score }) }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
+            val foldedFamilies = folded.mapTo(HashSet()) { it.family }
+            val resolved = listed.filter { members[it.recipe]?.family !in foldedFamilies }.sortedByDescending { it.score }.take(200).map { it.copy(isDefault = toggle(CoreUtil.ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null), contextualDefaultId, hasQuery, parsedQuery))) }
+            return Results((resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe } + folded.sortedBy { it.family.title }.map { it.score to it }).sortedByDescending { it.first }.take(150).map { it.second }, tabs, if (target == null && only == null && family == null && showFavoritesOnly == Toggle.OFF) findMachines(query.orEmpty(), sourceList) else listOf())
         }
 
         /** Up to three machines for a plain query (no prefixes): by name ("blast") or initials ("ebf"), best fit first, each with its first supported recipe. */

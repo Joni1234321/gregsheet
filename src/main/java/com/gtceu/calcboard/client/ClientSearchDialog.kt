@@ -52,9 +52,12 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val scroll = ClientDialog.Scroll()
     val queryEngine = ClientSearch.Query()
     var showFavoritesOnly = Toggle.OFF
-    val filteredRecipes = ArrayList<CoreModelRecipe.Searchable>()
-    /** The list as shown: the matching machines first, then the recipes. */
+    /** The list as shown: the matching machines first, then the recipes and the folded families. */
     val rows = ArrayList<Any>()
+    /** The family whose members are listed, after a click on its row; null for the normal results. */
+    var openFamily: CoreModelRecipe.Families.Family? = null
+    /** What was typed before the family was opened: Back puts it back. */
+    var textBeforeFamily = ""
     /** Each machine row's icon, read from its first recipe once. */
     val machineIcons = HashMap<String, ItemStack>()
     var tabs: List<ClientSearch.Query.Tab> = listOf()
@@ -94,7 +97,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val font = ClientGui.font
         val w = minOf(460, parent.width - 24)
         val h = minOf(300, parent.height - 24)
-        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2), toggle(outsideRow()), font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12)
+        return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2 || openFamily != null), toggle(outsideRow()), font.width(text("gui.gtcalcboard.search.help_btn")) + 12, font.width(text("gui.gtcalcboard.filter.btn")) + 12)
     }
 
     fun openForContextualWire(sourceNode: CoreModelNode, sourcePortIdx: Int, sourceSide: Side, sourceStack: CoreModelRecipe.Stack?, canvasX: Double, canvasY: Double, shiftBalance: Toggle) {
@@ -127,6 +130,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun show(prefill: String) {
         visible = Toggle.ON
+        openFamily = null
         selectedTab = null
         tabScroll = 0
         stickyHoverRecipe = null
@@ -150,18 +154,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     fun onSearchQueryChanged(query: String?) {
         scroll.toTop()
-        queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly, selectedTab) { applyResults(it) }
+        queryEngine.scheduleSearch(query, contextualWireTarget, showFavoritesOnly, selectedTab, openFamily) { applyResults(it) }
     }
 
-    fun updateSearchResultsSynchronously(query: String?) { applyResults(queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly, selectedTab)) }
+    fun updateSearchResultsSynchronously(query: String?) { applyResults(queryEngine.computeSearchResults(query, contextualWireTarget, showFavoritesOnly, selectedTab, openFamily, Toggle.ON)) }
 
     fun applyResults(results: ClientSearch.Query.Results) {
-        filteredRecipes.clear()
         rowInfo.clear()
-        filteredRecipes.addAll(results.recipes)
         rows.clear()
         rows.addAll(results.machines)
-        rows.addAll(results.recipes)
+        rows.addAll(results.rows)
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
         cursor = 0
@@ -229,8 +231,23 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         mouseCursor = Toggle.ON
     }
 
-    /** A machine row places the machine with its first recipe, then lists its recipes to switch to (Esc keeps the first). */
+    /** Back from a family's members to the results it was picked from. */
+    fun closeFamily() {
+        openFamily = null
+        searchBox.value = textBeforeFamily
+        updateSearchResultsSynchronously(textBeforeFamily)
+    }
+
+    /** A machine row places the machine with its first recipe, then lists its recipes to switch to (Esc keeps the first). A family row lists its members, with the search box emptied to narrow them. */
     fun pick(row: Any) {
+        if (row is ClientSearch.Query.FamilyRow) {
+            textBeforeFamily = searchBox.value
+            openFamily = row.family
+            scroll.toTop()
+            searchBox.value = ""
+            updateSearchResultsSynchronously("")
+            return
+        }
         if (row is ClientSearch.Query.Machine) {
             addRecipeAt(row.first, parent.width, parent.height).firstOrNull()?.let { parent.dialogManager.openRecipeSwitchDialog(it) }
             return
@@ -273,7 +290,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (filterDialog.visible == Toggle.ON) return filterDialog.keyPressed(keyCode, scanCode, modifiers)
         val any = rows.isNotEmpty() || outsideRow()
         /** Enter does what a click on the lit row does; Up/Down move the light */
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) hide()
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && openFamily == null) hide()
+        else if (keyCode == GLFW.GLFW_KEY_ESCAPE || (keyCode == GLFW.GLFW_KEY_BACKSPACE && openFamily != null && searchBox.value.isEmpty())) closeFamily()
         else if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && any) {
             if (cursorIndex() < 0) { addOutside() }
             else { pick(rows[cursorIndex()]) }
@@ -346,7 +364,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             filterDialog.updateCategories(ClientSearch.discoverCategories(ClientSearch.Cache.globalRecipes))
             filterDialog.visible = Toggle.ON
         }
-        if (l.hasTabs == Toggle.ON) renderTabs(k, l)
+        val family = openFamily
+        if (family != null) {
+            val backW = k.font.width(text("gui.gtcalcboard.search.family_back")) + 12
+            k.tab(text("gui.gtcalcboard.search.family_back"), l.listX, l.tabY, backW, TAB_H, Toggle.OFF) { closeFamily() }
+            k.text(k.fit(text("gui.gtcalcboard.search.family_info", family.materialCount), l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
+        }
+        else if (l.hasTabs == Toggle.ON) { renderTabs(k, l) }
         if (l.hasOutside == Toggle.ON) renderOutsideRow(k, l)
         k.list(scroll, rows, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { row, i, x, y, w ->
             /** Once the mouse moves, the row under it takes the light and shows its preview */
@@ -356,11 +380,14 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             }
             if (row === stickyHoverRecipe) stickyHoverRowY = y
             val lit = toggle(i == cursorIndex())
-            if (row is ClientSearch.Query.Machine) { renderMachineRow(k, row, x, y, w, lit) }
-            else { renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit) }
+            when (row) {
+                is ClientSearch.Query.Machine -> renderMachineRow(k, row, x, y, w, lit)
+                is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row, x, y, w, lit)
+                else -> renderRow(k, row as CoreModelRecipe.Searchable, x, y, w, lit)
+            }
         }
         if (rows.isEmpty()) renderEmptyList(k, l)
-        k.hint(text(if (switchTargetNode != null) "gui.gtcalcboard.search.hint_switch" else "gui.gtcalcboard.search.hint"), l.listX, l.y + l.h - 14, l.listW)
+        k.hint(text(if (family != null) "gui.gtcalcboard.search.hint_family" else if (switchTargetNode != null) "gui.gtcalcboard.search.hint_switch" else "gui.gtcalcboard.search.hint"), l.listX, l.y + l.h - 14, l.listW)
         renderPreview(g, l, mouseX, mouseY, context.screenWidth, context.screenHeight)
         k.tooltip?.let { ClientRenderTooltips.Board.renderComponentTooltip(g, k.font, it, mouseX, mouseY) }
         g.pose().popPose()
@@ -376,6 +403,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     fun headerTitle(): String {
+        openFamily?.let { return it.title }
         switchTargetNode?.let { return text("gui.gtcalcboard.switch_recipe.title", it.name) }
         val target = contextualWireTarget ?: return text("gui.gtcalcboard.hotkey_hud.add")
         return text(if (target.sourceSide == Side.INPUT) "gui.gtcalcboard.search.producers_for" else "gui.gtcalcboard.search.consumers_for", target.sourceStack?.displayName ?: "Item")
@@ -455,6 +483,21 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     /** The machine tab row: All, then one chip per recipe type; the chosen one lit up. Scrolls sideways when too long. */
+    /** A recipe that repeats per material, folded into one row: "Crushed … Ore → Purified … Ore", its icons stepping through the materials each second; a click lists them. */
+    fun renderFamilyRow(k: ClientDialog.Kit, row: ClientSearch.Query.FamilyRow, x: Int, y: Int, w: Int, lit: Toggle) {
+        k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
+        if (lit == Toggle.ON) {
+            k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
+            k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
+        }
+        k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.OUTPUT)
+        val members = row.family.members
+        val textX = x - 1 + maxOf(58, Viewer.activeAdapter.renderRowIcon(k.g, k.font, members[((System.currentTimeMillis() / 1000L) % members.size).toInt()].recipe, x - 1, y - 1, null, null) + 4)
+        k.text(k.fit(row.family.title, x + w - 24 - textX), textX, y + 5, Theme.TEXT)
+        k.text(k.fit(text("gui.gtcalcboard.search.family_row", members[0].categoryName.ifEmpty { members[0].categoryId.orEmpty() }, row.materials), x + w - 24 - textX), textX, y + 17, Theme.MUTED)
+        k.text("▶", x + w - 16, y + 12, if (lit == Toggle.ON) Theme.TEXT else Theme.FAINT)
+    }
+
     fun renderTabs(k: ClientDialog.Kit, l: Layout) {
         val rowX = l.listX
         val rowW = l.listW

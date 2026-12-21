@@ -5,6 +5,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.listTag
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Objects
 import java.util.UUID
 import kotlin.math.abs
@@ -51,6 +52,68 @@ object CoreModelRecipe {
         companion object {
             fun <T> any(values: Array<T>?, key: Any?, test: (T) -> Boolean) = key != null && values != null && values.any(test)
         }
+    }
+
+    /**
+     * Recipes that are one recipe repeated per material ("Crushed X Ore + Water → Purified X Ore"), so search can show them as one row.
+     * Found by item name: a recipe's material is the one named on both sides, and recipes of one machine whose
+     * names match once the material is taken out are a family. Outputs without the material (byproducts) are not compared.
+     */
+    object Families {
+        const val MIN_MATERIALS = 3
+        /** Every material name the game knows ("iron", "nether_quartz"). */
+        @Volatile var materials: Set<String> = setOf()
+        var members: Map<Searchable, Member> = mapOf()
+        var builtFor = -1L
+        /** materialCount: how many different materials the members cover. */
+        class Family(val key: String, val title: String, val members: List<Searchable>, val materialCount: Int)
+        class Member(val family: Family, val material: String)
+
+        /** The families of this recipe list, worked out once per list version. */
+        @Synchronized fun current(version: Long, recipes: List<Searchable>, materialNames: () -> Set<String>): Map<Searchable, Member> {
+            if (version != builtFor) {
+                materials = materialNames()
+                members = build(recipes)
+                builtFor = version
+            }
+            return members
+        }
+
+        fun build(recipes: List<Searchable>): Map<Searchable, Member> {
+            val found = HashMap<String, String>()
+            val find = { path: String -> found.getOrPut(path) { materialIn(path).orEmpty() }.ifEmpty { null } }
+            val byKey = LinkedHashMap<String, ArrayList<Pair<Searchable, String>>>()
+            for (sr in recipes) {
+                val material = (if (sr.isSupported == Toggle.ON) material(sr, find) else null) ?: continue
+                byKey.getOrPut(key(sr, material, find)) { ArrayList() }.add(sr to material)
+            }
+            val out = IdentityHashMap<Searchable, Member>()
+            for ((key, list) in byKey) {
+                val count = list.distinctBy { it.second }.size
+                if (count < MIN_MATERIALS) { continue }
+                val family = Family(key, title(list[0].first, list[0].second, find), list.map { it.first }, count)
+                for ((sr, material) in list) { out[sr] = Member(family, material) }
+            }
+            return out
+        }
+
+        /** The longest material name standing as whole words in an item name: "nether_quartz" in crushed_nether_quartz_ore, nothing in platinum for "tin". */
+        fun materialIn(path: String): String? {
+            val words = path.split('_')
+            for (length in words.size downTo 1) { for (start in 0..words.size - length) { words.subList(start, start + length).joinToString("_").let { if (it in materials) return it } } }
+            return null
+        }
+
+        /** The material named by an input and by an output; the one most inputs name, then the first. */
+        fun material(sr: Searchable, find: (String) -> String?): String? {
+            val outputs = sr.outputIds?.mapNotNullTo(HashSet()) { find(it.path) } ?: return null
+            return sr.inputIds?.mapNotNull { find(it.path) }?.filter { it in outputs }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key
+        }
+
+        fun key(sr: Searchable, material: String, find: (String) -> String?) = sr.categoryId + "|" + sr.inputIds!!.joinToString(",") { if (find(it.path) == material) blanked(it.path, material, "*") else it.path } + "|" + sr.outputIds!!.filter { find(it.path) == material }.joinToString(",") { blanked(it.path, material, "*") }
+        fun blanked(path: String, material: String, mark: String) = CoreSolverOres.Items.rename(path, CoreSolverOres.Items.MaterialChange(material, mark))
+        /** "Crushed … Ore → Purified … Ore", from the first input and output that name the material. */
+        fun title(sr: Searchable, material: String, find: (String) -> String?) = listOf(sr.inputIds!!, sr.outputIds!!).joinToString(" → ") { ids -> blanked(ids.first { find(it.path) == material }.path, material, "…").split('_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } }
     }
 
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */

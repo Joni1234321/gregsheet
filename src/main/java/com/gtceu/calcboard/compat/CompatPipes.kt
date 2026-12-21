@@ -110,11 +110,15 @@ object CompatPipes {
     /** The Normal pipe item of this material, or empty if the pack has none. */
     fun icon(m: Material, type: Type): ItemStack = item(pipeId(m, type)).let { if (it == null || it === Items.AIR) ItemStack.EMPTY else ItemStack(it) }
 
+    fun registered() = Reflect.call(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.GTCEuAPI"), "materialManager"), "getRegisteredMaterials") as? Collection<*>
+    /** Every GregTech material's name as item names spell it ("iron", "nether_quartz"); empty without GregTech. */
+    fun materialNames(): Set<String> = registered().orEmpty().mapTo(HashSet()) { Reflect.call(it, "getName").toString() }
+
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     fun loadGregtech() {
         if (fluidPipes.isNotEmpty() || itemPipes.isNotEmpty()) return
         val keys = Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey")
-        val all = Reflect.call(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.GTCEuAPI"), "materialManager"), "getRegisteredMaterials") as? Collection<*> ?: return
+        val all = registered() ?: return
         val fluidKey = Reflect.getStatic(keys, "FLUID_PIPE")
         val itemKey = Reflect.getStatic(keys, "ITEM_PIPE")
         val fluids = ArrayList<Material>()

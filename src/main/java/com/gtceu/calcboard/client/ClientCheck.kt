@@ -46,6 +46,7 @@ object ClientCheck {
             "nonrecipe" -> nonrecipe(out)
             "search" -> search(out)
             "machine" -> machine(out)
+            "families" -> families(out)
             "multiblock" -> multiblock(out)
             else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, search, machine, multiblock"
         }
@@ -449,11 +450,38 @@ object ClientCheck {
         val report = StringBuilder()
         return onTempPage("Check: search", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("benzene") }, { board ->
             val dialog = board.dialogManager.searchDialog!!
-            for (sr in dialog.filteredRecipes.take(6)) report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
+            for (sr in dialog.rows.filterIsInstance<CoreModelRecipe.Searchable>().take(6)) report.append("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]\n")
             report.append("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "search"))
             onGame { board.dialogManager.searchDialog!!.hide() }
+        }
+    }
+
+    /** Recipe search for "crushed ore": recipes that repeat per material are one row each; a click lists the materials, "iron" narrows them and the pick lands on the board. */
+    fun families(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: families", CoreModelGraph(), report, { it.dialogManager.searchDialog!!.show("crushed ore") }, { board ->
+            val dialog = board.dialogManager.searchDialog!!
+            for (row in dialog.rows.take(8)) report.append(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials\n" else "Row: ${(row as? CoreModelRecipe.Searchable)?.displayName ?: row}\n")
+            report.append("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names\n")
+            report.append("Expected: family rows such as Crushed … Ore → Purified … Ore [Ore Washer]\n")
+        }) { board, pictures ->
+            val dialog = board.dialogManager.searchDialog!!
+            pictures.add(picture(out, "families-folded"))
+            onGame { dialog.pick(dialog.rows.first { it is ClientSearch.Query.FamilyRow && it.family.title.startsWith("Crushed") && it.family.title.contains("Purified") }) }
+            pictures.add(picture(out, "families-open"))
+            onGame {
+                report.append("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed\n")
+                dialog.searchBox.value = "iron"
+                dialog.updateSearchResultsSynchronously("iron")
+                report.append("After typing iron: ${dialog.rows.take(4).joinToString { (it as CoreModelRecipe.Searchable).displayName }}\n")
+            }
+            pictures.add(picture(out, "families-iron"))
+            onGame {
+                dialog.pick(dialog.rows[0])
+                report.append("Placed: ${board.graph.nodes.joinToString { it.name + ": " + it.inputs.joinToString { s -> s.displayName } }} (expected one card taking Crushed Iron Ore)\n")
+            }
         }
     }
 
@@ -466,7 +494,7 @@ object ClientCheck {
             report.append("Expected: Electric Blast Furnace as the first row\n")
             dialog.pick(dialog.rows[0])
             val node = board.graph.nodes.first()
-            report.append("Placed: ${node.name}; recipe list open for it: ${dialog.switchTargetNode === node} (expected true), ${dialog.filteredRecipes.size} recipes listed\n")
+            report.append("Placed: ${node.name}; recipe list open for it: ${dialog.switchTargetNode === node} (expected true), ${dialog.rows.size} rows listed\n")
             report.append("Recipe zone on the name: ${board.findWidgetForNode(node)!!.layoutBounds.recipeBtnBounds} (expected a box right of the machine name)\n")
         }) { board, pictures ->
             pictures.add(picture(out, "machine"))
