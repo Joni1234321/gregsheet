@@ -155,11 +155,18 @@ object CoreSolver {
             for (n in g.nodes) { eff[n.id] = if (solving == ON || n.isJunction) 1.0 else n.efficiency }
         }
 
-        /** Wire flows, then (when solving) speeds again and again until they stop moving, then the loops. */
+        /**
+         * Wire flows, then (when solving) speeds again and again until they stop moving, then the loops. A board with loops does this twice, the second time
+         * knowing how far what comes from outside a loop feeds its machines: what a loop shares out wrongly before that never comes back to it, though in a
+         * factory it would wait in a tank.
+         */
         fun settle(): Flow {
-            for (pass in 0 until 5000) {
-                computeWires()
-                if (solving == OFF || !updateSpeeds()) { break }
+            settleSpeeds()
+            val rings = if (solving == ON) stronglyConnected(g).filter { it.size > 1 } else listOf()
+            if (rings.isNotEmpty()) {
+                eff.keys.forEach { eff[it] = 1.0 }
+                for (ring in rings) for (id in ring) fed[id]?.let { r -> for (i in r.indices) if (ins(id, i).any { it.fromNodeId in ring }) r[i] = 1.0 }
+                settleSpeeds()
             }
             if (solving == ON) {
                 for (n in g.nodes) {
@@ -169,6 +176,13 @@ object CoreSolver {
             }
             findLoops()
             return this
+        }
+
+        fun settleSpeeds() {
+            for (pass in 0 until 5000) {
+                computeWires()
+                if (solving == OFF || !updateSpeeds()) { return }
+            }
         }
 
         fun ins(id: String, port: Int): List<ConnectionEdge> = ins[PortKey(id, Side.INPUT, port)] ?: listOf()

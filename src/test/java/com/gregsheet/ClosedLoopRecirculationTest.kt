@@ -95,7 +95,7 @@ class ClosedLoopRecirculationTest {
     @Test
     fun balanceSizesFullyClosedLoop() {
         for (start in listOf(0.01, 1.0, 5.0)) {
-            for (name in listOf("Light Distillery", "Heavy Distillery", "light reactor", "heavy reactor", "Mixer", "Generator")) {
+            for (name in listOf("Light Distillery", "Heavy Distillery", "light reactor", "heavy reactor", "Electrolyzer", "Mixer", "Generator")) {
                 val g = dieselLine()
                 g.nodes.forEach { it.machineCount = start }
                 g.named(name).machineCount = 100.0
@@ -109,6 +109,13 @@ class ClosedLoopRecirculationTest {
             g.named("Light Distillery").machineCount = 1.0
             assertFalse(g.balanceFromAnchor(g.named("Light Distillery"), Counts.WHOLE).hasDivergence(), "whole, from $start")
             for (n in g.nodes) assertEquals(1.0, n.machineCount, "${n.name}, from $start")
+            // Rounded up, the reactors share the hydrogen a little unevenly, but none of it gets lost.
+            val inside = dieselLine()
+            inside.nodes.forEach { it.machineCount = start }
+            val electrolyzer = inside.named("Electrolyzer").also { it.machineCount = 1.0 }
+            assertFalse(inside.balanceFromAnchor(electrolyzer, Counts.WHOLE).hasDivergence(), "Electrolyzer, whole, from $start")
+            assertEquals(listOf(137.0, 137.0, 4.0, 2.0, 1.0, 3.0, 124.0), inside.nodes.map { it.machineCount }, "from $start")
+            assertEquals(1.0, electrolyzer.efficiency, 0.01)
         }
     }
 }
