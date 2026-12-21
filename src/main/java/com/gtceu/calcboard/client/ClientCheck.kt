@@ -100,6 +100,8 @@ object ClientCheck {
         val mac = machine(g, "gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
         val wash = machine(g, "gtceu:mv_ore_washer", "Purified Iron", 1.0, W + 100, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         g.addConnection(mac.id, 0, wash.id, 0)
+        val after = machine(g, "gtceu:lv_centrifuge", "After the module", 5.0, 2 * W + 200, 0.0, "gtceu:purified_iron_ore", "gtceu:iron_dust")
+        g.addConnection(wash.id, 0, after.id, 0)
         val report = StringBuilder()
         return onTempPage("Check: machines inside", g, report, { board ->
             for (n in listOf(mac, wash)) { board.selectNode(n.id, Toggle.ON) }
@@ -117,6 +119,17 @@ object ClientCheck {
             pointAt(board, row.x + 80.0, row.y + 6.0)
             Thread.sleep(500)
             pictures.add(picture(out, "inside-hover"))
+            // The number at the row's end: 1 Macerator, and the page balanced around it.
+            onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + row.width - 10.0, row.y + 6.0, 0) }
+            Thread.sleep(400)
+            pictures.add(picture(out, "inside-count"))
+            onGame {
+                val module = g.nodes.first { it.isModule }
+                board.dialogManager.insideCountDialog!!.enter()
+                report.append("1 Macerator: card ×${module.machineCount}, ${after.name} ×${after.machineCount} (expected 0.5 and 1)\n")
+                board.actionHandler.undo()
+                report.append("Undone: card ×${module.machineCount}, ${after.name} ×${after.machineCount} (expected 0.26 and 5)\n")
+            }
             onGame { board.findWidgetForNode(g.nodes.first { it.isModule })!!.mouseClicked(row.x + 80.0, row.y + 6.0, 0) }
             Thread.sleep(500)
             pictures.add(picture(out, "inside-clicked"))

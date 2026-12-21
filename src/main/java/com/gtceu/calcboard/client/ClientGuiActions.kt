@@ -2,6 +2,7 @@ package com.gtceu.calcboard.client
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelGraph.ConnectionEdge
 import com.gtceu.calcboard.core.CoreModelNode.Facing
 import com.gtceu.calcboard.core.CoreSolverBalance.Mode
@@ -100,6 +101,24 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         }
         screen.recordCommand(CoreHistory.Compound(steps, "Set page rate"))
         if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(graph))
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
+    }
+
+    /**
+     * Sets a module card's own count so that it holds [count] of one of the machines inside; the module and its other cards stay as they are. With
+     * [balance] the page is then balanced around the card. One undo step.
+     */
+    fun setInsideCount(module: CoreModelNode, type: CoreSolverModules.Inside, count: Double, balance: Toggle) {
+        val graph = screen.graph
+        val steps = ArrayList<CoreHistory.Command>()
+        steps.add(CoreHistory.ModifyProperty.machineCount(module.id, module.machineCount, count / type.count))
+        if (balance == Toggle.ON && module.anchoring == Anchoring.FREE) {
+            steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), module, Anchoring.ANCHOR))
+        }
+        steps.forEach { it.redo(graph) }
+        if (balance == Toggle.ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
+        else { screen.recordCommand(CoreHistory.Compound(steps, "Set " + type.name + " count")) }
         screen.rebuildWidgets()
         screen.markSummaryDirty()
     }
@@ -533,12 +552,13 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
-        fun performDefaultBalance() {
+        fun performDefaultBalance(first: List<CoreHistory.Command> = listOf()) {
             // Tutorial steps wait for the whole-number version.
-            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL)
+            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
         }
 
-        fun performBalance(mode: Mode) {
+        /** What was changed just before, in [first], is undone together with it. */
+        fun performBalance(mode: Mode, first: List<CoreHistory.Command> = listOf()) {
             val graph = screen.graph
             val baseNode = anchorNode(graph)
             val baseName = if (baseNode != null) baseNode.name else "Graph"
@@ -548,7 +568,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 Mode.FRACTIONAL -> CoreSolverBalance.balanceFromAnchor(graph, baseNode, CoreSolverBalance.Counts.FRACTIONAL)
                 Mode.INTEGER_CEIL -> graph.balanceFromAnchor(baseNode)
             }
-            val subCmds = ArrayList<CoreHistory.Command>()
+            val subCmds = ArrayList(first)
             for (n in graph.nodes) {
                 val oldC = oldCounts.getOrDefault(n.id, 1.0)
                 if (Math.abs(oldC - n.machineCount) > EPS) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount))

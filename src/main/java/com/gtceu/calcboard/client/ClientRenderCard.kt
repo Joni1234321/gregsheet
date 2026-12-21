@@ -307,9 +307,12 @@ object ClientRenderCard {
             val head = bounds.countBoxBounds
             graphics.fill(x + 4, head.y - 3, x + cardW - 4, head.y - 2, Theme.SLOT_LINE)
             graphics.drawString(font, tr("card.machines_inside"), x + 6, head.y + 5, Theme.FAINT, false)
-            for ((row, type) in rows.zip(CoreSolverModules.inside(node))) {
-                val hover = row.contains(mx, my)
+            for ((i, type) in CoreSolverModules.inside(node).withIndex()) {
+                val row = rows.getOrNull(i) ?: break
+                val overCount = bounds.insideCount(i).contains(mx, my)
+                val hover = row.contains(mx, my) && !overCount
                 if (hover) { Theme.hoverBox(graphics, row) }
+                else if (overCount) { Theme.hoverBox(graphics, bounds.insideCount(i)) }
                 tierOf(type)?.let { ClientGui.TierLabel.draw(graphics, it, row.x + 2, row.y + 2) }
                 val iconX = row.x + 6 + ClientGui.TierLabel.WIDTH
                 val icon = iconOf(type.nodes[0])

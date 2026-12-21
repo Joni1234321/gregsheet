@@ -79,6 +79,22 @@ class ModuleSlotsTest {
         assertEquals(mapOf("Crusher" to 6, "Press" to 2), CoreSolverSummary.computeSummary(line.graph).machineBreakdown)
     }
 
+    /** Balance around 1/11 of a module, which holds 1 of its 11 crushers, keeps the count exact. */
+    @Test
+    fun balanceKeepsAModulesPartExact() {
+        val line = Line()
+        line.crusher.machineCount = 11.0
+        line.press.machineCount = 11.0
+        val module = line.group()
+        val buyer = machine(line.graph, "Buyer", listOf(item("gtceu:iron_plate", "Plate")), listOf())
+        line.graph.addConnection(module.id, module.outputs.indexOfFirst { it.id!!.path == "iron_plate" }, buyer.id, 0)
+        buyer.machineCount = 5.0
+        module.machineCount = 1 / 11.0
+        CoreSolverBalance.balanceFromAnchor(line.graph, module, CoreSolverBalance.Counts.WHOLE)
+        assertEquals(1 / 11.0, module.machineCount)
+        assertEquals(1.0, buyer.machineCount)
+    }
+
     /** One in about three hours is slow, not nothing. */
     @Test
     fun verySlowLeftoversAreListed() {

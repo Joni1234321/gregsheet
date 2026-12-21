@@ -149,7 +149,8 @@ object ClientRenderTooltips {
         fun renderInsideTooltip(widget: ClientGuiCard): Boolean {
             val row = widget.layoutBounds.insideBounds.indexOfFirst { it.contains(cx, cy) }
             if (row < 0) return false
-            return show(Tip().line(CoreSolverModules.inside(widget.node)[row].name).hint(tr("tooltip.inside_hint")))
+            return show(Tip().line(CoreSolverModules.inside(widget.node)[row].name).hint(tr(
+                if (widget.layoutBounds.insideCount(row).contains(cx, cy)) "tooltip.inside_count_hint" else "tooltip.inside_hint")))
         }
 
         /** The machine in the middle of the card, or its name in the head row: its name, power, notes, and how to switch it. */

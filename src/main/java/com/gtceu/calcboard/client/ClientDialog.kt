@@ -34,6 +34,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var junctionSupplyDialog: ClientDialogJunction? = null
     var crossPageSourceSearchDialog: ClientDialogPages.SourceSearch? = null
     var targetOutputRateDialog: ClientDialogEdit.TargetRate? = null
+    var insideCountDialog: ClientDialogEdit.InsideCount? = null
     var pageSettingsDialog: ClientDialogPages.Settings? = null
     var swapOreDialog: ClientDialogEdit.SwapOre? = null
 
@@ -54,6 +55,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         junctionSupplyDialog = junctionSupplyDialog ?: ClientDialogJunction(screen)
         crossPageSourceSearchDialog = crossPageSourceSearchDialog ?: ClientDialogPages.SourceSearch(screen)
         targetOutputRateDialog = targetOutputRateDialog ?: ClientDialogEdit.TargetRate(screen)
+        insideCountDialog = insideCountDialog ?: ClientDialogEdit.InsideCount(screen)
         pageSettingsDialog = pageSettingsDialog ?: ClientDialogPages.Settings(screen)
         swapOreDialog = swapOreDialog ?: ClientDialogEdit.SwapOre(screen)
         welcomeDialog.screen = screen
@@ -61,7 +63,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         allModals.clear()
         for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog,
             searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog,
-            crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
+            crossPageSourceSearchDialog, targetOutputRateDialog, insideCountDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
 
     fun trackModal(modal: Modal?) { if (modal != null && modal !in allModals) allModals.add(modal) }
@@ -199,6 +201,12 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openPageRateDialog(stack: CoreModelRecipe.Stack, rate: Double) {
         targetOutputRateDialog = show(targetOutputRateDialog, { ClientDialogEdit.TargetRate(screen) }) { it.open(null, stack, rate, rate) }
     }
+
+    /** Asks how many of a machine inside a module its card should hold. */
+    fun openInsideCountDialog(module: CoreModelNode, type: CoreSolverModules.Inside) {
+        insideCountDialog = show(insideCountDialog, { ClientDialogEdit.InsideCount(screen) }) { it.open(module, type) }
+    }
+
     fun openTutorialLauncher() { show(tutorialLauncherDialog) { it.open() } }
     fun openPageSettingsDialog(page: CoreStoragePages.Page) {
         pageSettingsDialog = show(pageSettingsDialog, { ClientDialogPages.Settings(screen) }) { it.open(page) }

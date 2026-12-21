@@ -199,8 +199,13 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
                 clickSound(1.1f)
                 return true
             }
-            // A row of a module's list opens its page with those machines selected.
+            // A row of a module's list opens its page with those machines selected; its number, or a right-click, asks for that machine's count.
             val row = bounds.insideBounds.indexOfFirst { it.contains(mouseX, mouseY) }
+            if (parent != null && row >= 0 && (button == 1 || button == 0 && bounds.insideCount(row).contains(mouseX, mouseY))) {
+                parent.dialogManager.openInsideCountDialog(node, CoreSolverModules.inside(node)[row])
+                clickSound(1.1f)
+                return true
+            }
             if (button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouseX, mouseY)) {
                 val ids = CoreSolverModules.inside(node)[row].nodes.map { it.id }
                 parent.openModuleSubPage(node)
@@ -705,6 +710,8 @@ object ClientGuiLayout {
         var targetBatchBadgeBounds = Box.EMPTY
         /** A module's rows of machines inside it, in the order of [CoreSolverModules.inside]. */
         var insideBounds: List<Box> = listOf()
+        /** The number at the end of such a row. */
+        fun insideCount(row: Int) = insideBounds[row].let { Box(it.x + it.width - 52, it.y, 52, it.height) }
         var autoHeight = 0
         var cardHeight = 0
         var countScale = COUNT_SCALE

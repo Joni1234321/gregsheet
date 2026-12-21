@@ -51,6 +51,7 @@ object CoreSolverBalance {
         val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
         val target = when {
             anchor.isJunction -> 1.0
+            anchor.isModule -> count // a part of a module, exact: 1/11 of it so that it holds 1 Greenhouse
             keepFraction -> round4(count)
             else -> quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
         }

@@ -3,6 +3,7 @@ import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
 import com.gtceu.calcboard.client.ClientGui.Safety.playSound
+import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
@@ -281,6 +282,48 @@ object ClientDialogEdit {
         companion object {
             fun singleMachineRate(node: CoreModelNode, stack: CoreModelRecipe.Stack) =
                 stack.amount * stack.chance * (node.effectiveCyclesPerSecond / Math.max(EPS, node.machineCount))
+        }
+    }
+
+    /** Asks how many of one machine inside a module its card should hold, which sets the card's own count, and balances the page around it. */
+    class InsideCount(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 300, 126) {
+        val box = input(0, 16, 12, "")
+        lateinit var module: CoreModelNode
+        lateinit var type: CoreSolverModules.Inside
+
+        fun open(module: CoreModelNode, type: CoreSolverModules.Inside) {
+            this.module = module
+            this.type = type
+            visible = Toggle.ON
+            box.value = "1"
+            box.moveCursorToEnd()
+            box.setHighlightPos(0)
+            box.isFocused = true
+        }
+
+        fun typed() = box.value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
+
+        fun apply(balance: Toggle) {
+            val count = typed() ?: return
+            close()
+            parent.actionHandler.setInsideCount(module, type, count, balance)
+            clickSound(1.1f)
+        }
+
+        override fun enter() { apply(Toggle.ON) }
+
+        override fun draw(k: Kit, x: Int, y: Int) {
+            frame(k, x, y, k.fit(tr("inside_count.title", type.name), w - 40))
+            k.text(tr("inside_count.now", ClientGuiFormat.formatExactNumber(type.count * module.machineCount), ClientGuiFormat.formatExactNumber(type.count)),
+                x + 12, y + 28, Theme.MUTED)
+            k.input(box, x + 12, y + 42, w - 24, 16)
+            val count = typed()
+            k.text(if (count == null) tr("inside_count.type") else tr("inside_count.card", ClientGuiFormat.formatExactNumber(count / type.count)), x + 12, y + 65,
+                if (count == null) Theme.FAINT else Theme.POWER)
+            k.hint(tr("inside_count.others"), x + 12, y + 77, w - 24)
+            val half = (w - 30) / 2
+            k.button(tr("inside_count.set"), x + 12, y + h - 28, half, 18, if (count == null) null else Runnable { apply(Toggle.OFF) })
+            k.button(tr("inside_count.balance"), x + 18 + half, y + h - 28, half, 18, Kit.Style.PRIMARY, if (count == null) null else Runnable(::enter))
         }
     }
 
