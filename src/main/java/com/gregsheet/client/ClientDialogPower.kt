@@ -285,6 +285,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val top = when {
             mine > 0 -> tr("power_options.you_have", eu(mine * p.wanted))
             p.way.line == null -> tr(if (p.way.from.isFluid) "power_options.per_mb" else "power_options.per_item", Numbers.formatCompactNumber(p.burners[0].option.perUnit))
+            w < 300 -> eu(p.made) + " EU/t"
             else -> tr("power_options.makes", eu(p.made))
         }
         val edge = k.textRight(top, right, y + 8, if (mine > 0) Theme.POWER else Theme.TEXT) - 6
@@ -426,10 +427,11 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         k.text(tr("fluid_veins.left"), at + 39, y + 26, Theme.MUTED)
         k.checkbox(tr("fluid_veins.boost"), x - 4, y + 42, w, 16, boost) { boost = boost.other() }
         val ways = ways(v)
-        val atTier = CoreStorage.pageManager.activePage.defaultVoltageTier ?: Voltage.LV
+        // The first rig is an MV machine.
+        val atTier = maxOf(CoreStorage.pageManager.activePage.defaultVoltageTier ?: Voltage.MV, Voltage.MV)
         val burnt = ways.firstOrNull { it.first.way === way } ?: ways.filter { it.first.way.tier <= atTier }.maxByOrNull { it.second }
             ?: ways.minByOrNull { it.first.way.tier }
-        var tx = k.text(tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn"), x, y + 67, Theme.MUTED) + 6
+        var tx = k.text(k.fit(tr(if (ways.isEmpty()) "fluid_veins.no_fuel" else "fluid_veins.burn"), w), x, y + 67, Theme.MUTED) + 6
         for ((plan, _) in ways) {
             val names = plan.burners[0].option.fuel.displayName + (if (plan.burners.size > 1) " +${plan.burners.size - 1}" else "")
             val text = if (plan.way.line == null) names else "$names, ${plan.way.tier.name}"
@@ -452,7 +454,8 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     }
 
     fun drawRigs(k: Kit, yields: List<Yield>, unit: String, x: Int, y: Int, w: Int) {
-        val columns = listOf("now", "after", "end", "power")
+        // A small window keeps the two that matter; the graph has the time.
+        val columns = if (w < 330) listOf("now", "end") else listOf("now", "after", "end", "power")
         val colW = (w - RIG_W) / columns.size
         fun right(c: Int) = x + RIG_W + (c + 1) * colW - 6
         k.box(x, y, w, 16, Theme.BAR, Theme.LINE)
@@ -468,10 +471,15 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
                 when { own.rig.tier == rig -> Theme.SELECTED; over -> Theme.HOVER_LINE; else -> Theme.CARD_LINE })
             k.g.renderItem(stackOf(id("gtceu:${lower(own.rig.tier.name)}_fluid_drilling_rig")), x + 4, ry + 1)
             ClientGui.TierLabel.draw(k.g, own.rig.tier, x + 25, ry + 4)
-            k.textRight(amount(own.now, unit), right(0), ry + 5, if (own.now < 0) Theme.PROBLEM else Theme.TEXT)
-            k.textRight(if (own.pump.seconds > 0) ClientGuiFormat.formatETA(own.pump.seconds) else tr("fluid_veins.already"), right(1), ry + 5, Theme.TEXT)
-            k.textRight(if (dry) tr("fluid_veins.dry") else amount(own.lowest, unit), right(2), ry + 5, if (dry || own.lowest < 0) Theme.PROBLEM else Theme.TEXT)
-            k.textRight(fmt("%,d EU/t", own.rig.power(boost)), right(3), ry + 5, Theme.MUTED)
+            columns.forEachIndexed { c, name ->
+                when {
+                    name == "now" -> k.textRight(amount(own.now, unit), right(c), ry + 5, if (own.now < 0) Theme.PROBLEM else Theme.TEXT)
+                    name == "after" -> k.textRight(if (own.pump.seconds > 0) ClientGuiFormat.formatETA(own.pump.seconds) else tr("fluid_veins.already"), right(c), ry + 5, Theme.TEXT)
+                    name == "end" -> k.textRight(if (dry) tr("fluid_veins.dry") else amount(own.lowest, unit), right(c), ry + 5,
+                        if (dry || own.lowest < 0) Theme.PROBLEM else Theme.TEXT)
+                    else -> k.textRight(fmt("%,d EU/t", own.rig.power(boost)), right(c), ry + 5, Theme.MUTED)
+                }
+            }
             if (over) {
                 k.tooltip = listOf(line(tr("fluid_veins.pumps", amount(own.pump.now, "mB/s"), amount(own.pump.lowest, "mB/s")), Theme.TEXT),
                     line(tr("fluid_veins.pumped", fmt("%,.0f B", own.pump.pumped / 1000)), Theme.MUTED))
@@ -493,7 +501,7 @@ class ClientDialogVeins(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val room = x + w - left
         fun up(value: Double) = (h * (1 - maxOf(0.0, value) / (step * marks))).toFloat()
         labels.forEachIndexed { i, text ->
-            k.textRight(text, left - 6, y + h - h * i / marks - 4, Theme.MUTED)
+            if (h / marks > 9 || i == 0 || i == marks) k.textRight(text, left - 6, y + h - h * i / marks - 4, Theme.MUTED)
             k.g.fill(left, y + h - h * i / marks, x + w, y + h - h * i / marks + 1, Theme.LINE)
         }
         val span = if (own.pump.seconds > 0) own.pump.seconds * 1.4 else 86_400.0

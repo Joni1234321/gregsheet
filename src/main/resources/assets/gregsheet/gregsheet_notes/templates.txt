@@ -162,14 +162,14 @@ makes: nitrobenzene
 power: oilsands_dust
 recipes: centrifuge/oilsands_to_heavy_oil distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
 buys: sulfuric_acid minecraft:water
-From oil, air and water. A third of the Sulfuric Acid is used up: the Sulfur left over can become new acid.
+From oil, air and water. A third of the Sulfuric Acid is used up: the sulfur left over can become new acid.
 
 ## Nitrobenzene from Heavy Oil
 makes: nitrobenzene
 power: oil_heavy
 recipes: distillery/distill_heavy_oil_to_sulfuric_heavy_fuel chemical_reactor/desulfurize_heavy_fuel electrolyzer/decomposition_electrolyzing_hydrogen_sulfide distillery/distill_heavy_fuel_to_benzene chemical_reactor/nitrobenzene mixer/nitration_mixture large_chemical_reactor/nitric_acid_from_elements electrolyzer/water_electrolysis centrifuge/air_separation gas_collector/air distillery/distill_dilute_sulfuric_to_sulfuric_acid
 buys: sulfuric_acid minecraft:water
-From oil, air and water. A third of the Sulfuric Acid is used up: the Sulfur left over can become new acid.
+From oil, air and water. A third of the Sulfuric Acid is used up: the sulfur left over can become new acid.
 
 ## Cetane-Boosted Diesel
 makes: cetane_boosted_diesel
