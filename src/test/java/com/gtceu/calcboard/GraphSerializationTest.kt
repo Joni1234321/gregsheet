@@ -73,6 +73,28 @@ class GraphSerializationTest {
         assertEquals(listOf(128.0, 8.0, 4.0), loaded.named("Greenhouse").outputs.map { it.amount })
     }
 
+    /** Refreshing a module's card, saving and loading it never adds slots; a card saved with doubled slots is repaired. */
+    @Test
+    fun moduleSlotsStaySingle() {
+        val graph = CoreModelGraph()
+        graph.machine("Plant", 100.0, listOf(item("minecraft:sand", 1.0)), listOf(item("minecraft:dirt", 1.0), item("minecraft:clay", 1.0)), 1.0)
+        var module = graph.groupIntoModule("Line")!!
+        val page = module.subGraph!!
+        module.voidedOutputs.add(module.outputs.indexOfFirst { it.id == rl("minecraft:clay") })
+        repeat(3) {
+            CoreSolverModules.syncModulePortsFromSubGraph(module, page)
+            module = CoreModelNode.deserializeNBT(module.serializeNBT())!!
+            module.syncProjectedPorts()
+        }
+        assertEquals(listOf(1, 2), listOf(module.inputs.size, module.outputs.size))
+        assertEquals(listOf(rl("minecraft:clay")), module.voidedOutputs.map { module.outputs[it].id })
+        module.outputs.toList().forEach { module.addOutput(it.copy()) }
+        assertTrue(CoreSolverModules.pointsAtMissingNodes(module, page))
+        CoreSolverModules.syncModulePortsFromSubGraph(module, page)
+        module.syncProjectedPorts()
+        assertEquals(2, module.outputs.size)
+    }
+
     @Test
     fun groupIntoModuleAndExpand() {
         val graph = CoreModelGraph()

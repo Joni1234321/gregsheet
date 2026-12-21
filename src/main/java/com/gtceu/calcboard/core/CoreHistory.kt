@@ -264,10 +264,10 @@ class CoreHistory {
             if (replay == Replay.REDO) { onPage.redo(page) }
             else { onPage.undo(page) }
             // The card's slots first in their old order, so the sync keeps it and the saved wires point at the right slots.
-            module.inputs.clear()
-            module.outputs.clear()
-            replay.pick(inputsBefore, inputsAfter).mapTo(module.inputs) { it.copy() }
-            replay.pick(outputsBefore, outputsAfter).mapTo(module.outputs) { it.copy() }
+            module.clearInputs()
+            module.clearOutputs()
+            replay.pick(inputsBefore, inputsAfter).forEach { module.addInput(it.copy()) }
+            replay.pick(outputsBefore, outputsAfter).forEach { module.addOutput(it.copy()) }
             CoreSolverModules.syncModulePortsFromSubGraph(module, page)
             graph.clearConnections()
             graph.addConnections(replay.pick(edgesBefore, edgesAfter))

@@ -418,9 +418,13 @@ object CoreSolverModules {
         if (parentGraph != null) { rewireMovedModulePorts(parentGraph, module, inputsBefore, outputsBefore) }
     }
 
-    /** Saves from when modules had pin cards: the pins are dropped on load, so the module's slots point at missing nodes. */
+    /**
+     * Saves from when modules had pin cards: the pins are dropped on load, so the module's slots point at missing nodes. Or a card whose slots were
+     * saved several times over (a mistake of 2026-12-21).
+     */
     fun pointsAtMissingNodes(module: CoreModelNode, subGraph: CoreModelGraph) =
         (module.moduleInputOrigins + module.moduleOutputOrigins).flatten().any { subGraph.findNodeById(it.internalNodeId) == null }
+            || module.inputs.distinct().size < module.inputs.size || module.outputs.distinct().size < module.outputs.size
 
     /** Refreshes every card of a module, on every page, after its page changed; a module one of those cards sits in follows, and so on outward. */
     fun syncParentModule(subPage: Page?, seen: MutableSet<String> = HashSet()) {
@@ -458,18 +462,22 @@ object CoreSolverModules {
         val summary = CoreSolverSummary.computeSummaryPreservingEfficiencies(subGraph)
         val inputs = slotOrder(module.inputs, summary.rawInputs, subGraph, Side.INPUT)
         val outputs = slotOrder(module.outputs, summary.netOutputs, subGraph, Side.OUTPUT)
-        module.inputs.clear()
+        // An output stays voided by its item; clearInputs and clearOutputs also empty the card's saved recipe, which addInput would otherwise grow every time.
+        val voided = module.outputs.filterIndexed { i, s -> i in module.voidedOutputs && module.outputs.indexOf(s) == i }
+        module.clearInputs()
         module.moduleInputOrigins.clear()
         for (s in inputs) {
             module.addInput(slot(s, summary.rawInputs.getValue(s)))
             module.moduleInputOrigins.add(origins(subGraph, s, Side.INPUT))
         }
-        module.outputs.clear()
+        module.clearOutputs()
         module.moduleOutputOrigins.clear()
         for (s in outputs) {
             module.addOutput(slot(s, summary.netOutputs.getValue(s)))
             module.moduleOutputOrigins.add(origins(subGraph, s, Side.OUTPUT))
         }
+        module.voidedOutputs.clear()
+        voided.mapTo(module.voidedOutputs) { module.outputs.indexOf(it) }.remove(-1)
         module.containedMachineCount = summary.totalMachineCount
         module.baseEUt = max(1.0, abs(summary.totalEUt))
         module.setGenerator(if (summary.totalEUt < -0.001) PowerFlow.GENERATOR else PowerFlow.CONSUMER)
