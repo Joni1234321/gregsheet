@@ -138,6 +138,9 @@ object CoreSolver {
         val through = HashMap<String, Double>()
         /** While working out speeds: each machine input's supply as a fraction of its need, from the last round. */
         val fed = HashMap<String, DoubleArray>()
+        /** While working out speeds: the loop each node is in, and how fast each machine in one has to run for what its wires ask of it. */
+        val ringOf = HashMap<String, Set<String>>()
+        val wanted = HashMap<String, Double>()
         val loops = ArrayList<Loop>()
         val loopOf = HashMap<String, Loop>()
         /** Wires Balance leaves out when it sizes producers: demand from inside a loop that cannot feed itself. */
@@ -165,7 +168,12 @@ object CoreSolver {
             val rings = if (solving == ON) stronglyConnected(g).filter { it.size > 1 } else listOf()
             if (rings.isNotEmpty()) {
                 eff.keys.forEach { eff[it] = 1.0 }
-                for (ring in rings) for (id in ring) fed[id]?.let { r -> for (i in r.indices) if (ins(id, i).any { it.fromNodeId in ring }) r[i] = 1.0 }
+                for (ring in rings) for (id in ring) {
+                    ringOf[id] = ring
+                    val ratios = fed[id] ?: continue
+                    for (i in ratios.indices) if (ins(id, i).any { it.fromNodeId in ring }) ratios[i] = 1.0
+                    wanted[id] = 1.0
+                }
                 settleSpeeds()
             }
             if (solving == ON) {
@@ -224,6 +232,12 @@ object CoreSolver {
                 if (!close(eff.getValue(n.id), speed)) { changed = true }
                 eff[n.id] = speed
             }
+            // Halfway each time: two machines that feed one mixer would take turns otherwise.
+            for ((id, old) in wanted) {
+                val now = (old + wantedSpeed(node(id)!!)) / 2
+                if (!close(old, now)) { changed = true }
+                wanted[id] = now
+            }
             // A layer of a compound recipe runs no faster than the layer before it.
             for (n in g.nodes) {
                 if (!n.isCompoundNode || n.compoundLayerIndex <= 0) { continue }
@@ -235,6 +249,11 @@ object CoreSolver {
             }
             return changed
         }
+
+        /** The speed that makes what its wires ask, at most 1. The least wanted output decides, as a machine stops when one is full; an unwired or voided one never is. */
+        fun wantedSpeed(n: CoreModelNode) = min(1.0, n.outputs.indices.filter { out ->
+            !n.voidedOutputs.contains(out) && n.getOutputSlotRate(out, RateBasis.NOMINAL) > EPS && outs(n.id, out).let { w -> w.isNotEmpty() && w.none { node(it.toNodeId)!!.isVoidSink } }
+        }.minOfOrNull { portDemand(n, it, RateBasis.EFFECTIVE) / n.getOutputSlotRate(it, RateBasis.NOMINAL) } ?: 1.0)
 
         /** What one machine input gets as a fraction of its need at full speed, at most 1; 1 when unwired. Stress counts only in full. */
         fun fedRatio(n: CoreModelNode, i: Int): Double {
@@ -403,7 +422,24 @@ object CoreSolver {
                 return mapOf(wires[0] to if (virtual.containsKey(wires[0])) min(total, virtual.getValue(wires[0])) else total)
             }
             val d = wires.associateWithTo(HashMap()) { virtual[it] ?: asked(it, RateBasis.EFFECTIVE, HashSet()) }
+            if (mode(p).let { it == null || it == SplitMode.PROPORTIONAL } && wires.none { it.priority != 0 }) { ringOf[p.id]?.let { wantedFirst(d, total, it) } }
             return Splitter(wires, d, virtual.keys, mode(p)).apply { run(total) }.alloc
+        }
+
+        /**
+         * When a loop has too little for all, its machines first get what their own users need of them, and then what is left goes by what each could use. By that
+         * alone a count that was rounded up would take from the others for something nobody uses. Machines outside the loop keep the part they had.
+         */
+        fun wantedFirst(asks: MutableMap<ConnectionEdge, Double>, total: Double, ring: Set<String>) {
+            val all = asks.values.sum()
+            val inside = asks.filterKeys { it.toNodeId in ring }
+            val sum = inside.values.sum()
+            if (all <= total || inside.size < 2 || sum <= EPS) { return }
+            val first = inside.mapValues { (e, ask) -> ask * min(1.0, (wanted[e.toNodeId] ?: 1.0) / max(EPS, allowed(node(e.toNodeId)!!, e.inputIndex))) }
+            val least = first.values.sum()
+            val part = total * sum / all
+            for (e in asks.keys) { asks[e] = asks.getValue(e) * total / all }
+            for ((e, ask) in first) { asks[e] = if (part < least) ask * part / least else ask + (inside.getValue(e) - ask) * (part - least) / (sum - least) }
         }
 
         /**
