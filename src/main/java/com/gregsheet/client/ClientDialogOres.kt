@@ -259,9 +259,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
         val cost = tr("ore_routes.cost", route.machines, fmt("%,.0f", route.eut))
         val hover = k.row(x, y, w, ROUTE_H, Toggle.OFF) { place(route) }
         val title = route.graph.nodes.joinToString(" → ") { OreRoutes.machineName(it) }
-        if (hover) {
-            k.tooltip = listOf(line(title, Theme.TEXT), line(cost, Theme.MUTED), line(tr("ore_routes.place"), Theme.MUTED))
-        }
+        if (hover) { k.tooltip = listOf(line(title, Theme.TEXT), line(cost, Theme.MUTED)) }
         k.text(k.fit(title, w - 12), x + 6, y + 4, Theme.TEXT)
         var ix = x + 6
         for ((i, node) in route.graph.nodes.withIndex()) {

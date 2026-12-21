@@ -568,10 +568,7 @@ object ClientDialogAddons {
                 if (badge.isNotEmpty()) k.text(badge, nx + 6, y + 9, Theme.MUTED)
                 k.text("✕", cx + cw - 10, y + 9, if (hover) Theme.PROBLEM else Theme.FAINT)
                 if (hover) {
-                    dialog.deferredTooltip = baseTooltip(node, addon, Toggle.ON).apply {
-                        add(line(Theme.PROBLEM, tr("addon.click_remove")))
-                        ClientDialogMachine.addDebugInfo(this, addon)
-                    }
+                    dialog.deferredTooltip = baseTooltip(node, addon, Toggle.ON).apply { ClientDialogMachine.addDebugInfo(this, addon) }
                 }
                 cx += cw + 4
                 i++
@@ -634,15 +631,8 @@ object ClientDialogAddons {
         else { k.textRight("+", right, y + 6, if (hover == Toggle.ON) Theme.POWER else Theme.MUTED) }
     }
 
-    fun catalogTooltip(node: CoreModelNode, addon: CoreCatalogAddon): List<Component> {
-        val tooltip = baseTooltip(node, addon, Toggle.OFF)
-        if (!addon.isThermalUpgradeKit) {
-            val installed = !isResetCard(addon) && CoreMods.getAdapterForNode(node).isAddonInstalled(node, addon)
-            tooltip.add(if (installed) line(Theme.PROBLEM, tr("addon.click_remove")) else line(Theme.POWER, tr("addon.click_install")))
-        }
-        ClientDialogMachine.addDebugInfo(tooltip, addon)
-        return tooltip
-    }
+    fun catalogTooltip(node: CoreModelNode, addon: CoreCatalogAddon): List<Component> =
+        baseTooltip(node, addon, Toggle.OFF).apply { ClientDialogMachine.addDebugInfo(this, addon) }
 
     /** Left click installs (or toggles), right click removes one. */
     fun handleCardClick(node: CoreModelNode, addon: CoreCatalogAddon, button: Int) {
@@ -779,18 +769,10 @@ object ClientDialogAddons {
             }
         }
 
-        /** How far the background scan for add-ons is. */
+        /** How far the background scan for add-ons is, while it runs. */
         fun renderScanStatus(k: Kit, right: Int, y: Int) {
-            if (CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.NONE) return
-            val running = CoreCatalogAddon.Catalog.scan == CoreCatalogAddon.Catalog.Scan.RUNNING
-            val pct = Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()
-            val label = if (running) tr("catalog.deep_scan_running", pct) else tr("catalog.deep_scan_complete")
-            k.textRight(label, right, y + 3, if (running) Theme.TEXT else Theme.FAINT)
-            if (k.hover(right - font.width(label), y, font.width(label), 14)) {
-                dialog.deferredTooltip = listOf(line(Theme.TEXT, tr("catalog.deep_scan_tooltip_title")),
-                    line(Theme.MUTED, tr("catalog.deep_scan_tooltip_track1")),
-                    line(Theme.MUTED, if (running) tr("catalog.deep_scan_tooltip_track2_running", pct) else tr("catalog.deep_scan_tooltip_track2_complete")))
-            }
+            if (CoreCatalogAddon.Catalog.scan != CoreCatalogAddon.Catalog.Scan.RUNNING) return
+            k.textRight(tr("catalog.deep_scan_running", Math.round(CoreCatalogAddon.Catalog.exhaustiveProgress * 100.0).toInt()), right, y + 3, Theme.MUTED)
         }
 
         /** Loading bar while the catalog is still being built, otherwise a "no results" line. */

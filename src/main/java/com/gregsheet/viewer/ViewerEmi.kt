@@ -77,7 +77,7 @@ class ViewerEmi : EmiPlugin {
         }
 
         override fun getTooltip(recipe: EmiRecipe?, context: EmiCraftContext<ViewerEmiMenu>?): List<ClientTooltipComponent> =
-            listOf("title", "desc1").map { ClientTooltipComponent.create(label("emi.add_button_$it").visualOrderText) }
+            listOf(ClientTooltipComponent.create(label("emi.add_button").visualOrderText))
     }
 
     /** Indexes only after EMI baked its recipes, polling on a background thread. */

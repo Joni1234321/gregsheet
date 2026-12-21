@@ -629,7 +629,7 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 tag(b, t, toggle(CoreCatalogMultiblocks.supportsParallelHatch(ws, null, null)), tr("parallel_hatch_badge"),
                     tr("tooltip.supports_parallel_hatch"))
                 tag(b, t, toggle(parallel > 1), tr("parallel_badge", parallel), tr("tooltip.default_parallel", parallel))
-                t.add(if (current) line(Theme.POWER, tr("tooltip.currently_selected_machine")) else line(Theme.MUTED, tr("tooltip.apply_machine_preset")))
+                if (current) { t.add(line(Theme.POWER, tr("tooltip.currently_selected_machine"))) }
                 return MachineEntry(ws, stack, name, if (multi) Build.MULTIBLOCK else Build.SINGLEBLOCK, toggle(steam), tier, toggle(current), b, t)
             }
 

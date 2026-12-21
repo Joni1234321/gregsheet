@@ -4,6 +4,6 @@
   "package": "com.gregsheet.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "gregsheet.refmap.json",
-  "client": ["MixinGameRenderer"],
+  "client": ["MixinEmiFillButton", "MixinGameRenderer"],
   "injectors": { "defaultRequire": 1 }
 }

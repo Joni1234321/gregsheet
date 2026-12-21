@@ -288,7 +288,6 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             val text = Component.translatable("gregsheet.chat.welcome.text", keyComponent).withStyle(ChatFormatting.GRAY)
             val openBtn = Component.translatable("gregsheet.chat.welcome.open_button").withStyle {
                 it.withColor(ChatFormatting.GREEN).withUnderlined(true).withClickEvent(ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gregsheet open"))
-                    .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gregsheet.chat.welcome.open_button.tooltip")))
             }
             player.sendSystemMessage(Component.empty().append(prefix).append(" ").append(text).append(" ").append(openBtn))
         }

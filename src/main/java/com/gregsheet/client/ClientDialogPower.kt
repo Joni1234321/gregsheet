@@ -193,8 +193,7 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         if (k.row(x, y, w, OPTION_H, Toggle.OFF) { place(o) }) {
             k.tooltip = listOf(line(o.fuel.displayName, Theme.TEXT), line("${o.name} ×${ClientGuiFormat.formatExactNumber(round4(wanted / o.eut))}", Theme.MUTED),
                 line(tr("power_options.each", fmt("%,.0f", o.eut)), Theme.MUTED)) + (if (mine > EPS) listOf(line(covers, Theme.POWER)) else listOf()) +
-                (if (CompatGregtechTurbines.isLargeTurbine(o.node)) listOf(line(tr("power_options.rotor"), Theme.MUTED)) else listOf()) +
-                line(tr("power_options.place"), Theme.MUTED)
+                (if (CompatGregtechTurbines.isLargeTurbine(o.node)) listOf(line(tr("power_options.rotor"), Theme.MUTED)) else listOf())
         }
         val part = if (sort == Sort.MINE) Math.min(1.0, mine * o.perUnit / TICKS_PER_SECOND / wanted) else o.perUnit / best
         k.g.fill(x + 1, y + OPTION_H - 3, x + 1 + Math.max(2, ((w - 2) * part).toInt()), y + OPTION_H - 1,

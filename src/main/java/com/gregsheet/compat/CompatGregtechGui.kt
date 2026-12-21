@@ -72,19 +72,19 @@ class CompatGregtechGui : CompatGui.Handler {
         val current = toggle(id == node.machineIcon)
         Chip(shortLabel(id), current, toggle(locked != null), { pick(id) }) {
             val item = item(id)
-            listOf(line(Theme.TEXT, if (item != null && item !== Items.AIR) item.description.string else id.path), line(Theme.FAINT, id.toString()),
-                chipState(locked, current, tr("config.active_controller"), "gui.gregsheet.action.click_to_select"))
+            listOfNotNull(line(Theme.TEXT, if (item != null && item !== Items.AIR) item.description.string else id.path), line(Theme.FAINT, id.toString()),
+                chipState(locked, current, tr("config.active_controller")))
         }
     }
 
-    /** Last line of a chip's tooltip: why it can't run the recipe, that it is in use, or that a click picks it. */
-    fun chipState(problem: String?, current: Toggle, currentText: String, clickKey: String): Component = when {
+    /** Last line of a chip's tooltip: why it can't run the recipe, or that it is in use. */
+    fun chipState(problem: String?, current: Toggle, currentText: String): Component? = when {
         problem != null -> line(Theme.PROBLEM, problem)
         current == Toggle.ON -> line(Theme.POWER, currentText)
-        else -> line(Theme.MUTED, text(clickKey))
+        else -> null
     }
-    fun chipTooltip(name: String, description: String, state: Component) =
-        listOf<Component>(line(Theme.TEXT, name)) + Pattern.compile("\n").split(description).map { line(Theme.MUTED, it) } + state
+    fun chipTooltip(name: String, description: String, state: Component?) =
+        listOf<Component>(line(Theme.TEXT, name)) + Pattern.compile("\n").split(description).map { line(Theme.MUTED, it) } + listOfNotNull(state)
 
     /** The Machine row: the machine in use with its tags. A click goes to the list of machines. */
     fun Header.machineRow(down: Int) {
@@ -165,7 +165,7 @@ class CompatGregtechGui : CompatGui.Handler {
                 val name = if (t == 0) tr("reflector.none") else refl?.name ?: tr("addon.reflector_tier_name", t)
                 val desc = if (t == 0) tr("reflector.none_desc") else refl?.description ?: tr("addon.reflector_desc", t)
                 chipTooltip(name, desc,
-                    chipState(if (weak) tr("config.reflector_req_tooltip", required) else null, toggle(t == installed), tr("reflector_met"), "gui.gregsheet.action.click_to_equip"))
+                    chipState(if (weak) tr("config.reflector_req_tooltip", required) else null, toggle(t == installed), tr("reflector_met")))
             }
         }, if (startEU > 0) tr("config.fusion_start", compact(startEU)) else "", 21, 48)
     }
@@ -180,7 +180,7 @@ class CompatGregtechGui : CompatGui.Handler {
             val weak = required > 0 && coilTemp(coil) < required
             Chip(Coils.getCoilShortLabel(coil), current, toggle(weak), { Coils.installCoil(node, coil) }) {
                 chipTooltip(coil.name, coil.description,
-                    chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met"), "gui.gregsheet.action.click_to_equip"))
+                    chipState(if (weak) tr("config.coil_req_tooltip", required) else null, current, tr("coil_met")))
             }
         }, "", 21, 54)
     }
@@ -201,8 +201,8 @@ class CompatGregtechGui : CompatGui.Handler {
                     tt.add(line(Theme.MUTED,
                         tr("hellforge.infernal_parallel_tooltip", HellForge.computeInfernalParallelForTemp(required, temp), HellForge.computeExcessTiers(required, temp))))
                 }
-                tt.add(chipState(if (weak) tr("node_warning.hellforge_temp_deficit", temp, required) else null, toggle(temp == current),
-                    tr("hellforge.active_fluid"), "gui.gregsheet.action.click_to_select"))
+                chipState(if (weak) tr("node_warning.hellforge_temp_deficit", temp, required) else null, toggle(temp == current),
+                    tr("hellforge.active_fluid"))?.let { tt.add(it) }
                 tt
             }
         }, tr("hellforge.parallel_summary", node.totalParallel, HellForge.computeInfernalParallel(node)), 21, 58)
@@ -232,10 +232,8 @@ class CompatGregtechGui : CompatGui.Handler {
             if (CompatGregtechCombustion.isStarTModule(node)) {
                 val oxidizer = node.properties.get(CompatGregtech.Properties.COMBUSTION_OXIDIZER_TYPE)
                 val on = !blank(oxidizer) && !oxidizer.equals("none", ignoreCase = true)
-                if (k.checkbox(tr(if (on) "config.oxidizer_on" else "config.oxidizer", CompatGregtechCombustion.getOxidizerDisplayName(oxidizer)), x - 4,
-                    y + 20, 230, 16, toggle(on)) { toggleStarTOxidizer(node) }) {
-                    d.deferredTooltip = listOf(line(Theme.TEXT, tr("tooltip.oxidizer_boost")), line(Theme.MUTED, tr("tooltip.click_toggle")))
-                }
+                k.checkbox(tr(if (on) "config.oxidizer_on" else "config.oxidizer", CompatGregtechCombustion.getOxidizerDisplayName(oxidizer)), x - 4,
+                    y + 20, 230, 16, toggle(on)) { toggleStarTOxidizer(node) }
                 bx += 234
             }
             if (CompatGregtechCombustion.isModularCombustionFrame(node)) {
@@ -257,7 +255,7 @@ class CompatGregtechGui : CompatGui.Handler {
             node.properties.set(prop, on == Toggle.OFF)
             CompatGregtechCombustion.syncCombustionInputs(node)
         }
-        if (hov) d.deferredTooltip = listOf(line(Theme.TEXT, text(key)), line(Theme.MUTED, text("$key.desc")), line(Theme.MUTED, tr("tooltip.click_toggle")))
+        if (hov) d.deferredTooltip = listOf(line(Theme.TEXT, text(key)), line(Theme.MUTED, text("$key.desc")))
     }
 
     /** A Reset button that ends at right. Returns its left edge. */

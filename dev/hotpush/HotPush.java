@@ -51,6 +51,10 @@ public final class HotPush {
         boolean imagesChanged = false;
         for (Map.Entry<String, byte[]> entry : after.entrySet()) {
             if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
+            if (entry.getKey().startsWith(OUR_CLASSES + "mixin/")) {
+                System.out.println("NOTE: a mixin changed. It only works after a restart.");
+                continue;
+            }
             if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
                 changed.put(entry.getKey(), entry.getValue());
             } else if (entry.getKey().startsWith("assets/gregsheet/lang/") || entry.getKey().startsWith("assets/gregsheet/gregsheet_notes/")) {
