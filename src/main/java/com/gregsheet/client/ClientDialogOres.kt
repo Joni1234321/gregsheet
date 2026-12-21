@@ -2,6 +2,7 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.Companion.line
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
+import com.gregsheet.compat.CompatGregtechRecipes
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import com.gregsheet.core.CoreModelRecipe.Stack
@@ -100,6 +101,8 @@ class OreRoutes(val source: ClientSearch.Source, val material: String, val tier:
         fun recipes(source: ClientSearch.Source, move: Move) =
             move.types.flatMap { source.inCategory(id("gtceu:$it")) }.filter { it.isSupported == Toggle.ON && it.inputIds != null && it.outputIds != null }
         fun whole(node: CoreModelNode) = ceil(node.machineCount - EPS).toInt()
+        /** "Macerator" for an Advanced Macerator II: the tier is picked above the list. */
+        fun machineName(node: CoreModelNode) = CompatGregtechRecipes.Handler.machineOfCategory[node.recipeCategoryId?.path]?.second ?: node.machineDisplayName ?: ""
         /** "Nickel" for Nickel Dust. */
         fun shortName(id: ResourceLocation) = stackOf(id).hoverName.string.removeSuffix(" Dust")
 
@@ -158,6 +161,8 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
         oreScroll.offset = maxOf(0, ores.indexOf(ore) - 3) * ORE_H
     }
 
+    /** The list of ores, narrower in a small window. */
+    fun leftW() = minOf(170, w / 3)
     fun load() { if (ClientSearch.Cache.GLOBAL_CACHED == Toggle.ON) ores = OreRoutes.ores(ClientSearch.Source()) }
 
     override fun tick() {
@@ -201,16 +206,16 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     override fun draw(k: Kit, x: Int, y: Int) {
         update()
         frame(k, x, y, tr("ore_routes.title"))
-        k.input(searchBox, x + 8, y + 26, LEFT_W, 16)
+        k.input(searchBox, x + 8, y + 26, leftW(), 16)
         val shown = shownOres()
-        k.list(oreScroll, shown, x + 8, y + 46, LEFT_W, h - 64, ORE_H) { row, _, rx, ry, rw ->
+        k.list(oreScroll, shown, x + 8, y + 46, leftW(), h - 64, ORE_H) { row, _, rx, ry, rw ->
             k.row(rx, ry, rw, ORE_H, toggle(row === ore)) { pick(row) }
             k.g.renderItem(row.icon, rx + 5, ry + 4)
             k.text(k.fit(row.name, rw - 30), rx + 26, ry + 3, Theme.TEXT)
             k.text(k.fit(row.gives, rw - 30), rx + 26, ry + 13, Theme.FAINT)
         }
-        if (shown.isEmpty()) k.textCenter(tr(if (ores.isEmpty()) "swap_ore.loading" else "ore_routes.no_ores"), x + 8 + LEFT_W / 2, y + h / 2, Theme.MUTED)
-        if (ore != null) drawRoutes(k, x + LEFT_W + 16, y, w - LEFT_W - 24)
+        if (shown.isEmpty()) k.textCenter(tr(if (ores.isEmpty()) "swap_ore.loading" else "ore_routes.no_ores"), x + 8 + leftW() / 2, y + h / 2, Theme.MUTED)
+        if (ore != null) drawRoutes(k, x + leftW() + 16, y, w - leftW() - 24)
         hint(k, tr("ore_routes.hint"))
     }
 
@@ -227,39 +232,48 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
         ClientGui.TierLabel.draw(k.g, tier, x + 4, y + 29)
         k.textRight("▾", x + fieldW - 5, y + 30, Theme.MUTED)
         if (hover) k.tooltip = listOf(line(tr("ore_routes.tier"), Theme.TEXT))
-        k.input(rateBox, k.text(tr("ore_routes.rate"), x + fieldW + 10, y + 30, Theme.MUTED) + 5, y + 26, 60, 16)
-        // Most byproducts, fewest machines, least power, then one icon per byproduct.
+        val rateX = k.text(tr("ore_routes.rate"), x + fieldW + 10, y + 30, Theme.MUTED) + 5
+        k.input(rateBox, rateX, y + 26, minOf(60, x + w - rateX), 16)
+        // Most byproducts, fewest machines, least power, then one icon per byproduct, on as many lines as they need.
         var tx = x
+        var ty = y + 46
+        fun fit(width: Int) { if (tx > x && tx + width > x + w) { tx = x; ty += 21 } }
         for (s in Sort.entries) {
             val text = tr("ore_routes.sort_" + lower(s.name))
-            k.tab(text, tx, y + 46, font.width(text) + 10, 18, toggle(wanted == null && sort == s)) { sort = s; wanted = null }
+            fit(font.width(text) + 10)
+            k.tab(text, tx, ty, font.width(text) + 10, 18, toggle(wanted == null && sort == s)) { sort = s; wanted = null }
             tx += font.width(text) + 13
         }
         for (item in routes.flatMap { it.perOre }.filter { found!!.byproductWeight(it.first) == 1.0 }.distinctBy { it.first.id }.map { it.first }) {
-            if (tx + 18 > x + w) break
-            if (k.tab("", tx, y + 46, 18, 18, toggle(wanted == item.id)) { wanted = item.id }) k.tooltip = listOf(line(tr("ore_routes.most", item.displayName), Theme.TEXT))
-            ClientRender.Ingredients.render(k.g, item, tx + 1, y + 47)
+            fit(18)
+            if (k.tab("", tx, ty, 18, 18, toggle(wanted == item.id)) { wanted = item.id }) k.tooltip = listOf(line(tr("ore_routes.most", item.displayName), Theme.TEXT))
+            ClientRender.Ingredients.render(k.g, item, tx + 1, ty + 1)
             tx += 21
         }
-        k.list(routeScroll, sorted(), x, y + 68, w, h - 86, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw) }
+        k.list(routeScroll, sorted(), x, ty + 22, w, y + h - 18 - ty - 22, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw) }
     }
 
     /** The machines by name, their icons with how many of each and the power, then what one ore gives and what it uses up. */
     fun drawRoute(k: Kit, route: OreRoutes.Route, x: Int, y: Int, w: Int) {
-        if (k.row(x, y, w, ROUTE_H, Toggle.OFF) { place(route) }) k.tooltip = listOf(line(tr("ore_routes.place"), Theme.TEXT))
-        k.text(k.fit(route.graph.nodes.joinToString(" → ") { it.machineDisplayName ?: "" }, w - 12), x + 6, y + 4, Theme.TEXT)
+        val cost = tr("ore_routes.cost", route.machines, fmt("%,.0f", route.eut))
+        val hover = k.row(x, y, w, ROUTE_H, Toggle.OFF) { place(route) }
+        val title = route.graph.nodes.joinToString(" → ") { OreRoutes.machineName(it) }
+        if (hover) {
+            k.tooltip = listOf(line(title, Theme.TEXT), line(cost, Theme.MUTED), line(tr("ore_routes.place"), Theme.MUTED))
+        }
+        k.text(k.fit(title, w - 12), x + 6, y + 4, Theme.TEXT)
         var ix = x + 6
         for ((i, node) in route.graph.nodes.withIndex()) {
             if (i > 0) ix = k.text("→", ix, y + 20, Theme.FAINT) + 5
             k.g.renderItem(stackOf(node.machineIcon), ix, y + 15)
             val end = k.text("×" + OreRoutes.whole(node), ix + 18, y + 20, Theme.MUTED)
             if (k.hover(ix, y + 15, end - ix, 16)) {
-                k.tooltip = listOf(line("${node.machineDisplayName} ×${ClientGuiFormat.formatExactNumber(round4(node.machineCount))}", Theme.TEXT)) +
+                k.tooltip = listOf(line("${OreRoutes.machineName(node)} ×${ClientGuiFormat.formatExactNumber(round4(node.machineCount))}", Theme.TEXT)) +
                     node.inputs.map { line(tr("input"), it.displayName, Theme.INPUT) } + node.outputs.map { line(tr("output"), it.displayName, Theme.OUTPUT) }
             }
             ix = end + 5
         }
-        k.textRight(tr("ore_routes.cost", route.machines, fmt("%,.0f", route.eut)), x + w - 6, y + 20, Theme.MUTED)
+        if (ix + font.width(cost) < x + w - 6) k.textRight(cost, x + w - 6, y + 20, Theme.MUTED)
         ix = x + 6
         for ((stack, amount) in route.perOre) ix = drawAmount(k, stack, amount, ix, y + 33, when {
             stack.id == wanted -> Theme.SELECTED
@@ -299,7 +313,6 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     override fun closesOnOutsideClick() = true
 
     companion object {
-        const val LEFT_W = 170
         const val ORE_H = 24
         const val ROUTE_H = 52
     }

@@ -195,7 +195,7 @@
   "gui.gregsheet.ore_routes.cost": "%s machines · %s EU/t",
   "gui.gregsheet.ore_routes.uses": "uses",
   "gui.gregsheet.ore_routes.place": "Click to put this line on the board",
-  "gui.gregsheet.ore_routes.hint": "Amounts are for one raw ore, on average · Click a route: put it on the board",
+  "gui.gregsheet.ore_routes.hint": "Amounts are for one raw ore · Click a route: place it",
   "message.gregsheet.ore_route_placed": "%s line added: %s machines, wired",
   "message.gregsheet.ore_swapped": "Swapped to %s. Machines changed: %s",
   "message.gregsheet.ore_swapped_partly": "Swapped to %s. Machines changed: %s. Couldn't follow: %s (now selected)",
