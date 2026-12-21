@@ -1494,7 +1494,9 @@ object ClientCheck {
                     },
                     "stages" to { notes.go("gtnh/stages") }, "stages-grids" to { notes.pageScroll.offset = 300 }, "stages-milestones" to { notes.pageScroll.offset = 640 },
                     "stages-credit" to { notes.pageScroll.offset = 9999 }, "mods" to { notes.go("gtnh/mods") }, "logistics" to { notes.go("gtnh/logistics") },
-                    "logistics-middle" to { notes.pageScroll.offset = 330 }, "logistics-end" to { notes.pageScroll.offset = 9999 }, "mine" to {
+                    "logistics-middle" to { notes.pageScroll.offset = 330 }, "logistics-end" to { notes.pageScroll.offset = 9999 },
+                    "transport" to { notes.go("gtnh/transport") }, "transport-2" to { notes.pageScroll.offset = 520 },
+                    "transport-3" to { notes.pageScroll.offset = 1040 }, "transport-end" to { notes.pageScroll.offset = 9999 }, "mine" to {
                         notes.go(ClientNotebook.Shelf.keyOf(file))
                         notes.follow(ClientNoteText.TICK + 2)
                         report.append("Ticked: ${"- [x] :mv:" in notes.page.text} (expected true)\n")

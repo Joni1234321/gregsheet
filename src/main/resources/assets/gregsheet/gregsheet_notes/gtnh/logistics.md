@@ -15,7 +15,7 @@ position: 4
 | :mv: | Conveyor or Pump pushing into an Ender IO conduit | A conduit limits what it pulls far more than what is pushed into it, and the two add up. An Ender Fluid Conduit pulls 200 L/t but moves 800. |
 | :ev: | :ae2:interface: ME Interface where a machine pushes out by itself | An :ae2:import_bus: Import Bus only counts its own pulling; an Interface takes all that is pushed. |
 | | :ae2:storage_bus: Storage Bus instead of Import and Export Buses | The network reads and writes without a limit. Write-only on an input bus, read-only on an output bus. |
-| Later | :gtceu:me_stocking_input_bus: Stocking Input Buses and Hatches | They pull without a limit. |
+| | :gtceu:me_stocking_input_bus: Stocking Input Bus | It pulls without a limit. The Hatch for fluids comes at :uv:. |
 
 **Room to never stop:** an input buffer holds at least 1 full run of the machine, an output buffer 2. More if deliveries come in bursts, as from an ME Interface.
 
