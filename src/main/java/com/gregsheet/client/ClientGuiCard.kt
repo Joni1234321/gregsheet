@@ -278,19 +278,18 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             oldVal <= 1.0 -> 0.05
             else -> 1.0
         }
-        applyNewCount(oldVal, if (sign > 0) Math.round((oldVal + step) * 1000.0) / 1000.0
-            else Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0))
+        applyNewCount(if (sign > 0) Math.round((oldVal + step) * 1000.0) / 1000.0 else Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0))
         return true
     }
 
-    fun applyNewCount(oldVal: Double, newVal: Double) {
-        if (oldVal != newVal) {
-            node.machineCount = newVal
+    fun applyNewCount(count: Double) {
+        if (count != node.machineCount) {
+            val step = CoreHistory.ModifyProperty.count(node, count)
+            node.machineCount = count
             if (parent != null) {
-                parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, newVal))
+                parent.recordCommand(step)
                 if (node.isCompoundNode) parent.graph.syncCompoundParameters(node)
                 if (node.isCompoundNode || node.isModule) parent.rebuildWidgets()
-                parent.markSummaryDirty()
             }
         }
         invalidateCache()
@@ -367,9 +366,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             val subNodes = CoreSolverModules.expandModule(parent.graph, node)
             if (subNodes != null) {
                 val subNodeIds = subNodes.mapTo(HashSet()) { it.id }
-                parent.recordCommand(CoreHistory.ExpandModule(node, subNodes, edgesTouching(parent.graph) { it in subNodeIds }, moduleEdges))
-                parent.rebuildWidgets()
-                parent.markSummaryDirty()
+                parent.edit(CoreHistory.ExpandModule(node, subNodes, edgesTouching(parent.graph) { it in subNodeIds }, moduleEdges))
                 ClientTutorial.onModuleExpanded()
                 playSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2f)
             }
@@ -377,10 +374,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
         fun handleTargetBaseToggle(parent: ClientGuiScreen, node: CoreModelNode) {
             val now = if (node.anchoring == Anchoring.FREE) Anchoring.ANCHOR else Anchoring.FREE
-            parent.recordCommand(createBaseToggleCommand(parent.graph.findBaseNode(), node, now))
-            parent.graph.setBaseNode(if (now == Anchoring.ANCHOR) node else null)
-            parent.rebuildWidgets()
-            parent.markSummaryDirty()
+            val step = createBaseToggleCommand(parent.graph.findBaseNode(), node, now)
+            step.redo(parent.graph)
+            parent.edit(step)
             if (now == Anchoring.ANCHOR) {
                 ClientTutorial.onAnchorConfigured()
                 ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.base_set", getBaseDisplayName(node)))
@@ -390,12 +386,9 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         }
 
         /** Also records the machine that loses the marker, so that undo gives it back. */
-        fun createBaseToggleCommand(previousBase: CoreModelNode?, node: CoreModelNode, now: Anchoring): CoreHistory.Command {
-            val toggle = CoreHistory.ModifyProperty.baseAnchor(node.id, if (now == Anchoring.ANCHOR) Anchoring.FREE else Anchoring.ANCHOR, now)
-            if (now == Anchoring.FREE || previousBase == null) return toggle
-            return CoreHistory.Compound(listOf(CoreHistory.ModifyProperty.baseAnchor(previousBase.id, Anchoring.ANCHOR, Anchoring.FREE), toggle),
-                "Balance around " + getBaseDisplayName(node))
-        }
+        fun createBaseToggleCommand(previousBase: CoreModelNode?, node: CoreModelNode, now: Anchoring) =
+            CoreHistory.SetAnchor(previousBase?.id, if (now == Anchoring.ANCHOR) node.id else null,
+                if (now == Anchoring.FREE || previousBase == null) "Modify base anchor" else "Balance around " + getBaseDisplayName(node))
 
         fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name
 

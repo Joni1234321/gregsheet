@@ -187,7 +187,6 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
             onCloseCallback = null
         }
         recordChanges()
-        parent.markSummaryDirty()
         parent.rebuildWidgets()
     }
 

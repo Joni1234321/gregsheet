@@ -18,13 +18,9 @@ object ClientGuiCanvas {
 
     /** Records one undo step for every card that moved since starts was captured, then clears it. */
     fun recordMove(screen: ClientGuiScreen, starts: MutableMap<String, DoubleArray>) {
-        val deltas = HashMap<String, DoubleArray>()
-        for ((id, start) in starts) {
-            val node = screen.graph.findNodeById(id) ?: continue
-            if (abs(node.posX - start[0]) > 0.001 || abs(node.posY - start[1]) > 0.001) deltas[id] = doubleArrayOf(node.posX - start[0], node.posY - start[1])
-        }
+        val moved = starts.filter { (id, start) -> screen.graph.findNodeById(id)?.let { abs(it.posX - start[0]) > 0.001 || abs(it.posY - start[1]) > 0.001 } == true }
         starts.clear()
-        if (deltas.isNotEmpty()) screen.recordCommand(CoreHistory.MoveComponents(deltas))
+        if (moved.isNotEmpty()) screen.recordCommand(CoreHistory.MoveNodes(screen.graph, moved, "Move ${moved.size} components"))
     }
 
     class ContextMenu(val screen: ClientGuiScreen) {
@@ -162,13 +158,8 @@ object ClientGuiCanvas {
 
         fun addFlip(widget: ClientGuiCard) {
             add("gui.gregsheet.menu.flip_node", "F") {
-                val node = widget.node
-                val oldFacing = node.facing
-                node.facing = oldFacing.other()
-                screen.recordCommand(CoreHistory.FlipNodes(node, oldFacing, oldFacing.other()))
                 screen.graph.cleanupInvalidConnections()
-                screen.markSummaryDirty()
-                widget.invalidateCache()
+                screen.actionHandler.flip(listOf(widget.node))
             }
         }
 

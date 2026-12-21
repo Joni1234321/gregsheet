@@ -55,7 +55,6 @@ object Viewer {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
         if (screen != null) {
             screen.rebuildWidgets()
-            screen.markSummaryDirty()
         }
     }
 

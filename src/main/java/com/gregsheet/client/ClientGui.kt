@@ -938,10 +938,8 @@ object ClientGui {
             if (isEmpty) return
             val count = size()
             val result = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds)
-            screen.recordCommand(result.command)
             clear()
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
+            screen.edit(result.command)
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.deleted_components", count.toString()))
         }
 
@@ -959,11 +957,9 @@ object ClientGui {
                 CoreHistory.AddNodes(res.nodes, res.edges, "").undo(screen.graph)
                 return ClientGuiWidgets.Notice.problem(Component.translatable("message.gregsheet.module_inside_itself", looping.name))
             }
-            screen.recordCommand(CoreHistory.AddNodes(res.nodes, res.edges, "Paste ${res.nodes.size} machines"))
             clear()
             res.nodes.forEach { selectedNodeIds.add(it.id) }
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
+            screen.edit(CoreHistory.AddNodes(res.nodes, res.edges, "Paste ${res.nodes.size} machines"))
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.pasted_components", res.nodes.size.toString()))
         }
 
@@ -971,10 +967,9 @@ object ClientGui {
             if (isEmpty) return
             val count = size()
             CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds)
-            screen.recordCommand(CoreHistory.Deleter.delete(screen.graph, selectedNodeIds).command)
+            val step = CoreHistory.Deleter.delete(screen.graph, selectedNodeIds).command
             clear()
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
+            screen.edit(step)
             ClientGuiWidgets.Notice.show(Component.translatable("message.gregsheet.cut_components", count.toString()))
         }
 

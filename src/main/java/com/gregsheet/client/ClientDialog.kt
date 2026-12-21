@@ -208,7 +208,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
             val graph = screen.graph
             dialog.open(node, initialCategory) {
                 if (graph.isShared(node)) graph.syncSharedHardware(node)
-                screen.markSummaryDirty()
                 screen.rebuildWidgets()
                 onCloseCallback?.run()
             }
@@ -435,6 +434,15 @@ class ClientDialog(val screen: ClientGuiScreen) {
             return hov
         }
 
+        /** A field that opens a list. [draw] fills it from where its text starts. */
+        fun dropdown(x: Int, y: Int, w: Int, h: Int, open: Runnable, draw: (Int, Int) -> Unit): Boolean {
+            val hov = hit(x, y, w, h, open)
+            box(x, y, w, h, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
+            draw(x + 5, y + (h - 8) / 2)
+            textRight("▾", x + w - 5, y + (h - 8) / 2, Theme.MUTED)
+            return hov
+        }
+
         /** The 14x14 close box, usually at x + width - 18, y + 3. */
         fun closeBox(x: Int, y: Int, action: Runnable?): Boolean {
             val hov = hit(x, y, 14, 14, action)
@@ -505,6 +513,24 @@ class ClientDialog(val screen: ClientGuiScreen) {
         companion object { const val BAR_W = 6 }
     }
 
+    /** Tabs beside each other from (x, y), on to a new line when the width is full. Afterwards [y] is the last line's. */
+    class TabRow(val k: Kit, val x: Int, var y: Int, val w: Int) {
+        var next = x
+        /** Where a tab this wide goes. */
+        fun place(width: Int): Int {
+            if (next > x && next + width > x + w) {
+                next = x
+                y += 21
+            }
+            return next.also { next += width + 3 }
+        }
+
+        fun tab(text: String, selected: Toggle, action: Runnable) {
+            val width = font.width(text) + 10
+            k.tab(text, place(width), y, width, 18, selected, action)
+        }
+    }
+
     /**
      * A centred pop-up: keeps the open flag, the Kit and the size, and sends the mouse and the keys to the parts drawn:
      * buttons, lists, text boxes and the right-click menu. Esc closes it and Enter runs [enter].
@@ -566,6 +592,17 @@ class ClientDialog(val screen: ClientGuiScreen) {
         open fun openMenu(x: Int, y: Int, filler: Consumer<Menu>) {
             filler.accept(menu.clear())
             menu.openAt(x.toDouble(), y.toDouble(), 4, parent.width - 4, parent.height - 4)
+        }
+
+        /** A tier's label that opens the list of tiers. Returns its right edge. */
+        fun tierField(k: Kit, x: Int, y: Int, tier: Voltage, tip: String, pick: (Voltage) -> Unit): Int {
+            val width = ClientGui.TierLabel.WIDTH + 20
+            if (k.dropdown(x, y, width, 16, { openMenu(x, y + 16) { m ->
+                for (t in Voltage.entries.filter { it in Voltage.LV..Voltage.UHV }) {
+                    m.add(Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { pick(t) }
+                }
+            } }) { px, py -> ClientGui.TierLabel.draw(k.g, tier, px - 1, py - 1) }) { k.tooltip = listOf(line(tip, Theme.TEXT)) }
+            return x + width
         }
 
         /** What the Enter key does: the main button. */

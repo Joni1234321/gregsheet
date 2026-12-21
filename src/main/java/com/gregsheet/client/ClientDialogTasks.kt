@@ -303,10 +303,7 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     /** A field that opens a menu of choices under itself. */
     fun dropdown(k: Kit, x: Int, y: Int, w: Int, mark: String, markColor: Int, label: String, choices: Consumer<ClientDialog.Menu>) {
-        val hov = k.hit(x, y, w, 16) { openMenu(x, y + 16, choices) }
-        k.box(x, y, w, 16, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
-        k.text(label, k.text(mark, x + 5, y + 4, markColor) + 4, y + 4, Theme.TEXT)
-        k.textRight("▾", x + w - 5, y + 4, Theme.MUTED)
+        k.dropdown(x, y, w, 16, { openMenu(x, y + 16, choices) }) { px, py -> k.text(label, k.text(mark, px, py, markColor) + 4, py, Theme.TEXT) }
     }
 
     /** Another task: its column's dot and title, a click opens it, and ✕ runs remove when there is one. */

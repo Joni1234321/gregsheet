@@ -4,7 +4,6 @@ import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelNode.Anchoring
 import com.gregsheet.core.CoreModelGraph.ConnectionEdge
-import com.gregsheet.core.CoreModelNode.Facing
 import com.gregsheet.core.CoreSolverBalance.Mode
 import java.util.UUID
 import net.minecraft.client.gui.screens.Screen
@@ -43,9 +42,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     fun finishTier(step: CoreHistory.Command, tier: Voltage) {
-        screen.recordCommand(step)
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(step)
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
         notice("gui.gregsheet.page_settings.apply_success_toast", tier.name, changedNodes(step))
     }
@@ -54,12 +51,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun togglePerSecond(page: CoreStoragePages.Page) {
         val on = toggle(page.perSecond != Toggle.ON)
         val factor = if (on == Toggle.ON) CoreSolverModules.toOnePerSecond(page) ?: return problem("message.gregsheet.per_second_nothing", page.name) else 1.0
-        val inside = page.graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        val inside = page.graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
         val step = CoreHistory.PerSecond(page.id, on, inside, CoreSolverModules.users(page.id).associate { (_, card) -> card.id to (card.machineCount to card.machineCount / factor) })
         step.redo(screen.graph)
-        screen.recordCommand(step)
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(step)
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
         notice(if (on == Toggle.ON) "message.gregsheet.per_second_on" else "message.gregsheet.per_second_off", page.name)
     }
@@ -70,7 +65,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         else { page.mainOutput = id }
         CoreSolverModules.syncParentModule(page)
         screen.rebuildWidgets()
-        screen.markSummaryDirty()
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
     }
 
@@ -102,10 +96,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             module.setPos(module.posX, module.posY + 20)
         }
         screen.graph.addNode(module)
-        screen.recordCommand(CoreHistory.AddNodes(listOf(module), listOf(), "Add module " + page.name))
         screen.selectNode(module.id, Toggle.OFF)
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.AddNodes(listOf(module), listOf(), "Add module " + page.name))
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
         return module
     }
@@ -146,9 +138,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         CoreLayout.arrange(line, CoreLayout::savedSize, if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0)
         val step = CoreHistory.AddNodes(nodes, line.connections.toList() + feeds, "Add machines")
         step.redo(screen.graph)
-        screen.recordCommand(step)
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(step)
         selectAndShow(nodes.map { it.id })
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
@@ -166,8 +156,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         module.dedicatedSubPage!!.mainInput = shared.mainInput
         module.dedicatedSubPage!!.mainOutput = shared.mainOutput
         CoreSolverModules.syncModule(screen.graph, module, graph)
-        screen.recordCommand(CoreHistory.ModifyProperty.moduleLink(module.id, shared.id, id))
-        screen.rebuildWidgets()
+        screen.edit(CoreHistory.ModifyProperty(module, "module", CoreModelNode::subPageId, id, shared.id))
         notice("message.gregsheet.module_own_copy", shared.name)
     }
 
@@ -178,7 +167,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.dialogManager.openConfirm(tr("modules.delete_title"), tr("modules.delete_message", page.name), tr("modules.delete")) {
             CoreStorage.pageManager.removePage(page.id)
             screen.rebuildWidgets()
-            screen.markSummaryDirty()
         }
     }
 
@@ -186,10 +174,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun scalePage(factor: Double) {
         if (CoreStorage.pageManager.activePage.perSecond == Toggle.ON) return problem("message.gregsheet.per_second_locked")
         val graph = screen.graph
-        screen.recordCommand(CoreHistory.Compound(CoreSolverModules.scale(graph, factor), "Set page rate"))
+        val step = CoreHistory.Compound(CoreSolverModules.scale(graph, factor), "Set page rate")
         if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(graph))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(step)
     }
 
     /**
@@ -204,7 +191,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun setCount(node: CoreModelNode, count: Double, balance: Toggle, step: String) {
         val graph = screen.graph
         val steps = ArrayList<CoreHistory.Command>()
-        steps.add(CoreHistory.ModifyProperty.machineCount(node.id, node.machineCount, count))
+        steps.add(CoreHistory.ModifyProperty.count(node, count))
         if (balance == Toggle.ON && node.anchoring == Anchoring.FREE) {
             steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), node, Anchoring.ANCHOR))
         }
@@ -212,7 +199,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (balance == Toggle.ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
         else { screen.recordCommand(CoreHistory.Compound(steps, step)) }
         screen.rebuildWidgets()
-        screen.markSummaryDirty()
     }
 
     fun removeNode(widget: ClientGuiCard?) {
@@ -222,10 +208,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val targetNodeIds = removedNodes.mapTo(HashSet()) { it.id }
         val removedEdges = graph.connections.filter { it.fromNodeId in targetNodeIds || it.toNodeId in targetNodeIds }
         graph.removeNode(targetNode)
-        screen.recordCommand(CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name))
         screen.selectionModel.selectedNodeIds.removeAll(targetNodeIds)
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name))
     }
 
     fun flipSelectedNodes(lastMouseX: Double, lastMouseY: Double) {
@@ -234,20 +218,19 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val nodeIds = ArrayList(screen.selectionModel.selectedNodeIds)
         // Nothing selected: flip the hovered machine
         if (nodeIds.isEmpty()) screen.nodeWidgets.lastOrNull { it.isPointInside(canvasX, canvasY) }?.let { nodeIds.add(it.node.id) }
-        val prevStates = HashMap<String, Facing>()
-        val newStates = HashMap<String, Facing>()
-        for (id in nodeIds) {
-            val node = screen.graph.findNodeById(id) ?: continue
-            prevStates[id] = node.facing
-            newStates[id] = node.facing.other()
-            node.facing = node.facing.other()
-        }
-        if (newStates.isEmpty()) return
-        screen.recordCommand(CoreHistory.FlipNodes(prevStates, newStates))
-        screen.markSummaryDirty()
-        for (widget in screen.nodeWidgets) { if (newStates.containsKey(widget.node.id)) widget.invalidateCache() }
+        val nodes = nodeIds.mapNotNull(screen.graph::findNodeById)
+        if (nodes.isEmpty()) return
+        flip(nodes)
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.1f)
-        notice("message.gregsheet.flipped_nodes", newStates.size)
+        notice("message.gregsheet.flipped_nodes", nodes.size)
+    }
+
+    /** Swaps the sides of the cards' inputs and outputs. */
+    fun flip(nodes: List<CoreModelNode>) {
+        val steps = nodes.map { CoreHistory.ModifyProperty(it, "facing", CoreModelNode::facing, it.facing.other()) }
+        steps.forEach { it.redo(screen.graph) }
+        screen.recordCommand(CoreHistory.Compound(steps, "Flip ${nodes.size} nodes horizontally"))
+        for (node in nodes) screen.findWidgetForNode(node)?.invalidateCache()
     }
 
     fun switchMachineWorkstation(node: CoreModelNode, newWs: ResourceLocation?, newMachineDisplayName: String? = null) {
@@ -266,9 +249,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 if (sibling.id != node.id) sibling.name = computeSwitchedNodeName(sibling.name, machineDisplayName)
             }
         }
-        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Switch machine to $machineDisplayName"))
-        screen.markSummaryDirty()
-        screen.rebuildWidgets()
+        screen.edit(CoreHistory.SetNodes.since(graph, before, null, "Switch machine to $machineDisplayName"))
         rebindMachineConfig(node)
         notice("message.gregsheet.machine_switched", machineDisplayName)
     }
@@ -312,10 +293,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     /** Records an ore swap. The machines it left behind, or whose outer wires it cut, end up selected. */
     fun finishSwap(command: CoreHistory.Command, oreName: String, changed: Int, picked: Set<String>, partlyKey: String) {
-        screen.recordCommand(command)
         if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(screen.graph))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(command)
         if (picked.isEmpty()) return notice("message.gregsheet.ore_swapped", oreName, changed)
         screen.clearSelection()
         picked.forEach { screen.selectNode(it, Toggle.ON) }
@@ -338,10 +317,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val before = CoreHistory.SetNodes.save(members)
         for (n in members) n.properties.set(CoreModelProps.SHARED_GROUP, group)
         graph.syncSharedHardware(first)
-        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Share one machine"))
-        graph.invalidatePortStatsCache()
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.SetNodes.since(graph, before, null, "Share one machine"))
         ClientTutorial.onShared()
         notice("message.gregsheet.shared", members.size)
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.2f)
@@ -354,19 +330,14 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         if (shared.isEmpty()) return
         val before = CoreHistory.SetNodes.save(shared)
         for (n in shared) n.properties.set(CoreModelProps.SHARED_GROUP, "")
-        screen.recordCommand(CoreHistory.SetNodes.since(graph, before, null, "Unshare"))
-        graph.invalidatePortStatsCache()
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.SetNodes.since(graph, before, null, "Unshare"))
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
     }
 
     fun addJunctionAt(canvasX: Double, canvasY: Double) {
         val junction = CoreModelNode.createJunction(canvasX - 16, canvasY - 16)
         screen.graph.addNode(junction)
-        screen.recordCommand(CoreHistory.AddNodes(listOf(junction), listOf(), "Add Junction Node"))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.AddNodes(listOf(junction), listOf(), "Add Junction Node"))
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
@@ -396,10 +367,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         graph.addNode(junction)
         val edge = ConnectionEdge.at(port.side, port.node.id, port.index, junction.id)
         graph.addConnection(edge)
-        screen.recordCommand(CoreHistory.AddNodes(listOf(junction), listOf(edge), if (mode == null) "Add Junction Node"
-            else "Add " + mode.name + " Junction Node"))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.AddNodes(listOf(junction), listOf(edge), if (mode == null) "Add Junction Node" else "Add " + mode.name + " Junction Node"))
         ClientTutorial.onJunctionInserted(graph)
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
@@ -419,7 +387,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val history = CoreStorage.pageManager.activePage.historyManager
         val cmd = (if (undo == Toggle.ON) history.undo(screen.graph) else history.redo(screen.graph)) ?: return
         screen.rebuildWidgets()
-        screen.markSummaryDirty()
         notice(if (undo == Toggle.ON) "message.gregsheet.undo" else "message.gregsheet.redo", cmd.description)
     }
 
@@ -427,12 +394,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun arrangeBoard() {
         val graph = screen.graph
         if (graph.nodes.isEmpty()) return
-        screen.recordCommand(CoreLayout.arrange(graph,
+        screen.edit(CoreLayout.arrange(graph,
             { node -> screen.findWidgetForNode(node)?.takeIf { it.height > 0 }?.let { doubleArrayOf(it.node.cardWidth.toDouble(),
                 it.height.toDouble()) } ?: CoreLayout.savedSize(node) },
             if (CoreStorage.isGridSnapEnabled) Math.max(16, CoreStorage.settings.gridSnapSize) else 0))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
         fitToView()
     }
 
@@ -492,11 +457,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     fun scaleLoopToSteadyState(targetNodeId: String?): Boolean {
         val graph = screen.graph
         val targetNode = graph.findNodeById(targetNodeId) ?: return false
-        val subCmds = CoreSolver.fitLoop(graph, targetNode).map { (id, c) -> CoreHistory.ModifyProperty.machineCount(id, c[0], c[1]) }
+        val subCmds = CoreSolver.fitLoop(graph, targetNode).map { (id, c) -> CoreHistory.ModifyProperty.count(graph.findNodeById(id)!!, c[1], c[0]) }
         if (subCmds.isEmpty()) return false
-        screen.recordCommand(CoreHistory.Compound(subCmds, "Scale loop to steady state"))
-        screen.rebuildWidgets()
-        screen.markSummaryDirty()
+        screen.edit(CoreHistory.Compound(subCmds, "Scale loop to steady state"))
         ClientTutorial.onLoopScaled()
         notice("message.gregsheet.steady_state_scaled", subCmds.size.toString(),
             Numbers.formatCompactNumber(Math.max(0.001, Math.round(targetNode.machineCount * 1000.0) / 1000.0)))
@@ -581,10 +544,8 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         /** Records the grouping for undo and tells the player; shared by the right-click menu and the toolbar. */
         fun recordModuleGrouping(screen: ClientGuiScreen, graph: CoreModelGraph, origNodes: List<CoreModelNode>, origEdges: List<ConnectionEdge>,
             moduleNode: CoreModelNode) {
-            screen.recordCommand(CoreHistory.GroupModule(origNodes.filterNot(graph.nodes::contains), moduleNode, origEdges, ArrayList(graph.connections)))
             screen.clearSelection()
-            screen.rebuildWidgets()
-            screen.markSummaryDirty()
+            screen.edit(CoreHistory.GroupModule(origNodes.filterNot(graph.nodes::contains), moduleNode, origEdges, ArrayList(graph.connections)))
             ClientTutorial.onModuleGrouped()
             notice("message.gregsheet.group_success", moduleNode.containedMachineCount.toString())
             playSound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.2f)
@@ -668,7 +629,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             val subCmds = ArrayList(first)
             for (n in graph.nodes) {
                 val oldC = oldCounts.getOrDefault(n.id, 1.0)
-                if (Math.abs(oldC - n.machineCount) > 1e-6) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount))
+                if (Math.abs(oldC - n.machineCount) > 1e-6) subCmds.add(CoreHistory.ModifyProperty.count(n, n.machineCount, oldC))
             }
             if (subCmds.isNotEmpty()) {
                 screen.recordCommand(CoreHistory.Compound(subCmds,
@@ -711,10 +672,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             val subCmds = ArrayList<CoreHistory.Command>()
             for (n in graph.nodes) {
                 val o = old[n.id] ?: continue
-                if (o.tier != n.targetTier) subCmds.add(CoreHistory.ModifyProperty.targetTier(n.id, o.tier, n.targetTier))
-                if (o.overclock != n.overclockMode) subCmds.add(CoreHistory.ModifyProperty.overclockMode(n.id, o.overclock, n.overclockMode))
-                if (o.parallel != n.parallel) subCmds.add(CoreHistory.ModifyProperty.parallel(n.id, o.parallel, n.parallel))
-                if (Math.abs(o.count - n.machineCount) > EPS) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, o.count, n.machineCount))
+                if (o.tier != n.targetTier) subCmds.add(CoreHistory.ModifyProperty(n, "target tier", CoreModelNode::targetTier, n.targetTier, o.tier))
+                if (o.overclock != n.overclockMode) subCmds.add(CoreHistory.ModifyProperty(n, "overclock mode", CoreModelNode::overclockMode, n.overclockMode, o.overclock))
+                if (o.parallel != n.parallel) subCmds.add(CoreHistory.ModifyProperty(n, "parallel", CoreModelNode::parallel, n.parallel, o.parallel))
+                if (Math.abs(o.count - n.machineCount) > EPS) subCmds.add(CoreHistory.ModifyProperty.count(n, n.machineCount, o.count))
             }
             if (subCmds.isNotEmpty()) screen.recordCommand(CoreHistory.Compound(subCmds, "Max Flow Optimization"))
             refreshCounts()

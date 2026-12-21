@@ -341,6 +341,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     fun toScreenX(canvasX: Double) = canvasX * zoom + panX
     fun toScreenY(canvasY: Double) = canvasY * zoom + panY
     fun recordCommand(cmd: CoreHistory.Command?) { CoreStorage.pageManager.activePage.historyManager.record(cmd) }
+    /** Records a change that was just made, and draws the board with it. */
+    fun edit(step: CoreHistory.Command?) {
+        recordCommand(step)
+        rebuildWidgets()
+    }
+
     fun findWidgetForNode(node: CoreModelNode) = widgetByNode[node] ?: widgetByNodeId[node.id]
 
     fun selectNode(id: String?, multi: Toggle) {

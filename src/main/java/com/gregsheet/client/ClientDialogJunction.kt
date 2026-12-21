@@ -405,7 +405,6 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         targetNode.junction!!.replaceExportTargets(targets)
         parent.recordCommand(CoreHistory.SetNodes.since(graph, before, edgesBefore, "Junction settings"))
         CoreSolverWorkspace.coordinate(CoreStorage.pageManager.pages)
-        parent.markSummaryDirty()
         parent.rebuildWidgets()
         close()
     }

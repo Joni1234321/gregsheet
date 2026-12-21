@@ -85,7 +85,6 @@ class ClientDialogTools {
         fun changed() {
             CoreStorage.saveForCurrentContext()
             parent.rebuildWidgets()
-            parent.markSummaryDirty()
         }
 
         /** The action, followed by saving and refreshing the board. */
@@ -128,13 +127,13 @@ class ClientDialogTools {
         /** The choices one under another, 24 apart: the name on the left, and on the right a field that opens its menu under itself. */
         fun drawChoices(k: Kit, choices: List<Choice>, x: Int, y: Int, w: Int) {
             for ((i, c) in choices.withIndex()) {
+                val fx = x + w - 4 - CHOICE_W
                 val fy = y + i * 24
-                val hov = k.hit(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18) { openMenu(x + w - 4 - CHOICE_W, fy + 18, c.fill) }
                 k.text(tr("settings." + c.labelKey), x, fy + 5, Theme.TEXT)
-                k.box(x + w - 4 - CHOICE_W, fy, CHOICE_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
-                if (c.picture != null) { c.picture.invoke().draw(k.g, x + w + 1 - CHOICE_W, fy + 4) }
-                else { k.text(k.fit(c.text(), CHOICE_W - 20), x + w + 1 - CHOICE_W, fy + 5, Theme.TEXT) }
-                k.textRight("▾", x + w - 9, fy + 5, Theme.MUTED)
+                k.dropdown(fx, fy, CHOICE_W, 18, { openMenu(fx, fy + 18, c.fill) }) { px, py ->
+                    if (c.picture != null) { c.picture.invoke().draw(k.g, px, py - 1) }
+                    else { k.text(k.fit(c.text(), CHOICE_W - 20), px, py, Theme.TEXT) }
+                }
             }
         }
 

@@ -224,7 +224,7 @@ class ModuleSlotsTest {
         fun rate() = module.outputs[1].amount * module.machineCount
         val before = rate()
         val factor = CoreSolverModules.toOnePerSecond(page)!!
-        val inside = page.graph.nodes.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        val inside = page.graph.nodes.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
         val step = CoreHistory.PerSecond(page.id, Toggle.ON, inside, mapOf(module.id to (3.0 to 3.0 / factor)))
         step.redo(parent.graph)
         assertEquals(1.0, CoreSolverModules.main(module, Side.OUTPUT)!!.amount, 1e-6)

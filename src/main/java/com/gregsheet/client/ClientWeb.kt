@@ -302,7 +302,6 @@ object ClientWeb {
         val screen = GameThread.gameOrNull()?.screen as? ClientGuiScreen
         if (screen != null && screen.graph === page.graph) {
             screen.rebuildWidgets()
-            screen.markSummaryDirty()
         }
         CoreStorage.saveForCurrentContext()
         SyncBus.publishPageChanged(page.id)
@@ -394,12 +393,9 @@ object ClientWeb {
                 if (dx != 0.0 || dy != 0.0) deltas[node.id] = doubleArrayOf(dx, dy)
             }
             if (deltas.isEmpty()) throw EditException("Nothing moved.")
-            for ((id, d) in deltas) {
-                val node = graph.findNodeById(id)!!
-                node.posX += d[0]
-                node.posY += d[1]
-            }
-            return CoreHistory.MoveComponents(deltas)
+            val before = deltas.mapValues { (id, _) -> graph.findNodeById(id)!!.let { doubleArrayOf(it.posX, it.posY) } }
+            for ((id, d) in deltas) graph.findNodeById(id)!!.setPos(before[id]!![0] + d[0], before[id]!![1] + d[1])
+            return CoreHistory.MoveNodes(graph, before, "Move ${deltas.size} components")
         }
 
         fun connect(graph: CoreModelGraph, edit: JsonObject): CoreHistory.Command {
@@ -425,10 +421,8 @@ object ClientWeb {
             if (!node.isMachine && !node.isModule) throw EditException("Only machines and modules have a count.")
             val count = finite(edit.get("count"))
             if (count <= 0.0 || count > MAX_MACHINE_COUNT) throw EditException("The count must be above 0.")
-            val old = node.machineCount
-            if (old == count) throw EditException("The count is already $count.")
-            node.machineCount = count
-            return CoreHistory.ModifyProperty.machineCount(node.id, old, count)
+            if (node.machineCount == count) throw EditException("The count is already $count.")
+            return CoreHistory.ModifyProperty.count(node, count).also { node.machineCount = count }
         }
 
         fun arrange(graph: CoreModelGraph): CoreHistory.Command {

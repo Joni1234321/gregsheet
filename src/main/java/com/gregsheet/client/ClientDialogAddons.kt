@@ -341,13 +341,9 @@ object ClientDialogAddons {
         }
 
         /** A field that opens a list: a tier's label, or text. */
-        fun dropdown(k: Kit, x: Int, y: Int, w: Int, tier: Voltage?, text: String, open: Runnable): Boolean {
-            val hover = k.hit(x, y, w, FIELD_H, open)
-            k.box(x, y, w, FIELD_H, if (hover) Theme.CARD_LINE else Theme.SLOT, if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
-            if (tier != null) { ClientGui.TierLabel.draw(k.g, tier, x + 4, y + 3) }
-            else { k.text(k.fit(text, w - 18), x + 5, y + 4, Theme.TEXT) }
-            k.textRight("▾", x + w - 4, y + 4, Theme.MUTED)
-            return hover
+        fun dropdown(k: Kit, x: Int, y: Int, w: Int, tier: Voltage?, text: String, open: Runnable) = k.dropdown(x, y, w, FIELD_H, open) { px, py ->
+            if (tier != null) { ClientGui.TierLabel.draw(k.g, tier, px - 1, py - 1) }
+            else { k.text(k.fit(text, w - 18), px, py, Theme.TEXT) }
         }
 
         /** The one box for all energy hatches: their amps and power together, then dropdowns for tier, type and amount. */

@@ -252,19 +252,8 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     }
 
     fun drawPlans(k: Kit, x: Int, y: Int, w: Int) {
-        val fieldW = ClientGui.TierLabel.WIDTH + 20
-        val hover = k.hit(x, y + 26, fieldW, 16) {
-            openMenu(x, y + 42) { m ->
-                for (t in Voltage.entries.subList(Voltage.LV.ordinal, Voltage.UHV.ordinal + 1)) {
-                    m.add(ClientDialog.Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { tier = t }
-                }
-            }
-        }
-        k.box(x, y + 26, fieldW, 16, if (hover) Theme.CARD_LINE else Theme.SLOT, if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
-        ClientGui.TierLabel.draw(k.g, tier, x + 4, y + 29)
-        k.textRight("▾", x + fieldW - 5, y + 30, Theme.MUTED)
-        if (hover) k.tooltip = listOf(line(tr("power_options.tier"), Theme.TEXT))
-        val boxX = k.text(tr("power_options.wanted"), x + fieldW + 10, y + 30, Theme.MUTED) + 5
+        val fieldEnd = tierField(k, x, y + 26, tier, tr("power_options.tier")) { tier = it }
+        val boxX = k.text(tr("power_options.wanted"), fieldEnd + 10, y + 30, Theme.MUTED) + 5
         val boxW = minOf(60, x + w - boxX - 30)
         k.input(wantedBox, boxX, y + 26, boxW, 16)
         k.text("EU/t", boxX + boxW + 5, y + 30, Theme.MUTED)

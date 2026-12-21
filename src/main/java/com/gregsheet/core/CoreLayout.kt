@@ -37,7 +37,7 @@ object CoreLayout {
         val before = positions(graph)
         val cards = graph.nodes.map { Card(it, sizeOf.apply(it)) }
         if (cards.isNotEmpty()) Arranger(graph, grid).run { place(cards, snapDown(cards.minOf { it.node.posX }), snapDown(cards.minOf { it.node.posY })) }
-        return CoreHistory.ArrangeBoard(before, positions(graph))
+        return CoreHistory.MoveNodes(graph, before, "Arrange")
     }
 
     fun positions(graph: CoreModelGraph) = graph.nodes.associate { it.id to doubleArrayOf(it.posX, it.posY) }

@@ -596,14 +596,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             val parsed = (if (rated == null) text.toDoubleOrNull()
                 else ClientGui.RateParser.parseRate(text, ClientGuiFormat.activeTimeUnit).let { if (it.isEmpty) null else it.asDouble / rated.amount }) ?: return
             if (parsed <= 0 || Math.abs(parsed - oldVal) <= EPS) return
-            node.machineCount = parsed
-            val parent = widget.parent ?: return
-            parent.recordCommand(CoreHistory.ModifyProperty.machineCount(node.id, oldVal, parsed))
-            if (node.isCompoundNode) parent.graph.syncCompoundParameters(node)
-            if (node.isCompoundNode || node.isModule) {
-                parent.rebuildWidgets()
-                parent.markSummaryDirty()
-            }
+            widget.applyNewCount(parsed)
         }
 
         /** Formatted again only when the count changes, as the card asks for it many times a frame. */
@@ -641,7 +634,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             val oldName = node.name
             if (text.isEmpty() || text == oldName) return
             CoreSolverModules.rename(node, text)
-            widget.parent?.recordCommand(CoreHistory.ModifyProperty.customName(node.id, oldName, text))
+            widget.parent?.recordCommand(CoreHistory.ModifyProperty(node, "custom name", CoreModelNode::name, text, oldName))
         }
 
         override fun idleText() = node.name.orEmpty()
@@ -660,7 +653,7 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             node.parallel = newVal
             widget.invalidateCache()
             val parent = widget.parent ?: return
-            parent.recordCommand(CoreHistory.ModifyProperty.parallel(node.id, oldVal, newVal))
+            parent.recordCommand(CoreHistory.ModifyProperty(node, "parallel", CoreModelNode::parallel, newVal, oldVal))
             if (node.isCompoundNode) {
                 parent.graph.syncCompoundParameters(node)
                 parent.rebuildWidgets()

@@ -368,7 +368,6 @@ object ClientCheck {
                 page.graph.markSummaryDirty()
                 CoreSolverModules.syncParentModule(page)
                 board.rebuildWidgets()
-                board.markSummaryDirty()
                 board.actionHandler.fitToView()
             }
             Thread.sleep(500)

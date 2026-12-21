@@ -221,38 +221,19 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
     }
 
     fun drawRoutes(k: Kit, x: Int, y: Int, w: Int) {
-        val fieldW = ClientGui.TierLabel.WIDTH + 20
-        val hover = k.hit(x, y + 26, fieldW, 16) {
-            openMenu(x, y + 42) { m ->
-                for (t in Voltage.entries.subList(Voltage.LV.ordinal, Voltage.UHV.ordinal + 1)) {
-                    m.add(ClientDialog.Menu.Picture(ClientGui.TierLabel.WIDTH) { g, px, py -> ClientGui.TierLabel.draw(g, t, px, py) }) { tier = t; found = null }
-                }
-            }
-        }
-        k.box(x, y + 26, fieldW, 16, if (hover) Theme.CARD_LINE else Theme.SLOT, if (hover) Theme.HOVER_LINE else Theme.SLOT_LINE)
-        ClientGui.TierLabel.draw(k.g, tier, x + 4, y + 29)
-        k.textRight("▾", x + fieldW - 5, y + 30, Theme.MUTED)
-        if (hover) k.tooltip = listOf(line(tr("ore_routes.tier"), Theme.TEXT))
-        val rateX = k.text(tr("ore_routes.rate"), x + fieldW + 10, y + 30, Theme.MUTED) + 5
+        val fieldEnd = tierField(k, x, y + 26, tier, tr("ore_routes.tier")) { tier = it; found = null }
+        val rateX = k.text(tr("ore_routes.rate"), fieldEnd + 10, y + 30, Theme.MUTED) + 5
         k.input(rateBox, rateX, y + 26, minOf(60, x + w - rateX), 16)
         // Most byproducts, fewest machines, least power, then one icon per byproduct, on as many lines as they need.
-        var tx = x
-        var ty = y + 46
-        fun fit(width: Int) { if (tx > x && tx + width > x + w) { tx = x; ty += 21 } }
-        for (s in Sort.entries) {
-            val text = tr("ore_routes.sort_" + lower(s.name))
-            fit(font.width(text) + 10)
-            k.tab(text, tx, ty, font.width(text) + 10, 18, toggle(wanted == null && sort == s)) { sort = s; wanted = null }
-            tx += font.width(text) + 13
-        }
+        val tabs = ClientDialog.TabRow(k, x, y + 46, w)
+        for (s in Sort.entries) tabs.tab(tr("ore_routes.sort_" + lower(s.name)), toggle(wanted == null && sort == s)) { sort = s; wanted = null }
         for (item in routes.flatMap { it.perOre }.filter { found!!.byproductWeight(it.first) == 1.0 }.distinctBy { it.first.id }.map { it.first }) {
-            fit(18)
-            if (k.tab("", tx, ty, 18, 18, toggle(wanted == item.id)) { wanted = item.id }) k.tooltip = listOf(line(tr("ore_routes.most", item.displayName), Theme.TEXT))
-            ClientRender.Ingredients.render(k.g, item, tx + 1, ty + 1)
-            tx += 21
+            val tx = tabs.place(18)
+            if (k.tab("", tx, tabs.y, 18, 18, toggle(wanted == item.id)) { wanted = item.id }) k.tooltip = listOf(line(tr("ore_routes.most", item.displayName), Theme.TEXT))
+            ClientRender.Ingredients.render(k.g, item, tx + 1, tabs.y + 1)
         }
         val best = Math.max(EPS, routes.maxOf(::worth))
-        k.list(routeScroll, sorted(), x, ty + 22, w, y + h - 18 - ty - 22, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw, best) }
+        k.list(routeScroll, sorted(), x, tabs.y + 22, w, y + h - 40 - tabs.y, ROUTE_H) { route, _, rx, ry, rw -> drawRoute(k, route, rx, ry, rw, best) }
     }
 
     /** What the bar under a route measures: the byproduct picked, else all of them. */

@@ -553,7 +553,7 @@ object CoreSolverModules {
     fun ratedBy(card: CoreModelNode): Stack? = if (card.isModule && card.dedicatedSubPage?.perSecond == Toggle.ON) main(card, Side.OUTPUT)?.takeIf { it.amount > 0 } else null
 
     fun scale(graph: CoreModelGraph, factor: Double): List<CoreHistory.Command> {
-        val steps = graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        val steps = graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.count(it, it.machineCount * factor) }
         steps.forEach { it.redo(graph) }
         graph.markSummaryDirty()
         return steps

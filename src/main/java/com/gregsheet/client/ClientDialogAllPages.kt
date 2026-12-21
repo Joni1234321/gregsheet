@@ -582,12 +582,9 @@ object ClientDialogPages {
             k.text(k.fit(targetPage.folderPath.ifEmpty { "/" }, innerW - 12), innerX + 6, y + 43, Theme.FAINT)
             k.text(tr("page_settings.target_voltage"), innerX, y + 66, Theme.MUTED)
             val fieldX = innerX + innerW - TIER_W
-            val hov = k.hit(fieldX, y + 61, TIER_W, 18) {
+            k.dropdown(fieldX, y + 61, TIER_W, 18, {
                 openMenu(fieldX, y + 79) { m -> for (tier in listOf(null) + Voltage.entries) m.add(tierPicture(tier)) { ClientGuiPages.setTier(parent, targetPage, tier) } }
-            }
-            k.box(fieldX, y + 61, TIER_W, 18, if (hov) Theme.CARD_LINE else Theme.SLOT, if (hov) Theme.HOVER_LINE else Theme.SLOT_LINE)
-            tierPicture(targetPage.defaultVoltageTier).draw(k.g, fieldX + 5, y + 65)
-            k.textRight("▾", fieldX + TIER_W - 5, y + 66, Theme.MUTED)
+            }) { px, py -> tierPicture(targetPage.defaultVoltageTier).draw(k.g, px, py - 1) }
             if (k.checkbox(tr("page_settings.autohatch_toggle"), innerX, y + 88, innerW, 16, targetPage.autoEquipEnergyHatches) {
                 targetPage.autoEquipEnergyHatches = targetPage.autoEquipEnergyHatches.other()
                 changed()

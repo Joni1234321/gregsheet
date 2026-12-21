@@ -409,7 +409,6 @@ object ClientGuiWires {
             graph.addConnection(fromNode.id, clickedEdge.outputIndex, junction.id, 0, clickedEdge.fixedFlowLimit, clickedEdge.priority)
             graph.addConnection(junction.id, 0, toNode.id, clickedEdge.inputIndex, clickedEdge.fixedFlowLimit, clickedEdge.priority)
             screen.rebuildWidgets()
-            screen.markSummaryDirty()
             ClientTutorial.onJunctionInserted(graph)
             clickSound()
         }

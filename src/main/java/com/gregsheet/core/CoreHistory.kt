@@ -1,11 +1,11 @@
 package com.gregsheet.core
 import com.gregsheet.core.CoreModelGraph.ConnectionEdge
 import com.gregsheet.core.CoreModelNode.Anchoring
-import com.gregsheet.core.CoreModelNode.Facing
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.Deque
 import java.util.IdentityHashMap
+import kotlin.reflect.KMutableProperty1
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 /** Manages the per-page Undo and Redo command history using a lightweight vector/delta model. */
@@ -176,67 +176,36 @@ class CoreHistory {
         override val description get() = "Group ${innerNodes.size} components into Module"
     }
 
-    class FlipNodes(previousStates: Map<String, Facing>, newStates: Map<String, Facing>) : TwoWay {
-        val previousStates = HashMap(previousStates)
-        val newStates = HashMap(newStates)
-        override val description get() = "Flip ${newStates.size} nodes horizontally"
-        constructor(node: CoreModelNode, previousState: Facing, newState: Facing) : this(mapOf(node.id to previousState), mapOf(node.id to newState))
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            replay.pick(previousStates, newStates).forEach { (id, facing) -> graph.findNodeById(id)?.facing = facing }
-        }
-    }
-
-    /** One setting of a node: count, tier, overclock, parallel, name or Balance anchor. */
-    class ModifyProperty<T>(val nodeId: String, val label: String, val oldValue: T?, val newValue: T?, val setter: Setter<T>) : TwoWay {
-        fun interface Setter<T> { fun set(graph: CoreModelGraph, node: CoreModelNode, value: T) }
+    /** One [setting] of a node, such as its machine count or tier. Made after the change, it is told the [oldValue]. */
+    class ModifyProperty<T>(node: CoreModelNode, val label: String, val setting: KMutableProperty1<CoreModelNode, T>, val newValue: T,
+        val oldValue: T = setting.get(node)) : TwoWay {
+        val nodeId = node.id
         override val description get() = "Modify $label"
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val v = replay.pick(oldValue, newValue)
-            val node = graph.findNodeById(nodeId)
-            if (node == null || v == null) return
-            setter.set(graph, node, v)
+            val node = graph.findNodeById(nodeId) ?: return
+            setting.set(node, replay.pick(oldValue, newValue))
             if (node.isCompoundNode) graph.syncCompoundParameters(node)
             if (graph.isShared(node)) graph.syncSharedHardware(node)
         }
 
         companion object {
-            fun machineCount(nodeId: String, oldVal: Double, newVal: Double) =
-                ModifyProperty<Double>(nodeId, "machine count", oldVal, newVal) { _, n, v -> n.machineCount = v }
-            fun targetTier(nodeId: String, oldVal: Voltage?, newVal: Voltage?) =
-                ModifyProperty<Voltage>(nodeId, "target tier", oldVal, newVal) { _, n, v -> n.targetTier = v }
-            fun overclockMode(nodeId: String, oldVal: Overclock?, newVal: Overclock?) =
-                ModifyProperty<Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
-            fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
-            /** Which module a card stands for, by its page's id. */
-            fun moduleLink(nodeId: String, oldVal: String, newVal: String) = ModifyProperty<String>(nodeId, "module", oldVal, newVal) { _, n, v -> n.subPageId = v }
-            fun customName(nodeId: String, oldVal: String?, newVal: String?) =
-                ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }
-
-            /** Turning the anchor on takes it off every other node. */
-            fun baseAnchor(nodeId: String, oldVal: Anchoring?,
-                newVal: Anchoring?) = ModifyProperty<Anchoring>(nodeId, "base anchor", oldVal, newVal) { g, n, v ->
-                if (v == Anchoring.FREE) { n.anchoring = Anchoring.FREE }
-                else { for (other in g.nodes) other.anchoring = if (other.id == nodeId) Anchoring.ANCHOR else Anchoring.FREE }
-            }
+            fun count(node: CoreModelNode, newCount: Double, oldCount: Double = node.machineCount) =
+                ModifyProperty(node, "machine count", CoreModelNode::machineCount, newCount, oldCount)
         }
     }
 
-    /** Arrange, as one undo step: where every card was before and after, by node id. */
-    class ArrangeBoard(val before: Map<String, DoubleArray>, val after: Map<String, DoubleArray>) : TwoWay {
+    /** Which machine Balance keeps, by id; null for none. */
+    class SetAnchor(val before: String?, val after: String?, override val description: String) : TwoWay {
+        override fun apply(graph: CoreModelGraph, replay: Replay) { graph.setBaseNode(graph.findNodeById(replay.pick(before, after))) }
+    }
+
+    /** Dragging cards, or Arrange: where each was [before], by node id, and where it is now. */
+    class MoveNodes(graph: CoreModelGraph, val before: Map<String, DoubleArray>, override val description: String) : TwoWay {
+        val after = before.mapValues { (id, start) -> graph.findNodeById(id)?.let { doubleArrayOf(it.posX, it.posY) } ?: start }
+
         override fun apply(graph: CoreModelGraph, replay: Replay) {
             replay.pick(before, after).forEach { (id, p) -> graph.findNodeById(id)?.setPos(p[0], p[1]) }
-        }
-        override val description get() = "Arrange"
-    }
-
-    /** Moves nodes by {dx, dy}. */
-    class MoveComponents(val deltas: Map<String, DoubleArray>) : TwoWay {
-        override val description get() = "Move ${deltas.size} components"
-
-        override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val s = replay.pick(-1.0, 1.0)
-            deltas.forEach { (id, d) -> graph.findNodeById(id)?.let { it.setPos(it.posX + s * d[0], it.posY + s * d[1]) } }
         }
     }
 
