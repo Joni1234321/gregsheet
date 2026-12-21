@@ -700,6 +700,8 @@ object ClientGuiPages {
         var lastClickedTabIdx = -1
         /** The full name of the hovered tab when it was cut, else null. */
         var tip: String? = null
+        /** The buttons on the bar of a module's page. */
+        val barKit = ClientDialog.Kit()
 
         fun activeIndex(): Int {
             val pm = CoreStorage.pageManager
@@ -803,7 +805,10 @@ object ClientGuiPages {
                 return false
             }
             val activePage = CoreStorage.pageManager.activePage
-            if (activePage.isModuleSubPage) return handleModuleBarClick(mouseX, button)
+            if (activePage.isModuleSubPage) {
+                if (button == 0) { barKit.click(mouseX, mouseY) }
+                return true
+            }
             val tabs = layoutTabs()
             updateScroll(tabs)
             val leftMargin = screen.dynamicLeftMargin
@@ -1021,12 +1026,9 @@ object ClientGuiPages {
                 graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.BAR)
                 graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, 0x38))
                 graphics.fill(curX, tabY, right, tabY + 1, Theme.MODULE)
-                val backLabel = tr("subpage.back")
-                val backW = font.width(backLabel) + 10
-                val backHover = hit(mouseX.toDouble(), mouseY.toDouble(), curX, tabY, backW, TAB_HEIGHT)
-                graphics.fill(curX, tabY, curX + backW, tabY + TAB_HEIGHT, if (backHover) Theme.CARD_LINE else Theme.CARD)
-                graphics.renderOutline(curX, tabY, backW, TAB_HEIGHT, if (backHover) Theme.HOVER_LINE else Theme.CARD_LINE)
-                graphics.drawString(font, backLabel, curX + 5, tabY + 5, Theme.TEXT, false)
+                val k = barKit.begin(graphics, mouseX, mouseY)
+                val backW = font.width(tr("subpage.back")) + 10
+                k.button(tr("subpage.back"), curX, tabY, backW, TAB_HEIGHT, screen::returnToParentPage)
                 curX += backW + 8
                 val tag = tr("subpage.inside")
                 val tagW = font.width(tag) + 22
@@ -1035,17 +1037,18 @@ object ClientGuiPages {
                 graphics.drawString(font, tag, curX + 17, tabY + 5, Theme.BAR, false)
                 curX += tagW + 6
                 graphics.drawString(font, activePage.name, curX, tabY + 5, Theme.TEXT, false)
+                curX += font.width(activePage.name) + 10
+                val perSecondW = font.width(tr("subpage.per_second")) + 10
+                if (k.tab(tr("subpage.per_second"), curX, tabY + 2, perSecondW, TAB_HEIGHT - 4, toggle(activePage.perSecond == Toggle.ON)) { screen.actionHandler.togglePerSecond(activePage) }) {
+                    tip = tr("subpage.per_second_tip")
+                }
+                curX += perSecondW
                 val cards = CoreSolverModules.users(activePage.id).size
                 val note = tr("subpage.linked", cards)
-                if (cards > 1 && curX + font.width(activePage.name) + font.width(note) + 16 < right) {
+                if (cards > 1 && curX + font.width(note) + 16 < right) {
                     graphics.drawString(font, note, right - 6 - font.width(note), tabY + 5, Theme.MUTED, false)
                 }
             }
-        }
-
-        fun handleModuleBarClick(mouseX: Double, button: Int): Boolean {
-            if (button == 0 && mouseX <= screen.dynamicLeftMargin + font.width(tr("subpage.back")) + 10) { screen.returnToParentPage() }
-            return true
         }
 
         fun hoveredBadgePage(mouseX: Double, mouseY: Double): Page? {

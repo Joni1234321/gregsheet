@@ -30,9 +30,9 @@ object CoreSolverBalance {
         companion object { val EMPTY = Result(0, setOf(), Toggle.OFF) }
     }
 
-    /** Whole machines are rounded up (or down), shared machines and the exact mode keep four decimals. */
+    /** Whole machines are rounded up (or down), shared machines, modules whose count is a rate and the exact mode keep four decimals. */
     fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) =
-        if (countMode == Counts.FRACTIONAL || graph.isShared(node)) round4(raw)
+        if (countMode == Counts.FRACTIONAL || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == Toggle.ON) round4(raw)
         else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
     fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {

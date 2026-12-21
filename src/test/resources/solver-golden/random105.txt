@@ -76,20 +76,20 @@ balance whole anchor n4 divergent true
   in {ITEM:test:a=1.51963, ITEM:test:c=0.161532}
   out {FLUID:test:e=180.747, ITEM:test:b=1.76471, ITEM:test:d=1.33333}
 balance exact anchor n4 divergent true
-  n0 count 0.438600
+  n0 count 0.438500
   n1 count 2.00000
   n2 count 0.0170000
-  n3 count 2.48180
+  n3 count 2.47910
   n4 count 1.00000
-  n5 count 0.0100000
+  n5 count 0.00400000
   n6 count 1.00000
   n7 count 1.00000
   n8 count 1.00000
   n9 count 1.00000
   n10 count 1.00000
   n11 count 1.00000
-  in {ITEM:test:a=0.825001, ITEM:test:c=0.360294}
-  out {FLUID:test:e=94.4672, ITEM:test:b=1.76471, ITEM:test:d=0.0226667}
+  in {ITEM:test:a=0.824113, ITEM:test:c=0.361330}
+  out {FLUID:test:e=94.4587, ITEM:test:b=1.76471, ITEM:test:d=0.0226667}
 balance noWaste anchor n4 divergent true
   n0 count 1.00000
   n1 count 2.00000

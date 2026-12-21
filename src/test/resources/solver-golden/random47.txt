@@ -79,7 +79,7 @@ balance exact anchor n0 divergent false
   n1 count 1.64580
   n2 count 1.00400
   n3 count 0.254000
-  n4 count 0.0100000
+  n4 count 0.000200000
   n5 count 23.1532
   n6 count 1.00000
   n7 count 1.00000
@@ -88,7 +88,7 @@ balance exact anchor n0 divergent false
   n10 count 1.00000
   n11 count 1.00000
   in {FLUID:test:f=72.5783, ITEM:test:b=7.36168}
-  out {FLUID:test:e=832.882, ITEM:test:a=1.17320, ITEM:test:c=0.496245, ITEM:test:d=1.12903}
+  out {FLUID:test:e=833.507, ITEM:test:a=1.17320, ITEM:test:c=0.494460, ITEM:test:d=1.12903}
 balance noWaste anchor n0 divergent false
   n0 count 6.00000
   n1 count 6.00000

@@ -98,6 +98,7 @@ object ClientGuiCanvas {
                     add("gui.gtcalcboard.subpage.open_canvas", "Enter") { screen.openModuleSubPage(node) }
                     add("gui.gtcalcboard.menu.expand_module", null) { ClientGuiCard.Interaction.handleExpandModule(screen, node) }
                     add("gui.gtcalcboard.menu.rename", null) { widget.nameEditor.startEditing() }
+                    node.dedicatedSubPage?.let { addPerSecond(it) }
                     if (CoreSolverModules.users(node.subPageId).size > 1) { add("gui.gtcalcboard.menu.own_copy", null) { screen.actionHandler.makeOwnCopy(node) } }
                 }
                 else {
@@ -124,6 +125,11 @@ object ClientGuiCanvas {
                 screen.selectNode(widget.node.id, Toggle.OFF)
                 screen.detailsPanel.setTargetWidget(widget)
             }
+        }
+
+        /** Keeps a module at 1 a second of its main product for a card at ×1, or stops that. */
+        fun addPerSecond(page: CoreStoragePages.Page) {
+            add(if (page.perSecond == Toggle.ON) "gui.gtcalcboard.menu.per_second_stop" else "gui.gtcalcboard.menu.per_second", null) { screen.actionHandler.togglePerSecond(page) }
         }
 
         fun addBaseAnchorToggle(node: CoreModelNode) {
@@ -217,7 +223,7 @@ object ClientGuiCanvas {
 
         /**
          * The tiers every machine inside a module can be moved to at once, each with what this card would then make of its main output, how many times
-         * that is of now, and its power. A tier that changes nothing over the one below it (every machine at its highest) is left out.
+         * that is of now, and its power. A module kept at 1 a second makes the same at every tier, so only its power changes. A tier that changes nothing over the one below it (every machine at its highest) is left out.
          */
         fun openForModuleTier(screenX: Double, screenY: Double, module: CoreModelNode) {
             items.clear()
@@ -227,16 +233,17 @@ object ClientGuiCanvas {
             fun same(a: Double, b: Double) = Math.abs(a - b) <= 0.005 * Math.abs(a)
             val now = numbers(CoreSolverSummary.computeSummaryPreservingEfficiencies(page))
             if (main != null) { items.add(Item(main.displayName, null, null, Toggle.OFF)) }
+            val perSecond = module.dedicatedSubPage?.perSecond == Toggle.ON
             var below: Pair<Double, Double>? = null
             for (tier in Voltage.entries.drop(1)) {
-                val then = numbers(ClientGuiActions.summaryAtTier(page, tier))
+                val then = numbers(ClientGuiActions.summaryAtTier(page, tier)).let { if (perSecond && it.first > 0) now.first to it.second * now.first / it.first else it }
                 val current = tier == module.targetTier
                 if (!current && below != null && same(below.first, then.first) && same(below.second, then.second)) { continue }
                 below = then
                 val times = if (main != null) then.first / now.first else then.second / now.second
                 val power = (if (then.second < 0) "+" else "") + Numbers.formatCompactNumber(Math.abs(then.second)) + " EU/t"
                 items.add(Item(listOfNotNull(main?.let { ClientGuiFormat.formatRate(then.first, it) }, power).joinToString(" · "),
-                    if (current && same(times, 1.0)) tr("menu.power_tier_now") else "×" + Numbers.formatCompactNumber(times),
+                    when { current && same(times, 1.0) -> tr("menu.power_tier_now"); perSecond -> null; else -> "×" + Numbers.formatCompactNumber(times) },
                     { screen.actionHandler.setModuleTier(module, tier) }, Toggle.OFF, tier))
             }
             show(screenX, screenY)

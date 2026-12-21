@@ -276,6 +276,23 @@ class CoreHistory {
         }
     }
 
+    /** A module kept at 1 a second, or no longer: its page's counts go one way ([inside]) and its cards' the other, so every card makes what it made. */
+    class PerSecond(val pageId: String, val on: Toggle, val inside: List<Command>, val cards: Map<String, Pair<Double, Double>>) : TwoWay {
+        override val description get() = if (on == Toggle.ON) "Module makes 1 per second" else "Module makes any rate"
+
+        override fun apply(graph: CoreModelGraph, replay: Replay) {
+            val page = CoreStorage.PageRegistry.resolvePage(pageId) ?: return
+            page.perSecond = if (replay == Replay.REDO) on else on.other()
+            for (step in inside) {
+                if (replay == Replay.REDO) { step.redo(page.graph) }
+                else { step.undo(page.graph) }
+            }
+            for ((_, card) in CoreSolverModules.users(pageId)) { cards[card.id]?.let { card.machineCount = replay.pick(it.first, it.second) } }
+            page.graph.markSummaryDirty()
+            CoreSolverModules.syncParentModule(page)
+        }
+    }
+
     /** A step done on a module's page from its card, whose slots then follow. */
     class InModule(val moduleId: String, val onPage: Command) : TwoWay {
         override val description get() = onPage.description

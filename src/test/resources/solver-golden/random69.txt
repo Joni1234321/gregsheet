@@ -142,7 +142,7 @@ balance whole anchor n7 divergent true
 balance exact anchor n7 divergent true
   n0 count 100000
   n1 count 100000
-  n2 count 0.0100000
+  n2 count 0.000700000
   n3 count 100000
   n4 count 100000
   n5 count 16031.7

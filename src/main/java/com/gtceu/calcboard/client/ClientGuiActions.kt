@@ -30,9 +30,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val page = module.dedicatedSubPage ?: return null
         val steps = listOfNotNull(applyTier(page.graph, tier)) + page.graph.nodes.filter { it.isModule }.mapNotNull { applyTierInside(it, tier) }
         if (steps.isEmpty()) return null
+        val kept = CoreSolverModules.keepPerSecond(page)
         page.graph.markSummaryDirty()
         CoreSolverModules.syncParentModule(page)
-        return CoreHistory.InModule(module.id, CoreHistory.Compound(steps, "Apply ${tier.name} inside ${module.name}"))
+        return CoreHistory.InModule(module.id, CoreHistory.Compound(steps + kept, "Apply ${tier.name} inside ${module.name}"))
     }
 
     fun changedNodes(step: CoreHistory.Command): Int = when (step) {
@@ -48,6 +49,20 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.markSummaryDirty()
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
         notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changedNodes(step))
+    }
+
+    /** Turns "×1 makes 1 a second" on or off for a module. Its cards' counts change with it, so each keeps making what it makes. */
+    fun togglePerSecond(page: CoreStoragePages.Page) {
+        val on = toggle(page.perSecond != Toggle.ON)
+        val factor = if (on == Toggle.ON) CoreSolverModules.toOnePerSecond(page) ?: return problem("message.gtcalcboard.per_second_nothing", page.name) else 1.0
+        val inside = page.graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        val step = CoreHistory.PerSecond(page.id, on, inside, CoreSolverModules.users(page.id).associate { (_, card) -> card.id to (card.machineCount to card.machineCount / factor) })
+        step.redo(screen.graph)
+        screen.recordCommand(step)
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
+        playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
+        notice(if (on == Toggle.ON) "message.gtcalcboard.per_second_on" else "message.gtcalcboard.per_second_off", page.name)
     }
 
     /** Picks the item or fluid a module is named after and shown by; null lets it pick by itself again. All its cards follow. */
@@ -94,6 +109,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val id = UUID.randomUUID().toString()
         CoreStorage.PageRegistry.addModuleSubPage(id, shared.name, graph, CoreStorage.pageManager.activePage.id, module.id)
         module.subPageId = id
+        module.dedicatedSubPage!!.perSecond = toggle(shared.perSecond == Toggle.ON)
         module.dedicatedSubPage!!.mainInput = shared.mainInput
         module.dedicatedSubPage!!.mainOutput = shared.mainOutput
         CoreSolverModules.syncModule(screen.graph, module, graph)
@@ -116,11 +132,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     /** Every machine count on the page times [factor], so the page makes that much more of everything. One undo step. */
     fun scalePage(factor: Double) {
+        if (CoreStorage.pageManager.activePage.perSecond == Toggle.ON) return problem("message.gtcalcboard.per_second_locked")
         val graph = screen.graph
-        val steps = graph.nodes.filter { !it.isJunction }.map { n ->
-            CoreHistory.ModifyProperty.machineCount(n.id, n.machineCount, Math.max(EPS, round4(n.machineCount * factor))).also { it.redo(graph) }
-        }
-        screen.recordCommand(CoreHistory.Compound(steps, "Set page rate"))
+        screen.recordCommand(CoreHistory.Compound(CoreSolverModules.scale(graph, factor), "Set page rate"))
         if (isModuleSubPage) CoreSolverModules.syncParentModule(CoreStorage.PageRegistry.findPageForGraph(graph))
         screen.rebuildWidgets()
         screen.markSummaryDirty()
@@ -596,21 +610,29 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
         }
 
-        /** What was changed just before, in [first], is undone together with it. */
-        fun performBalance(mode: Mode, first: List<CoreHistory.Command> = listOf()) {
+        /**
+         * What was changed just before, in [first], is undone together with it. A module kept at 1 a second is balanced exactly and then brought to that rate,
+         * whatever the anchor's count: it is worked out at 100 so that four decimals are plenty.
+         */
+        fun performBalance(asked: Mode, first: List<CoreHistory.Command> = listOf()) {
             val graph = screen.graph
+            val page = CoreStorage.pageManager.activePage
+            val perSecond = page.isModuleSubPage && page.perSecond == Toggle.ON
+            val mode = if (perSecond) Mode.FRACTIONAL else asked
             val baseNode = anchorNode(graph)
             val baseName = if (baseNode != null) baseNode.name else "Graph"
             val oldCounts = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
+            if (perSecond && baseNode != null && !baseNode.isJunction) { CoreSolverModules.scale(graph, 100 / baseNode.machineCount) }
             val result = if (baseNode == null) null else when (mode) {
                 Mode.HARMONIZED -> CoreSolverBalance.balanceHarmonized(graph, baseNode)
                 Mode.FRACTIONAL -> CoreSolverBalance.balanceFromAnchor(graph, baseNode, CoreSolverBalance.Counts.FRACTIONAL)
                 Mode.INTEGER_CEIL -> graph.balanceFromAnchor(baseNode)
             }
+            CoreSolverModules.keepPerSecond(page)
             val subCmds = ArrayList(first)
             for (n in graph.nodes) {
                 val oldC = oldCounts.getOrDefault(n.id, 1.0)
-                if (Math.abs(oldC - n.machineCount) > EPS) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount))
+                if (Math.abs(oldC - n.machineCount) > 1e-6) subCmds.add(CoreHistory.ModifyProperty.machineCount(n.id, oldC, n.machineCount))
             }
             if (subCmds.isNotEmpty()) {
                 screen.recordCommand(CoreHistory.Compound(subCmds,

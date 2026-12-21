@@ -272,7 +272,7 @@ object CoreModelRoles {
             }
 
         var machineCount = 1.0
-            set(value) { field = Math.max(0.01, value); markDirty() }
+            set(value) { field = Math.max(EPS, value); markDirty() }
 
         var parallel = 1
             set(value) { field = Math.max(1, value); markDirty() }
@@ -517,7 +517,7 @@ object CoreModelRoles {
             set(value) { field = Math.max(0, value) }
 
         var scaleMultiplier = 1.0
-            set(value) { field = Math.max(0.01, value) }
+            set(value) { field = Math.max(EPS, value) }
 
         var efficiency = 1.0
             set(value) { field = value.coerceIn(0.0, 1.0) }

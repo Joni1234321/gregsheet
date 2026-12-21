@@ -255,7 +255,27 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-inside"))
-            onGame { board.returnToParentPage() }
+            // ×1 = 1 per second: both cards keep their rate, Balance brings the page back to it, and so does undo.
+            onGame {
+                val page = CoreStorage.pageManager.activePage
+                val cards = g.nodes.filter { it.isModule }
+                fun rates() = cards.map { it.outputs[0].amount to it.outputs[0].amount * it.machineCount }
+                report.append("Rate at ×1 and of each card: ${rates()}\n")
+                board.actionHandler.togglePerSecond(page)
+                report.append("At 1 per second: ${rates()} (expected 1 at ×1, the cards as before)\n")
+                page.graph.nodes[0].machineCount = 7.0
+                board.toolbarWidget.actionHandler.performDefaultBalance()
+                CoreSolverModules.syncParentModule(page)
+                report.append("After a wrong count and Balance: ${rates()} (expected the same), counts inside ${page.graph.nodes.map { it.machineCount }}\n")
+                board.rebuildWidgets()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-per-second"))
+            onGame {
+                board.actionHandler.undo()
+                board.actionHandler.undo()
+                board.returnToParentPage()
+            }
             onGame {
                 val cards = g.nodes.filter { it.isModule }
                 report.append("Cards of the module: ${cards.size} (expected 2), on one page: ${cards.map { it.subPageId }.distinct().size == 1} (expected true)\n")

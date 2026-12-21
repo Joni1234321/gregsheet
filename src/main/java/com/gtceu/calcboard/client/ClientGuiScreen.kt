@@ -437,14 +437,20 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         setZoom(page.zoom)
     }
 
+    /** Leaving a module's page: it goes back to 1 a second when it is kept there, and its cards, on every page, take on what changed. */
+    fun leaveModule(page: CoreStoragePages.Page) {
+        val steps = CoreSolverModules.keepPerSecond(page)
+        if (steps.isNotEmpty()) { page.historyManager.record(CoreHistory.Compound(steps, "Keep module at 1 per second")) }
+        CoreSolverModules.syncParentModule(page)
+    }
+
     /** Opens the page, keeping each page's own view. False when it does not exist. */
     fun openPage(pageId: String?): Boolean {
         if (blank(pageId)) return false
         stopCanvasInteraction()
         val pages = CoreStorage.pageManager
         saveViewTo(pages.activePage)
-        // Leaving a module's page: its cards, on every page, take on what changed.
-        CoreSolverModules.syncParentModule(pages.activePage)
+        leaveModule(pages.activePage)
         if (!pages.openPage(pageId)) return false
         loadViewFrom(pages.activePage)
         rebuildWidgets()
@@ -488,7 +494,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (!current.isModuleSubPage) return
         stopCanvasInteraction()
         saveViewTo(current)
-        CoreSolverModules.syncParentModule(current)
+        leaveModule(current)
         if (!pages.openPage(current.parentPageId)) pages.openPage(pages.rootOf(current).id)
         val parentPage = pages.activePage
         loadViewFrom(parentPage)
@@ -570,7 +576,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastPanY = panY
         lastZoom = zoom
         saveViewTo(CoreStorage.pageManager.activePage)
-        CoreSolverModules.syncParentModule(CoreStorage.pageManager.activePage)
+        leaveModule(CoreStorage.pageManager.activePage)
         CoreStorage.settings.summaryOverlayCollapsed = toggle(dock.isFolded)
         CoreStorage.settings.dockTab = dock.tab().name
         CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)

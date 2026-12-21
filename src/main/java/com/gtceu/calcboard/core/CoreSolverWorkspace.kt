@@ -538,6 +538,26 @@ object CoreSolverModules {
             { side == Side.INPUT || isProduct(it) }, { !it.isFluid }, { it.amount }))
     }
 
+    /** What every machine count on a module's page is multiplied by to make 1 a second (1 B for a fluid) of its main product; null when it makes nothing. */
+    fun toOnePerSecond(page: Page): Double? {
+        page.graph.markSummaryDirty()
+        val made = main(card(page), Side.OUTPUT)?.takeIf { it.amount > 0 } ?: return null
+        return (if (made.isFluid) 1000.0 else 1.0) / made.amount
+    }
+
+    fun scale(graph: CoreModelGraph, factor: Double): List<CoreHistory.Command> {
+        val steps = graph.nodes.filter { !it.isJunction }.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        steps.forEach { it.redo(graph) }
+        graph.markSummaryDirty()
+        return steps
+    }
+
+    /** Brings a module that is kept at 1 a second back to it after a change. The steps done, none when it is there already. */
+    fun keepPerSecond(page: Page): List<CoreHistory.Command> {
+        val factor = (if (page.isModuleSubPage && page.perSecond == Toggle.ON) toOnePerSecond(page) else null) ?: return listOf()
+        return if (abs(factor - 1) < 1e-6) listOf() else scale(page.graph, factor)
+    }
+
     /** A name typed for a module goes to its page and to every card of it, and stays when the module changes. */
     fun rename(module: CoreModelNode, name: String) {
         for (m in users(module.subPageId).map { it.second } + module) {

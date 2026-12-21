@@ -272,6 +272,8 @@ class CoreStoragePages {
         /** The main input and product somebody picked for a module, by item or fluid id; null picks by itself ([CoreSolverModules.main]). */
         var mainInput: ResourceLocation? = null
         var mainOutput: ResourceLocation? = null
+        /** A module kept at 1 a second (1 B for a fluid) of its main product for a card at ×1, so that a card's count is its rate ([CoreSolverModules.toOnePerSecond]). */
+        var perSecond = Toggle.OFF
         fun mainSlot(side: Side) = if (side == Side.INPUT) mainInput else mainOutput
         var defaultVoltageTier: Voltage? = null
         var autoEquipEnergyHatches = Toggle.ON
@@ -312,6 +314,7 @@ class CoreStoragePages {
                 tag.putString("parentPageId", parentPageId)
                 tag.putString("parentModuleNodeId", parentModuleNodeId)
                 tag.putBoolean("autoName", naming == CoreModelNode.Naming.AUTO)
+                tag.putBoolean("perSecond", perSecond == Toggle.ON)
                 mainInput?.let { tag.putString("mainInput", it.toString()) }
                 mainOutput?.let { tag.putString("mainOutput", it.toString()) }
             }
@@ -343,6 +346,7 @@ class CoreStoragePages {
                 page.parentPageId = tag.getString("parentPageId")
                 page.parentModuleNodeId = tag.getString("parentModuleNodeId")
                 if (tag.getBoolean("autoName")) { page.naming = CoreModelNode.Naming.AUTO }
+                page.perSecond = toggle(tag.getBoolean("perSecond"))
                 if (tag.contains("mainInput")) { page.mainInput = id(tag.getString("mainInput")) }
                 if (tag.contains("mainOutput")) { page.mainOutput = id(tag.getString("mainOutput")) }
                 page.folderPath = tag.getString("folderPath")

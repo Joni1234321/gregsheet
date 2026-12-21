@@ -174,4 +174,28 @@ class ModuleSlotsTest {
 
         fun names(stacks: List<CoreModelRecipe.Stack>) = stacks.map { it.id!!.path }
     }
+
+    /** ×1 = 1 per second: the page makes 1 a second, the card keeps its rate through the change, a reload and undo. */
+    @Test
+    fun perSecondMakesACardsCountItsRate() {
+        val pages = CoreStorage.pageManager
+        pages.resetToDefault()
+        val parent = pages.activePage
+        val module = Line(parent.graph).group()
+        module.machineCount = 3.0
+        val page = module.dedicatedSubPage!!
+        fun rate() = module.outputs[1].amount * module.machineCount
+        val before = rate()
+        val factor = CoreSolverModules.toOnePerSecond(page)!!
+        val inside = page.graph.nodes.map { CoreHistory.ModifyProperty.machineCount(it.id, it.machineCount, it.machineCount * factor) }
+        val step = CoreHistory.PerSecond(page.id, Toggle.ON, inside, mapOf(module.id to (3.0 to 3.0 / factor)))
+        step.redo(parent.graph)
+        assertEquals(1.0, CoreSolverModules.main(module, Side.OUTPUT)!!.amount, 1e-6)
+        assertEquals(before, rate(), 1e-6)
+        assertTrue(CoreSolverModules.keepPerSecond(page).isEmpty())
+        assertEquals(Toggle.ON, CoreStoragePages.Page.deserializeNBT(page.serializeNBT()).perSecond)
+        step.undo(parent.graph)
+        assertEquals(3.0, module.machineCount, 1e-9)
+        assertEquals(before, rate(), 1e-6)
+    }
 }

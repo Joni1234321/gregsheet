@@ -507,6 +507,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             menu.add("gui.gtcalcboard.modules.add_here", null) { screen.actionHandler.placeModule(page) }
             menu.add("gui.gtcalcboard.subpage.open_canvas", null) { screen.openModule(page) }
             menu.add("gui.gtcalcboard.menu.rename", null) { startRename(page) }
+            menu.addPerSecond(page)
             menu.add("gui.gtcalcboard.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
             menu.show(mouseX, mouseY)
             return true
