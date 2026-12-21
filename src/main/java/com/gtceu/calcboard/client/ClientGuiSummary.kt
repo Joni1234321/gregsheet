@@ -377,10 +377,10 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     }
 
     companion object {
-        /** Machines that can't run first, then dead loops, stopped machines and short ones. */
+        /** Machines that can't run first, then dead loops, stopped machines and short ones. One with only part of a machine spare is fine. */
         fun findSlowMachines(graph: CoreModelGraph) = graph.nodes.filter { !it.isJunction }.mapNotNull { node ->
             val warnings = node.getOperationalWarnings(graph)
-            val reason = CoreSolver.reason(graph, node)
+            val reason = CoreSolver.reason(graph, node)?.takeIf { it.spare == 0.0 }
             if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) Problem(node, reason, warnings) else null
         }.sortedBy { if (it.reason == null) 0 else 3 - it.reason.kind.ordinal }
 

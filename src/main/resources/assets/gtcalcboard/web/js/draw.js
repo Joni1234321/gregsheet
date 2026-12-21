@@ -175,12 +175,12 @@ function cardOutline(n, x, y, w, h) {
     ctx.stroke();
 }
 
-/** The reason bar's colour: amber when short, red when stopped. Like ClientRenderCard.reasonColor. */
+/** The reason bar's colour: grey when only part of a machine is spare, amber when short, red when stopped. Like ClientRenderCard.reasonColor. */
 function reasonColor(r) {
-    return r.kind === "SHORT" ? C.output : C.problem;
+    return r.spare ? C.muted : r.kind === "SHORT" ? C.output : C.problem;
 }
 
-/** The bar along a slow card's foot, "62% · short Iron Dust"; only the colour when zoomed far out. Like ClientRenderCard.renderReason. */
+/** The bar along a slow card's foot, "62% · short Iron Dust" or "0.33 machines spare"; only the colour when zoomed far out. Like ClientRenderCard.renderReason. */
 function drawReasonBar(n, x, y, w, lod) {
     const color = reasonColor(n.reason);
     ctx.globalAlpha = lod ? 1 : 0.19;
@@ -663,13 +663,13 @@ function drawNodeCard(n) {
     }
     cardOutline(n, x, y, w, h);
 
-    if (n.reason && zoom < LOD_ZOOM) {
+    if (n.reason && !n.reason.spare && zoom < LOD_ZOOM) {
         ctx.globalAlpha = 0.19;
         ctx.fillStyle = reasonColor(n.reason);
         ctx.fillRect(x, y, w, h);
         ctx.globalAlpha = 1;
     }
-    if (n.reason) drawReasonBar(n, x, y + h - 11, w, zoom < LOD_ZOOM);
+    if (n.reason && !(n.reason.spare && zoom < LOD_ZOOM)) drawReasonBar(n, x, y + h - 11, w, zoom < LOD_ZOOM);
     if (zoom < LOD_ZOOM) {
         const size = Math.min(40, h - 26);
         drawMachineIcon(n, x + (w - size) / 2, y + (h - size) / 2 - 8, size);
@@ -735,7 +735,7 @@ function drawTile(n, port, isInput) {
         }
         tileText(x, y, tw, iconLeft, formatRate(Math.abs(port.ratePerSec || 0), port.type), tint || C.text, port.voided ? "Voided" : stripFormatting(port.displayName || port.id || ""), port.voided ? C.voided : C.muted);
     }
-    if (isInput && n.reason && n.reason.port === index) {
+    if (isInput && n.reason && !n.reason.spare && n.reason.port === index) {
         ctx.fillStyle = reasonColor(n.reason);
         ctx.fillRect(iconLeft ? x : x + tw - 2, y + 1, 2, th - 2);
         ctx.globalAlpha = 0.15;

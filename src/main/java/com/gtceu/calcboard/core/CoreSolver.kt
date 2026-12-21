@@ -4,6 +4,7 @@ import java.util.ArrayDeque
 import java.util.Collections
 import java.util.TreeMap
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 /**
@@ -44,14 +45,18 @@ object CoreSolver {
     /** A machine below this speed says why on its card. */
     const val FULL_SPEED = 0.995
 
-    /** Why a machine runs below full speed: its speed, the input that holds it back most (-1 when none does), and the kind. */
-    data class Reason(val kind: Kind, val speed: Double, val port: Int) {
+    /**
+     * Why a machine runs below full speed: its speed, the input that holds it back most (-1 when none does), and the kind. [spare] is the part of a machine
+     * left over when only rounding the count up makes it slow (10.67 needed, 11 built: nothing to fix), and 0 when a whole machine could go.
+     */
+    data class Reason(val kind: Kind, val speed: Double, val port: Int, val spare: Double = 0.0) {
         /** Short of an input; stopped because an input gets nothing; stopped in a loop whose machines all wait on each other. */
         enum class Kind { SHORT, STARVED, DEAD_LOOP }
         fun percent() = if (kind == Kind.SHORT) max(1, Math.round(speed * 100).toInt()) else 0
 
-        /** "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop". */
+        /** "0.33 machines spare", "62% · short Iron Dust", "Not running · no Iron Dust" or "Dead loop". */
         fun text(n: CoreModelNode): String {
+            if (spare > 0) { return tr("reason.spare", max(0.01, spare).let { fmt("%.2f", it) }.trimEnd('0').trimEnd('.')) }
             val item = if (port >= 0) n.inputs[port].displayName else null
             return when (kind) {
                 Kind.SHORT -> if (item == null) tr("reason.slow", percent()) else tr("reason.short", percent(), item)
@@ -247,7 +252,10 @@ object CoreSolver {
                     }
                     if (ratio <= EPS) { feeders(ins(n.id, i), feeders, HashSet()) }
                 }
-                found[n.id] = Reason(if (speed(n) <= EPS) Reason.Kind.STARVED else Reason.Kind.SHORT, speed(n), port)
+                val needed = n.machineCount * speed(n)
+                val rounded = !n.isModule && speed(n) > EPS && ceil(needed - 1e-3) >= ceil(n.machineCount - 1e-3)
+                found[n.id] = Reason(if (speed(n) <= EPS) Reason.Kind.STARVED else Reason.Kind.SHORT, speed(n), port,
+                    if (rounded) n.machineCount - needed else 0.0)
                 if (speed(n) <= EPS) { blame[n.id] = feeders }
             }
             blame.values.forEach { it.retainAll(blame.keys) }

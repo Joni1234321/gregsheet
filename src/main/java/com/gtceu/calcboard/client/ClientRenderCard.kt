@@ -59,8 +59,9 @@ object ClientRenderCard {
 
     /** A dead loop's outline alpha, rising and falling about every 1.6 s; steady in an image export. */
     fun pulse() = if (ClientRender.ExportScope.isActive) 0xFF else 0x40 + (0xBF * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 250.0))).toInt()
-    /** The reason bar's colour: amber when short, red when stopped. */
-    fun reasonColor(reason: CoreSolver.Reason) = if (reason.kind == CoreSolver.Reason.Kind.SHORT) Theme.OUTPUT else Theme.PROBLEM
+    /** The reason bar's colour: grey when only part of a machine is spare, amber when short, red when stopped. */
+    fun reasonColor(reason: CoreSolver.Reason) =
+        when { reason.spare > 0 -> Theme.MUTED; reason.kind == CoreSolver.Reason.Kind.SHORT -> Theme.OUTPUT; else -> Theme.PROBLEM }
 
     /** Text cut with ".." to fit the room. */
     fun fit(text: String, room: Int) = if (font.width(text) <= room) text else font.plainSubstrByWidth(text, Math.max(0, room - font.width(".."))) + ".."
@@ -152,7 +153,7 @@ object ClientRenderCard {
             }
         }
 
-        /** The bar along the foot, "62% · short Iron Dust". The input tile it names is tinted by renderTile. */
+        /** The bar along the foot, "62% · short Iron Dust" or "0.33 machines spare". The input tile it names is tinted by renderTile. */
         fun renderReason() {
             if (reason == null) return
             val color = reasonColor(reason)
@@ -357,7 +358,7 @@ object ClientRenderCard {
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
                 if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor)) }
             }
-            if (reason != null && side == Side.INPUT && reason.port == idx) {
+            if (reason != null && reason.spare == 0.0 && side == Side.INPUT && reason.port == idx) {
                 val color = reasonColor(reason)
                 graphics.fill(t.x + 1, t.y + 1, t.x + t.width - 1, t.y + t.height - 1, Theme.alpha(color, 0x26))
                 graphics.fill(if (iconLeft == Toggle.ON) t.x else t.x + t.width - 2, t.y + 1, if (iconLeft == Toggle.ON) t.x + 2 else t.x + t.width,
@@ -442,7 +443,7 @@ object ClientRenderCard {
          */
         fun renderLOD() {
             graphics.fill(x, y, x + cardW, y + height, Theme.CARD)
-            if (reason != null) {
+            if (reason != null && reason.spare == 0.0) {
                 graphics.fill(x, y, x + cardW, y + height, Theme.alpha(reasonColor(reason), 0x30))
                 graphics.fill(x + 1, y + height - 11, x + cardW - 1, y + height - 1, reasonColor(reason))
             }

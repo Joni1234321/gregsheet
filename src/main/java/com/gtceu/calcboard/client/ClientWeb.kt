@@ -677,7 +677,7 @@ object ClientWebJson {
             o.add("powerTile",
                 obj("port" to node.powerSlot(), "tile" to rect(layout.powerTileBounds, card), "eut" to round3(abs(node.effectiveTotalEUt)), "amps" to round3(abs(node.effectiveTotalEUt) / or(node.powerTier, Voltage.LV).voltage), "tier" to or(node.powerTier, Voltage.LV).name))
         }
-        CoreSolver.reason(graph, node)?.let { o.add("reason", obj("kind" to it.kind.name, "port" to it.port, "text" to it.text(node))) }
+        CoreSolver.reason(graph, node)?.let { o.add("reason", obj("kind" to it.kind.name, "port" to it.port, "spare" to it.spare, "text" to it.text(node))) }
         if (node.isJunction) {
             o.addProperty("supplyMode", node.supplyMode.name)
             /** A source or sink tile: the rate over its one slot, and the fixed supply or drain it is set to. */

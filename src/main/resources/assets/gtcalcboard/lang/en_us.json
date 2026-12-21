@@ -18,6 +18,7 @@
   "gui.gtcalcboard.summary": "Overview",
   "gui.gtcalcboard.summary.stopped": "Not Running",
   "gui.gtcalcboard.summary.underused": "Underused",
+  "gui.gtcalcboard.reason.spare": "%s machines spare",
   "gui.gtcalcboard.reason.short": "%s%% · short %s",
   "gui.gtcalcboard.reason.slow": "%s%% speed",
   "gui.gtcalcboard.reason.starved": "Not running · no %s",

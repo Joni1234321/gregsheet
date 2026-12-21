@@ -324,8 +324,8 @@ object ClientCheck {
     }
 
     /**
-     * Why cards run slow: a short Ore Washer, a dead loop of two machines and a machine it starves; close up, zoomed far out, and the Overview's Not Running
-     * and Underused.
+     * Why cards run slow: a short Ore Washer, a Centrifuge whose count is only rounded up, a dead loop of two machines and a machine it
+     * starves; close up, zoomed far out, and the Overview's Not Running and Underused.
      */
     fun reasons(out: Path): String {
         val g = CoreModelGraph()
@@ -334,6 +334,10 @@ object ClientCheck {
         g.addConnection(mac.id, 0, wash.id, 0)
         val a = machine(g, "gtceu:lv_electrolyzer", "Loop A", 1.0, 0.0, 180.0, "gtceu:iron_dust", "minecraft:iron_ingot")
         a.addOutput(CoreModelRecipe.Stack.item(id("gtceu:tiny_ash_dust"), "gtceu:tiny_ash_dust", 1.0))
+        val spare = machine(g, "gtceu:lv_centrifuge", "Rounded up", 2.0, 2 * W + 160, 0.0, "gtceu:purified_iron_ore", "gtceu:iron_dust")
+        spare.clearInputs()
+        spare.addInput(CoreModelRecipe.Stack.item(id("gtceu:purified_iron_ore"), "gtceu:purified_iron_ore", 1.25))
+        g.addConnection(wash.id, 0, spare.id, 0)
         val b = machine(g, "gtceu:lv_macerator", "Loop B", 1.0, W + 80, 180.0, "minecraft:iron_ingot", "gtceu:iron_dust")
         b.clearInputs()
         b.addInput(CoreModelRecipe.Stack.item(id("minecraft:iron_ingot"), "minecraft:iron_ingot", 2.0))
@@ -346,10 +350,11 @@ object ClientCheck {
             CoreSolverSummary.computeSummary(g, Toggle.ON)
             board.actionHandler.fitToView()
         }, {
-            for (n in listOf(mac, wash, a, b, starved)) {
+            for (n in listOf(mac, wash, spare, a, b, starved)) {
                 report.append("${n.name}: ${CoreSolver.reason(g, n)?.let { "${it.kind} \"${it.text(n)}\"" } ?: "full speed"}\n")
             }
-            report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n")
+            report.append("Expected: Crushed Iron full speed, Purified Iron SHORT 67% short Crushed Iron Ore, Rounded up 0.4 machines spare, " +
+                "Loop A and B DEAD_LOOP, After the loop STARVED no Tiny Ash Dust\n")
         }) { board, pictures ->
             pictures.add(picture(out, "reasons"))
             zoomFarOut(board)
