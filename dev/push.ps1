@@ -4,7 +4,6 @@
 $process = Get-RunningGame
 if (-not $process) { Write-Host 'Monifactory is not running. Use install.ps1 instead.'; exit 1 }
 $installed = Get-InstalledJar
-if ($installed.Name -notlike '*-ours.*') { Write-Host 'The game is running the original mod. Close it and run install.ps1 first.'; exit 1 }
 $jar = Build-Mod
 
 # What this exact game session is running: the installed file at first, then whatever was pushed last.

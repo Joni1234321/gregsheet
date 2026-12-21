@@ -2,7 +2,7 @@
 
 For any AI picking this up. The user approved this plan on 2026-12-19.
 
-**Status (2026-12-19):** steps 1 to 4 are done and in `dev`, tested with the sample board but **not yet in the game**. Next: step 5, the user tries one real line in the browser.
+**Status (2026-12-19):** steps 1 to 4 are done and in `main`, tested with the sample board but **not yet in the game**. Next: step 5, the user tries one real line in the browser.
 Read `CLAUDE.md` first (branch rules, how to work with the user), then `dev/LIVE_UPDATES.md` before any push or install.
 
 ## Goal
@@ -19,9 +19,9 @@ The mod already has a view-only web dashboard (`/gregsheet web`, port 8080, swit
 
 ## When to start
 
-The code is being simplified alongside this, as described in `dev/SIMPLIFY.md`. Steps 1 and 2 of that are in `dev`, so the web code no longer uses team sharing.
+The code is being simplified alongside this, as described in `dev/SIMPLIFY.md`. Steps 1 and 2 of that are in `main`, so the web code no longer uses team sharing.
 
-**Start as soon as the clean-up branch `cleanup-unused` is squashed into `dev`.** Do not wait for the rest of the clean-up. The user left this timing to Claude on 2026-12-19. After that, the clean-up and this work take turns, one short-lived branch at a time in this folder, as `CLAUDE.md` requires. Do not open a second folder.
+**Start as soon as the clean-up branch `cleanup-unused` is squashed into `main`.** Do not wait for the rest of the clean-up. The user left this timing to Claude on 2026-12-19. After that, the clean-up and this work take turns, one short-lived branch at a time in this folder, as `CLAUDE.md` requires. Do not open a second folder.
 
 ```bash
 git status -sb                               # no other chat's branch or unsaved work open
@@ -29,7 +29,7 @@ git branch --list                            # only dev and stable left
 git log --oneline -10 refs/heads/dev --      # write refs/heads/dev, because there is also a folder called dev
 ```
 
-Then make a branch `web-editor` from `dev`. Squash each usable piece into `dev`, so clean-up branches can go in between.
+Then make a branch `web-editor` from `main`. Squash each usable piece into `main`, so clean-up branches can go in between.
 
 - The user has not yet checked the clean-up in the game. That blocks moving `stable`, not starting this work.
 - `cleanup-unused` changes `CoreHistory` and `CoreModelGraph`. Read them again before using them. The notes below were written before that change.

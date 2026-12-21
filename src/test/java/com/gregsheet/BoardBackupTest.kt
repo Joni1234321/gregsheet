@@ -10,8 +10,8 @@ import org.junit.jupiter.api.io.TempDir
 class BoardBackupTest {
     @Test
     fun boardsFromBeforeTheRenameGetTheNewId() {
-        val old = TagParser.parseTag("{a:[{key:\"gui.gtcalcboard.addon.x\",n:2.5d}],b:[[\"gtcalcboard:native/x\"],[]],c:\"Iron\"}")
-        assertEquals(TagParser.parseTag("{a:[{key:\"gui.gregsheet.addon.x\",n:2.5d}],b:[[\"gregsheet:native/x\"],[]],c:\"Iron\"}"), CoreStorage.withNewId(old))
+        val old = TagParser.parseTag("{a:[{key:\"gui.oldname.addon.x\",n:2.5d}],b:[[\"gui.oldname.addon.y\"],[]],c:\"Iron\"}")
+        assertEquals(TagParser.parseTag("{a:[{key:\"gui.gregsheet.addon.x\",n:2.5d}],b:[[\"gui.gregsheet.addon.y\"],[]],c:\"Iron\"}"), CoreStorage.withNewId(old))
     }
 
     @Test

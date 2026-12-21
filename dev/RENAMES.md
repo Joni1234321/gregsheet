@@ -1,8 +1,8 @@
 # Old class names and where they went
 
-In 2026-12 all code moved into one folder, `src/main/java/com/gtceu/calcboard/`. The first word of each file says its area (`Core`, `Client`, `Compat`, `Viewer`, `CalcBoard`). Small classes now sit inside a bigger file: `CoreHistory.MoveNodes` is the class `MoveNodes` in `CoreHistory.java`. Use this table to find something from the author's version or an old note.
+In 2026-12 all code moved into one folder, `src/main/java/com/gregsheet/`. The first word of each file says its area (`Core`, `Client`, `Compat`, `Viewer`, `Gregsheet`). Small classes now sit inside a bigger file: `CoreHistory.MoveNodes` is the class `MoveNodes` in `CoreHistory.java`. Use this table to find something from the author's version or an old note.
 
-Later in 2026-12 each area got a folder and package again, and the names kept their first word: `CoreHistory` is `core/CoreHistory.java` (package `com.gtceu.calcboard.core`), and likewise `client/`, `compat/` and `viewer/`. `CalcBoardMod` and `mixin/` stay at the top.
+Later in 2026-12 each area got a folder and package again, and the names kept their first word: `CoreHistory` is `core/CoreHistory.java` (package `com.gregsheet.core`), and likewise `client/`, `compat/` and `viewer/`. `GregsheetMod` and `mixin/` stay at the top.
 
 A second rename later in 2026-12 changed the first words, and the table already uses the new names: `Api*` became `Core*`, `Integration*` became `Viewer*` (AE2 went to `CompatAe2`), `CompatStart` became `CompatStarTech`, and `ClientGuiNode` became `ClientGuiCard`. Notes and commits from before then use the old names.
 
@@ -32,9 +32,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `ClientGuiEditors` | `client/ClientGuiWidgets.kt` |
 | `ClientTutorialUi` | `client/ClientTutorial.kt` |
 
-| Old (under `com/gtceu/calcboard/`) | New |
+| Old (under `com/gregsheet/`) | New |
 |---|---|
-| `GregTechCalcBoard` | `CalcBoardMod` |
 | `api/bom/BOMDisplayNameResolver` | `CoreCatalogParts.Names` |
 | `api/bom/BOMHatchTierMode` | `CoreCatalogParts.HatchTierMode` |
 | `api/bom/MultiblockBOMCalculator` | `CoreCatalogParts` |
@@ -224,9 +223,8 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/util/RecipeConversionHelper` | `CoreUtil.RecipeConversion` |
 | `client/ClientLevelHelper` | `ClientSearch.LevelRecipes` |
 | `client/ClientSaveHelper` | `ClientGui.Saves` |
-| `client/command/CalcBoardClientCommands` | `ClientGui.ChatCommands` |
-| `client/event/ClientForgeEvents` | `CalcBoardMod.Events` |
-| `client/event/ClientModBusEvents` | `CalcBoardMod.Setup` |
+| `client/event/ClientForgeEvents` | `GregsheetMod.Events` |
+| `client/event/ClientModBusEvents` | `GregsheetMod.Setup` |
 | `client/gui/BoardHotkeyHandler` | `ClientGuiHotkeys` |
 | `client/gui/BoardInputRouter` | `ClientGuiScreen.InputRouter` |
 | `client/gui/BoardNavigationHandler` | `ClientGuiScreen.Navigation` |
@@ -451,7 +449,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/widget/SelectionFloatingToolbarWidget` | `ClientGuiWidgets.SelectionBar` |
 | `client/gui/widget/SummaryOverlay` | `ClientGuiSummary` |
 | `client/gui/widget/ToolbarWidget` | `ClientGuiToolbar` |
-| `client/key/KeyBindings` | `CalcBoardMod.Keys` |
+| `client/key/KeyBindings` | `GregsheetMod.Keys` |
 | `client/storage/ClientPreferenceManager` | `ClientPrefs` |
 | `client/util/ClientSafetyHelper` | `ClientGui.Safety` |
 | `client/web/BoardEdits` | `ClientWeb.Edits` |
@@ -554,7 +552,6 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `compat/thermal/addon/ThermalAugmentAddon` | `CompatThermal.AugmentAddon` |
 | `compat/thermal/helper/ThermalAugmentHelper` | `CompatThermal.Augments` |
 | `compat/vanilla/VanillaModAdapter` | `Compat.Vanilla` |
-| `config/CalcBoardClientConfig` | `CalcBoardMod.Config` |
 | `integration/ae2/evaluator/Ae2CraftingPlanEvaluator` | `CompatAe2.PlanEvaluator` |
 | `integration/ae2/evaluator/PageDurationEvaluator` | `CompatAe2.PageDuration` |
 | `integration/ae2/generator/Ae2PatternPageGenerator` | `CompatAe2.PageGenerator` |
@@ -567,7 +564,6 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `integration/emi/BoardEmiDragDropHandler` | `ViewerEmi.DragDrop` |
 | `integration/emi/BoardEmiRecipeHandler` | `ViewerEmi.RecipeHandler` |
 | `integration/emi/BoardMenu` | `ViewerEmiMenu` |
-| `integration/emi/CalcBoardEmiPlugin` | `ViewerEmi` |
 | `integration/emi/EmiFavoritesDockImpl` | removed with the Favorites tab |
 | `integration/emi/EmiFavoritesDockRenderer` | removed with the Favorites tab |
 | `integration/emi/EmiFavoritesNodeSpawner` | removed with the Favorites tab |
@@ -584,7 +580,6 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `integration/emi/EmiStepRecipeDetector` | `ViewerEmi.StepDetector` |
 | `integration/emi/ModMenus` | `ViewerEmiMenu.Types` |
 | `integration/emi/MultiblockBOMEmiRecipe` | `ViewerEmi.PartsRecipe` |
-| `integration/jei/CalcBoardJeiPlugin` | `ViewerJei` |
 | `integration/jei/JeiPlusPlusHelper` | `ViewerJei.PlusPlus` |
 | `integration/jei/JeiRecipeConverter` | `ViewerJei.Converter` |
 | `integration/jei/JeiRecipeLayoutCollector` | `ViewerJei.Layouts` |
@@ -785,8 +780,8 @@ What was inside the objects `CoreModelTypes` and `CoreUtil` is at the top level 
 
 | Before | Now |
 |---|---|
-| `text("gui.gtcalcboard.x")`, `ClientDialog.tr("x")` | `tr("x")` |
-| `Component.translatable("gui.gtcalcboard.x")` | `label("x")` |
+| `text("gui.gregsheet.x")`, `ClientDialog.tr("x")` | `tr("x")` |
+| `Component.translatable("gui.gregsheet.x")` | `label("x")` |
 | `ClientGui.font`, `k.font`, `font: Font` parameters | `font` |
 | `graph.cachedPortStats(node, side, i)` | `graph.portStats(node, side, i)` |
 | `ClientRenderTooltips.NodeControls`, `NodePort`, `QuickAdd`, `JunctionTip` and the board part of `Board` | `ClientRenderTooltips.Hover` |
@@ -799,17 +794,3 @@ What was inside the objects `CoreModelTypes` and `CoreUtil` is at the top level 
 | the card drawing functions of `ClientRenderCard` | `ClientRenderCard.Painter` |
 | `ClientSearchPreview.calculatePreviewBounds`, `renderEmiPreviewDirect`... | `ClientSearchPreview.beside` / `ofEmi`, which give a `Card` |
 | `ClientGuiActions.missingRate` | `graph.missingRate(port)` |
-
-## The mod is Gregsheet (2026-12-21)
-
-Everything above was written before this, so read its paths and ids with these names.
-
-| Before | Now |
-|---|---|
-| mod id `gtcalcboard`, lang keys `gui.gtcalcboard.x`, `assets/gtcalcboard`, `/gtcalcboard` | `gregsheet`, `gui.gregsheet.x`, `assets/gregsheet`, `/gregsheet` |
-| package `com.gtceu.calcboard`, folder `com/gtceu/calcboard` | `com.gregsheet`, `com/gregsheet` |
-| `CalcBoardMod` | `GregsheetMod` |
-| `calcboard_notes` (our guide pages) | `gregsheet_notes` |
-| `gtcalcboard/calcboard_save.nbt`, `calcboard_cache` in the game folder | `gregsheet/gregsheet_save.nbt`, `gregsheet_cache` |
-| resource pack `Calcboard live text` | `Gregsheet live text` |
-| log prefix `[GTCalcBoard]` | `[Gregsheet]` |

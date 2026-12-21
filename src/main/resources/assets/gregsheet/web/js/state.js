@@ -2,12 +2,6 @@
 // The files in js/ are plain scripts loaded in order by index.html and share their top-level names.
 "use strict";
 
-/** Settings the browser kept under the mod's old id. */
-for (const key of Object.keys(localStorage).filter(k => k.startsWith("gtcalcboard_"))) {
-    localStorage.setItem(key.replace("gtcalcboard", "gregsheet"), localStorage.getItem(key));
-    localStorage.removeItem(key);
-}
-
 const canvas = document.getElementById("boardCanvas");
 const ctx = canvas.getContext("2d");
 const tooltip = document.getElementById("tooltip");

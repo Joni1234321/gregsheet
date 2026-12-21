@@ -58,7 +58,7 @@ if (-not (Test-Path $StartupAgent)) {
 
 function Get-InstalledJar {
     $jars = @(Get-ChildItem $Mods -Filter 'gregsheet-*.jar')
-    if ($jars.Count -ne 1) { throw "Expected one calculator mod in the mods folder but found $($jars.Count)." }
+    if ($jars.Count -ne 1) { throw "Expected one Gregsheet file in the mods folder but found $($jars.Count). Close the game and run install.ps1." }
     $jars[0]
 }
 

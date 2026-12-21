@@ -147,9 +147,9 @@ object CoreStorage {
         }
     }
 
-    /** The mod's id was gtcalcboard until 2026-12-21: boards and backups from before hold it in text keys and recipe ids. */
+    /** Boards and backups saved under an earlier mod id hold it in the text keys of their machine parts. */
     fun withNewId(tag: Tag): Tag = when (tag) {
-        is StringTag -> StringTag.valueOf(tag.asString.replace("gtcalcboard", "gregsheet"))
+        is StringTag -> StringTag.valueOf(tag.asString.replace(Regex("""^gui\.\w+\.addon\."""), "gui.gregsheet.addon."))
         is CompoundTag -> tag.also { it.allKeys.toList().forEach { key -> it.put(key, withNewId(it.get(key)!!)) } }
         is ListTag -> tag.also { it.replaceAll(::withNewId) }
         else -> tag
