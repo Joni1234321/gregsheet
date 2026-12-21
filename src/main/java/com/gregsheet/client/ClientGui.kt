@@ -188,7 +188,7 @@ object ClientGui {
             init {
                 var x = 0
                 var y = 0
-                for (c in (0x20..0x17F) + (0x2010..0x2044)) {
+                for (c in (0x20..0x17F) + (0x2010..0x2044) + (0x2080..0x2089)) {
                     if (c in 0x7F..0x9F || !awt.canDisplay(c)) continue
                     val wide = awt.getStringBounds(String(Character.toChars(c)), context).width.toFloat()
                     val w = ceil(wide).toInt() + 2 * PAD

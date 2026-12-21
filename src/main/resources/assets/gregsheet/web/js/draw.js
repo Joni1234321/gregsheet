@@ -754,7 +754,7 @@ function drawTile(n, port, isInput) {
             ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
             ctx.fillRect(ix + 5, y + 9, 6, 6);
         }
-        tileText(x, y, tw, iconLeft, formatRate(Math.abs(port.ratePerSec || 0), port.type), tint || C.text, port.voided ? "Voided" : stripFormatting(port.displayName || port.id || ""), port.voided ? C.voided : C.muted);
+        tileText(x, y, tw, iconLeft, formatRate(Math.abs(port.ratePerSec || 0), port.type), tint || C.text, port.voided ? "Voided" : stripFormatting(port.displayName || port.id || ""), port.voided ? C.voided : C.muted, port.formula);
     }
     if (isInput && n.reason && !n.reason.spare && n.reason.port === index) {
         ctx.fillStyle = reasonColor(n.reason);
@@ -780,12 +780,16 @@ function tileBox(x, y, w, h, tint) {
     ctx.stroke();
 }
 
-/** The big line and the small line beside a tile's icon, set against the icon's side. */
-function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor) {
+/** The big line and the small line beside a tile's icon, set against the icon's side, and the formula at the far end of the big line if it fits. */
+function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor, formula = "") {
     const room = w - 27, textX = iconLeft ? x + 23 : x + w - 23, align = iconLeft ? "left" : "right";
     ctx.font = font(10, 600);
-    drawText(truncateText(ctx, big, room), textX, y + 8, bigColor, 10, 600, align);
+    const line = truncateText(ctx, big, room), lineW = ctx.measureText(line).width;
+    drawText(line, textX, y + 8, bigColor, 10, 600, align);
     ctx.font = font(8);
+    if (formula && lineW + 4 + ctx.measureText(formula).width <= room) {
+        drawText(formula, iconLeft ? x + w - 4 : x + 4, y + 8.5, C.muted, 8, 400, iconLeft ? "right" : "left");
+    }
     drawText(truncateText(ctx, small, room), textX, y + 17.5, smallColor, 8, 400, align);
 }
 
@@ -833,7 +837,7 @@ function drawSharedTag(n, x, y) {
 
 /**
  * A source or sink junction as one slot tile, like ClientRenderCard.renderSupplyTile: the item at its wire's edge, the rate over it, its mark
- * at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") and the item's name. Sources are blue like unwired inputs, drains amber, voids purple.
+ * at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") over its chemical formula, and the item's name. Sources are blue like unwired inputs, drains amber, voids purple.
  */
 function drawSupplyTile(n) {
     const x = n.posX, y = n.posY, w = n.width, h = n.height, isInput = !(n.outputs && n.outputs.length);
@@ -850,8 +854,10 @@ function drawSupplyTile(n) {
     }
     const mark = { INFINITE: "∞", FIXED_RATE: "= " + formatRate(n.setRate, port.type), VOID_SINK: "Void" }[n.supplyMode] || "Drain " + formatRate(n.setRate, port.type);
     ctx.font = font(8);
-    const markW = ctx.measureText(mark).width + 4;
+    const long = ctx.measureText(port.formula || "").width > Math.max(ctx.measureText(mark).width, 26), formula = long ? "" : port.formula || "";
+    const markW = Math.max(ctx.measureText(mark).width, ctx.measureText(formula).width) + 4;
     drawText(mark, iconLeft ? x + w - 4 : x + 4, iy + 8, tint, 8, 400, iconLeft ? "right" : "left");
+    drawText(formula, iconLeft ? x + w - 4 : x + 4, iy + 17.5, C.muted, 8, 400, iconLeft ? "right" : "left");
     tileText(iconLeft ? x : x + markW, iy, w - markW, iconLeft, formatRate(n.tileRate || 0, port.type), C.text, stripFormatting(port.displayName || port.id || ""), C.muted);
     drawPortPin(pin.x, pin.y, tint);
 }

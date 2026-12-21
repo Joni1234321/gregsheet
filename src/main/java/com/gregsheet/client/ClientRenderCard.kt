@@ -74,7 +74,7 @@ object ClientRenderCard {
     }
 
     /** The two lines of a slot tile: big on top, small under it. */
-    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED)
+    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formula: String = "")
 
     /** Draws one card. mouseX and mouseY are in board units; (mx, my) is the same mouse, far away while it is not over this card or a wire dot on its edge. */
     class Painter(val widget: ClientGuiCard, val graphics: GuiGraphics, val mouseX: Int, val mouseY: Int) {
@@ -369,7 +369,7 @@ object ClientRenderCard {
                 val iy = t.y + 4
                 ClientRender.Ingredients.render(graphics, stack, ix, iy)
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
-                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor)) }
+                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, CompatPipes.formula(stack))) }
             }
             if (reason != null && reason.spare == 0.0 && side == Side.INPUT && reason.port == idx) {
                 val color = reasonColor(reason)
@@ -409,13 +409,22 @@ object ClientRenderCard {
             graphics.fill(r - 1, top + 1, r, bottom - 1, edge)
         }
 
-        /** The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. */
+        /**
+         * The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. The chemical formula stands small at the
+         * far end of the big line, where there is room for it.
+         */
         fun tileText(t: Box, iconLeft: Toggle, lines: Lines, tierW: Int = 0) {
             val room = t.width - 27
             val textX = if (iconLeft == ON) t.x + 23 else t.x + t.width - 23
             val line = fit(lines.big, room - tierW)
             graphics.drawString(font, line, if (iconLeft == ON) textX else textX - font.width(line), t.y + 3, lines.bigColor, false)
             val scale = ClientGui.crisp(graphics, 0.75f)
+            val formulaW = font.width(lines.formula) * scale
+            if (font.width(line) + 4 + formulaW <= room) {
+                graphics.at(if (iconLeft == ON) t.x + t.width - 4 - formulaW else t.x + 4f, t.y + 4.75f, scale) {
+                    graphics.drawString(font, lines.formula, 0, 0, Theme.MUTED, false)
+                }
+            }
             graphics.at(textX, t.y + 14, scale) {
                 val under = fit(lines.small, (room / scale).toInt())
                 graphics.drawString(font, under, if (iconLeft == ON) 0 else -font.width(under), 0, lines.smallColor, false)
@@ -567,7 +576,8 @@ object ClientRenderCard {
 
         /**
          * A source or sink junction as one slot tile, like GTNH Planner's non-recipe nodes: the item at its wire's edge, the rate that flows over it,
-         * its mark at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") and the item's name. Sources are tinted blue like unwired inputs, drains amber, voids purple.
+         * its mark at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") over its chemical formula, and the item's name. Sources are tinted
+         * blue like unwired inputs, drains amber, voids purple.
          */
         fun renderSupplyTile() {
             val t = bounds.cardBounds
@@ -597,8 +607,13 @@ object ClientRenderCard {
                 Supply.VOID_SINK -> tr("junction.tile_void")
                 else -> tr("junction.tile_drain", ClientGuiFormat.formatRate(node.externalDrainRate, stack))
             }
-            val markW = font.width(mark) * 3 / 4 + 4
-            graphics.at(if (iconLeft == ON) x + t.width - markW else x + 4, iy + 4, 0.75f) { graphics.drawString(font, mark, 0, 0, tint, false) }
+            val formula = CompatPipes.formula(stack).takeIf { font.width(it) <= Math.max(font.width(mark), 34) } ?: ""
+            val markW = Math.max(font.width(mark), font.width(formula)) * 3 / 4 + 4
+            for ((text, down, color) in listOf(Triple(mark, 4, tint), Triple(formula, 14, Theme.MUTED))) {
+                graphics.at(if (iconLeft == ON) x + t.width - 4 - font.width(text) * 3 / 4 else x + 4, iy + down, 0.75f) {
+                    graphics.drawString(font, text, 0, 0, color, false)
+                }
+            }
             tileText(Box(if (iconLeft == ON) x else x + markW, iy, t.width - markW, 24), iconLeft,
                 Lines(ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.displayName))
             val ax = Math.round(port.anchorX)

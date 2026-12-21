@@ -718,7 +718,8 @@ object ClientWebJson {
     }
 
     fun stack(stack: Stack, rate: Double) = obj("type" to when { stack.isFluid -> "FLUID"; stack.isStressUnit -> "STRESS"; else -> "ITEM" },
-        "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "amount" to stack.amount, "ratePerSec" to round3(rate))
+        "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "formula" to CompatPipes.formula(stack), "amount" to stack.amount,
+        "ratePerSec" to round3(rate))
 
     fun connection(edge: ConnectionEdge, graph: CoreModelGraph): JsonObject {
         val out = graph.findNodeById(edge.fromNodeId)?.outputs?.getOrNull(edge.outputIndex)
