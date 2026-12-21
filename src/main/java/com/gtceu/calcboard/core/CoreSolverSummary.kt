@@ -29,14 +29,21 @@ object CoreSolverSummary {
         return summary
     }
 
-    fun sum(graph: CoreModelGraph, solve: Toggle, depth: Int, visited: MutableSet<CoreModelGraph>): Balance {
+    /**
+     * The smallest rate that counts as left over: below [EPS] it is rounding when something takes the item, but a real slow one, like 1 in 5 hours, when
+     * nothing does.
+     */
+    fun leastLeft(taken: Double) = if (taken == 0.0) 1e-6 else EPS
+
+    /** Machines and fusion are counted for that many of the page (a module's count, fractions kept); all rates are for one. */
+    fun sum(graph: CoreModelGraph, solve: Toggle, depth: Int, visited: MutableSet<CoreModelGraph>, times: Double = 1.0): Balance {
         if (depth > MAX_MODULE_DEPTH || !visited.add(graph)) { return Balance.EMPTY }
         if (solve == Toggle.ON) { CoreSolver.solve(graph) }
         val t = Totals()
         val shared = HashSet<String>()
         for (group in graph.sharedGroups().values) {
             for (n in group) { shared.add(n.id) }
-            t.machines(group[0].machineDisplayName, CoreModelGraph.machinesToBuild(graph.sharedBusy(group)))
+            t.machines(group[0].machineDisplayName, CoreModelGraph.machinesToBuild(graph.sharedBusy(group) * times))
         }
         val made = HashMap<Stack, Double>()
         val used = HashMap<Stack, Double>()
@@ -47,11 +54,13 @@ object CoreSolverSummary {
                 continue
             }
             if (!n.isCompoundNode || n.isCompoundMaster) {
-                val count = max(1.0, ceil(n.machineCount - 0.00001)).toInt()
+                val count = CoreModelGraph.machinesToBuild(n.machineCount * times)
                 if (!shared.contains(n.id)) {
                     if (!n.isModule) { t.machines(n.machineDisplayName, count) }
-                    else if (n.subGraph == null) { t.machines(n.machineDisplayName, max(1, n.containedMachineCount) * count) }
-                    else { t.add(sum(n.subGraph!!, Toggle.OFF, depth + 1, visited), count) }
+                    else if (n.subGraph == null) {
+                        t.machines(n.machineDisplayName, CoreModelGraph.machinesToBuild(n.containedMachineCount * n.machineCount * times))
+                    }
+                    else { t.add(sum(n.subGraph!!, Toggle.OFF, depth + 1, visited, n.machineCount * times), n.machineCount * n.efficiency) }
                 }
                 t.fusion(n, count)
                 t.power(n)
@@ -61,8 +70,9 @@ object CoreSolverSummary {
             for (i in n.inputs.indices) { if (!n.isPowerInput(i)) merge(used, n.inputs[i], n.getInputSlotRate(i, RateBasis.EFFECTIVE)) }
             for (out in n.outputs.indices) {
                 if (out !in n.voidedOutputs) { continue }
-                val rest = n.calculateSingleMachineOutputRate(n.outputs[out]) * n.machineCount * n.efficiency - takenFrom(graph, n.id, out)
-                if (rest > EPS) { merge(voided, n.outputs[out], rest) }
+                val taken = takenFrom(graph, n.id, out)
+                val rest = n.calculateSingleMachineOutputRate(n.outputs[out]) * n.machineCount * n.efficiency - taken
+                if (rest > leastLeft(taken)) { merge(voided, n.outputs[out], rest) }
             }
         }
         val raw = LinkedHashMap<Stack, Double>()
@@ -71,17 +81,20 @@ object CoreSolverSummary {
         val voidedOut = LinkedHashMap<Stack, Double>()
         for (s in made.keys + used.keys + voided.keys) {
             val p = made.getOrDefault(s, 0.0)
-            val surplus = p - used.getOrDefault(s, 0.0)
+            val u = used.getOrDefault(s, 0.0)
+            val surplus = p - u
+            val least = leastLeft(min(p, u))
             val v = min(max(0.0, surplus), voided.getOrDefault(s, 0.0))
-            if (v > EPS) { voidedOut[s] = v }
+            if (v > least) { voidedOut[s] = v }
             val delta = surplus - v
             when {
-                abs(delta) < EPS -> balanced[s] = p
+                abs(delta) < least -> balanced[s] = p
                 delta > 0 -> net[s] = delta
                 else -> raw[s] = -delta
             }
         }
         graph.captureSnapshot()
+        visited.remove(graph)
         return Balance(t.usedEUt - t.madeEUt, t.madeSU - t.usedSU, t.madeFE - t.usedFE, t.tier, t.machineCount, t.breakdown, raw, net, balanced, made, used,
             voidedOut, t.fusionEU, t.fusionCounts, t.fusionStartEU, t.peakUsedEUt - t.peakMadeEUt)
     }
@@ -109,8 +122,9 @@ object CoreSolverSummary {
                 if (e.toNodeId != n.id) { continue }
                 val p = graph.findNodeById(e.fromNodeId)
                 if (p == null || e.outputIndex >= p.outputs.size) { continue }
-                val rest = CoreSolver.output(graph, p, e.outputIndex) - takenFrom(graph, p.id, e.outputIndex)
-                if (rest > EPS) { merge(voided, p.outputs[e.outputIndex], rest) }
+                val taken = takenFrom(graph, p.id, e.outputIndex)
+                val rest = CoreSolver.output(graph, p, e.outputIndex) - taken
+                if (rest > leastLeft(taken)) { merge(voided, p.outputs[e.outputIndex], rest) }
             }
             return
         }
@@ -186,18 +200,17 @@ object CoreSolverSummary {
             fusionStartEU.merge(n.fusionTier, eu) { a, b -> a + b }
         }
 
-        /** A module page counts its machines, power and fusion once per module. */
-        fun add(sub: Balance, times: Int) {
-            machineCount += sub.totalMachineCount * times
-            sub.machineBreakdown.forEach { (k, v) -> breakdown.merge(k, v * times) { a, b -> a + b } }
+        /** Adds a module's page: its machines and fusion are already counted for the card's count, its power is for one page. */
+        fun add(sub: Balance, times: Double) {
+            sub.machineBreakdown.forEach { (name, count) -> machines(name, count) }
             if (sub.totalSU < 0) { usedSU -= sub.totalSU * times }
             else { madeSU += sub.totalSU * times }
             if (sub.totalFE < 0) { usedFE -= sub.totalFE * times }
             else { madeFE += sub.totalFE * times }
             if (sub.highestVoltageTier.ordinal > tier.ordinal) { tier = sub.highestVoltageTier }
-            fusionEU += sub.totalFusionStartupEU * times
-            sub.fusionTierCounts.forEach { (k, v) -> fusionCounts.merge(k, v * times) { a, b -> a + b } }
-            sub.fusionTierStartupEU.forEach { (k, v) -> fusionStartEU.merge(k, v * times) { a, b -> a + b } }
+            fusionEU += sub.totalFusionStartupEU
+            sub.fusionTierCounts.forEach { (k, v) -> fusionCounts.merge(k, v) { a, b -> a + b } }
+            sub.fusionTierStartupEU.forEach { (k, v) -> fusionStartEU.merge(k, v) { a, b -> a + b } }
         }
     }
 
@@ -375,9 +388,10 @@ object CoreSolverSummary {
                 for (st in distinct(s.totalProduction.keys + s.totalConsumption.keys)) {
                     val p = rate(s.totalProduction, st)
                     val c = rate(s.totalConsumption, st)
-                    if (p > EPS) { add(made, st, p) }
-                    if (c > EPS) { add(used, st, c) }
-                    if (p <= EPS && c <= EPS) { continue }
+                    val least = leastLeft(min(p, c))
+                    if (p > least) { add(made, st, p) }
+                    if (c > least) { add(used, st, c) }
+                    if (p <= least && c <= least) { continue }
                     byItem.getOrPut(find(byItem.keys, st) ?: st) { ArrayList() }.add(GlobalSummary.PageContribution(page.id, page.name, p, c))
                 }
             }
@@ -387,7 +401,7 @@ object CoreSolverSummary {
             for (st in distinct(made.keys + used.keys)) {
                 val delta = rate(made, st) - rate(used, st)
                 when {
-                    abs(delta) < EPS -> balanced[st] = rate(made, st)
+                    abs(delta) < leastLeft(min(rate(made, st), rate(used, st))) -> balanced[st] = rate(made, st)
                     delta > 0 -> net[st] = delta
                     else -> raw[st] = -delta
                 }

@@ -107,7 +107,9 @@ object ClientCheck {
             board.markSummaryDirty()
             board.clearSelection()
             board.actionHandler.fitToView()
-        }, { report.append("Inside: ${CoreSolverModules.inside(g.nodes.first { it.isModule }).map { it.name to it.count }} (expected 2 Macerators, 1 Ore Washer)\n") }) {
+        }, { report.append("Inside: ${CoreSolverModules.inside(g.nodes.first { it.isModule }).map { it.name to it.count }} (expected 2 Macerators, 1 Ore Washer)\n")
+            report.append("Overview: ${CoreSolverSummary.computeSummary(g).machineBreakdown} (expected 1 of each: 0.52 and 0.26 rounded up)\n")
+        }) {
             board, pictures ->
             pictures.add(picture(out, "inside"))
             val row = board.findWidgetForNode(g.nodes.first { it.isModule })!!.layoutBounds.insideBounds[0]

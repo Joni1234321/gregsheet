@@ -437,7 +437,8 @@ object CoreCatalogParts {
             if (node.isModule) {
                 val subGraph = node.subGraph
                 if (subGraph != null && visitedGraphs.add(subGraph)) {
-                    flatten(subGraph.nodes, multiplier * Math.max(1.0, node.machineCount), scope + node.id + "/", flatNodes, depth + 1, visitedGraphs)
+                    flatten(subGraph.nodes, multiplier * node.machineCount, scope + node.id + "/", flatNodes, depth + 1, visitedGraphs)
+                    visitedGraphs.remove(subGraph)
                 }
                 continue
             }

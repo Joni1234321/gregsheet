@@ -67,6 +67,32 @@ class ModuleSlotsTest {
         assertEquals(3, CoreSolverSummary.computeSummary(board).totalMachineCount)
     }
 
+    /** 0.3 of a module with 8 crushers and a press needs 2.4 crushers, so 3, and a press; a second card of the module counts too. */
+    @Test
+    fun overviewCountsTheMachinesForTheCardsCount() {
+        val line = Line()
+        line.crusher.machineCount = 8.0
+        val module = line.group()
+        module.machineCount = 0.3
+        assertEquals(mapOf("Crusher" to 3, "Press" to 1), CoreSolverSummary.computeSummary(line.graph).machineBreakdown)
+        CoreStorageNodes.Clipboard.copyInto(line.graph, line.graph, 500.0, 0.0)
+        assertEquals(mapOf("Crusher" to 6, "Press" to 2), CoreSolverSummary.computeSummary(line.graph).machineBreakdown)
+    }
+
+    /** One in about three hours is slow, not nothing. */
+    @Test
+    fun verySlowLeftoversAreListed() {
+        val graph = CoreModelGraph()
+        val crusher = machine(graph, "Crusher", listOf(item("minecraft:iron_ore", "Ore").withAmount(0.005)),
+            listOf(item("gtceu:slag", "Slag").withAmount(0.005)))
+        crusher.setOutputPortVoided(0, Toggle.ON)
+        crusher.machineCount = 0.01
+        val summary = CoreSolverSummary.computeSummary(graph)
+        assertTrue(crusher.getOutputSlotRate(0, RateBasis.NOMINAL) < EPS)
+        assertEquals(listOf("slag"), names(summary.voidedOutputs.keys.toList()))
+        assertEquals(listOf("iron_ore"), names(summary.rawInputs.keys.toList()))
+    }
+
     @Test
     fun oldPinCardsAreDroppedOnLoad() {
         val graph = CoreModelGraph()

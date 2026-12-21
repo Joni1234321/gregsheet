@@ -537,7 +537,7 @@ object CoreSolverModules {
         slots.indices.filter { i -> stack == slots[i] && (input || i !in n.voidedOutputs) }.filter { i ->
             val rate = if (input) n.getInputSlotRate(i, RateBasis.NOMINAL) else n.getOutputSlotRate(i, RateBasis.NOMINAL)
             val stats = if (input) CoreSolverSummary.getInputPortStats(subGraph, n, i) else CoreSolverSummary.getOutputPortStats(subGraph, n, i)
-            rate - stats.connectedRate > EPS
+            rate - stats.connectedRate > CoreSolverSummary.leastLeft(stats.connectedRate)
         }.map { PortOrigin(n.id, it) }
     }
 
