@@ -304,11 +304,6 @@ object CoreCatalogMultiblocks {
 
     fun isThreadingMultiblock(machineId: ResourceLocation?) = getMaxHelixCount(machineId) > 0
     // ---- Reading GregTech machine definitions by reflection (GregTech and Star Technology are optional) ----
-    val COIL_WORKABLE_CLS = Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine", "com.gregtechceu.gtceu.common.machine.multiblock.electric.CoilWorkableElectricMultiblockMachine")
-    val THREADING_CAPABLE_CLS = Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingCapableMachine")
-    val THREADING_MODIFIER_CLS = Reflect.cls("com.startechnology.start_core.recipe.modifier.ThreadingMachineRecipeModifier")
-    val START_THREADING_MOD_CLS = Reflect.cls("com.startechnology.start_core.recipe.modifier.StartRecipeModifiers\$Threading")
-    val GT_MODIFIERS_CLS = Reflect.cls("com.gregtechceu.gtceu.api.recipe.modifier.GTRecipeModifiers")
     val GT_REGISTRIES_CLS = Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries")
 
     // Last, so every static field above is set before the built-in machines are registered.
@@ -328,41 +323,17 @@ object CoreCatalogMultiblocks {
             if (CoreCatalogParts.Structures.getStructure(machineId)?.supportsAbility("PARALLEL_HATCH") == true) registerParallelHatchMultiblock(machineId)
             return true
         }
-        val mCls = Reflect.call(def, "getMachineClass") as? Class<*>
-        if (!has(def.javaClass.name.lowercase(), "multiblock") && Reflect.call(def, "isMultiblock") != true && !(mCls != null && has(mCls.name.lowercase(), "multiblock", "controller")) && CoreCatalogParts.Structures.getStructure(machineId) == null) return false
+        if (!has(def.javaClass.name.lowercase(), "multiblock") && CoreCatalogParts.Structures.getStructure(machineId) == null) return false
         registerMultiblock(machineId)
-        val adapterCoil = CoreMods.getAdapterForModId(machineId.namespace).isCoilMultiblock(machineId)
-        if ((mCls != null && COIL_WORKABLE_CLS != null && COIL_WORKABLE_CLS.isAssignableFrom(mCls)) || hasCoilsInShape(machineId) || adapterCoil) { registerCoilMultiblock(machineId, recipeCategoryId) }
-        val turbine = isTurbineMachine(machineId)
+        if (hasCoilsInShape(machineId) || CoreMods.getAdapterForModId(machineId.namespace).isCoilMultiblock(machineId)) { registerCoilMultiblock(machineId, recipeCategoryId) }
         val shape = CoreCatalogParts.Structures.getStructure(machineId)
-        if (!turbine) {
-            if (hasRecipeModifier(def, "PARALLEL_HATCH") || (shape != null && shape.supportsAbility("PARALLEL_HATCH"))) registerParallelHatchMultiblock(machineId)
-            if (hasRecipeModifier(def, "BATCH_MODE")) registerBatchModeMultiblock(machineId)
-        }
+        if (shape != null && shape.supportsAbility("PARALLEL_HATCH") && !isTurbineMachine(machineId)) registerParallelHatchMultiblock(machineId)
         if (shape != null && (shape.supportsAbility("INPUT_LASER") || shape.supportsAbility("LASER_TARGET_HATCH") || shape.supportsAbility("LASER_SOURCE_HATCH"))) { registerLaserHatchMultiblock(machineId) }
-        val modifiers = Reflect.call(def, "getRecipeModifiers")
-        val threadingClass = mCls != null && ((THREADING_CAPABLE_CLS != null && THREADING_CAPABLE_CLS.isAssignableFrom(mCls)) || mCls.simpleName in listOf("StarTThreadingCapableMachine", "ThreadingCapableMachine"))
-        val threadingModifier = when (modifiers) { is Iterable<*> -> modifiers.any { isThreadingModifier(it) }; is Array<*> -> modifiers.any { isThreadingModifier(it) }; else -> isThreadingModifier(modifiers) }
-        if (threadingClass || threadingModifier || isThreadingFromCatalog(machineId)) {
+        if (isThreadingFromCatalog(machineId)) {
             val helixes = CoreCatalogParts.Structures.getStructure(machineId)?.parts?.filter { isHelixPart(it.itemId) }?.maxOfOrNull { it.amount } ?: 0
             registerThreadingMultiblock(machineId, if (helixes > 0) helixes else 8)
         }
         return true
-    }
-
-    /** Looks for GTRecipeModifiers.{targetName} among the definition's recipe modifiers. */
-    fun hasRecipeModifier(def: Any, targetName: String): Boolean {
-        val target = Reflect.getStatic(GT_MODIFIERS_CLS, targetName) ?: return false
-        return arrayOf("getRecipeModifiers", "getRecipeModifier", "recipeModifiers").any { containsModifierObject(Reflect.call(def, it), target) }
-    }
-
-    fun isThreadingModifier(modifier: Any?): Boolean {
-        if (modifier == null) return false
-        val clazz = modifier.javaClass
-        if (THREADING_MODIFIER_CLS != null && THREADING_MODIFIER_CLS.isAssignableFrom(clazz)) return true
-        if (START_THREADING_MOD_CLS != null && START_THREADING_MOD_CLS.isAssignableFrom(clazz)) return true
-        val simpleName = clazz.simpleName
-        return "ThreadingMachineRecipeModifier" == simpleName || "Threading" == simpleName || clazz.name.endsWith("\$Threading")
     }
 
     fun isThreadingFromCatalog(machineId: ResourceLocation): Boolean {
@@ -391,25 +362,4 @@ object CoreCatalogMultiblocks {
     /** The registry itself if it is iterable, else its values(). */
     fun getRegistryIterable(registry: Any?): Iterable<*>? = registry as? Iterable<*> ?: Reflect.call(registry, "values") as? Iterable<*>
 
-    /** Searches arrays, iterables and the fields of wrapper objects for the target modifier. */
-    fun containsModifierObject(obj: Any?, target: Any): Boolean {
-        if (obj == null) return false
-        if (obj === target || obj == target) return true
-        if (obj is Array<*>) return obj.any { containsModifierObject(it, target) }
-        if (obj is Iterable<*>) return obj.any { containsModifierObject(it, target) }
-        var cls: Class<*>? = obj.javaClass
-        while (cls != null && cls != Any::class.java) {
-            for (f in cls.declaredFields) {
-                try {
-                    f.setAccessible(true)
-                    val v = f.get(obj)
-                    if (v == null || v === obj) continue
-                    if (v === target || v == target) return true
-                    if ((v is Array<*> || v is Iterable<*>) && containsModifierObject(v, target)) return true
-                } catch (ignored: ReflectiveOperationException) {} catch (ignored: LinkageError) {}
-            }
-            cls = cls.superclass
-        }
-        return false
-    }
 }

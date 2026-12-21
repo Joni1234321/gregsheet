@@ -1,4 +1,6 @@
 package com.gtceu.calcboard.compat
+import com.gregtechceu.gtceu.api.machine.MachineDefinition
+import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import com.gtceu.calcboard.compat.CompatGregtech.Archetype
 import com.gtceu.calcboard.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gtceu.calcboard.compat.CompatGregtechHatches.EnergyCalculator
@@ -14,7 +16,6 @@ import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import com.gtceu.calcboard.core.CoreSolver.Wiring
 import com.gtceu.calcboard.core.CoreUtil.Numbers.TICKS_PER_SECOND
-import com.gtceu.calcboard.core.CoreUtil.Reflect
 import com.gtceu.calcboard.core.CoreUtil.addUnique
 import com.gtceu.calcboard.core.CoreUtil.has
 import com.gtceu.calcboard.core.CoreUtil.hasWord
@@ -132,20 +133,19 @@ object CompatGregtechMachines {
 
     /** Checks compatibility and structure support for muffler hatches and maintenance addons. */
     object Muffler {
-        val MUFFLER_SUPPORT_CACHE = ConcurrentHashMap<ResourceLocation, Boolean>()
         val MUFFLER_ADDON_IDS = Voltage.entries.mapTo(hashSetOf("gtceu:muffler_hatch")) { "gtceu:" + lower(it.name) + "_muffler_hatch" }
-        fun isMufflerAddon(addon: CoreCatalogAddon) = addon.id in MUFFLER_ADDON_IDS || (addon.itemIcon != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, addon.itemIcon))
+        fun isMufflerAddon(addon: CoreCatalogAddon) = addon.id in MUFFLER_ADDON_IDS
 
         fun isMaintenanceAddonCompatible(node: CoreModelNode, addon: CoreCatalogAddon): Boolean {
             if (!node.isMultiblock) return false
             val mbId = node.machineIcon ?: node.multiblockWorkstation ?: return true
             val def = CoreCatalogParts.Structures.getStructure(mbId) ?: return true
-            if (isMufflerAddon(addon)) return MUFFLER_SUPPORT_CACHE.computeIfAbsent(mbId) { def.supportsAbility("MUFFLER") || def.parts.any { it.itemId != null && CompatGregtechAddons.Crawler.isMufflerHatchItem(null, it.itemId) } }
+            if (isMufflerAddon(addon)) return def.supportsAbility("MUFFLER")
             return def.maintenanceSlotCount > 0 || def.supportsAbility("MAINTENANCE")
         }
     }
 
-    /** What a GregTech machine can do, from its class, modifiers and definition. */
+    /** What a GregTech machine can do, from its pattern, modifiers and definition. */
     object Analyzer {
         data class MachineCapabilities(val id: ResourceLocation, val archetype: Archetype, val build: Build, val turbineTier: Voltage?, val turbineBaseEnergy: Double, val supportsParallelHatch: Toggle, val supportsBatchMode: Toggle, val supportsThroughputBoosting: Toggle, val supportsBulkProcessing: Toggle, val supportsOverpressure: Toggle, val supportsLaserHatch: Toggle, val steamDrainRate: Double, val defaultParallel: Int, val hasNativePerfectOverclock: Toggle) {
             val isTurbine get() = archetype == Archetype.TURBINE
@@ -153,27 +153,25 @@ object CompatGregtechMachines {
             val isSteam get() = archetype == Archetype.STEAM_MACHINE
         }
 
-        fun analyze(id: ResourceLocation, def: Any?): MachineCapabilities {
-            val mCls = CompatGregtechReflection.getMachineClass(def)
+        fun analyze(id: ResourceLocation, def: MachineDefinition): MachineCapabilities {
             val abilities = CompatGregtechMultiblocks.Patterns.scanPattern(def).allowedAbilities
-            val isMb = CompatGregtechReflection.isMultiblockDefinition(def) || CompatGregtechReflection.isMultiblockClass(mCls) || abilities.isNotEmpty()
-            val archetype = deductArchetype(id, def, mCls, abilities, toggle(isMb))
+            val isMb = def is MultiblockMachineDefinition
+            val archetype = deductArchetype(id, def, abilities)
             val specs = if (archetype == Archetype.TURBINE) CompatGregtechReflection.deductTurbineSpecs(def) else null
-            var innatePar = CompatGregtechReflection.getDefaultParallel(def)
-            if (archetype == Archetype.STEAM_MACHINE && innatePar <= 1) innatePar = 8
+            val steam = archetype == Archetype.STEAM_MACHINE
             if (abilities.contains("COIL_PARALLEL") || CoreCatalogMultiblocks.isCoilParallelMultiblock(id)) CoreCatalogMultiblocks.registerCoilParallelMultiblock(id)
-            return MachineCapabilities(id, archetype, if (isMb) Build.MULTIBLOCK else Build.SINGLEBLOCK, specs?.tier, specs?.baseEnergy ?: 0.0, toggle(abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, null)), toggle(abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, null)), toggle(abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id)), toggle(abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id)), toggle(abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id)), toggle(abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null)), if (archetype == Archetype.STEAM_MACHINE) CompatGregtechReflection.getSteamDrainRate(def) else 0.0, innatePar, toggle(Overclock.hasNativePerfectOverclock(id, def)))
+            return MachineCapabilities(id, archetype, if (isMb) Build.MULTIBLOCK else Build.SINGLEBLOCK, specs?.tier, specs?.baseEnergy ?: 0.0, toggle(abilities.contains("PARALLEL_HATCH") || CoreCatalogMultiblocks.supportsParallelHatch(id, null)), toggle(abilities.contains("BATCH_MODE") || CoreCatalogMultiblocks.supportsBatchMode(id, null)), toggle(abilities.contains("THROUGHPUT_BOOSTING") || CoreCatalogMultiblocks.supportsThroughputBoosting(id)), toggle(abilities.contains("BULK_PROCESSING") || CoreCatalogMultiblocks.supportsBulkProcessing(id)), toggle(abilities.contains("OVERPRESSURE") || CoreCatalogMultiblocks.supportsOverpressure(id)), toggle(abilities.contains("INPUT_LASER") || abilities.contains("LASER_TARGET_HATCH") || abilities.contains("LASER_SOURCE_HATCH") || CoreCatalogMultiblocks.supportsLaserHatch(id, null)), if (steam) 64.0 else 0.0, if (steam) 8 else 1, toggle(Overclock.hasNativePerfectOverclock(id, def)))
         }
 
-        fun deductArchetype(id: ResourceLocation, def: Any?, mCls: Class<*>?, abilities: Set<String>, isMb: Toggle): Archetype {
+        fun deductArchetype(id: ResourceLocation, def: MachineDefinition, abilities: Set<String>): Archetype {
             if (CompatGregtechReflection.isGenerator(def)) {
-                if (CompatGregtechReflection.isLargeTurbineClass(mCls) || CompatGregtechReflection.isITurbineClass(mCls) || (abilities.contains("ROTOR_HOLDER") && CompatGregtechReflection.hasTurbineSignature(def))) return Archetype.TURBINE
-                if (CompatGregtechReflection.isCombustionMachineClass(mCls) || CompatGregtechCombustion.isCombustionEngine(id) || CompatGregtechCombustion.isSingleblockCombustionGenerator(id)) return Archetype.COMBUSTION_GENERATOR
+                if (abilities.contains("ROTOR_HOLDER") && CompatGregtechReflection.hasTurbineSignature(def)) return Archetype.TURBINE
+                if (CompatGregtechCombustion.isCombustionEngine(id) || CompatGregtechCombustion.isSingleblockCombustionGenerator(id)) return Archetype.COMBUSTION_GENERATOR
                 return Archetype.STANDARD_PROCESSING
             }
             if (CoreCatalogMultiblocks.isSteamMultiblock(id) || abilities.contains("STEAM") || abilities.contains("STEAM_IMPORT_ITEMS") || CompatGregtechReflection.isSteamMachine(def)) return Archetype.STEAM_MACHINE
-            if (isMb == Toggle.ON) {
-                if (CompatGregtechReflection.isCoilWorkableClass(mCls) || abilities.contains("HEATING_COILS") || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id).kind != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC || CoreCatalogMultiblocks.isCoilMultiblock(id)) return Archetype.COIL_HEATED
+            if (def is MultiblockMachineDefinition) {
+                if (abilities.contains("HEATING_COILS") || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(id) != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC || CoreCatalogMultiblocks.isCoilMultiblock(id)) return Archetype.COIL_HEATED
                 val path = lower(id.path)
                 if (abilities.contains("REFLECTOR") || path.endsWith("fusion_reactor") || path.contains("auxiliary_fusion")) return Archetype.FUSION_REACTOR
                 if (abilities.contains("THREADING") || abilities.contains("HELIX") || CoreCatalogMultiblocks.isThreadingMultiblock(id)) return Archetype.THREADED_SYNTHESIS
@@ -214,7 +212,7 @@ object CompatGregtechMachines {
                 val path = lower(newIcon?.path.orEmpty())
                 if (path.startsWith("lp_steam_")) { node.steamMode = SteamMode.LOW_PRESSURE }
                 else if (path.startsWith("hp_steam_")) { node.steamMode = SteamMode.HIGH_PRESSURE }
-                else if (!Capabilities.isSteamDefinition(CompatGregtechReflection.getMachineDefinition(newIcon), newIcon) && node.steamMode.isSteam) { node.steamMode = SteamMode.NONE }
+                else if (!Capabilities.isSteamDefinition(newIcon) && node.steamMode.isSteam) { node.steamMode = SteamMode.NONE }
             }
             if (oldIcon != null && oldIcon != newIcon) {
                 if (CompatGregtechCombustion.START_MCF == oldIcon) node.restoreBaseRecipe()
@@ -370,7 +368,7 @@ object CompatGregtechMachines {
 
         fun extractVoltageTierFromIcon(icon: ResourceLocation?): Voltage? {
             if (icon == null) return null
-            CompatGregtechReflection.getMachineTier(CompatGregtechReflection.getMachineDefinition(icon))?.let { return it }
+            CompatGregtechReflection.getMachineDefinition(icon)?.let { CompatGregtechReflection.getMachineTier(it) }?.let { return it }
             val path = lower(icon.path)
             if (has(path, "auxiliary", "aux_booster", "aux_fusion")) {
                 if (has(path, "mk3", "mk_3", "iii", "aux3", "aux_3", "opv")) return Voltage.OpV
@@ -400,7 +398,7 @@ object CompatGregtechMachines {
             return result
         }
 
-        fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.machinesRegistryIterable?.mapNotNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) && matchesRecipeType(def, catId) } }?.distinct() ?: ArrayList()
+        fun deductMultiblocksFromGTRegistries(catId: ResourceLocation): List<ResourceLocation> = CompatGregtechReflection.machines?.filter { CoreCatalogMultiblocks.isMultiblock(it.id) && matchesRecipeType(it, catId) }?.map { it.id } ?: listOf()
 
         fun getWorkstationForTier(node: CoreModelNode, tier: Voltage?) = if (node.steamMode.isSteam) null else electricMachineForTier(node, tier)
 
@@ -416,9 +414,9 @@ object CompatGregtechMachines {
             if (fromList != null || catId == null) return fromList
             val tierMap = DEDUCTED_TIER_WORKSTATIONS.computeIfAbsent(catId) { ConcurrentHashMap() }
             tierMap[tier]?.let { return it }
-            CompatGregtechReflection.machinesRegistryIterable?.firstNotNullOfOrNull { def -> CompatGregtechReflection.getMachineId(def)?.takeIf { !CoreCatalogMultiblocks.isMultiblock(it) && CompatGregtechReflection.getMachineTier(def) == tier && matchesRecipeType(def, catId) } }?.let {
-                tierMap[tier] = it
-                return it
+            CompatGregtechReflection.machines?.firstOrNull { !CoreCatalogMultiblocks.isMultiblock(it.id) && CompatGregtechReflection.getMachineTier(it) == tier && matchesRecipeType(it, catId) }?.let {
+                tierMap[tier] = it.id
+                return it.id
             }
             val tierName = lower(tier.name)
             for (ws in cap.availableWorkstations) {
@@ -436,12 +434,9 @@ object CompatGregtechMachines {
             return null
         }
 
-        fun matchesRecipeType(machineDef: Any?, catId: ResourceLocation) = CompatGregtechReflection.getRecipeTypes(machineDef).any { catId == CoreCatalogMultiblocks.extractRecipeTypeId(it) }
+        fun matchesRecipeType(def: MachineDefinition, catId: ResourceLocation) = def.recipeTypes.orEmpty().any { catId == CoreCatalogMultiblocks.extractRecipeTypeId(it) }
 
-        fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? {
-            val def = CompatGregtechReflection.getMachineDefinition(machineId) ?: return null
-            return CompatGregtechReflection.getRecipeTypes(def).let { if (it.isEmpty()) null else CoreCatalogMultiblocks.extractRecipeTypeId(it[0]) }
-        }
+        fun getRecipeCategoryIdForMachine(machineId: ResourceLocation): ResourceLocation? = CompatGregtechReflection.getMachineDefinition(machineId)?.recipeTypes?.firstOrNull()?.let { CoreCatalogMultiblocks.extractRecipeTypeId(it) }
 
         /** The lowest tier among the recipe's machines; LV for a GTCEu recipe with no tiered machine. */
         fun getMinimumWorkstationTier(node: CoreModelNode) = node.availableWorkstations.filter { !CoreUtil.RecipeConversion.isIgnoredWorkstation(it) }.mapNotNull { extractVoltageTierFromIcon(it) }.minOrNull() ?: (if (node.recipeCategoryId?.namespace == "gtceu") Voltage.LV else null)
@@ -463,14 +458,7 @@ object CompatGregtechMachines {
     object Capabilities {
         fun enrichCapabilities(emiRecipeManager: Any?) {
             if (!CoreUtil.ModCompat.isGTLoaded()) return
-            val iterable = CoreCatalogMultiblocks.getRegistryIterable(Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.registry.GTRegistries"), "MACHINES")) ?: return
-            for (def in iterable) {
-                val mId = Reflect.call(def, "getId") as? ResourceLocation ?: continue
-                try {
-                    val rTypes = Reflect.call(def, "getRecipeTypes")
-                    for (rt in (if (rTypes is Array<*>) rTypes.asList() else rTypes as? Iterable<*> ?: emptyList<Any?>()).filterNotNull().ifEmpty { listOfNotNull(Reflect.call(def, "getRecipeType")) }) registerMachineRecipeType(mId, def, rt)
-                } catch (ignored: Throwable) {}
-            }
+            for (def in CompatGregtechReflection.machines ?: return) { for (rt in def.recipeTypes.orEmpty()) registerMachineRecipeType(def.id, def, rt) }
         }
 
         fun registerMachineRecipeType(mId: ResourceLocation, def: Any?, rt: Any) {
@@ -482,8 +470,8 @@ object CompatGregtechMachines {
             b.addWorkstation(mId, toggle(isMb))
             if (usesCoils) b.canUseCoils = Toggle.ON
             // Single blocks only: a steam multiblock is a machine of its own, not the HP version of another
-            if (!isMb && isSteamDefinition(def, mId)) {
-                if (isHighPressureDefinition(def, mId)) {
+            if (!isMb && isSteamDefinition(mId)) {
+                if (isHighPressureDefinition(mId)) {
                     b.hasHighPressureSteamOption = Toggle.ON
                     b.highPressureWorkstation = mId
                 }
@@ -516,15 +504,10 @@ object CompatGregtechMachines {
             return if (path.startsWith("mega_")) id(ns + ":" + path.substring(5)) else null
         }
 
-        fun isSteamDefinition(def: Any?, id: ResourceLocation): Boolean {
-            if (CoreCatalogMultiblocks.isSteamMultiblock(id) || Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.api.machine.SteamMachineDefinition"), def) || Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.SteamMultiblockMachineDefinition"), def)) return true
-            val path = lower(id.path)
-            return path.startsWith("lp_steam_") || path.startsWith("hp_steam_") || path.startsWith("steam_")
-        }
+        fun isSteamDefinition(id: ResourceLocation) = CoreCatalogMultiblocks.isSteamMultiblock(id) || lower(id.path).let { it.startsWith("lp_steam_") || it.startsWith("hp_steam_") || it.startsWith("steam_") }
 
-        fun isHighPressureDefinition(def: Any?, id: ResourceLocation): Boolean {
+        fun isHighPressureDefinition(id: ResourceLocation): Boolean {
             if (CoreCatalogMultiblocks.isSteamMultiblock(id)) return true
-            (Reflect.call(def, "isHighPressure") as? Boolean)?.let { return it }
             val path = lower(id.path)
             if (path.startsWith("hp_steam_") || has(path, "_hp_", "high_pressure") || path.startsWith("steam_")) return true
             return !(path.startsWith("lp_steam_") || has(path, "_lp_", "low_pressure"))
@@ -535,7 +518,7 @@ object CompatGregtechMachines {
     object Overclock {
         val LCR_ID = id("gtceu:large_chemical_reactor")
 
-        fun hasNativePerfectOverclock(id: ResourceLocation, def: Any?): Boolean {
+        fun hasNativePerfectOverclock(id: ResourceLocation, def: MachineDefinition?): Boolean {
             // The Large Chemical Reactor overclocks perfectly, unless StarT turns it into a coil reactor.
             if (LCR_ID == id) return !CompatGregtechHardware.CoilModifiers.isStarTCoilReactor()
             val d = def ?: CompatGregtechReflection.getMachineDefinition(id) ?: return false

@@ -496,13 +496,13 @@ object ClientCheck {
             else -> tag.toString()
         }
         val reflection = CompatGregtechReflection
-        for (def in reflection.machinesRegistryIterable!!) {
-            val id = reflection.getMachineId(def) ?: continue
+        for (def in reflection.machines!!) {
+            val id = def.id
             line("machine", id) { CompatGregtechMachines.Analyzer.analyze(id, def) }
-            line("traits", id) { listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def), reflection.deductTurbineSpecs(def), reflection.getRecipeModifiers(def).map { reflection.getRecipeModifierName(it) }, reflection.getRecipeTypes(def).map { CoreCatalogMultiblocks.extractRecipeTypeId(it) }) }
-            line("coils", id) { CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(id) }
+            line("traits", id) { listOf(reflection.getMachineTier(def), reflection.isGenerator(def), reflection.isSteamMachine(def), reflection.hasTurbineSignature(def), reflection.deductTurbineSpecs(def), reflection.getRecipeModifiers(def).map { reflection.getRecipeModifierName(it) }, def.recipeTypes.orEmpty().map { CoreCatalogMultiblocks.extractRecipeTypeId(it) }) }
+            line("coils", id) { CompatGregtechHardware.CoilModifiers.getCoilMachineKind(id) }
             line("energy hatch", id) { CompatGregtechHatches.EnergyHatches.getEnergyHatchStats(id) }
-            line("hatch", id) { CompatGregtechHatches.Hatches.extractStatsFromMachineDef(def, id)?.let { listOf(it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME, it.abilities.sorted()) } }
+            line("hatch", id) { CompatGregtechHatches.Hatches.statsOf(id)?.let { listOf(it.hatchType, it.tier, it.slotCapacity, it.tankCapacityMB, it.isME, it.abilities.sorted()) } }
             line("structure", id) { CoreCatalogParts.Structures.getStructure(id)?.let { listOf(it.copy(allowedAbilities = emptySet(), candidateBlocks = emptySet()), it.allowedAbilities.sorted(), it.candidateBlocks.map { b -> b.toString() }.sorted()) } }
             line("pattern", id) { CompatGregtechMultiblocks.Patterns.layout(id) }
         }

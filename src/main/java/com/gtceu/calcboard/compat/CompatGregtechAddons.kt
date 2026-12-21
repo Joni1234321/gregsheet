@@ -14,7 +14,6 @@ import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.keyOf
 import com.gtceu.calcboard.core.CoreUtil.readEnum
-import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
@@ -274,7 +273,7 @@ object CompatGregtechAddons {
                 if (!has(id.path, "coil", "parallel", "hatch", "rotor", "reflector", "maintenance", "laser", "bus")) continue
                 if (CoreCatalog.Crawler.isItemDisabledOrHidden(item, activeRecipeItems)) continue
                 val stack = nbtItemSamples.getOrDefault(item, ItemStack(item))
-                if (REGISTRY_PARSERS.none { addNew(collector, seenIds, it(stack, id)) } && isMaintenanceHatchItem(item, id)) { for (addon in parseMaintenanceHatches(stack, id)) addNew(collector, seenIds, addon) }
+                REGISTRY_PARSERS.any { addNew(collector, seenIds, it(stack, id)) }
             }
         }
 
@@ -323,27 +322,6 @@ object CompatGregtechAddons {
             CompatStarTech.Crawler.addBuiltinStarTTraits(list, list.mapTo(HashSet()) { it.id })
         }
 
-        fun machineClassOf(item: Item?) = (item as? BlockItem)?.let { CompatGregtechReflection.getBlockMachineDefinition(it.block) }?.let { CompatGregtechReflection.getMachineClass(it) }
-        fun isMufflerHatchItem(item: Item?, id: ResourceLocation) = CompatGregtechReflection.isMufflerMachineClass(machineClassOf(item)) || CompatGregtechHatches.Hatches.extractStatsFromMachineDef(null, id)?.abilities?.contains("MUFFLER") == true
-        fun isMaintenanceHatchItem(item: Item, id: ResourceLocation) = isMufflerHatchItem(item, id) || CompatGregtechReflection.isMaintenanceMachineClass(machineClassOf(item))
-
-        fun maintenanceAddon(id: String, name: String, desc: String, icon: ResourceLocation, duration: Double, stack: ItemStack, source: String) = CoreCatalogAddon(id, name, Category.MAINTENANCE, desc, icon).also {
-            it.durationMultiplier = duration
-            it.itemStackSample = stack
-            it.discoverySource = source
-        }
-
-        /** A configurable maintenance hatch becomes a fast (0.9x time) and an eco (1.1x time) card. */
-        fun parseMaintenanceHatches(stack: ItemStack, id: ResourceLocation): List<CoreCatalogAddon> {
-            if (CompatGregtechReflection.isConfigurableMaintenanceMachineClass(machineClassOf(stack.item))) {
-                val fast = "gui.gtcalcboard.addon.configurable_maintenance_hatch_fast"
-                val eco = "gui.gtcalcboard.addon.configurable_maintenance_hatch_eco"
-                return listOf(maintenanceAddon("${id}_fast", text(fast), text("$fast.desc"), id, 0.9, stack, "GTCEu Configurable Maintenance Hatch Definition (Fast Mode) [$id]"), maintenanceAddon("${id}_eco", text(eco), text("$eco.desc"), id, 1.1, stack, "GTCEu Configurable Maintenance Hatch Definition (Eco Mode) [$id]"))
-            }
-            val muffler = isMufflerHatchItem(stack.item, id)
-            val name = stack.hoverName.string
-            return listOf(maintenanceAddon(id.toString(), if (name.isEmpty()) id.toString() else name, text(if (muffler) "gui.gtcalcboard.addon.muffler_hatch_desc" else "gui.gtcalcboard.addon.maintenance_hatch_desc"), id, 1.0, stack, (if (muffler) "GTCEu Muffler Hatch Definition [" else "GTCEu Maintenance Hatch Definition [") + id + "]"))
-        }
     }
 
     /** GTCEu machine addon compatibility, categories and install hooks. */
@@ -390,7 +368,7 @@ object CompatGregtechAddons {
             val cats = ArrayList<Category>()
             if (supportsMultiblockEnergyOrDynamoHatch(node, def)) cats.add(Category.ENERGY_HATCH)
             if (def == null || !def.allowedAbilities.isEmpty() || def.inputBusSlotCount > 0 || def.outputBusSlotCount > 0 || def.inputHatchSlotCount > 0 || def.outputHatchSlotCount > 0 || !node.inputs.isEmpty() || !node.outputs.isEmpty() || node.isMultiblock) cats.add(Category.HATCH_BUS)
-            if (!node.isGenerator && !CompatStarTech.HellForge.isHellForge(node) && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(mbId).kind != CoilMachineKind.GENERIC || node.recipeTemperature > 0)) cats.add(Category.COIL)
+            if (!node.isGenerator && !CompatStarTech.HellForge.isHellForge(node) && (CoreCatalogMultiblocks.isCoilMultiblock(mbId) || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(mbId) != CoilMachineKind.GENERIC || node.recipeTemperature > 0)) cats.add(Category.COIL)
             if (supportsParallelHatch(node, mbId, def)) cats.add(Category.PARALLEL)
             if (def == null || def.supportsAbility("MAINTENANCE") || def.maintenanceSlotCount > 0 || node.energyType != Energy.NONE) cats.add(Category.MAINTENANCE)
             if (node.hasThreading()) cats.add(Category.THREADING)

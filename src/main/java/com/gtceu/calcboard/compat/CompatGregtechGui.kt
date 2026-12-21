@@ -1,7 +1,6 @@
 package com.gtceu.calcboard.compat
 import com.gtceu.calcboard.client.ClientDialog.Kit
 import com.gtceu.calcboard.client.ClientDialogAddons
-import com.gtceu.calcboard.client.ClientGuiCard
 import com.gtceu.calcboard.client.ClientDialogMachine
 import com.gtceu.calcboard.client.ClientDialogMachine.ChipRow.Chip
 import com.gtceu.calcboard.client.ClientDialogMachine.Companion.line
@@ -54,7 +53,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
     fun isCoilMultiblock(node: CoreModelNode): Boolean {
         val mbId = node.machineIcon ?: node.multiblockWorkstation
-        if (mbId != null) return CoreCatalogMultiblocks.isCoilMultiblock(mbId) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(mbId).kind != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC
+        if (mbId != null) return CoreCatalogMultiblocks.isCoilMultiblock(mbId) || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(mbId) != CompatGregtechHardware.CoilModifiers.CoilMachineKind.GENERIC
         return CoreCatalogMultiblocks.isCoilRecipeCategory(node.recipeCategoryId) || requiredCoilTemp(node) > 0
     }
 

@@ -338,11 +338,9 @@ class CompatStarTech : CompatGregtech() {
         val BACTERIAL_HARVESTER_RECIPE_ID = id("gtceu:bacterial_hydrocarbon_harvester")
         val BACTERIAL_HARVESTER_MACHINES = Ids.of("start_core:bacterial_hydrocarbon_harvester", "gtceu:bacterial_hydrocarbon_harvester")
         val START_NAMESPACES = setOf("start_core", "gtceu_start", "start", "star_technology")
-        val BULKING_CLASSES = setOf("com.startechnology.start_core.machine.bulking.BulkingMachine", "com.startechnology.start_core.machine.bulking.BulkingCoiledMachine", "com.startechnology.start_core.machine.bulking.BulkingThreadedMachine")
         val START_RECIPE_MODIFIER_NAMES = IdentityHashMap<Any, String>()
         val START_RECIPE_TYPE_IDS = HashSet(Ids.of("gtceu:hellforge", "gtceu:hellforge_heating", "start_core:hellforge", "start_core:hellforge_heating", "gtceu:bacterial_hydrocarbon_harvester", "gtceu:large_rotor_machine", "gtceu:gate_construction", "gtceu:stargate_component_assembly", "gtceu:reflector_fusion_reactor", "gtceu:bacterial_breeding_vat", "gtceu:bacterial_runic_mutator", "gtceu:abyssal_containment", "gtceu:gcrop_mutator", "gtceu:gcrop_breeder", "gtceu:gcrop_harvester", "gtceu:void_mesh", "gtceu:void_gas_collector", "gtceu:genome_gathering", "gtceu:genome_mixing", "gtceu:genome_separating", "gtceu:genome_insertion", "gtceu:vacuum_chemical_reaction_chamber"))
         val STAR_T_LOADED: Toggle
-        val I_BULKING_CLASS = Reflect.cls("com.startechnology.start_core.machine.bulking.IBulking")
 
         init {
             // StarTRecipeModifiers' public static fields are the modifiers; their field names are the display names.
@@ -358,12 +356,6 @@ class CompatStarTech : CompatGregtech() {
         fun isStarTRecipeType(categoryId: ResourceLocation?) = categoryId != null && (isStarTNamespace(categoryId.namespace) || START_RECIPE_TYPE_IDS.contains(categoryId))
         fun isStarTMachine(icon: ResourceLocation?) = icon != null && (isStarTNamespace(icon.namespace) || BACTERIAL_HARVESTER_MACHINES.contains(icon) || CoreCatalogMultiblocks.isThreadingMultiblock(icon))
         fun isBacterialHarvester(node: CoreModelNode) = BACTERIAL_HARVESTER_RECIPE_ID == node.recipeCategoryId || node.machineIcon?.let { BACTERIAL_HARVESTER_MACHINES.contains(it) } == true
-
-        fun isBulkingMachineClass(cls: Class<*>?): Boolean {
-            if (cls == null) return false
-            if (I_BULKING_CLASS != null && I_BULKING_CLASS.isAssignableFrom(cls)) return true
-            return generateSequence<Class<*>>(cls) { it.superclass }.takeWhile { it != Any::class.java }.any { c -> BULKING_CLASSES.contains(c.name) || c.interfaces.any { "com.startechnology.start_core.machine.bulking.IBulking" == it.name } }
-        }
 
         /** Display name of a Star Technology recipe modifier, or null when it isn't one. */
         fun getRecipeModifierName(modifier: Any?): String? = START_RECIPE_MODIFIER_NAMES[modifier] ?: (Reflect.call(modifier, "getId") ?: Reflect.get(modifier, "id"))?.toString()?.uppercase()

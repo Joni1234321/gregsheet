@@ -1,5 +1,7 @@
 package com.gtceu.calcboard.compat
 import com.google.gson.*
+import com.gregtechceu.gtceu.api.machine.MachineDefinition
+import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate
 import com.gregtechceu.gtceu.api.pattern.predicates.*
@@ -39,8 +41,7 @@ object CompatGregtechMultiblocks {
         fun scan(emiRecipeManager: Any?) {
             if (!CoreUtil.ModCompat.isGTLoaded()) return
             try {
-                for (def in CompatGregtechReflection.machinesRegistryIterable ?: listOf<Any>()) {
-                    if (def == null) continue
+                for (def in CompatGregtechReflection.machines ?: listOf()) {
                     try { processScannedMachineDefinition(def) } catch (t: Throwable) { CalcBoardMod.LOGGER.debug("[GTCalcBoard] [Scanner] Failed to process machine definition: {}", t.message) }
                 }
             } catch (t: Throwable) {
@@ -49,8 +50,8 @@ object CompatGregtechMultiblocks {
             if (CoreUtil.ModCompat.isEmiLoaded()) EmiGTCEuScanner.scan(emiRecipeManager)
         }
 
-        fun processScannedMachineDefinition(def: Any) {
-            val id = CompatGregtechReflection.getMachineId(def) ?: return
+        fun processScannedMachineDefinition(def: MachineDefinition) {
+            val id = def.id
             val caps = CompatGregtechMachines.Analyzer.analyze(id, def)
             if (caps.build == Build.MULTIBLOCK) CoreCatalogMultiblocks.registerMultiblock(id)
             if (caps.isCoilWorkable) CoreCatalogMultiblocks.registerCoilMultiblock(id, null)
@@ -65,7 +66,7 @@ object CompatGregtechMultiblocks {
             if (caps.supportsLaserHatch == Toggle.ON) CoreCatalogMultiblocks.registerLaserHatchMultiblock(id)
             if (caps.hasNativePerfectOverclock == Toggle.ON) CoreCatalogMultiblocks.registerPerfectOverclockMachine(id)
             // Register the machine for each of its recipe types, and for the related category of each.
-            for (rt in CompatGregtechReflection.getRecipeTypes(def)) {
+            for (rt in def.recipeTypes.orEmpty()) {
                 val rl = CoreCatalogMultiblocks.extractRecipeTypeId(rt) ?: continue
                 val relRl = CompatGregtechMachines.Capabilities.getRelatedRecipeCategory(rl)
                 for (cat in if (relRl != null && relRl != rl) listOf(rl, relRl) else listOf(rl)) {
@@ -123,28 +124,22 @@ object CompatGregtechMultiblocks {
         fun scanSingle(controllerId: ResourceLocation): StructureDef? {
             if (!CoreUtil.ModCompat.isGTLoaded()) return null
             CoreCatalogParts.Structures.getStructureCached(controllerId)?.let { return it }
-            val def = Reflect.call(CompatGregtechHatches.machines(), "get", controllerId) ?: return null
+            val def = CompatGregtechReflection.getMachineDefinition(controllerId) ?: return null
             return try { scanDefinition(controllerId, def) } catch (ignored: Throwable) { null }
         }
 
         fun scan() {
             if (!CoreUtil.ModCompat.isGTLoaded()) return
-            val machines = Reflect.call(CompatGregtechHatches.machines(), "iterator") as? Iterator<*> ?: return
             var count = 0
-            for (def in machines) {
-                if (def == null) continue
-                try {
-                    val controllerId = CompatGregtechReflection.getMachineId(def)
-                    if (controllerId != null && scanDefinition(controllerId, def) != null && ++count % 3 == 0) Thread.yield()
-                } catch (ignored: Throwable) {}
+            for (def in CompatGregtechReflection.machines ?: return) {
+                try { if (scanDefinition(def.id, def) != null && ++count % 3 == 0) Thread.yield() } catch (ignored: Throwable) {}
             }
         }
 
         /** Builds and registers the structure of a multiblock definition from its preview shapes; null if it has none. */
-        fun scanDefinition(controllerId: ResourceLocation, def: Any): StructureDef? {
-            if (!def.javaClass.name.contains("MultiblockMachineDefinition")) return null
-            val shapes = Reflect.call(def, "getMatchingShapes") as? List<*> ?: return null
-            val variants = shapes.mapNotNullTo(ArrayList()) { shape -> (Reflect.call(shape, "getBlocks") as? Array<Array<Array<Any?>?>?>)?.let { parseShapeToDef(controllerId, it) } }
+        fun scanDefinition(controllerId: ResourceLocation, def: MachineDefinition): StructureDef? {
+            if (def !is MultiblockMachineDefinition) return null
+            val variants = def.matchingShapes.orEmpty().mapNotNullTo(ArrayList()) { shape -> (Reflect.call(shape, "getBlocks") as? Array<Array<Array<Any?>?>?>)?.let { parseShapeToDef(controllerId, it) } }
             return if (variants.isEmpty()) null else finalizeAndRegisterStructure(controllerId, def, variants)
         }
 
@@ -210,11 +205,11 @@ object CompatGregtechMultiblocks {
 
         fun isValidDisplayName(name: String?) = name != null && !name.isBlank() && !name.startsWith("block.") && !name.startsWith("item.") && !name.startsWith("tagprefix.")
 
-        fun finalizeAndRegisterStructure(controllerId: ResourceLocation, def: Any, rawVariants: MutableList<StructureDef>): StructureDef {
+        fun finalizeAndRegisterStructure(controllerId: ResourceLocation, def: MachineDefinition, rawVariants: MutableList<StructureDef>): StructureDef {
             rawVariants.sortBy { d -> d.parts.sumOf { it.amount } }
             val largest = rawVariants.last()
             val patternRes = Patterns.scanPattern(def)
-            val supportsCoilAbility = "HEATING_COILS" in patternRes.allowedAbilities || CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(def)) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(controllerId).kind != CoilMachineKind.GENERIC
+            val supportsCoilAbility = "HEATING_COILS" in patternRes.allowedAbilities || CompatGregtechHardware.CoilModifiers.getCoilMachineKind(controllerId) != CoilMachineKind.GENERIC
             val maxCoil = if (supportsCoilAbility) rawVariants.maxOf { it.coilSlotCount } else 0
             val maxEnergy = if (patternRes.maxEnergyHatches > 0) patternRes.maxEnergyHatches else if ("INPUT_ENERGY" in patternRes.allowedAbilities) 2 else rawVariants.maxOf { it.energyHatchSlotCount }
             val maxMaint = if (patternRes.maxMaintenanceHatches > 0) patternRes.maxMaintenanceHatches else rawVariants.maxOf { it.maintenanceSlotCount }
@@ -239,13 +234,8 @@ object CompatGregtechMultiblocks {
 
     object Patterns {
         /** GTCEu's PartAbility constants (the hatch kinds) with their names. */
-        val KNOWN_PART_ABILITIES: Map<Any, String> = IdentityHashMap<Any, String>().apply {
-            Reflect.cls("com.gregtechceu.gtceu.api.machine.multiblock.PartAbility")?.let { cls ->
-                for (f in cls.fields) {
-                    if (!Modifier.isStatic(f.modifiers) || !cls.isAssignableFrom(f.type)) continue
-                    Reflect.getStatic(cls, f.name)?.let { put(it, f.name.uppercase()) }
-                }
-            }
+        val KNOWN_PART_ABILITIES: Map<PartAbility, String> = IdentityHashMap<PartAbility, String>().apply {
+            for (f in PartAbility::class.java.fields) { if (Modifier.isStatic(f.modifiers)) (Reflect.getStatic(PartAbility::class.java, f.name) as? PartAbility)?.let { put(it, f.name.uppercase()) } }
         }
 
         val STAR_T_THREADING_PRESENT = toggle(Reflect.field(Reflect.cls("com.startechnology.start_core.machine.threading.StarTThreadingStatBlocks"), "statBlocks") != null)
@@ -283,7 +273,7 @@ object CompatGregtechMultiblocks {
 
         /** GregTech's own letters are gone once the pattern is built: each different predicate gets one, the controller S and air a dot. */
         fun buildLayout(controllerId: ResourceLocation): Layout? {
-            val def = Reflect.call(CompatGregtechHatches.machines(), "get", controllerId) as? MultiblockMachineDefinition ?: return null
+            val def = CompatGregtechReflection.getMachineDefinition(controllerId) as? MultiblockMachineDefinition ?: return null
             val pattern = def.patternFactory?.get() ?: return null
             val grid = Reflect.get(pattern, "blockMatches") as? Array<Array<Array<TraceabilityPredicate?>?>?> ?: return null
             val letters = IdentityHashMap<TraceabilityPredicate, Char>()
@@ -345,7 +335,7 @@ object CompatGregtechMultiblocks {
             var maxMaintenanceHatches = 0
         }
 
-        fun scanPattern(machineDef: Any?): PatternScanResult {
+        fun scanPattern(machineDef: MachineDefinition): PatternScanResult {
             if (machineDef !is MultiblockMachineDefinition) return PatternScanResult.EMPTY
             val ctx = ScanContext()
             val grid = machineDef.patternFactory?.let { Reflect.get(it.get(), "blockMatches") } as? Array<Array<Array<TraceabilityPredicate?>?>?>
@@ -393,10 +383,10 @@ object CompatGregtechMultiblocks {
         }
 
         fun tighter(current: Int, maxCount: Int) = if (current == 0) maxCount else minOf(current, maxCount)
-        fun isFunctionalCoilMultiblock(multiDef: MultiblockMachineDefinition) = !CompatGregtechReflection.isGenerator(multiDef) && (CompatGregtechReflection.isCoilWorkableClass(CompatGregtechReflection.getMachineClass(multiDef)) || CompatGregtechHardware.CoilModifiers.getCoilMachineSpec(multiDef.id).kind != CoilMachineKind.GENERIC)
+        fun isFunctionalCoilMultiblock(multiDef: MultiblockMachineDefinition) = !multiDef.isGenerator && (CompatGregtechHardware.CoilModifiers.getCoilMachineKind(multiDef.id) != CoilMachineKind.GENERIC)
         fun isEnergyHatchAbility(typeUpper: String) = typeUpper.contains("INPUT_ENERGY") || typeUpper == "INPUT_LASER" || typeUpper.contains("OUTPUT_ENERGY") || typeUpper == "OUTPUT_LASER"
         /** Names of the GregTech part abilities (hatch kinds) that accept this block. */
-        fun partAbilitiesOf(b: Block) = KNOWN_PART_ABILITIES.mapNotNullTo(HashSet()) { (ability, name) -> name.takeIf { Reflect.call(ability, "isApplicable", b) == true } }
+        fun partAbilitiesOf(b: Block) = KNOWN_PART_ABILITIES.mapNotNullTo(HashSet()) { (ability, name) -> name.takeIf { ability.isApplicable(b) } }
 
         fun collectPredicateBlocks(sp: SimplePredicate): List<Block> {
             val list = ArrayList<Block>()
@@ -419,8 +409,6 @@ object CompatGregtechMultiblocks {
         }
 
         fun enrichFromMachineDefinition(multiDef: MultiblockMachineDefinition, abilities: MutableSet<String>) {
-            val mCls = CompatGregtechReflection.getMachineClass(multiDef)
-            if (CompatGregtechReflection.isCoilWorkableClass(mCls)) abilities.add("HEATING_COILS")
             for (mod in CompatGregtechReflection.getRecipeModifiers(multiDef)) {
                 val modId = CompatGregtechReflection.getRecipeModifierName(mod) ?: continue
                 abilities.addAll(MODIFIER_ABILITIES[modId] ?: listOf())
@@ -434,7 +422,6 @@ object CompatGregtechMultiblocks {
                 }
             }
             if (STAR_T_THREADING_PRESENT == Toggle.ON && multiDef.javaClass.name.lowercase().contains("threading")) abilities.add("THREADING")
-            if (CompatStarTech.Reflection.isBulkingMachineClass(mCls)) abilities.add("BULK_PROCESSING")
         }
     }
 

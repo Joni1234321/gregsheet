@@ -179,6 +179,8 @@ dependencies {
 
     // GregTech Modern & LowDragLib (Switchable: 'official' or 'start_fork')
     def gtceuVariant = project.findProperty('gtceu_variant') ?: 'official'
+    // GregTech's hatch classes extend LowDragLib's, so reading them needs it to compile.
+    compileOnly fg.deobf("local:ldlib-forge-${minecraft_version}-${ldlib_version}:${ldlib_version}")
     if (gtceuVariant == 'start_fork') {
         compileOnly fg.deobf("local:gtceu-st-${minecraft_version}-${gtceu_st_version}:${gtceu_st_version}")
         testImplementation fg.deobf("local:gtceu-st-${minecraft_version}-${gtceu_st_version}:${gtceu_st_version}")
