@@ -390,7 +390,10 @@ object ClientSearch {
                     CACHING_PROGRESS = RecipeLoadingProgress(LoadPhase.DONE, "Completed")
                     val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
                     GregsheetMod.LOGGER.info("[Gregsheet] [RecipeSearch] Indexed {} {} recipes in {}ms in background.", tempList.size, viewer, elapsedMs)
-                    attempt { GregsheetMod.Events.rescanCatalogs() }
+                    attempt {
+                        GregsheetMod.Events.rescanCatalogs()
+                        CoreCatalogParts.Structures.addFromViewers()
+                    }
                     dispatchCompletedCallbacks()
                 } catch (t: Throwable) { GregsheetMod.LOGGER.error("[Gregsheet] [RecipeSearch] Error during recipe indexing", t) } finally { IS_CACHING = OFF }
             }, INDEX_EXECUTOR)

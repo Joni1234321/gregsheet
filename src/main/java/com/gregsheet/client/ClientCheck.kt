@@ -178,7 +178,7 @@ class ClientCheck(val name: String, val out: Path) {
                 }
                 Thread.sleep(500)
                 shot("ores") { type("gold") }
-                expect("Ores found", ores.results.map { it.name }, "[Gold]")
+                expect("Ores found", ores.results.map { it.name }, "[Raw Gold]")
                 step { board.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0) }
                 step { ClientDialogTasks.make(board, mac.machineDisplayName, CoreTasks.cards(listOf(mac))) }
                 val task = CoreTasks.tasks.last()
@@ -195,7 +195,7 @@ class ClientCheck(val name: String, val out: Path) {
                 step { notes.text!!.let { press(it.x + it.width - 20.0, it.y + 8.0, 0) } }
                 shot("note") { type(" now\nn") }
                 step { board.keyPressed(GLFW.GLFW_KEY_S, 0, GLFW.GLFW_MOD_CONTROL) }
-                expect("Note saved", Files.readString(file).trim().replace("\n", " / "), "Start now / n")
+                expect("Note saved", Files.readString(file).trim().replace("\n", " / "), "# Check typing /  / Start now / n")
                 expect("Still open", notes.isVisible)
                 step { board.keyPressed(GLFW.GLFW_KEY_N, 0, 0) }
                 expect("N closes Notes", !notes.isVisible)
@@ -741,7 +741,7 @@ class ClientCheck(val name: String, val out: Path) {
                     make.action!!()
                 }
                 val made = get { CoreTasks.tasks.last().things.map { "${CoreTasks.count(it)}× ${it.machine}" } }
-                expect("From the selection", made, "[1× Centrifuge, 3× Macerator]")
+                expect("From the selection", made, "[1× Basic Centrifuge, 3× Basic Macerator]")
             }
         } finally {
             onGame {

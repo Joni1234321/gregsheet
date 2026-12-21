@@ -586,9 +586,14 @@ object CoreCatalogParts {
                         GregsheetMod.LOGGER.warn("[Gregsheet] [Structures] Adapter '{}' scanMultiblockStructures failed: {}", adapter.modId, t.message)
                     }
                 }
-                CoreMods.ViewerBridges.activeBridges.forEach { b ->
-                    b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) }
-                }
+                addFromViewers()
+            }
+        }
+
+        /** Adds the shapes in the recipe viewers' previews. Also run once the recipes are read: a scan from before the world opened never gets them. */
+        fun addFromViewers() {
+            CoreMods.ViewerBridges.activeBridges.forEach { b ->
+                b.discoverMultiblockStructures { def -> STRUCTURES[def.controllerId] = mergeStructureDefs(STRUCTURES[def.controllerId], def) }
             }
         }
 
