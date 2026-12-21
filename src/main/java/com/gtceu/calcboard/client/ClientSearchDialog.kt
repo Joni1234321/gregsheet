@@ -163,7 +163,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         rowInfo.clear()
         rows.clear()
         rows.addAll(results.machines)
-        openFamily?.let { if (switchTargetNode == null) rows.add(ClientSearch.Query.AnyMaterial(it)) }
+        openFamily?.let { rows.add(ClientSearch.Query.AnyMaterial(it)) }
         rows.addAll(results.rows)
         tabs = results.tabs
         if (selectedTab != null && tabs.none { it.categoryId == selectedTab }) selectedTab = null
@@ -257,7 +257,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             /** Iron stands in when the family has it, as the plainest material; the card is marked, so it shows no material until a wire brings one. */
             val members = CoreModelRecipe.Families.members
             val standIn = row.family.members.firstOrNull { members[it]?.material == "iron" } ?: row.family.members[0]
-            addRecipeAt(standIn, parent.width, parent.height).singleOrNull()?.let { it.genericMaterial = members[standIn]!!.material }
+            val switched = switchTargetNode
+            if (switched == null) { addRecipeAt(standIn, parent.width, parent.height).singleOrNull()?.let { it.genericMaterial = members[standIn]!!.material } }
+            else {
+                Viewer.activeAdapter.convertToNode(standIn.recipe)?.let { parent.actionHandler.switchNodeRecipe(switched, it) }
+                switched.genericMaterial = members[standIn]!!.material
+                hide()
+            }
             parent.rebuildWidgets()
             return
         }
@@ -265,6 +271,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val switchTarget = switchTargetNode
         if (switchTarget != null) {
             Viewer.activeAdapter.convertToNode(sr.recipe)?.let { parent.actionHandler.switchNodeRecipe(switchTarget, it) }
+            /** A picked recipe is a real one, also on a card that was for any material. */
+            switchTarget.genericMaterial = ""
+            parent.rebuildWidgets()
             hide()
         }
         else { addRecipeAt(sr, parent.width, parent.height) }

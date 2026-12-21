@@ -430,8 +430,8 @@ object ClientSearch {
             val candidates = sourceList.parallelStream().filter { sr -> (family == null || members[sr]?.family === family) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
                 val cat = sr.categoryId
-                /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
-                var totalScore = contextualScore + if (cat in VANILLA_CATEGORIES) 0 else 100
+                /** Vanilla crafting and furnace recipes come after a machine that does the same job; GregTech's recycling (parts ground or melted back into their material) comes last. */
+                var totalScore = contextualScore + if (cat?.contains("recycling") == true) -100 else if (cat in VANILLA_CATEGORIES) 0 else 100
                 if (hasQuery == Toggle.ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
                 ScoredRecipe(sr, totalScore, contextualScore, Toggle.OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds))
