@@ -177,7 +177,7 @@ object CoreSolverSummary {
                         usedEUt += now
                         peakUsedEUt += full
                     }
-                    n.powerTier!!.takeIf { it.ordinal > tier.ordinal }?.let { tier = it }
+                    n.powerTier!!.takeIf { it.ordinal > tier.ordinal && !n.steamMode.isSteam }?.let { tier = it }
                 }
                 else -> {}
             }

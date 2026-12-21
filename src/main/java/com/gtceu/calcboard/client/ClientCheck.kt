@@ -185,6 +185,8 @@ object ClientCheck {
         val steps = arrayOf("minecraft:raw_iron", "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore", "gtceu:iron_dust")
         for (i in 0 until 3) {
             val n = machine(g, "gtceu:lv_macerator", "Step ${i + 1}", (i + 1).toDouble(), W + 100 + (W + 80) * i, (120 + 70 * i).toDouble(), steps[i], steps[i + 1])
+            // Its tier from before it ran on steam must not show or count
+            n.targetTier = Voltage.UEV
             n.steamMode = SteamMode.HIGH_PRESSURE
             n.syncProjectedPorts()
             takers.add(n)
@@ -196,6 +198,7 @@ object ClientCheck {
         g.addConnection(boiler.id, 1, turbine.id, 0)
         val report = StringBuilder()
         return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
+            report.append("Steam cards with a tier label: ${takers.count(ClientGuiLayout::showsTier)} (expected 0)\n")
             report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
             for (pool in CoreSolverSummary.powerPools(g.nodes)) report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made", pool.left, pool.made)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
         }) { board, pictures ->

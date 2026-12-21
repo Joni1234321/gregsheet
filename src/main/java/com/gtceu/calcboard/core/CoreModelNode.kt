@@ -671,7 +671,8 @@ class CoreModelNode {
     val isTurbine: Boolean get() = CoreMods.getAdapterForNode(this).isTurbine(this)
     val generatorMaxEUt: Double get() = CoreMods.getAdapterForNode(this).getGeneratorMaxPower(this)
     fun autoCalculateTurbineParallel() { CoreMods.getAdapterForNode(this).autoTuneParallel(this) }
-    val tierDelta: Int get() = powerTier?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
+    /** How many tiers it overclocks; steam machines never do, whatever tier they had on EU. */
+    val tierDelta: Int get() = powerTier?.takeIf { !steamMode.isSteam }?.let { CoreMods.getAdapterForNode(this).calculateTierDelta(this, it, recipeTier) } ?: 0
 
     /** Also dirties the other layers of a compound machine, which share one calculation. */
     fun markOverclockDirty() {

@@ -573,7 +573,7 @@ object ClientWebJson {
     fun node(node: CoreModelNode, graph: CoreModelGraph, wired: Set<String>): JsonObject {
         val size = CoreLayout.savedSize(node)
         val group = graph.sharedGroup(node)
-        val o = obj("id" to node.id, "type" to if (node.isJunction) "JUNCTION" else if (node.isModule) "COMPOUND" else node.role.roleType.name, "title" to node.name, "machineId" to machineId(node), "tier" to (node.targetTier?.name ?: "LV"), "posX" to node.posX, "posY" to node.posY, "width" to size[0], "height" to size[1], "isFlipped" to (node.facing == Facing.FLIPPED))
+        val o = obj("id" to node.id, "type" to if (node.isJunction) "JUNCTION" else if (node.isModule) "COMPOUND" else node.role.roleType.name, "title" to node.name, "machineId" to machineId(node), "tier" to node.targetTier?.name.takeIf { ClientGuiLayout.showsTier(node) }, "posX" to node.posX, "posY" to node.posY, "width" to size[0], "height" to size[1], "isFlipped" to (node.facing == Facing.FLIPPED))
         if (group.size > 1) { o.add("shared", obj("index" to group.indexOf(node) + 1, "size" to group.size, "busy" to round3(graph.sharedBusy(group)), "group" to node.properties.get(CoreModelProps.SHARED_GROUP))) }
         o.add("metrics", obj("eut" to round3(if (node.isGenerator) node.role.totalPower else -node.role.totalPower), "durationSec" to round3(node.role.effectiveDurationSeconds), "parallel" to node.totalParallel, "efficiency" to node.efficiency, "machineCount" to node.machineCount, "overclockMode" to node.overclockMode.name, "isGenerator" to node.isGenerator))
         /** The card's parts, from its top left, laid out as in the game. Hidden slots are left out. */

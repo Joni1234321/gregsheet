@@ -579,6 +579,9 @@ object CompatGregtechReflection {
         return id != null && CoreCatalogMultiblocks.getAllTurbineControllers().contains(id)
     }
 
+    /** A miner lists the Macerator's recipes, because it grinds what it digs up, but nothing can be put into it. */
+    fun isMiner(id: ResourceLocation) = isSub(Reflect.cls(GT + "api.capability.IMiner"), getMachineClass(getMachineDefinition(id)))
+
     fun isSteamMachine(def: Any?): Boolean {
         if (def == null) return false
         val mCls = getMachineClass(def)

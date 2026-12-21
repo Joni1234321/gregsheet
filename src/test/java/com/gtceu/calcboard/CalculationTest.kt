@@ -249,6 +249,18 @@ class CalculationTest {
         assertEquals(480.0, node.role.singleMachinePower, 0.001)
     }
 
+    /** The tier a machine had on EU does nothing once it runs on steam. */
+    @Test
+    fun steamIgnoresTheOldTier() {
+        val node = CoreModelNode.create("Macerator", 80.0, 2.0, Voltage.ULV)
+        node.targetTier = Voltage.UEV
+        node.steamMode = CoreModelTypes.SteamMode.HIGH_PRESSURE
+        assertEquals(0, node.tierDelta)
+        val graph = CoreModelGraph()
+        graph.addNode(node)
+        assertEquals(Voltage.ULV, graph.computeSummary().highestVoltageTier)
+    }
+
     /** A ULV recipe runs the same on ULV and LV, and overclocks from MV on. */
     @Test
     fun ulvOverclockAndChanceBoost() {
