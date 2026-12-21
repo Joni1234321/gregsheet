@@ -41,6 +41,7 @@ position: 5
 - **A whole page**: **Make Task** beside Machines in the Overview, or on the page's right-click menu in the Pages tab. If the page later needs more machines, the task does too. **Open Task** brings you back to it.
 - **A part of a page**: Select the machines, right-click and pick **Make Task**. It works on one machine too, and on a row under Machines in the Overview. **Add to Tasks** adds them to a task you have.
 - The task starts in Doing and is pinned: the machines it still needs are listed at the top left of the screen while you play. You can pin several. **Unpin from Screen** on the task takes the list away and keeps the task.
+- **In EMI's item list** those machines have an amber frame and the number still to build.
 - **Tick off what is built**: On the task's page, in the page's Overview, or while you play: open the chat (**T**) and click a machine in the list.
 - **Place a machine** and it is counted by itself, for pinned tasks first. Take it away and it is taken off again. A multiblock counts when you place its controller.
 - The last machine moves the task to Done, and it leaves the screen.

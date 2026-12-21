@@ -10,6 +10,7 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
+import net.minecraft.world.item.Item
 
 
 /**
@@ -224,6 +225,8 @@ object Viewer {
         fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?, matchedOutputName: String?): Int
         val isBoMGoalRegistrationSupported: Boolean
         fun registerBoMGoal(summary: CoreCatalogParts.Summary?)
+        /** Marks the machines still to build for pinned tasks in the item list, with how many are left. */
+        fun showPinned(left: Map<Item, Int>) {}
         val isSearchFieldFocused: Boolean get() = false
         /** The earliest voltage tier this item or fluid can be made at, or null when unknown. */
         fun earliestTier(id: ResourceLocation?): Voltage? = null

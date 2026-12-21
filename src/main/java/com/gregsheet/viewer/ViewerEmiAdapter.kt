@@ -13,6 +13,7 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.Item
 import net.minecraft.world.level.material.Fluid
 
 
@@ -139,6 +140,8 @@ class ViewerEmiAdapter : Viewer.Adapter {
             mc.player!!.displayClientMessage(Component.translatable("message.gregsheet.bom_registered_emi", summary.totalUniqueItemTypes), true)
         } catch (t: Throwable) { mc.player?.displayClientMessage(Component.literal("§c[Gregsheet] Failed to register EMI BoM: " + t.message), false) }
     }
+
+    override fun showPinned(left: Map<Item, Int>) { ViewerEmi.Pins.left = left }
 
     override val isSearchFieldFocused: Boolean get() {
         attempt { if (EmiApi.isSearchFocused()) return true }

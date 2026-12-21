@@ -5,6 +5,7 @@ import com.gregsheet.core.*
 import com.gregsheet.viewer.ViewerEmi
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.vertex.*
+import dev.emi.emi.api.EmiApi
 import java.nio.file.*
 import java.util.UUID
 import java.util.concurrent.*
@@ -800,7 +801,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /**
      * A page made a task: the Overview with one machine ticked, a Furnace placed in the air above the player (only on this side, and taken away again) that
-     * counts by itself, the task, the list on the game screen behind the chat, and a click on its first row, which ticks the Furnaces.
+     * counts by itself, the task, the list on the game screen behind the chat, a click on its first row, which ticks the Furnaces, and their frame in EMI's list.
      */
     fun pins() {
         machine("minecraft:furnace", "Iron Ingot", 3.0, 0.0, 0.0, "minecraft:raw_iron", "minecraft:iron_ingot")
@@ -859,6 +860,14 @@ class ClientCheck(val name: String, val out: Path) {
                 } finally { onGame { level.setBlock(pos, air, 3) } }
                 Thread.sleep(2000)
                 expect("Furnace gone", get { ClientPinned.progress(task!!) }, "2/5")
+                expect("Furnaces left in EMI", get { ViewerEmi.Pins.left[net.minecraft.world.item.Items.FURNACE] }, 3)
+                val search = get { EmiApi.getSearchText() }
+                try {
+                    shot("emi", 1500) {
+                        mc.setScreen(net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player!!))
+                        EmiApi.setSearchText("@minecraft furnace")
+                    }
+                } finally { onGame { EmiApi.setSearchText(search) } }
                 val listeners = Reflect.get(net.minecraftforge.common.MinecraftForge.EVENT_BUS, "listeners") as? Map<*, *>
                 expect("Listening for clicks", (listeners?.get(ClientPlaced) as? List<*>)?.size, 1)
             }

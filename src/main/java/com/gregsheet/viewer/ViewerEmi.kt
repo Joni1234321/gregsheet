@@ -1,6 +1,7 @@
 package com.gregsheet.viewer
 import com.gregsheet.GregsheetMod
 import com.gregsheet.client.*
+import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientSearch.ParsedQuery
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
@@ -12,7 +13,9 @@ import dev.emi.emi.api.recipe.handler.EmiRecipeHandler
 import dev.emi.emi.api.stack.*
 import dev.emi.emi.api.widget.*
 import dev.emi.emi.bom.BoM
+import dev.emi.emi.config.*
 import dev.emi.emi.runtime.EmiReloadManager
+import dev.emi.emi.screen.*
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.concurrent.*
@@ -32,6 +35,9 @@ import net.minecraft.tags.TagKey
 import net.minecraft.world.item.*
 import net.minecraft.world.item.crafting.*
 import net.minecraft.world.level.material.*
+import net.minecraftforge.client.event.ScreenEvent
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.eventbus.api.*
 import net.minecraftforge.registries.ForgeRegistries
 
 
@@ -76,6 +82,36 @@ class ViewerEmi : EmiPlugin {
 
         override fun getTooltip(recipe: EmiRecipe?, context: EmiCraftContext<ViewerEmiMenu>?): List<ClientTooltipComponent> =
             listOf(ClientTooltipComponent.create(label("emi.add_button").visualOrderText))
+    }
+
+    /** Frames the machines still to build for pinned tasks where they are in EMI's item list, with how many are left. */
+    object Pins {
+        var left = mapOf<Item, Int>()
+
+        /** Signs up here, not at mod start, so that a live push can bring it: the first time the pinned list is worked out. */
+        init { MinecraftForge.EVENT_BUS.register(this) }
+
+        /** Ahead of EMI's own listener, which draws its tooltips. */
+        @SubscribeEvent(priority = EventPriority.HIGH)
+        fun render(event: ScreenEvent.Render.Post) {
+            if (left.isEmpty() || EmiScreenBase.of(event.screen).isEmpty) return
+            for (panel in SidebarSide.values().mapNotNull { EmiScreenManager.getPanelFor(it) }) {
+                if (!panel.isVisible) continue
+                for (space in panel.getSpaces()) {
+                    if (space.type != SidebarType.INDEX && space.type != SidebarType.CRAFTABLES) continue
+                    space.getPage(if (space === panel.space) panel.page else 0).forEachIndexed { i, entry ->
+                        left[entry.emiStacks.firstOrNull()?.key]?.let { frame(event.guiGraphics, space.getRawX(i), space.getRawY(i), "$it") }
+                    }
+                }
+            }
+        }
+
+        /** In front of the items and behind the tooltips. */
+        fun frame(graphics: GuiGraphics, x: Int, y: Int, count: String) = graphics.layer(250f) {
+            graphics.fill(x, y, x + 18, y + 18, Theme.alpha(Theme.SELECTED, 0x40))
+            graphics.renderOutline(x, y, 18, 18, Theme.SELECTED)
+            graphics.drawString(font, count, x + 18 - font.width(count), y + 10, Theme.TEXT)
+        }
     }
 
     /** Indexes only after EMI baked its recipes, polling on a background thread. */

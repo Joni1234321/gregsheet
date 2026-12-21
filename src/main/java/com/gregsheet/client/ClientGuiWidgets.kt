@@ -4,6 +4,7 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
+import com.gregsheet.viewer.Viewer
 import kotlin.math.max
 import kotlin.math.min
 import net.minecraft.client.Minecraft
@@ -837,11 +838,11 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
 
 /**
  * The pinned tasks on the game screen, top left: each one's title, how many of its machines are built, and the ones still to build. While the chat is open the
- * mouse is free, and a click on a row ticks it off.
+ * mouse is free, and a click on a row ticks it off. Other screens hide the list; EMI's item list frames the machines instead (ViewerEmi.Pins).
  */
 object ClientPinned {
     /** A machine still to build; without a task it is the "+2 more" line. */
-    class Row(val icon: ItemStack, val text: String, val task: CoreTasks.Task?, val thing: CoreTasks.Thing?)
+    class Row(val icon: ItemStack, val left: Int, val text: String, val task: CoreTasks.Task?, val thing: CoreTasks.Thing?)
     class Listing(val title: String, val progress: String, val color: Int, val rows: List<Row>)
     const val ROW_H = 12
     const val PAD = 4
@@ -871,9 +872,11 @@ object ClientPinned {
         lists = CoreTasks.tasks.filter(CoreTasks::shown).map { t ->
             val left = t.things.filter { it.ticked == OFF && CoreTasks.gone(it) == null }
             Listing(t.title, progress(t), if (left.isEmpty()) Theme.POWER else Theme.MUTED, left.map {
-                Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, "${(CoreTasks.count(it) ?: 0) - it.built}× ${it.machine}", t, it)
+                val n = (CoreTasks.count(it) ?: 0) - it.built
+                Row(CoreTasks.itemOf(it)?.let(::ItemStack) ?: ItemStack.EMPTY, n, "${n}× ${it.machine}", t, it)
             })
         }
+        Viewer.activeAdapter.showPinned(lists.flatMap { it.rows }.groupingBy { it.icon.item }.fold(0) { left, row -> left + row.left })
     }
 
     /** "3/7": the machines built, of all the task needs. Empty for a task without machines. */
@@ -911,7 +914,7 @@ object ClientPinned {
     fun render(event: RenderGuiEvent.Post) {
         val mc = Minecraft.getInstance()
         hovered = null
-        if (mc.options.renderDebug || mc.screen is ClientGuiScreen) return
+        if (mc.options.renderDebug || mc.screen != null && mc.screen !is ChatScreen) return
         val g = event.guiGraphics
         val mouseX = mc.mouseHandler.xpos() * event.window.guiScaledWidth / event.window.screenWidth
         val mouseY = mc.mouseHandler.ypos() * event.window.guiScaledHeight / event.window.screenHeight
@@ -922,7 +925,7 @@ object ClientPinned {
             val fit = (event.window.guiScaledHeight / 2 - y - ROW_H - PAD) / ROW_H
             if (fit < 1) return
             val rows = if (list.rows.size <= fit) list.rows
-                else list.rows.take(fit - 1) + Row(ItemStack.EMPTY, tr("pins.more", list.rows.size - fit + 1), null, null)
+                else list.rows.take(fit - 1) + Row(ItemStack.EMPTY, 0, tr("pins.more", list.rows.size - fit + 1), null, null)
             val w = max(font.width(list.title) + 8 + font.width(list.progress), (rows.maxOfOrNull { font.width(it.text) } ?: 0) + 14 + boxW) + 2 * PAD
             g.fill(PAD, y, PAD + w, y + ROW_H * (rows.size + 1) + PAD, Theme.alpha(Theme.PANEL, 0xB0))
             g.drawString(font, list.title, 2 * PAD, y + 3, Theme.TEXT, false)
