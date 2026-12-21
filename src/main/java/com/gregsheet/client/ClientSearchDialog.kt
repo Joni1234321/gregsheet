@@ -162,6 +162,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     fun hide() {
+        queryEngine.cancelPendingSearch()
         visible = OFF
         wire = null
         switchTargetNode = null

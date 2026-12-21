@@ -409,15 +409,17 @@ object ClientSearch {
         var currentContextualDefaultRecipeId: ResourceLocation? = null
         var currentParsedQuery: ParsedQuery? = null
 
+        /** Drops a search that is still on its way: also one already running, whose result is then ignored. */
         fun cancelPendingSearch() {
+            searchVersion.incrementAndGet()
             pendingSearchTask?.cancel(false)
             pendingSearchTask = null
         }
 
         fun scheduleSearch(query: String?, contextualTarget: OpenWire?, showFavoritesOnly: Toggle, onlyCategory: String?, family: Family?, products: Toggle, product: ResourceLocation?,
             onResults: (Results) -> Unit) {
-            val currentVersion = searchVersion.incrementAndGet()
             cancelPendingSearch()
+            val currentVersion = searchVersion.get()
             if (query.isNullOrBlank()) {
                 onResults(computeSearchResults("", contextualTarget, showFavoritesOnly, onlyCategory, family, ON, products, product))
                 return
