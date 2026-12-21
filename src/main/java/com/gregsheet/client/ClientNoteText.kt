@@ -10,13 +10,15 @@ import java.nio.file.*
 import javax.imageio.ImageIO
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.renderer.RenderType
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and four things of our own: {red coloured} text, :symbols:, a line
- * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, and "chart:" over one, which frames its items.
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and five things of our own: {red coloured} text, :symbols:, a line
+ * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with, "chart:" over one, which frames its items, and
+ * "graph: line" or "graph: grid" over one, which draws it as a [Graph].
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -87,12 +89,14 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
                     val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
-                    if (lines.getOrNull(i - 1)?.trim() == CHART) { y = chart(rows, y) }
+                    val graph = Graph.KIND.matchEntire(lines.getOrNull(i - 1).orEmpty())?.groupValues?.get(1)
+                    if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { if (graph == "grid") it.grid(y) else it.line(y) } }
+                    else if (lines.getOrNull(i - 1)?.trim() == CHART) { y = chart(rows, y) }
                     else if (by.isNullOrEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
-                (FILTER.matches(line) || line.trim() == CHART) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
+                (FILTER.matches(line) || line.trim() == CHART || Graph.KIND.matches(line)) && lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
                     val x = indent.length / 2 * 12 + 2
@@ -295,6 +299,136 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             if (p.word.tip != null && k.hover(px, py, w, h)) {
                 k.tooltip = listOf(Component.literal(p.word.tip + (if (link?.startsWith(ITEM_LINK) == true) "\n" + tr("notes.item_click") else "")))
             }
+        }
+    }
+
+    /** A table drawn as a graph. */
+    class Graph(val page: ClientNoteText, val rows: List<List<String>>) {
+        val heads = rows[0]
+
+        /** The colour typed in a column's heading, else its tier's, else one of its own. */
+        fun color(c: Int) = COLOR.find(heads[c])?.let { color(it.groupValues[1]) } ?: Symbols.tier(heads[c].trim(':'))?.let(Theme::tier)
+            ?: listOf(Theme.INPUT, Theme.OUTPUT, Theme.POWER, Theme.MODULE)[(c - 1) % 4]
+
+        fun wide(words: List<Word>) = words.sumOf { it.width + it.space }
+
+        /** The cell's text for a tooltip, with a tier's name in place of its label. */
+        fun shown(cell: String) = MARKS.replace(Regex(":([a-z]+):").replace(cell) { m -> Symbols.tier(m.groupValues[1])?.name ?: "" }, "").trim()
+
+        /** Sets words with their middle at x, smaller when they are wider than the room. */
+        fun centred(words: List<Word>, x: Int, y: Int, room: Int) {
+            if (words.isEmpty()) return
+            val scale = Math.min(1f, room.toFloat() / wide(words))
+            page.flow(words, x - Math.round(wide(words) * scale / 2), y + Math.round(4.5f * (1 - scale)), page.width, scale)
+        }
+
+        /** A row per thing and a column per stage: a cell with an x is filled, one with other text is filled with that in it, and filled neighbours join up. */
+        fun grid(top: Int): Int {
+            val names = rows.map { words(it[0]) }
+            val left = names.maxOf(::wide) + 2 * CELL
+            val w = Math.max(12, (page.width - left) / (heads.size - 1))
+            rows.forEachIndexed { r, row ->
+                val y = top + r * ROW_H
+                page.fill(0, y, left + w * (heads.size - 1), ROW_H, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
+                page.flow(names[r], CELL, y + 4, page.width)
+                for (c in 1 until Math.min(row.size, heads.size)) {
+                    if (row[c].isEmpty()) continue
+                    val x = left + (c - 1) * w
+                    if (r > 0) {
+                        val to = if (row.getOrNull(c + 1).isNullOrEmpty()) w - 1 else w
+                        val tip = shown(row[0]) + "\n" + shown(heads[c]) + (if (row[c] == "x") "" else ": " + shown(row[c]))
+                        page.put(Word(to, 0, tip = tip, height = ROW_H - 4) {
+                            it.fill(0, 0, to, ROW_H - 4, Theme.alpha(color(c), 0x60))
+                            it.fill(0, ROW_H - 6, to, ROW_H - 4, color(c))
+                        }, x, y + 2)
+                    }
+                    if (row[c] != "x") centred(words(row[c]), x + w / 2, y + (if (r == 0) 4 else 3), w - 4)
+                }
+            }
+            return top + rows.size * ROW_H + 4
+        }
+
+        /** A row per point along the bottom and a column per line. A row without a name is a point between two others. */
+        fun line(top: Int): Int {
+            val points = rows.drop(1)
+            val values = (1 until heads.size).map { c -> points.map { NUMBER.find(it.getOrElse(c) { "" })?.value?.toDouble() ?: 0.0 } }
+            val unit = NUMBER.replace(points[0].getOrElse(1) { "" }, "")
+            val high = values.maxOf { it.max() }.let { if (it > 0) it else 1.0 }
+            val step = Math.pow(10.0, Math.floor(Math.log10(high))).let { ten -> listOf(0.2, 0.5, 1.0, 2.0).map { it * ten }.first { high / it <= 5 + EPS } }
+            val marks = (0..Math.ceil(high / step - EPS).toInt()).map {
+                plain(fmt("%.6f", it * step).trimEnd('0').trimEnd('.') + unit, Look(color = Theme.MUTED), 0)
+            }
+            var y = top
+            if (heads.size > 2) {
+                val key = (1 until heads.size).flatMap { c -> listOf(Word(9, 5) { it.fill(0, 3, 9, 5, color(c)) }) + words(heads[c]) + plain("", Look(), 14) }
+                y = page.flow(key, 0, y, page.width) + 4
+            }
+            y += 4
+            marks.forEachIndexed { i, mark ->
+                val at = y + PLOT_H - PLOT_H * i / (marks.size - 1)
+                page.put(mark, marks.maxOf { it.width } - mark.width, at - 4)
+                page.fill(marks.maxOf { it.width } + 6, at, page.width - marks.maxOf { it.width } - 6, 1, Theme.LINE)
+            }
+            val left = marks.maxOf { it.width } + 24
+            val gap = (page.width - left - 24).toFloat() / (points.size - 1)
+            val named = points.indices.filter { points[it][0].isNotEmpty() }
+            val room = (named.zipWithNext { a, b -> b - a }.minOrNull() ?: 1) * gap
+            values.forEachIndexed { c, line ->
+                val curve = curve(line).map { (PLOT_H * (1 - it / (step * (marks.size - 1)))).toFloat() }
+                page.put(Word(page.width - left, 0, height = PLOT_H) { stroke(it, curve, gap / STEPS, color(c + 1)) }, left, y)
+            }
+            for (i in named) {
+                val x = left + Math.round(i * gap)
+                val tip = shown(points[i][0]) + (1 until heads.size).joinToString("") { "\n" + shown(heads[it]) + ": " + shown(points[i].getOrElse(it) { "" }) }
+                page.fill(x, y + PLOT_H, 1, 3, Theme.HOVER_LINE)
+                centred(words(points[i][0]), x, y + PLOT_H + 7, room.toInt() - 4)
+                page.put(Word(room.toInt(), 0, tip = tip, height = PLOT_H) {}, x - room.toInt() / 2, y)
+            }
+            return y + PLOT_H + 24
+        }
+
+        /** [STEPS] values from each point to the next, on a smooth line that never swings past a point. */
+        fun curve(v: List<Double>): List<Double> {
+            val d = v.zipWithNext { a, b -> b - a }
+            val slope = v.indices.map { i ->
+                when {
+                    i == 0 -> d.first()
+                    i == d.size -> d.last()
+                    d[i - 1] * d[i] <= 0 -> 0.0
+                    else -> 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])
+                }
+            }
+            return d.indices.flatMap { i ->
+                (0 until STEPS).map { s ->
+                    val t = s / STEPS.toDouble()
+                    v[i] + t * (slope[i] + t * (3 * d[i] - 2 * slope[i] - slope[i + 1] + t * (slope[i] + slope[i + 1] - 2 * d[i])))
+                }
+            } + v.last()
+        }
+
+        /** A line through those heights, dx apart. */
+        fun stroke(g: GuiGraphics, ys: List<Float>, dx: Float, color: Int) {
+            val to = g.bufferSource().getBuffer(RenderType.gui())
+            val pose = g.pose().last().pose()
+            for (i in 1 until ys.size) {
+                val x = (i - 1) * dx
+                val long = Math.hypot(dx.toDouble(), (ys[i] - ys[i - 1]).toDouble()).toFloat()
+                val nx = (ys[i] - ys[i - 1]) / long * 0.8f
+                val ny = dx / long * 0.8f
+                to.vertex(pose, x + nx, ys[i - 1] - ny, 0f).color(color).endVertex()
+                to.vertex(pose, x - nx, ys[i - 1] + ny, 0f).color(color).endVertex()
+                to.vertex(pose, x + dx - nx, ys[i] + ny, 0f).color(color).endVertex()
+                to.vertex(pose, x + dx + nx, ys[i] - ny, 0f).color(color).endVertex()
+            }
+        }
+
+        companion object {
+            const val ROW_H = 16
+            const val PLOT_H = 130
+            /** Pieces of a smooth line from one point to the next. */
+            const val STEPS = 12
+            val KIND = Regex("graph: *(grid|line) *")
+            val NUMBER = Regex("\\d+(\\.\\d+)?")
         }
     }
 

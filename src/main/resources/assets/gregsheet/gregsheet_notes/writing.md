@@ -54,6 +54,25 @@ For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. 
 - `filter: Stage, Kind` right above a table lets you narrow it down by those two columns, like the [Multiblocks](monifactory/multiblocks) page
 - `chart:` right above a table frames its items, in the colour of their text, like the [Circuits](monifactory/circuits) page
 
+## Graphs
+
+`graph: line` right above a table draws its columns as lines, with the first column along the bottom:
+
+graph: line
+| Stage | {yellow Made} | {red Used} |
+| --- | --- | --- |
+| :lv: | 90 EU | 60 EU |
+| :mv: | 300 EU | 380 EU |
+| :hv: | 1200 EU | 700 EU |
+
+`graph: grid` colours the cells that hold something: an `x` just fills one, other text is written in it. The [Stages](gtnh/stages) page has both.
+
+graph: grid
+| Fuel | :lv: | :mv: | :hv: |
+| --- | --- | --- | --- |
+| :benzene: Benzene | | x | x |
+| :nitrobenzene: Nitrobenzene | | | best |
+
 ## Outside the Game
 
 Every note is a small text file in `gregsheet/notes`, and every folder a folder there. Change it in any text editor and the page here follows within a second.
