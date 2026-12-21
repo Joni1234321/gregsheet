@@ -273,7 +273,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             var x = left
             var bottom = y + GAP
             for (entry in row.last().split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
-                val (name, steps) = ENTRY.matchEntire(entry)!!.destructured
+                val name = entry.substringBefore(" (")
+                val steps = entry.substringAfter(" (", "").removeSuffix(")")
                 val shown = words(name)
                 val w = shown.sumOf { it.width + it.space } + 8
                 if (x > left && x + w + GAP > width) {
@@ -507,7 +508,6 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** The line over a table of buttons, a button's height, and its text: "name (step → step)", the steps for its tooltip. */
         const val ENTRIES = "buttons:"
         const val ENTRY_H = 16
-        val ENTRY = Regex("(.+?)(?: \\((.+)\\))?")
         val FILTER = Regex("filter: *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
         /** What is typed but not shown as text: :symbols:, and the marks for bold and colour. */
