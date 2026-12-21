@@ -474,6 +474,22 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             return if (before.isEmpty()) null else CoreHistory.SetNodes.since(graph, before, null, "Apply ${tier.name} to ${before.size} machines")
         }
 
+        /** What a page would make and use with every machine on it, and in the modules there, on the tier. Worked out on a copy. */
+        fun summaryAtTier(page: CoreModelGraph, tier: Voltage) = CoreSolverSummary.computeSummary(copyAtTier(page, tier))
+
+        /** The copy's modules get copies of their pages too: a card looks its page up by id, and must not touch the real one. */
+        fun copyAtTier(page: CoreModelGraph, tier: Voltage): CoreModelGraph {
+            val copy = page.copy()!!
+            applyTier(copy, tier)
+            for (module in copy.nodes.filter { it.isModule }) {
+                val inside = copyAtTier(module.subGraph ?: continue, tier)
+                module.subPageId = ""
+                module.subGraph = inside
+                CoreSolverModules.syncModule(copy, module, inside)
+            }
+            return copy
+        }
+
         fun countBatchApplicableNodes(graph: CoreModelGraph, targetTier: Voltage?): Int {
             if (targetTier == null) return 0
             return graph.nodes.count { isTierCandidate(it) && needsTierChange(it, resolveEffectiveTier(it, targetTier)) }

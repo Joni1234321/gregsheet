@@ -225,8 +225,19 @@ object ClientCheck {
                 val card = g.nodes.first { it.isModule }
                 fun tiers() = card.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
                 report.append("Tiers inside: ${tiers()}, card ${card.targetTier}\n")
+                val menu = board.canvasHandler.ctx.contextMenu
+                menu.openForModuleTier(board.width / 2.0, 60.0, card)
+                for (row in menu.items) report.append("  ${row.tier ?: ""} ${row.label} ${row.shortcut ?: ""}\n")
+                report.append("After the list: ${tiers()} (expected unchanged)\n")
+            }
+            Thread.sleep(300)
+            pictures.add(picture(out, "module-tiers"))
+            onGame {
+                val card = g.nodes.first { it.isModule }
+                fun tiers() = card.dedicatedSubPage!!.graph.nodes.map { it.targetTier }
+                board.canvasHandler.ctx.contextMenu.close()
                 board.actionHandler.setModuleTier(card, Voltage.HV)
-                report.append("After picking HV: ${tiers()}, card ${card.targetTier} (expected all HV)\n")
+                report.append("After picking HV: ${tiers()}, card ${card.targetTier} (expected all HV), makes ${card.outputs.map { it.amount }}/s, ${card.baseEUt} EU/t (expected the list's HV row)\n")
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-tier"))

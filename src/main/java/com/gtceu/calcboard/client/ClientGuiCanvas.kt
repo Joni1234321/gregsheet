@@ -215,12 +215,29 @@ object ClientGuiCanvas {
             for (row in parts.tierRows(node, main, ClientDialogAddons.Slot.ENERGY)) addMachineTier(widget, row.tier!!, now) { parts.change(it, main, row.addon!!) }
         }
 
-        /** The tiers every machine inside a module can be moved to at once. */
+        /**
+         * The tiers every machine inside a module can be moved to at once, each with what this card would then make of its main output, how many times
+         * that is of now, and its power. A tier that changes nothing over the one below it (every machine at its highest) is left out.
+         */
         fun openForModuleTier(screenX: Double, screenY: Double, module: CoreModelNode) {
             items.clear()
+            val main = CoreSolverModules.main(module, Side.OUTPUT)
+            val page = module.subGraph ?: return
+            fun numbers(b: CoreSolverSummary.Balance) = (main?.let { b.netOutputs[it] } ?: 0.0) * module.machineCount to b.totalEUt * module.machineCount
+            fun same(a: Double, b: Double) = Math.abs(a - b) <= 0.005 * Math.abs(a)
+            val now = numbers(CoreSolverSummary.computeSummaryPreservingEfficiencies(page))
+            if (main != null) { items.add(Item(main.displayName, null, null, Toggle.OFF)) }
+            var below: Pair<Double, Double>? = null
             for (tier in Voltage.entries.drop(1)) {
-                items.add(Item(ClientGuiPages.tierText(tier), if (tier == module.targetTier) tr("menu.power_tier_now") else null,
-                    { screen.actionHandler.setModuleTier(module, tier) }, Toggle.OFF, tier, tierLabel = Toggle.ON))
+                val then = numbers(ClientGuiActions.summaryAtTier(page, tier))
+                val current = tier == module.targetTier
+                if (!current && below != null && same(below.first, then.first) && same(below.second, then.second)) { continue }
+                below = then
+                val times = if (main != null) then.first / now.first else then.second / now.second
+                val power = (if (then.second < 0) "+" else "") + Numbers.formatCompactNumber(Math.abs(then.second)) + " EU/t"
+                items.add(Item(listOfNotNull(main?.let { ClientGuiFormat.formatRate(then.first, it) }, power).joinToString(" · "),
+                    if (current && same(times, 1.0)) tr("menu.power_tier_now") else "×" + Numbers.formatCompactNumber(times),
+                    { screen.actionHandler.setModuleTier(module, tier) }, Toggle.OFF, tier))
             }
             show(screenX, screenY)
         }
