@@ -552,7 +552,9 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         }
 
         /** Balances using the "Default Ratio Mode" setting, ignoring held keys so that Alt+R can use it. */
-        fun performDefaultBalance(first: List<CoreHistory.Command> = listOf()) {
+        fun performDefaultBalance() { performDefaultBalance(listOf()) }
+
+        fun performDefaultBalance(first: List<CoreHistory.Command>) {
             // Tutorial steps wait for the whole-number version.
             performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == Toggle.OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
         }
