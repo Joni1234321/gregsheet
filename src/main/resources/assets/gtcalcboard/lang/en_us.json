@@ -1340,7 +1340,6 @@
   "gui.gtcalcboard.inspector.inflow_rate": "Total Inflow",
   "gui.gtcalcboard.inspector.outflow_rate": "Total Outflow",
   "gui.gtcalcboard.inspector.net_rate": "Net Flow",
-  "gui.gtcalcboard.statusbar.selected_nodes": "%d selected",
   "gui.gtcalcboard.statusbar.pause_on": "Pause Game: On",
   "gui.gtcalcboard.statusbar.pause_off": "Pause Game: Off",
   "gui.gtcalcboard.statusbar.hint_shortcuts": "WASD: Pan | Space: Add | R-Click: Menu",
