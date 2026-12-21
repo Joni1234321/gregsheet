@@ -22,7 +22,7 @@ class Templates(val source: ClientSearch.Source) {
     val shown = all.filter { t -> t.icon != null && missing(t).isEmpty() }
     fun missing(t: Template) = t.recipes.filter { byId[it]?.isSupported != Toggle.ON }
 
-    /** The line wired, at the tier, and balanced for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card. */
+    /** The line wired, at the tier, and sized for 1 a second (1 B for a fluid) of what it makes; null when a recipe can't be made into a card. */
     fun build(t: Template): CoreStoragePages.Page? {
         val graph = CoreModelGraph()
         for (recipe in t.recipes) graph.addNode(source.build(byId[recipe]!!) ?: return null)
@@ -33,15 +33,15 @@ class Templates(val source: ClientSearch.Source) {
         page.note = t.note
         page.mainOutput = t.makes
         page.perSecond = Toggle.ON
-        val last = graph.nodes.first { node -> node.outputs.any { it.id == t.makes } }
-        last.machineCount = 100.0
-        CoreSolverBalance.balanceFromAnchor(graph, last, CoreSolverBalance.Counts.FRACTIONAL)
-        CoreSolverModules.keepPerSecond(page)
+        if (!CoreSolverBalance.sizeLine(graph, t.makes, if (t.icon!!.isFluid) 1000.0 else 1.0)) return null
         CoreLayout.arrange(graph, CoreLayout::savedSize, 16)
         return page
     }
 
     companion object {
+        /** How much of a line for 1 a second goes on the board: as much as one of its busiest machine makes. */
+        fun start(line: CoreModelGraph) = 1 / line.nodes.filter { !it.isJunction }.maxOf { it.machineCount }
+
         /** "# HV" starts a tier, "## Name" a line, "makes:" and "recipes:" are its facts (gtceu: can be left out), and the rest is its note. */
         fun read(): List<Template> {
             val text = Minecraft.getInstance().resourceManager.getResource(id("gregsheet:${ClientNotebook.Shelf.OURS}/templates.txt")!!).get().open().use { String(it.readAllBytes()) }
@@ -70,6 +70,8 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
     /** The picked one, built to show its numbers; it goes on the board as it is. */
     var built: CoreStoragePages.Page? = null
     var summary = CoreSolverSummary.Balance.EMPTY
+    /** What all numbers are multiplied by: the line is built for 1 a second. */
+    var share = 1.0
     var note: ClientNoteText? = null
 
     fun open() {
@@ -91,6 +93,7 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
         picked = t
         built = t?.let { templates!!.build(it) }
         summary = built?.let { CoreSolverSummary.computeSummary(it.graph) } ?: CoreSolverSummary.Balance.EMPTY
+        share = built?.let { Templates.start(it.graph) } ?: 1.0
         note = null
         pageScroll.toTop()
     }
@@ -126,7 +129,7 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
             k.text(title, at, top + 2, Theme.MUTED)
             var y = top + 14
             for ((stack, rate) in stacks.entries.sortedByDescending { it.key.id == picked!!.makes }) {
-                val text = ClientGuiFormat.formatRate(rate, stack)
+                val text = ClientGuiFormat.formatRate(rate * share, stack)
                 ClientRender.Ingredients.render(k.g, stack, at, y)
                 k.text(k.fit(stack.displayName, w / 2 - 34 - font.width(text)), at + 20, y + 4, Theme.TEXT)
                 k.textRight(text, at + w / 2 - 8, y + 4, color)
@@ -136,11 +139,11 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
         }
         var y = maxOf(column(tr("templates.takes"), summary.rawInputs, Theme.INPUT, x), column(tr("templates.gives"), summary.netOutputs, Theme.OUTPUT, x + w / 2)) + 6
         k.text(tr("templates.machines"), x, y, Theme.MUTED)
-        k.textRight(fmt("%,.0f EU/t", summary.totalEUt), x + w - 8, y, Theme.MUTED)
+        k.textRight(fmt("%,.0f EU/t", summary.totalEUt * share), x + w - 8, y, Theme.MUTED)
         y += 12
-        for (node in built?.graph?.nodes.orEmpty()) {
+        for (node in built?.graph?.nodes.orEmpty().filter { !it.isJunction }) {
             k.g.renderItem(ClientRenderCard.getOrCreateMachineIcon(node.machineIcon), x, y)
-            val count = k.textRight("×" + ClientGuiFormat.formatExactNumber(node.machineCount), x + w - 8, y + 4, Theme.TEXT)
+            val count = k.textRight("×" + ClientGuiFormat.formatExactNumber(round4(node.machineCount * share)), x + w - 8, y + 4, Theme.TEXT)
             k.text(k.fit(node.machineDisplayName + " · " + node.outputs.firstOrNull()?.displayName.orEmpty(), count - x - 26), x + 20, y + 4, Theme.MUTED)
             y += 18
         }
@@ -153,7 +156,7 @@ class ClientDialogTemplates(parent: ClientGuiScreen) : ClientDialog.Popup(parent
     override fun enter() {
         val page = built ?: return
         close()
-        parent.actionHandler.placeTemplate(page)
+        parent.actionHandler.placeTemplate(page, share)
         built = null
         from = -1
     }

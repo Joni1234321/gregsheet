@@ -85,9 +85,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
     }
 
     /** A card for the module in the middle of the view. Every card of a module shows the same page. */
-    fun placeModule(page: CoreStoragePages.Page) {
+    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0) {
         if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gregsheet.module_inside_itself", page.name)
         val module = CoreSolverModules.card(page)
+        module.machineCount = count
         module.setPos(screen.toCanvasX((screen.canvasLeft + screen.width) / 2.0) - module.cardWidth / 2, screen.toCanvasY(screen.height / 2.0) - 40)
         // Below whatever card is already there.
         while (screen.graph.nodes.any { Math.abs(it.posX - module.posX) < it.cardWidth && module.posY > it.posY - 20 && module.posY < it.posY + it.displayHeight + 20 }) {
@@ -101,10 +102,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
     }
 
-    /** Lists a module made from a template and puts a card of it on the page. */
-    fun placeTemplate(page: CoreStoragePages.Page) {
+    /** Lists a module made from a template and puts a card of it on the page, for that many a second of what it makes. */
+    fun placeTemplate(page: CoreStoragePages.Page, count: Double) {
         CoreStorage.pageManager.addPage(page)
-        placeModule(page)
+        placeModule(page, count)
     }
 
     /** Puts a finished line of machines, on a graph of its own until now, under what is on the page, selected and in view. One undo step. */

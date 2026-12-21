@@ -1100,10 +1100,12 @@ object ClientCheck {
                 val sum = CoreSolverSummary.computeSummary(graph)
                 fun list(stacks: Map<CoreModelRecipe.Stack, Double>) = stacks.entries.joinToString { (stack, rate) -> fmt("%.4g", rate) + " " + stack.id!!.path }
                 val alone = graph.nodes.filter { node -> graph.nodes.size > 1 && graph.connections.none { it.fromNodeId == node.id || it.toNodeId == node.id } }
-                val warned = graph.nodes.filter { it.properties.get(CoreModelProps.DIVERGENCE_WARNING) == true }
+                val slow = graph.nodes.filter { !it.isJunction && it.efficiency < 0.999 }
+                val dropped = t.recipes.size - graph.nodes.count { !it.isJunction }
                 report.append("${t.tier} ${t.name} | ${list(sum.rawInputs)} -> ${list(sum.netOutputs)} | ${fmt("%.0f", sum.totalEUt)} EU/t | " +
-                    graph.nodes.joinToString { "${it.targetTier} ${it.machineDisplayName} x${fmt("%.3g", it.machineCount)}" } +
-                    (if (alone.isEmpty()) "" else " | NOT WIRED: " + alone.joinToString { it.machineDisplayName }) + (if (warned.isEmpty()) "" else " | WARNED") +
+                    graph.nodes.filter { !it.isJunction }.joinToString { "${it.targetTier} ${it.machineDisplayName} x${fmt("%.3g", it.machineCount)}" } +
+                    graph.nodes.filter { it.isJunction }.joinToString("") { " | TOPPED UP ${it.junctionIngredient?.id?.path} ${fmt("%.4g", it.externalSupplyRate)}" } +
+                    (if (alone.isEmpty()) "" else " | NOT WIRED: " + alone.joinToString { it.machineDisplayName }) + (if (slow.isEmpty()) "" else " | SLOW: " + slow.joinToString { it.machineDisplayName + fmt(" %.3f", it.efficiency) }) + (if (dropped == 0) "" else " | DROPPED $dropped") +
                     (if (sum.netOutputs.none { it.key.id == t.makes }) " | MAKES NOTHING" else "") + "\n")
             }
         }) { board, pictures ->

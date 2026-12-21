@@ -12,7 +12,7 @@ For the :hydrogen_sulfide: Hydrogen Sulfide left over from cleaning oil. That is
 ## Rubber
 makes: rubber
 recipes: extractor/raw_rubber_from_resin chemical_reactor/rubber
-A Centrifuge gives less Raw Rubber than an Extractor, but Glue as well.
+A Centrifuge in place of the Extractor gives Glue as well.
 
 ## Chlorine and Sodium Hydroxide
 makes: chlorine
@@ -43,12 +43,12 @@ Five parts Light Fuel, one part Heavy Fuel. Electrolyze the :hydrogen_sulfide: H
 ## Ethylene
 makes: ethylene
 recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid
-The Sulfuric Acid is only borrowed: the Distillery cleans it, and it goes round.
+The Distillery gives two thirds of the Sulfuric Acid back.
 
 ## Polyethylene
 makes: polyethylene
 recipes: distillery/distill_biomass_to_ethanol chemical_reactor/ethylene_from_ethanol distillery/distill_dilute_sulfuric_to_sulfuric_acid chemical_reactor/polyethylene_from_oxygen
-Oxygen gives half as much again as air. The Sulfuric Acid goes round.
+Oxygen makes more of it than air does. The Distillery gives two thirds of the Sulfuric Acid back.
 
 ## Polyvinyl Chloride
 makes: polyvinyl_chloride
@@ -73,7 +73,7 @@ Lubricant cuts faster than water. A little :gallium_arsenide_dust: Gallium Arsen
 ## Chromium from Ruby
 makes: chromium_dust
 recipes: mixer/ruby_slurry_from_crushed_ruby centrifuge/ruby_slurry_centrifuging distillery/distill_dilute_hcl_to_hydrochloric_acid
-The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. The acid goes round.
+The first real source of Chromium, for :stainless_steel_ingot: Stainless Steel. Half of the acid comes back.
 
 ## Biodiesel
 makes: bio_diesel
@@ -94,7 +94,7 @@ Feeds Nitrobenzene, Nitrochlorobenzene and explosives.
 ## Nitrobenzene
 makes: nitrobenzene
 recipes: chemical_reactor/nitrobenzene mixer/nitration_mixture distillery/distill_dilute_sulfuric_to_sulfuric_acid
-Nine times the energy of the Benzene that goes in. The Sulfuric Acid goes round, so only :nitric_acid: Nitric Acid is used up.
+Each mB burns for nine times as much as Benzene, and more comes out than goes in. Two thirds of the Sulfuric Acid come back.
 
 ## Cetane-Boosted Diesel
 makes: cetane_boosted_diesel
@@ -134,7 +134,7 @@ The :rutile_dust: Rutile is where Titanium starts.
 ## Phosphorus Boule
 makes: phosphorus_boule
 recipes: mixer/gallium_arsenide packer/unpackage_gallium_arsenide_small_dust electric_blast_furnace/phosphorus_boule
-Its wafers make twice as many chips as Silicon ones.
+Its wafers make more chips each than Silicon ones.
 
 ## Liquid Air
 makes: nitrogen
@@ -155,12 +155,12 @@ Every step but the last gives back :hydrochloric_acid: Hydrochloric Acid: more o
 ## Hydrofluoric Acid
 makes: hydrofluoric_acid
 recipes: large_chemical_reactor/hydrofluoric_acid_from_fluorite
-From Fluorite, far cheaper than from Hydrogen and Fluorine.
+From Fluorite, so it needs no Fluorine.
 
 ## Silicone Rubber
 makes: silicone_rubber
 recipes: large_chemical_reactor/polydimethylsiloxane_from_silicon large_chemical_reactor/silicone_rubber distillery/distill_dilute_hcl_to_hydrochloric_acid
-The Hydrochloric Acid goes round.
+Half of the Hydrochloric Acid comes back.
 
 ## Styrene-Butadiene Rubber
 makes: styrene_butadiene_rubber
@@ -190,7 +190,7 @@ Wolframite works the same. Blast the dust with Steel for :tungsten_steel_ingot: 
 ## Enriched Uranium
 makes: uranium_235_dust
 recipes: large_chemical_reactor/uranium_hexafluoride centrifuge/uranium_hexafluoride_separation electrolyzer/enriched_uranium_hexafluoride_separation electrolyzer/depleted_uranium_hexafluoride_separation
-All the :fluorine: Fluorine comes back, and more than went in: the Hydrofluoric Acid brings some along.
+The :fluorine: Fluorine comes back from both Electrolyzers and goes round.
 
 ## Indium
 makes: indium_dust
@@ -221,7 +221,7 @@ Everything in the air of the End at once, Tritium and Xenon too.
 ## Polybenzimidazole
 makes: polybenzimidazole
 recipes: large_chemical_reactor/chlorobenzene large_chemical_reactor/nitrochlorobenzene large_chemical_reactor/dichlorobenzidine_9 large_chemical_reactor/diaminobenzidine large_chemical_reactor/phthalic_acid_from_dimethylbenzene_9 large_chemical_reactor/diphenyl_isophtalate large_chemical_reactor/polybenzimidazole distillation_tower/distill_dilute_sulfuric
-The :phenol: Phenol goes round, and the tower cleans the Sulfuric Acid of both branches.
+The :phenol: Phenol goes round, and the tower gets Sulfuric Acid back from both branches.
 
 ## Polyphenylene Sulfide
 makes: polyphenylene_sulfide
@@ -257,7 +257,7 @@ The Trinium Sulfide falls out of the Naquadah line.
 ## Crystal Chips
 makes: raw_crystal_chip
 recipes: forge_hammer/raw_crystal_chip_part autoclave/raw_crystal_chip_from_part_bacterial_sludge
-One chip gives nine parts, and each part grows into a new chip. The very first one needs an Exquisite Emerald and Europium.
+Each chip gives parts that grow into new chips. The very first one needs an Exquisite Emerald and Europium.
 
 # ZPM
 ## Naquadria
@@ -268,7 +268,7 @@ Goes on where the Naquadah line stops. The Sulfuric Acid of the Blast Furnace go
 ## Mutagen
 makes: mutagen
 recipes: macerator/bio_chaff brewery/bacteria large_chemical_reactor/bacterial_sludge brewery/enriched_bacterial_sludge_from_u238 distillery/mutagen
-Uranium 235 in place of Uranium makes more of it.
+Uranium 235 or Naquadria work in place of the Uranium.
 
 ## Growth Medium
 makes: sterilized_growth_medium
@@ -279,7 +279,7 @@ For Stem Cells and everything Wetware. The Phosphorus from the Gelatin can becom
 ## Polyethyl Cyanoacrylate
 makes: polyethyl_cyanoacrylate
 recipes: large_chemical_reactor/formaldehyde large_chemical_reactor/ethyl_cyanoacrylate large_chemical_reactor/dimethyl_sulfide large_chemical_reactor/dimethyl_sulfoxide large_chemical_reactor/polyethyl_cyanoacrylate
-Super glue, for UHV circuits.
+Better known as super glue.
 
 # UHV
 ## PEEK
