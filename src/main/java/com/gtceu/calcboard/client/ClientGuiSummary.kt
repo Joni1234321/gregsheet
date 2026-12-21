@@ -28,7 +28,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     var lastSummary: CoreSolverSummary.Balance? = null
     /** Machines lit up on the board by the row under the mouse. Clicking the row moves the view to them. */
     val highlightIds = HashSet<String>()
-    var slowMachines: List<SlowMachine> = listOf()
+    var slowMachines: List<Problem> = listOf()
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
@@ -38,13 +38,13 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     enum class Header : Hover { NONE, STRESS, FUSION }
     /** A section heading, which folds on click. */
     class Fold(val section: String) : Hover
-    class SlowRow(val machine: SlowMachine) : Hover
+    class ProblemRow(val machine: Problem) : Hover
     class Power(val pool: CoreSolverSummary.PowerPool) : Hover
     class Machine(val name: String) : Hover
     /** An item or fluid row; onButton when the mouse is on its void or restore button. Rows that only pass through the page open no Batch Run. */
     class Row(val stack: CoreModelRecipe.Stack, val section: String, val rate: Double, val side: Side, val noBatchRun: Toggle, val onButton: Toggle) : Hover
     /** A machine that can't run, or runs below full speed (then reason is set, the same as its card's reason bar). */
-    class SlowMachine(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
+    class Problem(val node: CoreModelNode, val reason: CoreSolver.Reason?, val warnings: List<Component>)
 
     /** What the scrolling part of the panel needs to draw a row. */
     class Area(val graphics: GuiGraphics, val font: Font, val x: Int, val width: Int, val top: Int, val height: Int, val mouseX: Int, val mouseY: Int) {
@@ -56,7 +56,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     fun updateHighlight() {
         highlightIds.clear()
         val h = hover
-        if (h is SlowRow) highlightIds.add(h.machine.node.id)
+        if (h is ProblemRow) highlightIds.add(h.machine.node.id)
         if (h is Power) { for (node in h.pool.shares.keys) highlightIds.add(node.id) }
         for (node in screen.graph.nodes) {
             if (node.isJunction) continue
@@ -168,7 +168,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.hint(text("gui.gtcalcboard.fusion_start_buffer_desc"))
         }
         else if (h is Row && h.onButton == Toggle.ON) { tip.line(text(if (h.noBatchRun == Toggle.ON) "gui.gtcalcboard.tooltip.unmark_void" else "gui.gtcalcboard.tooltip.mark_as_void")) }
-        else if (h is SlowRow) {
+        else if (h is ProblemRow) {
             val p = h.machine
             tip.line(p.node.machineDisplayName)
             if (p.reason != null) { tip.line(ClientRenderCard.reasonColor(p.reason), p.reason.text(p.node)) }
@@ -222,7 +222,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             return true
         }
         // A row click shows its machines on the board; right-click opens the batch run calculator.
-        if ((h is SlowRow || h is Power || h is Row) && button == 0) {
+        if ((h is ProblemRow || h is Power || h is Row) && button == 0) {
             screen.actionHandler.showNodes(highlightIds)
             clickSound(1.0f)
             return true
@@ -279,14 +279,14 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     }
 
     /** Not Running (stopped machines, on top) or Underused (slower than they could be, above Machines). */
-    fun renderSlowSection(area: Area, startY: Int, key: String, labelKey: String, color: Int, machines: List<SlowMachine>): Int {
+    fun renderSlowSection(area: Area, startY: Int, key: String, labelKey: String, color: Int, machines: List<Problem>): Int {
         var curY = renderSectionHeader(area, startY, key, color, labelKey, machines.size, "")
         if (foldedSections.contains(key)) return curY
         val font = area.font
         for (p in machines) {
             if (area.shows(curY)) {
                 if (area.hovers(curY, 14)) {
-                    hover = SlowRow(p)
+                    hover = ProblemRow(p)
                     Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 18)
                 }
                 val right = if (p.reason == null) "" else if (p.reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) text("gui.gtcalcboard.reason.loop") else p.reason.percent().toString() + "%"
@@ -356,7 +356,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         fun findSlowMachines(graph: CoreModelGraph) = graph.nodes.filter { !it.isJunction }.mapNotNull { node ->
             val warnings = node.getOperationalWarnings(graph)
             val reason = CoreSolver.reason(graph, node)
-            if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) SlowMachine(node, reason, warnings) else null
+            if (warnings.isNotEmpty() || reason != null || !node.role.isOperational(graph)) Problem(node, reason, warnings) else null
         }.sortedBy { if (it.reason == null) 0 else 3 - it.reason.kind.ordinal }
 
         fun has(stacks: List<CoreModelRecipe.Stack?>, stack: CoreModelRecipe.Stack) = stacks.any { it != null && it == stack }

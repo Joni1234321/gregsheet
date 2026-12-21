@@ -80,6 +80,7 @@ Files in the pack win over the files inside the mod. `install.ps1` and the helpe
 
 - Swapped code does not rerun setup. A new field is empty (`null`, `0` or `false`) in objects that already exist, and changed static values keep their old value. Reopening the calculator recreates the screen, but not long-lived objects such as `CoreStorage`. A new `static` field added to a class that is already loaded stays `null` too, even with `= new HashMap<>()`: the dragging change crashed the game this way on 2026-12-20. Put new static state in a new nested class (loaded fresh), or compute it without a cache.
 - If the game behaves oddly after several pushes, install and restart before looking for a bug.
+- A new or renamed class inside a `sealed` interface or class that is already loaded cannot be pushed (`could not add [...]`, nothing is changed): the running game knows the old list of children. Keep the old class names, or install.
 - Do not push a change that restructures many classes at once. On 2026-12-19 a push of all 48 Client files plus another change crashed the game inside the JVM (`VM_EnhancedRedefineClasses::do_topological_class_sorting`, line 2384: one pushed class failed to parse and this Java reads the empty result instead of reporting the error). Install with the game closed instead.
 
 ## Why pushes crashed (`JvmtiClassFileReconstituter::write_method_infos`)
