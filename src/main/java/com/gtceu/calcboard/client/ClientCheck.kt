@@ -628,7 +628,23 @@ object ClientCheck {
                 report.append("Furnace tiers: ${ClientDialogMachine.findTierMachines(furnace).keys.joinToString(" ")}, steam ${furnace.supportsSteamMode()}, header ${com.gtceu.calcboard.compat.CompatGui.getHandlerForNode(furnace).getModId()}\n")
             }
             shot("combustion")
-            onGame { dialog.close() }
+            // Clicks in the window's corner, beside the pop-up: with a part list open the first one closes only that
+            onGame { board.dialogManager.openMachineConfigDialog(board.graph.findNodeById(node.id)) }
+            Thread.sleep(300)
+            onGame {
+                val n = dialog.node!!
+                val b = parts.boxes(n).first { it.slot == ClientDialogAddons.Slot.ENERGY }
+                parts.picker = ClientDialogAddons.Parts.Picker(b, b.slot!!, ClientDialogAddons.Parts.Pick.KIND, 0, 0)
+            }
+            Thread.sleep(300)
+            for (n in 1..2) {
+                onGame {
+                    board.dialogManager.handleMouseClicked(1.0, board.height - 1.0, 0, board.width, board.height)
+                    report.append("Click $n outside: pop-up open ${dialog.isVisible}, part list open ${parts.picker != null}\n")
+                }
+                Thread.sleep(300)
+            }
+            report.append("  expected: true and false, then false and false\n")
         }
     }
 

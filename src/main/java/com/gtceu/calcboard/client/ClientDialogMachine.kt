@@ -406,14 +406,19 @@ class ClientDialogMachine(val parent: ClientGuiScreen) : ClientDialog.Modal {
         dragged = 0.0
     }
 
-    /** Any mouse button reaches the parts drawn; their actions read [button]. */
+    override fun closesOnOutsideClick() = true
+
+    /** Any mouse button reaches the parts drawn; their actions read [button]. False beside the pop-up, which closes it; an open part list closes first. */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, screenWidth: Int, screenHeight: Int): Boolean {
         if (visible == Toggle.OFF || node == null) return false
         this.button = button
         val f = frame(mouseX, mouseY, screenWidth, screenHeight)
         for (box in boxes) box.setFocused(box.mouseClicked(f.mX.toDouble(), f.mY.toDouble(), button))
-        if (kit.click(f.mX.toDouble(), f.mY.toDouble())) changed()
-        return true
+        if (kit.click(f.mX.toDouble(), f.mY.toDouble())) {
+            changed()
+            return true
+        }
+        return ClientDialog.inside(f.mX.toDouble(), f.mY.toDouble(), f.x, f.y, f.w, f.h)
     }
 
     fun toggleMultiblock(node: CoreModelNode) {
