@@ -606,10 +606,19 @@ object ClientWebJson {
         root.add("connections", JsonArray().apply { graph.connections.forEach { add(connection(it, graph)) } })
         val overview = overview(CoreSolverSummary.computeSummaryPreservingEfficiencies(graph))
         overview.add("power",
-            JsonArray().apply { for (pool in CoreSolverSummary.powerPools(graph.nodes)) add(obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left), "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } }, "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })) })
+            JsonArray().apply { CoreSolverSummary.powerPools(graph.nodes).forEach { add(power(it)) } })
+        overview.add("powerTiers", JsonArray().apply {
+            for (pool in CoreSolverSummary.powerByTier(graph.nodes)) {
+                add(power(pool).apply { addProperty("tier", pool.tier!!.name); addProperty("voltage", pool.tier.voltage) })
+            }
+        })
         root.add("overview", overview)
         return root
     }
+
+    fun power(pool: CoreSolverSummary.PowerPool) = obj("steam" to (pool.steam != null), "made" to round3(pool.made), "left" to round3(pool.left),
+        "nodes" to JsonArray().apply { pool.shares.keys.forEach { add(it.id) } },
+        "machines" to JsonArray().apply { for ((name, amount) in pool.byMachine()) add(obj("name" to name, "amount" to round3(amount))) })
 
     /** The page totals shown in the web Overview panel. Rates are per second. */
     fun overview(balance: CoreSolverSummary.Balance) = obj("inputs" to totals(balance.rawInputs, -1), "outputs" to totals(balance.netOutputs, 1),

@@ -581,6 +581,7 @@ object ClientCheck {
             if (i > 0) g.addConnection(takers[i - 1].id, 0, n.id, 0)
         }
         machine(g, "gtceu:lv_assembler", "Electric", 4.0, W + 100, 460.0, "gtceu:copper_plate", "gtceu:resistor")
+        machine(g, "gtceu:mv_assembler", "Electric MV", 2.0, 2 * W + 180, 460.0, "gtceu:copper_plate", "gtceu:resistor").targetTier = Voltage.MV
         // Steam takes no wire: these are refused.
         for (n in takers) { for (i in n.inputs.indices) if (n.isPowerInput(i)) g.addConnection(boiler.id, 1, n.id, i) }
         g.addConnection(boiler.id, 1, turbine.id, 0)
@@ -588,6 +589,7 @@ object ClientCheck {
         return onTempPage("Check: power", g, report, { it.actionHandler.fitToView() }, {
             report.append("Steam cards with a tier label: ${takers.count(ClientGuiLayout::showsTier)} (expected 0)\n")
             report.append("Steam wires: ${g.connections.count(g::isPowerWire)} (expected 0)\n")
+            report.append("By tier: ${CoreSolverSummary.powerByTier(g.nodes).joinToString { "${it.tier} ${fmt("%.2f", it.left)}" }} (adds up to Power left)\n")
             for (pool in CoreSolverSummary.powerPools(g.nodes)) {
                 report.append("${if (pool.steam == null) "Power" else "Steam"}: ${fmt("%.2f left, %.2f made, %.2f used", pool.left, pool.made, pool.used)}; ${pool.byMachine().joinToString { (name, amount) -> name + fmt(" %.2f", amount) }}\n")
             }

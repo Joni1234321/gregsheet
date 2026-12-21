@@ -182,12 +182,12 @@ class ClientDialogPower(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     var picks = listOf<Pair<Pick, PowerLines.Plan?>>()
     var plansFor = listOf<Any?>()
 
-    /** Asks for what the page is short of, or for one amp of the tier when it is short of nothing. A notes page gives the tier and a fuel to look for. */
-    fun open(at: Voltage?, fuel: String) {
+    /** Asks for what is short (null: on the page), or for one amp of the tier when that is nothing. A notes page gives the tier and a fuel to look for. */
+    fun open(at: Voltage?, fuel: String, shortOf: Double?) {
         fitSize(620, 350)
         visible = Toggle.ON
         tier = at ?: CoreStorage.pageManager.activePage.defaultVoltageTier ?: tier
-        val short = -(CoreSolverSummary.powerPools(parent.graph.nodes).firstOrNull { it.steam == null }?.left ?: 0.0)
+        val short = shortOf ?: -(CoreSolverSummary.powerPools(parent.graph.nodes).firstOrNull { it.steam == null }?.left ?: 0.0)
         wantedBox.value = fmt("%.0f", if (short > EPS) ceil(short) else tier.voltage.toDouble())
         searchBox.value = fuel
         searchBox.isFocused = false

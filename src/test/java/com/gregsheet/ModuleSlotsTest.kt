@@ -146,6 +146,28 @@ class ModuleSlotsTest {
         assertEquals(2 * user + lathe.role.totalPower, pool.used, 1e-3)
     }
 
+    /** A module with an LV crusher and an HV generator, beside an MV lathe: the module counts at both of its tiers, and the tiers add up to the page. */
+    @Test
+    fun powerByTierLooksInsideModules() {
+        val line = Line()
+        line.press.setGenerator(PowerFlow.GENERATOR)
+        line.press.baseEUt = 100.0
+        line.press.targetTier = Voltage.HV
+        val maker = line.press.role.totalPower
+        val user = line.crusher.role.totalPower
+        line.group().machineCount = 2.0
+        assertEquals(listOf(Voltage.LV, Voltage.HV), CoreSolverSummary.powerByTier(line.graph.nodes).map { it.tier })
+        val lathe = machine(line.graph, "Lathe", listOf(item("minecraft:stick", "Stick")), listOf(item("gtceu:rod", "Rod")))
+        lathe.targetTier = Voltage.MV
+        val tiers = CoreSolverSummary.powerByTier(line.graph.nodes).associate { it.tier to it.left }
+        assertEquals(setOf(Voltage.LV, Voltage.MV, Voltage.HV), tiers.keys)
+        assertEquals(-2 * user, tiers[Voltage.LV]!!, 1e-3)
+        assertEquals(-lathe.role.totalPower, tiers[Voltage.MV]!!, 1e-3)
+        // The crusher feeds a fifth of what the press takes at HV.
+        assertEquals(2 * maker * 0.2, tiers[Voltage.HV]!!, 1e-3)
+        assertEquals(CoreSolverSummary.powerPools(line.graph.nodes).first().left, tiers.values.sum(), 1e-3)
+    }
+
     /** One in about three hours is slow, not nothing. */
     @Test
     fun verySlowLeftoversAreListed() {

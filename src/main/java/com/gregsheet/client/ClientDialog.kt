@@ -193,8 +193,10 @@ class ClientDialog(val screen: ClientGuiScreen) {
     /** Ore Routes, on that ore or the one looked at last. */
     fun openOreRoutes(material: String? = null) { oreRoutesDialog = show(oreRoutesDialog, { ClientDialogOres(screen) }) { it.open(material) } }
 
-    /** Power Options, for what the page is short of; a notes page opens it on a tier with a fuel typed. */
-    fun openPowerOptions(tier: Voltage? = null, fuel: String = "") { powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open(tier, fuel) } }
+    /** Power Options, for what the page is short of, or that much at a tier; a notes page opens it on a tier with a fuel typed. */
+    fun openPowerOptions(tier: Voltage? = null, fuel: String = "", short: Double? = null) {
+        powerDialog = show(powerDialog, { ClientDialogPower(screen) }) { it.open(tier, fuel, short) }
+    }
     fun openTemplates() { templatesDialog = show(templatesDialog, { ClientDialogTemplates(screen) }) { it.open() } }
     fun openModuleNote(module: CoreStoragePages.Page) { moduleNoteDialog = show(moduleNoteDialog, { ClientDialogModuleNote(screen) }) { it.open(module) } }
     fun openFluidVeins() { veinsDialog = show(veinsDialog, { ClientDialogVeins(screen) }) { it.open() } }

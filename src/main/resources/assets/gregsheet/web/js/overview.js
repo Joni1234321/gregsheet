@@ -81,7 +81,7 @@ function stackSection(key, title, color, stacks, matches) {
     }
 }
 
-/** Two rows, Power ("+6 EU/t · 0.19A" and the highest tier) and Steam ("+96 mB/t"): what is left over, or below 0 what is used from outside; then Made, Used and Ratio when the page does both. Like ClientGuiSummary.renderPowerSection. */
+/** Two rows, Power ("+6 EU/t · 0.19A" and the highest tier) and Steam ("+96 mB/t"): what is left over, or below 0 what is used from outside; then a line per voltage when there is more than one, and Made, Used and Ratio when the page does both. Like ClientGuiSummary.renderPowerSection. */
 function powerSection(ov, matches) {
     const pools = (ov.power || []).filter(p => matches(p.steam ? "Steam" : "Power") || p.machines.some(m => matches(m.name)));
     if (pools.length === 0 || !sectionHeader("power", "POWER", C.wirePower, "", "")) return;
@@ -95,6 +95,17 @@ function powerSection(ov, matches) {
         if (!p.steam) row.append(tierImg(ov.tier));
         row.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => p.nodes.includes(n.id))));
         overviewBody.append(row);
+        for (const t of p.steam ? [] : ov.powerTiers || []) {
+            const line = el("div", "ov-row clickable"), name = el("span", "ov-label");
+            const number = el("span", "ov-rate", amount(t.left) + " · " + trimZeros((Math.abs(t.left) / t.voltage).toFixed(2)) + "A");
+            line.title = t.machines.map(m => stripFormatting(m.name) + ": " + amount(m.amount)).join("\n");
+            name.style.paddingLeft = "10px";
+            name.append(tierImg(t.tier));
+            number.style.color = t.left >= 0 ? C.power : C.output;
+            line.append(name, number);
+            line.addEventListener("click", () => focusNodes((boardData.nodes || []).filter(n => t.nodes.includes(n.id))));
+            overviewBody.append(line);
+        }
         const used = p.made - p.left, ratio = p.made / used;
         if (p.made <= 1e-4 || used <= 1e-4) continue;
         const share = Math.round((ratio >= 1 ? p.left / p.made : ratio) * 100) + (ratio >= 1 ? "% kept" : "% covered");

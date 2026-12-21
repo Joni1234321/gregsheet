@@ -452,7 +452,74 @@
       }
     ],
     "voided": [],
-    "totalEUt": 66
+    "totalEUt": 66,
+    "tier": "MV",
+    "tierVoltage": 128,
+    "power": [
+      {
+        "steam": false,
+        "made": 0,
+        "left": -60,
+        "nodes": [
+          "macerator",
+          "washer",
+          "centrifuge"
+        ],
+        "machines": [
+          {
+            "name": "Thermal Centrifuge",
+            "amount": -48
+          },
+          {
+            "name": "Ore Washer",
+            "amount": -10
+          },
+          {
+            "name": "Macerator",
+            "amount": -2
+          }
+        ]
+      }
+    ],
+    "powerTiers": [
+      {
+        "steam": false,
+        "made": 0,
+        "left": -12,
+        "nodes": [
+          "macerator",
+          "washer"
+        ],
+        "machines": [
+          {
+            "name": "Ore Washer",
+            "amount": -10
+          },
+          {
+            "name": "Macerator",
+            "amount": -2
+          }
+        ],
+        "tier": "LV",
+        "voltage": 32
+      },
+      {
+        "steam": false,
+        "made": 0,
+        "left": -48,
+        "nodes": [
+          "centrifuge"
+        ],
+        "machines": [
+          {
+            "name": "Thermal Centrifuge",
+            "amount": -48
+          }
+        ],
+        "tier": "MV",
+        "voltage": 128
+      }
+    ]
   },
   "cardWidth": 300,
   "tasks": [

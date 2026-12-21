@@ -24,6 +24,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
     val highlightIds = HashSet<String>()
     var slowMachines: List<Problem> = listOf()
     var powerPools: List<CoreSolverSummary.PowerPool> = listOf()
+    /** The EU split by voltage, when there is more than one. */
+    var powerTiers: List<CoreSolverSummary.PowerPool> = listOf()
     /** What the mouse is on, worked out while drawing. */
     var hover: Hover = Header.NONE
     /** The mouse is on the Make Task button of the Machines heading. */
@@ -86,7 +88,9 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         clearHover()
         if (summary !== lastSummary) {
             slowMachines = findSlowMachines(screen.graph)
-            powerPools = CoreSolverSummary.powerPools(screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds }.ifEmpty { screen.graph.nodes })
+            val cards = screen.graph.nodes.filter { it.id in screen.selectionModel.selectedNodeIds }.ifEmpty { screen.graph.nodes }
+            powerPools = CoreSolverSummary.powerPools(cards)
+            powerTiers = CoreSolverSummary.powerByTier(cards)
         }
         lastSummary = summary
         // Fixed header: stress and fusion lines, on the few pages that have them
@@ -191,12 +195,12 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             tip.hint(tr("summary.click_show"))
         }
         else if (h is Power) {
-            tip.line(tr(if (h.pool.steam == null) "summary.power" else "summary.steam"))
+            tip.line(if (h.pool.tier != null) tr("summary.power_at", h.pool.tier.name) else tr(if (h.pool.steam == null) "summary.power" else "summary.steam"))
             if (screen.selectionModel.selectedNodeIds.isNotEmpty()) tip.line(tr("tooltip.selection_summary_hint", screen.selectionModel.selectedNodeIds.size))
             val machines = h.pool.byMachine()
             for ((name, amount) in machines.take(12)) tip.value(name, if (amount > 0) Theme.POWER else Theme.OUTPUT, powerAmount(h.pool, amount), "")
             if (machines.size > 12) tip.line(tr("summary.power_more", machines.size - 12))
-            if (h.pool.steam == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) {
+            if (h.pool.steam == null && h.pool.tier == null && summary != null && Math.abs(summary.peakEUt + h.pool.left) > 0.01) {
                 tip.value(tr("summary.power_full_speed"), powerAmount(h.pool, -summary.peakEUt))
             }
             tip.hint(tr("summary.click_show"))
@@ -237,7 +241,7 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             return true
         }
         if (h is Power && h.pool.steam == null && mouse.button == 1) {
-            screen.dialogManager.openPowerOptions()
+            screen.dialogManager.openPowerOptions(h.pool.tier, short = -h.pool.left)
             return true
         }
         if (h is Machine && mouse.button == 1) {
@@ -332,7 +336,8 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
 
     /**
      * Two rows: Power, "+6 EU/t · 0.19A" and the page's highest tier, and Steam, "+96 mB/t". Each is what is left over, or below 0 what is used from outside:
-     * red when the page's own makers fall short. When the page both makes and uses it, Made, Used and their ratio follow, "4.4 : 1 · 77% kept".
+     * red when the page's own makers fall short. Under Power comes a line per voltage when there is more than one. When the page both makes and uses it, Made,
+     * Used and their ratio follow, "4.4 : 1 · 77% kept".
      */
     fun renderPowerSection(area: Area, startY: Int, summary: CoreSolverSummary.Balance): Int {
         var curY = renderSectionHeader(area, startY, "power", Theme.WIRE_POWER, "gui.gregsheet.summary.power", null, "")
@@ -350,14 +355,13 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
                     right -= 4
                 }
-                val amps = Numbers.formatAmps(pool.left / tier.voltage, null)
-                val value = if (pool.steam != null || inAmps()) powerText(pool, pool.left, tier)
-                    else powerAmount(pool, pool.left) + " · " + amps.removePrefix("-")
+                val value = powerWithAmps(pool, tier)
                 area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
                 area.graphics.drawString(font, value, right - font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER
                     else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
             curY += 14
+            if (pool.steam == null) { curY = renderPowerTiers(area, curY) }
             if (pool.made <= EPS || pool.used <= EPS) continue
             val ratio = pool.made / pool.used
             val share = fmt("%.0f%%", (if (ratio >= 1) pool.left / pool.made else ratio) * 100)
@@ -376,6 +380,28 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
         return curY + 2
     }
 
+    /** A line per voltage the page uses, its label first: "-480 EU/t · 3.75A" at MV, or above 0 when more is made at that tier than used. */
+    fun renderPowerTiers(area: Area, startY: Int): Int {
+        var curY = startY
+        for (pool in powerTiers) {
+            if (area.shows(curY)) {
+                if (area.hovers(curY, 12)) {
+                    hover = Power(pool)
+                    Theme.hoverBox(area.graphics, area.x + 1, curY - 1, area.width - 3, 13)
+                }
+                ClientGui.TierLabel.draw(area.graphics, pool.tier!!, area.x + 28, curY + 1)
+                val value = powerWithAmps(pool, pool.tier)
+                area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2,
+                    if (pool.left >= -EPS) Theme.POWER else Theme.OUTPUT, false)
+            }
+            curY += 14
+        }
+        return curY
+    }
+
+    /** "+6 EU/t · 0.19A", or only the amps when the setting says so. */
+    fun powerWithAmps(pool: CoreSolverSummary.PowerPool, tier: Voltage) = if (pool.steam != null || inAmps()) powerText(pool, pool.left, tier)
+        else powerAmount(pool, pool.left) + " · " + Numbers.formatAmps(pool.left / tier.voltage, null).removePrefix("-")
     fun inAmps() = CoreStorage.settings.powerDisplayMode == PowerDisplay.AMPS
     /** An amount of power with its sign, EU as amps of the tier when the setting says so. */
     fun powerText(pool: CoreSolverSummary.PowerPool, amount: Double, tier: Voltage) = if (pool.steam != null || !inAmps()) powerAmount(pool, amount)

@@ -3,6 +3,7 @@ import com.gregsheet.core.CoreModelRecipe.Stack
 import java.util.ArrayDeque
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.TreeMap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -260,9 +261,10 @@ object CoreSolverSummary {
     /**
      * What the page makes and takes of one kind of power: EU/t when steam is null, else that steam per second. Each card's share is above 0 when it makes,
      * below 0 when it takes. A module's share is what its page has left over, but [made] and [used] count the power made and used up inside it too.
+     * tier: set when it is only the EU at that voltage ([powerByTier]).
      */
-    class PowerPool(val steam: Stack?, val shares: Map<CoreModelNode, Double>) {
-        val made = shares.entries.sumOf { (n, share) -> maxOf(share, 0.0, if (steam == null) madeInside(n) else 0.0) }
+    class PowerPool(val steam: Stack?, val shares: Map<CoreModelNode, Double>, val tier: Voltage? = null) {
+        val made = shares.entries.sumOf { (n, share) -> maxOf(share, 0.0, if (steam == null && tier == null) madeInside(n) else 0.0) }
         val left = shares.values.sum()
         val used: Double get() = made - left
         /** Machines by name, makers first, then takers, biggest first. */
@@ -274,6 +276,29 @@ object CoreSolverSummary {
     fun madeInside(n: CoreModelNode): Double =
         (n.subGraph?.let { powerPools(it.nodes).firstOrNull { pool -> pool.steam == null } }?.made ?: 0.0) * n.machineCount * n.efficiency
 
+    /** A card's EU/t at full speed: above 0 when it makes power, below 0 when it takes it. */
+    fun fullPower(n: CoreModelNode): Double {
+        val eu = when (n.energyType) { Energy.ELECTRIC_EU -> n.role.totalPower; Energy.ELECTRIC_FE -> n.role.totalPower / 4.0; else -> 0.0 }
+        return if (n.isGenerator) eu else -eu
+    }
+
+    /** A card's EU at each voltage. A module's is that of the machines inside, so it can make power at one tier and take it at another. */
+    fun euByTier(n: CoreModelNode): Map<Voltage, Double> {
+        val inside = n.subGraph ?: return mapOf((n.powerTier ?: Voltage.LV) to fullPower(n) * n.efficiency)
+        return inside.nodes.filter { !it.isJunction }.flatMap { euByTier(it).entries }.groupBy({ it.key }, { it.value })
+            .mapValues { it.value.sum() * n.machineCount * n.efficiency }
+    }
+
+    /** The EU of these cards split by voltage, lowest first; empty when they all run at one. */
+    fun powerByTier(nodes: List<CoreModelNode>): List<PowerPool> {
+        val tiers = TreeMap<Voltage, MutableMap<CoreModelNode, Double>>()
+        for (n in nodes) {
+            if (n.isJunction) continue
+            for ((tier, eu) in euByTier(n)) { if (abs(eu) > EPS) tiers.getOrPut(tier) { LinkedHashMap() }[n] = eu }
+        }
+        return if (tiers.size < 2) listOf() else tiers.map { (tier, shares) -> PowerPool(null, shares, tier) }
+    }
+
     /** The EU and the steam of these cards, each only when one of them makes or takes it. A turbine is in both; a stopped machine is in with 0 EU. */
     fun powerPools(nodes: List<CoreModelNode>): List<PowerPool> {
         val eu = LinkedHashMap<CoreModelNode, Double>()
@@ -281,8 +306,8 @@ object CoreSolverSummary {
         var stack: Stack? = null
         for (n in nodes) {
             if (n.isJunction) { continue }
-            val full = when (n.energyType) { Energy.ELECTRIC_EU -> n.role.totalPower; Energy.ELECTRIC_FE -> n.role.totalPower / 4.0; else -> 0.0 }
-            if (abs(full) > EPS) { eu[n] = (if (n.isGenerator) full else -full) * n.efficiency }
+            val full = fullPower(n)
+            if (abs(full) > EPS) { eu[n] = full * n.efficiency }
             var rate = 0.0
             for (i in n.outputs.indices) { if (n.isPowerOutput(i)) { stack = n.outputs[i]; rate += n.getOutputSlotRate(i, RateBasis.EFFECTIVE) } }
             for (i in n.inputs.indices) { if (n.isPowerInput(i)) { stack = stack ?: n.inputs[i]; rate -= n.getInputSlotRate(i, RateBasis.EFFECTIVE) } }

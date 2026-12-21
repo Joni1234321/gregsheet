@@ -43,6 +43,7 @@
   "gui.gregsheet.summary.power_ratio": "Ratio",
   "gui.gregsheet.summary.power_kept": "%s : 1 · %s kept",
   "gui.gregsheet.summary.power_covered": "%s : 1 · %s covered",
+  "gui.gregsheet.summary.power_at": "Power at %s",
   "gui.gregsheet.summary.power_full_speed": "All at full speed",
   "gui.gregsheet.summary.power_more": "and %s more",
   "gui.gregsheet.summary.no_inputs": "Nothing needed",
