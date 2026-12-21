@@ -1389,7 +1389,7 @@ object ClientCheck {
                     val wrong = dialog.rows.take(maxOf(split, 0)).filterIsInstance<CoreModelRecipe.Searchable>()
                         .filter { maxOf(Voltage.LV, tier) < (dialog.rowInfo(it).tier ?: Voltage.LV) }
                     report.append("  Above the line but over $tier: ${wrong.size} (expected 0) ${wrong.take(3).joinToString { it.recipeId.toString() }}\n")
-                    dialog.scroll.show(minOf(split + 4, dialog.rows.size - 1))
+                    dialog.scroll.show(minOf(split + 2, dialog.rows.size - 1))
                 }
                 Thread.sleep(300)
                 pictures.add(picture(out, "search-tier-${words.substringBefore(' ')}"))

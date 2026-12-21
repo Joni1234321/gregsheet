@@ -355,8 +355,9 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
                     ClientGui.TierLabel.draw(area.graphics, tier, right, curY + 1)
                     right -= 4
                 }
-                val value = powerWithAmps(pool, tier)
-                area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
+                val end = area.graphics.drawString(font, tr(if (pool.steam == null) "summary.power" else "summary.steam"), area.x + 18, curY + 2, Theme.TEXT, false)
+                /** In a small window the amps go, not the label. */
+                val value = powerWithAmps(pool, tier).let { if (end + 4 + font.width(it) <= right) it else powerText(pool, pool.left, tier) }
                 area.graphics.drawString(font, value, right - font.width(value), curY + 2, if (pool.left >= -EPS) Theme.POWER
                     else if (pool.made > 0) Theme.PROBLEM else Theme.OUTPUT, false)
             }
@@ -365,14 +366,16 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
             if (pool.made <= EPS || pool.used <= EPS) continue
             val ratio = pool.made / pool.used
             val share = fmt("%.0f%%", (if (ratio >= 1) pool.left / pool.made else ratio) * 100)
-            for ((label, value, color) in listOf(Triple("global_balance.power_made", powerText(pool, pool.made, tier), Theme.POWER),
+            for ((label, full, color) in listOf(Triple("global_balance.power_made", powerText(pool, pool.made, tier), Theme.POWER),
                 Triple("global_balance.power_used", powerText(pool, -pool.used, tier), Theme.OUTPUT), Triple("summary.power_ratio",
                     tr(if (ratio >= 1) "summary.power_kept" else "summary.power_covered", Numbers.formatCompactNumber(ratio), share),
                     if (ratio >= 1) Theme.TEXT else Theme.PROBLEM))) {
                 if (area.shows(curY)) {
                     if (area.hovers(curY, 12)) { hover = Power(pool) }
-                    area.graphics.drawString(font, tr(label), area.x + 28, curY + 2, Theme.MUTED, false)
-                    area.graphics.drawString(font, value, area.x + area.width - 10 - font.width(value), curY + 2, color, false)
+                    val end = area.graphics.drawString(font, tr(label), area.x + 28, curY + 2, Theme.MUTED, false)
+                    val right = area.x + area.width - 10
+                    val value = if (end + 4 + font.width(full) <= right) full else full.substringAfter(" · ")
+                    area.graphics.drawString(font, value, right - font.width(value), curY + 2, color, false)
                 }
                 curY += 14
             }
