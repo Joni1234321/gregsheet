@@ -272,13 +272,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         rebuildWidgets()
     }
 
-    /** The three start rows in the middle of an empty page. */
+    /** The start rows in the middle of an empty page. */
     fun emptyStartClicked(vx: Double, vy: Double, button: Int): Boolean {
         if (button != 0 || graph.nodes.isNotEmpty()) return false
         when (ClientRender.Hud.emptyStartRowAt(font, canvasLeft, width, height, vx, vy) ?: return false) {
-            ClientRender.Hud.StartRow.SEARCH -> screenCenterCanvasPosition.let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
-            ClientRender.Hud.StartRow.IMPORT -> dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT)
-            ClientRender.Hud.StartRow.TUTORIAL -> dialogManager.openTutorialLauncher()
+            ClientRender.Hud.EmptyRow.SEARCH -> screenCenterCanvasPosition.let { dialogManager.searchDialog?.openAt(it[0], it[1]) }
+            ClientRender.Hud.EmptyRow.TUTORIAL -> dialogManager.openTutorialLauncher()
         }
         return true
     }
@@ -364,8 +363,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     }
 
     fun copyFlowAsPng() { ClientGui.PngExporter.request(this) }
-    /** Board pictures and blueprint files dropped on the board open as new pages. */
-    override fun onFilesDrop(paths: List<Path>) { paths.forEach { dialogManager.blueprintsDialog?.importDropped(it.toFile()) } }
 
     fun openWebDashboard() {
         if (!CalcBoardMod.Config.ENABLE_LOCAL_WEB_SERVER.get()) {

@@ -12,13 +12,15 @@ import com.gtceu.calcboard.core.CoreUtil.fmt
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
+import java.io.File
 import java.util.ArrayDeque
 import kotlin.reflect.KMutableProperty0
+import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
-/** The smaller tool pop-ups: Settings, Batch Run and the Auto Connect filter. */
+/** The smaller tool pop-ups: Settings, Batch Run, the Auto Connect filter and Backups. */
 class ClientDialogTools {
     /** Settings dialog: a sidebar of tabs for HUD, units, Balance, presets and the web dashboard. */
     class Settings(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 510, 275) {
@@ -498,6 +500,50 @@ class ClientDialogTools {
                 if (out == input || out.id == input.id) return true
                 return graph.connections.none { it.toNodeId == to.id && it.inputIndex == inIdx } && input.matchesOrAlternative(out) && !isReachable(graph, to.id, from.id)
             }
+        }
+    }
+
+    /** The copies made of the board file, newest first: a click loads one in place of the board. */
+    class Backups(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 340, 250) {
+        val scroll = ClientDialog.Scroll()
+        var files: List<File> = listOf()
+
+        fun open() {
+            visible = Toggle.ON
+            scroll.toTop()
+            files = CoreStorage.Backups.list(CoreStorage.defaultSaveFile)
+        }
+
+        override fun closesOnOutsideClick() = true
+
+        override fun renderModal(context: ClientDialog.ModalContext) {
+            fitSize(340, 250)
+            super.renderModal(context)
+        }
+
+        override fun draw(k: Kit, x: Int, y: Int) {
+            frame(k, x, y, text("gui.gtcalcboard.backups.title"))
+            k.list(scroll, files, x + 10, y + 24, w - 20, h - 44, 20) { file, _, rx, ry, rw ->
+                k.rightHit(rx, ry, rw, 20) { openMenu { menu -> menu.add(text("gui.gtcalcboard.backups.open_folder")) { Util.getPlatform().openFile(file.parentFile) } } }
+                k.row(rx, ry, rw, 20, Toggle.OFF) { parent.dialogManager.openConfirm(text("gui.gtcalcboard.backups.load_title"), text("gui.gtcalcboard.backups.load_desc"), text("gui.gtcalcboard.backups.load")) { restore(file) } }
+                val sizeX = k.textRight(fmt("%.0f KB", Math.ceil(file.length() / 1024.0)), rx + rw - 6, ry + 6, Theme.FAINT)
+                val pages = CoreStorage.Backups.pages(file)
+                if (pages >= 0) k.textRight(text(if (pages == 1) "gui.gtcalcboard.backups.page" else "gui.gtcalcboard.backups.pages", pages), sizeX - 12, ry + 6, Theme.MUTED)
+                k.text(CoreStorage.Backups.`when`(file), rx + 6, ry + 6, Theme.TEXT)
+            }
+            if (files.isEmpty()) k.textCenter(text("gui.gtcalcboard.backups.empty"), x + w / 2, y + h / 2 - 4, Theme.MUTED)
+            hint(k, text("gui.gtcalcboard.backups.hint"))
+        }
+
+        /** Loads a backup in place of the board (backing the board up first) and reopens the screen on it. */
+        fun restore(backup: File) {
+            try { CoreStorage.restoreBackup(backup) } catch (e: Exception) {
+                ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.backup_load_fail"))
+                return
+            }
+            ClientGui.Prefs.applyPreferences()
+            ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.backup_loaded", CoreStorage.Backups.`when`(backup)))
+            ClientGuiScreen.openScreen(parent)
         }
     }
 }

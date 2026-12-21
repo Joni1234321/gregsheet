@@ -6,16 +6,19 @@ import com.gtceu.calcboard.client.ClientGui.Safety.playSound
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
+import com.gtceu.calcboard.core.CoreModelTypes.Build
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreSolverOres.OreChoice
 import com.gtceu.calcboard.core.CoreSolverOres.OreSlot
 import com.gtceu.calcboard.core.CoreUtil.Numbers.EPS
 import com.gtceu.calcboard.core.CoreUtil.Numbers.round4
 import com.gtceu.calcboard.core.CoreUtil.fmt
+import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.stackOf
 import com.gtceu.calcboard.core.CoreUtil.text
 import com.gtceu.calcboard.core.CoreUtil.toggle
+import com.gtceu.calcboard.viewer.Viewer
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.*
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -442,5 +445,97 @@ object ClientDialogEdit {
         }
 
         companion object { fun singleMachineRate(node: CoreModelNode, stack: CoreModelRecipe.Stack) = stack.amount * stack.chance * (node.effectiveCyclesPerSecond / Math.max(EPS, node.machineCount)) }
+    }
+
+    /** Makes a new page from a recipe, set up like the base machine of a page. */
+    class TemplateClone(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 380, 270) {
+        val recipeSearchBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.search_hint"), 64)
+        val folderBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.folder_hint"), 64)
+        val pageNameBox: EditBox = ClientGuiDock.newField(Component.translatable("gui.gtcalcboard.template_clone.name_hint"), 64)
+        lateinit var template: CoreCatalog.Template
+        var selectedRecipe: CoreModelRecipe.Searchable? = null
+        val searchResults = ArrayList<CoreModelRecipe.Searchable>()
+        val scroll = ClientDialog.Scroll()
+        init { recipeSearchBox.setResponder { updateRecipeSearch() } }
+
+        /** Opens with the hardware of the page's base machine (or its first machine) as the template. */
+        fun open(page: CoreStoragePages.Page?) {
+            val basePage = page ?: CoreStorage.pageManager.activePage
+            template = (basePage.graph.findBaseNode() ?: basePage.graph.nodes.firstOrNull())?.let { CoreCatalog.Template.fromNode(it) } ?: CoreCatalog.Template(null, "Standard", null, null, null, 1, null, Build.SINGLEBLOCK)
+            visible = Toggle.ON
+            selectedRecipe = null
+            scroll.toTop()
+            recipeSearchBox.value = ""
+            recipeSearchBox.isFocused = true
+            folderBox.value = basePage.folderPath
+            folderBox.isFocused = false
+            pageNameBox.value = ""
+            pageNameBox.isFocused = false
+        }
+
+        /** Up to 100 recipes whose name, category or mod contains the search text. */
+        fun updateRecipeSearch() {
+            searchResults.clear()
+            scroll.toTop()
+            val query = lower(recipeSearchBox.value.trim())
+            ClientSearch.Cache.globalRecipes.asSequence().filter { query.isEmpty() || lower(it.displayName).contains(query) || lower(it.categoryName).contains(query) || lower(it.modId.orEmpty()).contains(query) }.take(100).toCollection(searchResults)
+        }
+
+        fun canCreate() = selectedRecipe != null && pageNameBox.value.trim().isNotEmpty()
+
+        fun select(recipe: CoreModelRecipe.Searchable) {
+            selectedRecipe = recipe
+            if (pageNameBox.value.trim().isEmpty()) pageNameBox.value = recipe.displayName + " Line"
+        }
+
+        override fun closesOnOutsideClick() = true
+
+        override fun draw(k: Kit, x: Int, y: Int) {
+            frame(k, x, y, text("gui.gtcalcboard.template_clone.title"))
+            k.box(x + 14, y + 24, w - 28, 22, Theme.CARD, Theme.CARD_LINE)
+            k.text(k.fit(template.displayName + " (" + template.hardwareSummary + ")", w - 40), x + 20, y + 31, Theme.TEXT)
+            k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16)
+            k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20) { r, _, rx, ry, rw ->
+                k.row(rx, ry, rw, 20, toggle(r === selectedRecipe)) { select(r) }
+                r.outputIds?.firstOrNull()?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 5, ry + 2) }
+                val catX = k.textRight(r.categoryName, rx + rw - 6, ry + 6, Theme.FAINT)
+                k.text(k.fit(r.displayName, catX - rx - 34), rx + 26, ry + 6, if (r === selectedRecipe) Theme.SELECTED else Theme.TEXT)
+            }
+            if (searchResults.isEmpty()) k.textCenter(text("gui.gtcalcboard.template_clone.no_recipes"), x + w / 2, y + 124, Theme.MUTED)
+            val half = (w - 36) / 2
+            val rightX = x + 22 + half
+            k.text(text("gui.gtcalcboard.template_clone.folder_label"), x + 14, y + 192, Theme.MUTED)
+            k.text(text("gui.gtcalcboard.template_clone.name_label"), rightX, y + 192, Theme.MUTED)
+            k.input(folderBox, x + 14, y + 204, half, 16)
+            k.input(pageNameBox, rightX, y + 204, half, 16)
+            k.button(text("gui.gtcalcboard.cancel"), x + w - 204, y + h - 30, 90, 20, this::close)
+            k.button(text("gui.gtcalcboard.template_clone.create_btn"), x + w - 108, y + h - 30, 94, 20, Kit.Style.PRIMARY, if (canCreate()) Runnable { performCreatePage() } else null)
+        }
+
+        override fun enter() { if (canCreate()) performCreatePage() }
+
+        fun performCreatePage() {
+            val pageName = pageNameBox.value.trim()
+            val pages = CoreStorage.pageManager
+            val cur = pages.activePage
+            cur.panX = parent.panX
+            cur.panY = parent.panY
+            cur.zoom = parent.zoom
+            val newPage = pages.addPage(pageName, folderBox.value.trim())
+            val templateNode = Viewer.activeAdapter.convertToNode(selectedRecipe!!.recipe)
+            if (templateNode != null) {
+                newPage.graph.addNode(template.applyToRecipe(templateNode, 40.0, 40.0))
+                parent.setPanX(newPage.panX)
+                parent.setPanY(newPage.panY)
+                parent.setZoom(newPage.zoom)
+                ClientGuiScreen.lastPanX = newPage.panX
+                ClientGuiScreen.lastPanY = newPage.panY
+                ClientGuiScreen.lastZoom = newPage.zoom
+            }
+            parent.rebuildWidgets()
+            playSound(SoundEvents.PLAYER_LEVELUP, 1.2F)
+            ClientGuiWidgets.Notice.show(Component.translatable("gui.gtcalcboard.toast.template_cloned", pageName))
+            close()
+        }
     }
 }

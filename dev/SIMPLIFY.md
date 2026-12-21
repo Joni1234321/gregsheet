@@ -62,7 +62,7 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 - old boards open with the same numbers
 - page tabs, the page browser, and linking a source from another page
 - adding a recipe from EMI, and machine settings
-- the parts list, importing and exporting a blueprint, and hotkeys
+- the parts list and hotkeys
 - the Web Dashboard, if it is used
 - Star Technology (this mod is not installed there yet)
 
@@ -70,8 +70,8 @@ Nothing here has been tried in the game. Before moving `stable`, check:
 
 ### Pop-ups: done, not tried in the game yet
 Every pop-up, recipe search and the Details panel are drawn with `ClientDialog.Kit` (and `ClientDialog.Popup` for centred ones). Mod code is at about 64,000 code lines (no blank lines or comments), from 67,550 before the rewrite.
-The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages`, `ClientDialogBlueprints` and `ClientDialogPages`. `Kit.area` scrolls content of any height (Overview, guide, Pages tab). Only the add-on tray and catalog grid in `ClientDialogAddons` still scroll by themselves.
-All-Page Totals and the Parts List became one pop-up, and so did the five blueprint pop-ups.
+The kit has one scrolling list (`Kit.list`), used by every pop-up in `ClientDialogTools`, `ClientDialogAllPages` and `ClientDialogPages`. `Kit.area` scrolls content of any height (Overview, guide, Pages tab). Only the add-on tray and catalog grid in `ClientDialogAddons` still scroll by themselves.
+All-Page Totals and the Parts List became one pop-up; blueprints were removed.
 The board's plain-key shortcuts in `ClientGuiHotkeys.handleKeyPressed` are one `switch`.
 The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board work.
 

@@ -516,8 +516,7 @@ object ClientGui {
                 }
                 val plan = bounds.plan(RenderSystem.maxSupportedTextureSize())
                 val image = render(screen, nodes, widgets, plan)
-                val code = CoreStorageBlueprints.Codec.exportToString(graph, CoreStorage.pageManager.activePage.name, "", ClientDialogBlueprints.author(), screen.panX, screen.panY, screen.zoom)
-                CompletableFuture.runAsync { finish(image, plan, code) }
+                CompletableFuture.runAsync { finish(image, plan) }
             } catch (e: IllegalArgumentException) {
                 busy = Toggle.OFF
                 if (e.message == "empty" || e.message == "too_large") { toast(if (e.message == "empty") "gui.gtcalcboard.png.empty" else "gui.gtcalcboard.png.too_large") }
@@ -617,12 +616,12 @@ object ClientGui {
             }
         }
 
-        /** Saves the picture with the page's blueprint code in it, so it opens again as a page, then copies it. */
-        fun finish(image: NativeImage, plan: ImageBounds.Plan, code: String) {
+        /** Saves the picture in screenshots/gtcalcboard, then copies it. */
+        fun finish(image: NativeImage, plan: ImageBounds.Plan) {
             try {
                 image.use {
-                    val png = CoreStorageBlueprints.Png.embed(image.asByteArray(), code)
-                    val directory = CoreStorageBlueprints.Disk.picturesDirectory.toPath()
+                    val png = image.asByteArray()
+                    val directory = File(CoreStorage.saveDirectory.parentFile, "screenshots/gtcalcboard").toPath()
                     Files.createDirectories(directory)
                     val file = Files.createTempFile(directory, "flow-", ".png")
                     Files.write(file, png)
@@ -831,19 +830,13 @@ object ClientGui {
         }
 
         fun copySelection(screen: ClientGuiScreen) {
-            if (isEmpty) {
-                screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.EXPORT)
-                return
-            }
+            if (isEmpty) return
             CoreStorageNodes.Clipboard.copy(screen.graph, selectedNodeIds, selectedNoteIds, selectedBoxIds)
             ClientGuiWidgets.Notice.show(Component.translatable("message.gtcalcboard.copied_components", size().toString()))
         }
 
         fun pasteSelection(screen: ClientGuiScreen, canvasX: Double, canvasY: Double) {
-            if (!CoreStorageNodes.Clipboard.hasContent()) {
-                screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT)
-                return
-            }
+            if (!CoreStorageNodes.Clipboard.hasContent()) return
             val res = CoreStorageNodes.Clipboard.paste(screen.graph, canvasX, canvasY)
             if (res.isEmpty) return
             val commands = ArrayList<CoreHistory.Command>()

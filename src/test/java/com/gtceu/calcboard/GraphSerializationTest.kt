@@ -7,7 +7,7 @@ import com.gtceu.calcboard.core.CoreModelTypes.PowerFlow
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-/** Saving and loading pages and blueprints, modules, All-Page Totals, and the one-time spread of old layouts. */
+/** Saving and loading pages, modules, All-Page Totals, and the one-time spread of old layouts. */
 class GraphSerializationTest {
     @Test
     fun saveAndLoadGraphNBT() {
@@ -16,6 +16,7 @@ class GraphSerializationTest {
         node1.targetTier = Voltage.HV
         node1.overclockMode = CoreModelTypes.Overclock.PERFECT
         node1.parallel = 4
+        node1.anchoring = Anchoring.ANCHOR
         val node2 = graph.machine("Machine B", 80.0, listOf(fluid("gtceu:molten_iron", 144.0)), tier = Voltage.MV)
         graph.addConnection(node1.id, 0, node2.id, 0)
         val tag = graph.serializeNBT(120.0, 80.0, 1.5)
@@ -24,41 +25,8 @@ class GraphSerializationTest {
         assertEquals(1, loaded.connections.size)
         val l1 = loaded.findNodeById(node1.id)!!
         assertEquals(2.5, l1.machineCount, 0.001)
-        assertEquals(listOf<Any?>(Voltage.HV, CoreModelTypes.Overclock.PERFECT, 4, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.inputs.size, l1.outputs.size))
+        assertEquals(listOf<Any?>(Voltage.HV, CoreModelTypes.Overclock.PERFECT, 4, Anchoring.ANCHOR, 1, 1), listOf<Any?>(l1.targetTier, l1.overclockMode, l1.parallel, l1.anchoring, l1.inputs.size, l1.outputs.size))
         assertEquals(listOf(120.0, 80.0, 1.5), listOf(tag.getDouble("panX"), tag.getDouble("panY"), tag.getDouble("zoom")))
-    }
-
-    /** A crusher and a furnace, wired. */
-    fun line(): Pair<CoreModelGraph, CoreModelNode> {
-        val graph = CoreModelGraph()
-        val macerator = graph.machine("Macerator", 100.0, listOf(item("minecraft:iron_ore", 1.0)), listOf(item("gtceu:crushed_iron_ore", 2.0)))
-        val furnace = graph.machine("Electric Furnace", 60.0, listOf(item("gtceu:crushed_iron_ore", 1.0)), listOf(item("minecraft:iron_ingot", 1.0)))
-        graph.addConnection(macerator.id, 0, furnace.id, 0)
-        return graph to furnace
-    }
-
-    /** Exports to a blueprint code and imports it, with the view; returns the imported page. */
-    fun roundTrip(graph: CoreModelGraph, x: Double, y: Double, zoom: Double): CoreModelGraph {
-        val code = CoreStorageBlueprints.Codec.exportToString(graph, x, y, zoom)!!
-        assertTrue(code.startsWith("GTBOARD:") && code.length > 20)
-        val viewport = DoubleArray(3)
-        val imported = CoreStorageBlueprints.Codec.importFromString(code, viewport)!!
-        assertEquals(listOf(x, y, zoom), viewport.toList())
-        assertEquals(2, imported.nodes.size)
-        assertEquals(1, imported.connections.size)
-        return imported
-    }
-
-    @Test
-    fun blueprintExportAndImportRoundTrip() {
-        val (graph, _) = line()
-        val macerator = graph.nodes[0]
-        macerator.machineCount = 3.5
-        macerator.anchoring = Anchoring.ANCHOR
-        val loaded = roundTrip(graph, 120.0, 80.0, 1.25).nodes[0]
-        assertEquals("Macerator", loaded.name)
-        assertEquals(3.5, loaded.machineCount, 0.001)
-        assertEquals(Anchoring.ANCHOR, loaded.anchoring)
     }
 
     @Test
@@ -77,7 +45,7 @@ class GraphSerializationTest {
         furnace.addOutput(item("minecraft:iron_ingot", 2.0))
         graph.addNode(furnace)
         graph.addConnection(macerator.id, 0, furnace.id, 0)
-        val imported = roundTrip(graph, 100.0, 200.0, 1.25)
+        val imported = CoreModelGraph.deserializeNBT(graph.serializeNBT())
         val m = imported.nodes[0]
         assertEquals(listOf<Any?>("Macerator", Voltage.LV, Voltage.LV, 1.0, 1, false), listOf<Any?>(m.name, m.recipeTier, m.targetTier, m.machineCount, m.parallel, m.isMultiblock))
         val f = imported.nodes[1]

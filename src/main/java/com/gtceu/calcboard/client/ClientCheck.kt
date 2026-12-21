@@ -41,12 +41,31 @@ object ClientCheck {
             "drag" -> drag(out)
             "routing" -> routing(out)
             "tasks" -> tasks(out)
+            "backups" -> backups(out)
             "tiles" -> tiles(out)
             "nonrecipe" -> nonrecipe(out)
             "search" -> search(out)
             "machine" -> machine(out)
             "multiblock" -> multiblock(out)
-            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, tiles, nonrecipe, search, machine, multiblock"
+            else -> "FAILED: no check called '$name'. Checks: screenshot, shared, module, wires, power, reasons, drag, routing, tasks, backups, tiles, nonrecipe, search, machine, multiblock"
+        }
+    }
+
+    /** The two start rows of an empty page (a click on the second opens the tutorial list), then the Backups pop-up. */
+    fun backups(out: Path): String {
+        val report = StringBuilder()
+        return onTempPage("Check: backups", CoreModelGraph(), report, {}, {}) { board, pictures ->
+            pictures.add(picture(out, "empty-page"))
+            onGame {
+                board.emptyStartClicked((board.canvasLeft + board.width) / 2.0, board.height / 2 + ClientRender.Hud.EMPTY_ROW_H + 5.0, 0)
+                report.append("Tutorial row opens the tutorial list: ${board.dialogManager.tutorialLauncherDialog.isVisible} (expected true)\n")
+                board.dialogManager.closeAllDialogs()
+                board.dialogManager.openBackups()
+                report.append("Backups listed: ${board.dialogManager.backupsDialog!!.files.size}\n")
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "backups"))
+            onGame { board.dialogManager.closeAllDialogs() }
         }
     }
 

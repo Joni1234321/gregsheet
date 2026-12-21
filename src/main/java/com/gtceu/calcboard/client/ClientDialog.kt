@@ -25,14 +25,14 @@ class ClientDialog(val screen: ClientGuiScreen) {
     val welcomeDialog = ClientTutorialUi.Welcome()
     val tutorialLauncherDialog = ClientTutorialUi.Launcher()
     var quickPageSwitcherDialog: ClientDialogPages.QuickSwitcher? = null
-    var templateCloneDialog: ClientDialogBlueprints.TemplateClone? = null
+    var templateCloneDialog: ClientDialogEdit.TemplateClone? = null
     var searchDialog: ClientSearchDialog? = null
     var machineConfigDialog: ClientDialogMachine? = null
     var guideDialog: ClientTutorialUi.Guide? = null
     var confirmDialog: Confirm? = null
     var tutorialExitDialog: ClientTutorialUi.ExitConfirm? = null
     var allPagesDialog: ClientDialogAllPages? = null
-    var blueprintsDialog: ClientDialogBlueprints? = null
+    var backupsDialog: ClientDialogTools.Backups? = null
     var tasksDialog: ClientDialogTasks? = null
     var boxEditDialog: ClientDialogEdit.Box? = null
     var noteEditDialog: ClientDialogEdit.Note? = null
@@ -48,14 +48,14 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
-        templateCloneDialog = templateCloneDialog ?: ClientDialogBlueprints.TemplateClone(screen)
+        templateCloneDialog = templateCloneDialog ?: ClientDialogEdit.TemplateClone(screen)
         searchDialog = searchDialog ?: ClientSearchDialog(screen)
         machineConfigDialog = machineConfigDialog ?: ClientDialogMachine(screen)
         guideDialog = guideDialog ?: ClientTutorialUi.Guide(screen)
         confirmDialog = confirmDialog ?: Confirm(screen)
         tutorialExitDialog = tutorialExitDialog ?: ClientTutorialUi.ExitConfirm(screen)
         allPagesDialog = allPagesDialog ?: ClientDialogAllPages(screen)
-        blueprintsDialog = blueprintsDialog ?: ClientDialogBlueprints(screen)
+        backupsDialog = backupsDialog ?: ClientDialogTools.Backups(screen)
         tasksDialog = tasksDialog ?: ClientDialogTasks(screen)
         boxEditDialog = boxEditDialog ?: ClientDialogEdit.Box(screen)
         noteEditDialog = noteEditDialog ?: ClientDialogEdit.Note(screen)
@@ -71,7 +71,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         welcomeDialog.screen = screen
         tutorialLauncherDialog.screen = screen
         allModals.clear()
-        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, blueprintsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
+        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, guideDialog, searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, boxEditDialog, noteEditDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog, crossPageSourceSearchDialog, targetOutputRateDialog, pageSettingsDialog, batchRunDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
 
     fun trackModal(modal: Modal?) { if (modal != null && modal !in allModals) allModals.add(modal) }
@@ -159,9 +159,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
 
     fun openSettingsDialog(tab: ClientDialogTools.Settings.SettingsTab? = null) { show(settingsDialog) { it.openTab(tab) } }
     fun openAllPages(tab: ClientDialogAllPages.Tab) { show(allPagesDialog) { it.open(tab) } }
-    fun openBlueprints(tab: ClientDialogBlueprints.Tab) { show(blueprintsDialog) { it.open(tab) } }
+    fun openBackups() { show(backupsDialog) { it.open() } }
     fun openTasks() { show(tasksDialog) { it.open() } }
-    fun openExportFolder(folderPath: String) { show(blueprintsDialog) { it.openExportFolder(folderPath) } }
     /** Asks before doing something that can't be undone. */
     fun openConfirm(title: String, message: String, button: String, action: Runnable) { show(confirmDialog) { it.open(title, message, button, action) } }
 
@@ -181,7 +180,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openTutorialExitDialog(targetPageIndex: Int) { show(tutorialExitDialog) { it.openForSwitch(targetPageIndex) } }
     fun openTutorialExitDialogForNewPage() { show(tutorialExitDialog) { it.openForCreateNewPage() } }
     fun openQuickPageSwitcher() { quickPageSwitcherDialog = show(quickPageSwitcherDialog, { ClientDialogPages.QuickSwitcher(screen) }) { it.open() } }
-    fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogBlueprints.TemplateClone(screen) }) { it.open(page) } }
+    fun openTemplateCloneDialog(page: CoreStoragePages.Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode) { show(searchDialog) { it.openForSwitch(node) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */

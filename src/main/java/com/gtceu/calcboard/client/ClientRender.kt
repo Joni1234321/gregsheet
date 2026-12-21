@@ -382,8 +382,8 @@ object ClientRender {
 
     /** Grid dots, empty-board watermark, the quick-add marker and the loading card. */
     object Hud {
-        /** The three ways to start on an empty page. */
-        enum class StartRow(val key: String) { SEARCH("gui.gtcalcboard.empty.search"), IMPORT("gui.gtcalcboard.empty.import"), TUTORIAL("gui.gtcalcboard.empty.tutorial") }
+        /** The ways to start on an empty page. */
+        enum class EmptyRow(val key: String) { SEARCH("gui.gtcalcboard.empty.search"), TUTORIAL("gui.gtcalcboard.empty.tutorial") }
         const val EMPTY_ROW_H = 18
         data class LoadingTask(val title: String, val percent: Int, val indeterminate: Toggle, val statusText: String, val subtitle: String)
 
@@ -414,19 +414,19 @@ object ClientRender {
 
         fun emptyStartWidth(font: Font): Int {
             var w = 150
-            for (row in StartRow.entries) { w = Math.max(w, font.width(Component.translatable(row.key)) + 20) }
+            for (row in EmptyRow.entries) { w = Math.max(w, font.width(Component.translatable(row.key)) + 20) }
             return w
         }
 
         /** Which start row of an empty page is under the mouse, or null. */
-        fun emptyStartRowAt(font: Font, canvasLeft: Int, width: Int, height: Int, mouseX: Double, mouseY: Double): StartRow? {
+        fun emptyStartRowAt(font: Font, canvasLeft: Int, width: Int, height: Int, mouseX: Double, mouseY: Double): EmptyRow? {
             val w = emptyStartWidth(font)
             val x = (canvasLeft + width - w) / 2
             val row = Math.floor((mouseY - height / 2.0) / EMPTY_ROW_H).toInt()
-            return if (mouseX >= x && mouseX <= x + w && row >= 0 && row < StartRow.entries.size) StartRow.entries[row] else null
+            return if (mouseX >= x && mouseX <= x + w && row >= 0 && row < EmptyRow.entries.size) EmptyRow.entries[row] else null
         }
 
-        /** An empty page shows three ways to start instead of a blank board. */
+        /** An empty page shows two ways to start instead of a blank board. */
         fun renderEmptyStart(graphics: GuiGraphics, font: Font, canvasLeft: Int, width: Int, height: Int, mouseX: Int, mouseY: Int) {
             val w = emptyStartWidth(font)
             val x = (canvasLeft + width - w) / 2
@@ -434,7 +434,7 @@ object ClientRender {
             val title = text("gui.gtcalcboard.empty.title")
             graphics.drawString(font, title, x + (w - font.width(title)) / 2, y - 16, Theme.MUTED, false)
             val hovered = emptyStartRowAt(font, canvasLeft, width, height, mouseX.toDouble(), mouseY.toDouble())
-            for (row in StartRow.entries) {
+            for (row in EmptyRow.entries) {
                 val rowY = y + row.ordinal * EMPTY_ROW_H
                 graphics.fill(x, rowY, x + w, rowY + EMPTY_ROW_H - 2, if (row == hovered) Theme.ROW_HOVER else Theme.PANEL)
                 graphics.renderOutline(x, rowY, w, EMPTY_ROW_H - 2, if (row == hovered) Theme.HOVER_LINE else Theme.LINE)

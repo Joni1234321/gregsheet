@@ -346,12 +346,12 @@ object ClientGuiPages {
                     .addDanger(text(if (CoreStoragePages.isArchived(page)) "gui.gtcalcboard.browser.delete_forever" else "gui.gtcalcboard.browser.delete_page")) { deleteSelected() }
             }
             else if (folder == CoreStoragePages.ARCHIVE) { menu.addDanger(text("gui.gtcalcboard.browser.empty_archive")) { deleteSelected() } }
-            else { menu.add(text("gui.gtcalcboard.browser.new_page")) { newPage(folder) }.add(text("gui.gtcalcboard.browser.new_subfolder")) { newFolder(folder) }.add(text("gui.gtcalcboard.browser.export_folder")) { screen.dialogManager.openExportFolder(folder) }.add(text("gui.gtcalcboard.browser.rename_folder")) { startRename(ref) }.addDanger(text("gui.gtcalcboard.browser.delete_folder")) { deleteSelected() } }
+            else { menu.add(text("gui.gtcalcboard.browser.new_page")) { newPage(folder) }.add(text("gui.gtcalcboard.browser.new_subfolder")) { newFolder(folder) }.add(text("gui.gtcalcboard.browser.rename_folder")) { startRename(ref) }.addDanger(text("gui.gtcalcboard.browser.delete_folder")) { deleteSelected() } }
             menu.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4)
         }
 
         /** Right-click on the empty part of the list. */
-        fun openListMenu(mouseX: Double, mouseY: Double) { menu.clear().add(text("gui.gtcalcboard.browser.new_folder")) { newFolder("") }.add(text("gui.gtcalcboard.browser.import_folder")) { screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT) }.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4) }
+        fun openListMenu(mouseX: Double, mouseY: Double) { menu.clear().add(text("gui.gtcalcboard.browser.new_folder")) { newFolder("") }.openAt(mouseX, mouseY, x + 4, x + w - 4, bottom - 4) }
 
         /** Archives the selected pages and folders; those already archived are deleted, after asking. */
         fun deleteSelected() {

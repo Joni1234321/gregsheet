@@ -225,8 +225,6 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }, Toggle.ON))
         menuItems.add(divider())
         menuItems.add(MenuItem(text("gui.gtcalcboard.png.copy"), null, "gui.gtcalcboard.tooltip.btn_png", screen::copyFlowAsPng, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.export"), null, "gui.gtcalcboard.tooltip.btn_export", { screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.EXPORT) }, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.import"), null, "gui.gtcalcboard.tooltip.btn_import", { screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.IMPORT) }, Toggle.OFF))
         menuItems.add(MenuItem(text("gui.gtcalcboard.web.open"), null, "gui.gtcalcboard.web.open.tooltip", screen::openWebDashboard, Toggle.OFF))
         if (CoreUtil.ModCompat.isAe2Loaded()) {
             val activePage = CoreStorage.pageManager.activePage
@@ -234,7 +232,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }
         menuItems.add(divider())
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.tasks"), "K", "gui.gtcalcboard.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF))
-        menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.blueprints"), null, "gui.gtcalcboard.tooltip.btn_blueprints", { screen.dialogManager.openBlueprints(ClientDialogBlueprints.Tab.FILES) }, Toggle.OFF))
+        menuItems.add(MenuItem(text("gui.gtcalcboard.backups.title"), null, "gui.gtcalcboard.tooltip.btn_backups", screen.dialogManager::openBackups, Toggle.OFF))
         if (CoreUtil.ModCompat.isBoMSupported()) { menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.parts_list"), "M", "gui.gtcalcboard.tooltip.btn_parts_list", { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.PARTS) }, Toggle.OFF)) }
         menuItems.add(MenuItem(text("gui.gtcalcboard.toolbar.totals"), "B", "gui.gtcalcboard.tooltip.btn_totals", { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, Toggle.OFF))
         menuItems.add(divider())

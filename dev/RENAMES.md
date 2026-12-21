@@ -188,16 +188,16 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/spi/extension/IPortProjectionProvider` | `CoreMods.PortProjection` |
 | `api/spi/viewer/IRecipeViewerBridge` | `CoreMods.ViewerBridge` |
 | `api/spi/viewer/RecipeViewerBridgeRegistry` | `CoreMods.ViewerBridges` |
-| `api/storage/BlueprintCodec` | `CoreStorageBlueprints.Codec` |
-| `api/storage/BlueprintFileManager` | `CoreStorageBlueprints.Disk` |
-| `api/storage/BlueprintMetadata` | `CoreStorageBlueprints.Metadata` |
-| `api/storage/BlueprintPackage` | `CoreStorageBlueprints.Bundle` |
+| `api/storage/BlueprintCodec` | removed with blueprints |
+| `api/storage/BlueprintFileManager` | removed with blueprints |
+| `api/storage/BlueprintMetadata` | removed with blueprints |
+| `api/storage/BlueprintPackage` | removed with blueprints |
 | `api/storage/BoardManager` | `CoreStorage` |
 | `api/storage/BoardPage` | `CoreStoragePages.Page` |
 | `api/storage/BoardPageManager` | `CoreStoragePages` |
 | `api/storage/BoardSettings` | `CoreStorageSettings` |
-| `api/storage/FolderBlueprintCodec` | `CoreStorageBlueprints.FolderCodec` |
-| `api/storage/FolderBlueprintPackage` | `CoreStorageBlueprints.FolderBundle` |
+| `api/storage/FolderBlueprintCodec` | removed with blueprints |
+| `api/storage/FolderBlueprintPackage` | removed with blueprints |
 | `api/storage/IBoardStorageExtension` | `CoreStorage.Extension` |
 | `api/storage/IFolderChangeListener` | `CoreStorage.FolderListener` |
 | `api/storage/IPageLifecycleListener` | `CoreStorage.PageListener` |
@@ -277,14 +277,14 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/dialog/BoardSettingsDialog` | `ClientDialogSettings` |
 | `client/gui/dialog/CrossPageSourceSearchDialog` | `ClientDialogPages.SourceSearch` |
 | `client/gui/dialog/DeletePageConfirmDialog` | `ClientDialog.Confirm` (any question; the delete itself is `ClientDialogPages.delete`) |
-| `client/gui/dialog/DiskBlueprintsDialog` | `ClientDialogBlueprints` (tab Files) |
-| `client/gui/dialog/ExportBlueprintDialog` | `ClientDialogBlueprints` (tab Export) |
-| `client/gui/dialog/ExportFolderDialog` | `ClientDialogBlueprints` (tab Export) |
+| `client/gui/dialog/DiskBlueprintsDialog` | removed with blueprints |
+| `client/gui/dialog/ExportBlueprintDialog` | removed with blueprints |
+| `client/gui/dialog/ExportFolderDialog` | removed with blueprints |
 | `client/gui/dialog/FrameEditDialog` | `ClientDialogEdit.Box` |
 | `client/gui/dialog/GlobalBalanceDashboardDialog` | `ClientDialogTotals` |
 | `client/gui/dialog/GuideDialog` | `ClientTutorialUi.Guide` |
-| `client/gui/dialog/ImportBlueprintDialog` | `ClientDialogBlueprints` (tab Import) |
-| `client/gui/dialog/ImportFolderDialog` | `ClientDialogBlueprints` (tab Import) |
+| `client/gui/dialog/ImportBlueprintDialog` | removed with blueprints |
+| `client/gui/dialog/ImportFolderDialog` | removed with blueprints |
 | `client/gui/dialog/JunctionSupplyDialog` | `ClientDialogJunction` |
 | `client/gui/dialog/MachineConfigDialog` | `ClientDialogMachine` |
 | `client/gui/dialog/MachineSelectorDialog` | `ClientDialogMachinePicker` |
@@ -298,7 +298,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `client/gui/dialog/RecipeSearchNodeSpawner` | `ClientSearchDialog.Spawner` |
 | `client/gui/dialog/SwapOreDialog` | `ClientDialogEdit.SwapOre` |
 | `client/gui/dialog/TargetOutputRateDialog` | `ClientDialogEdit.TargetRate` |
-| `client/gui/dialog/TemplateCloneDialog` | `ClientDialogBlueprints.TemplateClone` |
+| `client/gui/dialog/TemplateCloneDialog` | `ClientDialogEdit.TemplateClone` |
 | `client/gui/dialog/TutorialExitConfirmDialog` | `ClientTutorialUi.ExitConfirm` |
 | `client/gui/dialog/TutorialLauncherDialog` | `ClientTutorialUi.Launcher` |
 | `client/gui/dialog/config/ActiveAddonsView` | `ClientDialogAddons.ActiveAddons` |
