@@ -482,21 +482,29 @@ object CoreStorageNodes {
             for (n in graph.nodes) {
                 if (selectedNodeIds.contains(n.id) && n.isCompoundNode) graph.findCompoundSiblingNodes(n.compoundGroupId).mapTo(nodeIds) { it.id }
             }
+            clipboardData = pack(graph, nodeIds)
+        }
+
+        fun pack(graph: CoreModelGraph, nodeIds: Set<String>): CompoundTag? {
             val nodes = graph.nodes.filter { nodeIds.contains(it.id) }
-            if (nodes.isEmpty()) {
-                clipboardData = null
-                return
-            }
+            if (nodes.isEmpty()) { return null }
             val tag = CompoundTag()
             tag.putDouble("centerX", nodes.sumOf { it.posX } / nodes.size)
             tag.putDouble("centerY", nodes.sumOf { it.posY } / nodes.size)
             tag.put("nodes", listTag(nodes) { it.serializeNBT() })
             tag.put("connections", listTag(graph.connections.filter { nodeIds.contains(it.fromNodeId) && nodeIds.contains(it.toNodeId) }) { it.serializeNBT() })
-            clipboardData = tag
+            return tag
         }
 
-        fun paste(graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double): PasteResult? {
-            val data = clipboardData ?: return null
+        /** Copies of every machine and wire of [from], with ids of their own, put into [into]: round x, y, or where they were. In the order of [from]'s nodes. */
+        fun copyInto(from: CoreModelGraph, into: CoreModelGraph, x: Double? = null, y: Double? = null): PasteResult? {
+            val data = pack(from, from.nodes.mapTo(HashSet()) { it.id }) ?: return null
+            return paste(data, into, x ?: data.getDouble("centerX"), y ?: data.getDouble("centerY"))
+        }
+
+        fun paste(graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double) = clipboardData?.let { paste(it, graph, targetCanvasX, targetCanvasY) }
+
+        fun paste(data: CompoundTag, graph: CoreModelGraph, targetCanvasX: Double, targetCanvasY: Double): PasteResult {
             val offsetX = targetCanvasX - data.getDouble("centerX")
             val offsetY = targetCanvasY - data.getDouble("centerY")
             val nodeList = data.getList("nodes", Tag.TAG_COMPOUND.toInt())

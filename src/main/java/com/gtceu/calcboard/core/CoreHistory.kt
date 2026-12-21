@@ -52,7 +52,6 @@ class CoreHistory {
             val removedEdges = graph.connections.filter { allTargetNodeIds.contains(it.fromNodeId) || allTargetNodeIds.contains(it.toNodeId) }
             for (n in removedNodes) {
                 graph.removeNode(n.id)
-                if (n.isModule) { n.subPageId?.let { CoreSolverModules.removeModuleSubPageSafely(it) } }
             }
             removedEdges.forEach { graph.removeConnection(it) }
             return Result(if (removedNodes.isEmpty()) null else RemoveNodes(removedNodes, removedEdges, "Delete ${removedNodes.size} machines"), removedNodes)
@@ -98,20 +97,8 @@ class CoreHistory {
         }
     }
 
-    /** Delete or cut; a deleted module takes its sub-page with it. */
-    class RemoveNodes(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String) : AddNodes(nodes, edges, description, Placing.REMOVE) {
-        val capturedSubPages = nodes.filter { it.isModule }.mapNotNull { n -> n.subPageId?.let { CoreStorage.PageRegistry.resolvePage(it) } }
-
-        override fun put(graph: CoreModelGraph) {
-            super.put(graph)
-            capturedSubPages.forEach { CoreStorage.PageRegistry.restoreModuleSubPage(it) }
-        }
-
-        override fun take(graph: CoreModelGraph) {
-            super.take(graph)
-            capturedSubPages.forEach { CoreStorage.pageManager.removePage(it) }
-        }
-    }
+    /** Delete or cut. A deleted module card leaves its module in the Modules list. */
+    class RemoveNodes(nodes: List<CoreModelNode>, edges: List<ConnectionEdge>?, description: String) : AddNodes(nodes, edges, description, Placing.REMOVE)
 
     /** Several commands as one step (Balance, auto-connect, Max Flow...). */
     class Compound(commands: List<Command>, override val description: String) : Command {
@@ -157,20 +144,17 @@ class CoreHistory {
         fun subPageId() = capturedSubPage?.id ?: moduleNode.subPageId
     }
 
-    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>, moduleEdges: List<ConnectionEdge>,
-        capturedSubPage: CoreStoragePages.Page?) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, capturedSubPage) {
+    /** Unpack: copies of the module's machines take the card's place; the module itself stays in the Modules list. */
+    class ExpandModule(moduleNode: CoreModelNode, expandedNodes: List<CoreModelNode>, restoredEdges: List<ConnectionEdge>,
+        moduleEdges: List<ConnectionEdge>) : ModuleSwap(moduleNode, expandedNodes, restoredEdges, moduleEdges, null) {
         override fun undo(graph: CoreModelGraph) {
             innerNodes.forEach { graph.removeNode(it) }
             innerEdges.forEach { graph.removeConnection(it) }
             addMissing(graph, moduleNode)
             moduleEdges.forEach { graph.addConnection(it) }
-            CoreStorage.PageRegistry.restoreModuleSubPage(capturedSubPage)
         }
 
-        override fun redo(graph: CoreModelGraph) {
-            showInside(graph)
-            subPageId()?.let { CoreStorage.PageRegistry.removeModuleSubPage(it) }
-        }
+        override fun redo(graph: CoreModelGraph) { showInside(graph) }
 
         override val description get() = "Expand Module into ${innerNodes.size} components"
     }
@@ -224,6 +208,8 @@ class CoreHistory {
             fun overclockMode(nodeId: String, oldVal: Overclock?, newVal: Overclock?) =
                 ModifyProperty<Overclock>(nodeId, "overclock mode", oldVal, newVal) { _, n, v -> n.overclockMode = v }
             fun parallel(nodeId: String, oldVal: Int, newVal: Int) = ModifyProperty<Int>(nodeId, "parallel", oldVal, newVal) { _, n, v -> n.parallel = v }
+            /** Which module a card stands for, by its page's id. */
+            fun moduleLink(nodeId: String, oldVal: String, newVal: String) = ModifyProperty<String>(nodeId, "module", oldVal, newVal) { _, n, v -> n.subPageId = v }
             fun customName(nodeId: String, oldVal: String?, newVal: String?) =
                 ModifyProperty<String>(nodeId, "custom name", oldVal, newVal) { _, n, v -> n.name = v }
 
@@ -286,6 +272,7 @@ class CoreHistory {
             graph.clearConnections()
             graph.addConnections(replay.pick(edgesBefore, edgesAfter))
             graph.invalidatePortStatsCache()
+            CoreSolverModules.syncParentModule(module.dedicatedSubPage)
         }
     }
 
@@ -294,12 +281,11 @@ class CoreHistory {
         override val description get() = onPage.description
 
         override fun apply(graph: CoreModelGraph, replay: Replay) {
-            val module = graph.findNodeById(moduleId) ?: return
-            val page = CoreSolverModules.pageGraph(module) ?: return
-            if (replay == Replay.REDO) { onPage.redo(page) }
-            else { onPage.undo(page) }
-            page.markSummaryDirty()
-            CoreSolverModules.syncModule(graph, module, page)
+            val page = graph.findNodeById(moduleId)?.dedicatedSubPage ?: return
+            if (replay == Replay.REDO) { onPage.redo(page.graph) }
+            else { onPage.undo(page.graph) }
+            page.graph.markSummaryDirty()
+            CoreSolverModules.syncParentModule(page)
         }
     }
 

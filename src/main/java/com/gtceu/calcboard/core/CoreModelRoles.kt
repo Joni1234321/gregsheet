@@ -508,7 +508,10 @@ object CoreModelRoles {
     /** A module: a card that stands for a whole sub-page, with summed power and slots worked out from its page. */
     class SubPage() : Base() {
         var subPageId = ""
+        /** The card's own copy of its machines, used only while its page is missing (a pasted card whose module was deleted). */
         var subGraph: CoreModelGraph? = null
+        /** The module's machines: its page's, which every card of the module shares, else the card's own copy. */
+        val graph: CoreModelGraph? get() = (if (subPageId.isEmpty()) null else CoreStorage.pageManager.getPage(subPageId).orElse(null)?.graph) ?: subGraph
 
         var containedMachineCount = 0
             set(value) { field = Math.max(0, value) }
@@ -553,7 +556,7 @@ object CoreModelRoles {
             tag.putString("targetTier", targetTier.name)
             if (energyType != Energy.ELECTRIC_EU) tag.putString("energyType", energyType.name)
             portOriginManager.serialize(tag)
-            subGraph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(0.0, 0.0, 1.0, visitedGraphs, depth + 1)) } }
+            graph?.let { if (depth < 16 && visitedGraphs.add(it)) { tag.put("subGraph", it.serializeNBT(0.0, 0.0, 1.0, visitedGraphs, depth + 1)) } }
         }
 
         override fun deserializeRoleNBT(tag: CompoundTag) {

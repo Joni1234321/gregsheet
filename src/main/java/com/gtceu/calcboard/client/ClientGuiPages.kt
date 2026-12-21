@@ -146,7 +146,7 @@ object ClientGuiPages {
         fun visibleRows(): List<Row> {
             val query = searchQuery()
             var key = query.hashCode() * 31 + collapsedFolders.hashCode()
-            for (p in pages().pages) key = key * 31 + Objects.hash(p, p.name, p.folderPath, p.parentPageId, p.isModuleSubPage)
+            for (p in pages().pages) key = key * 31 + Objects.hash(p, p.name, p.folderPath, p.isModuleSubPage, p.graph.nodes.count { it.isModule })
             val cached = treeRows
             if (cached != null && key == treeKey) return cached
             treeModules = modulesByParent()
@@ -438,8 +438,7 @@ object ClientGuiPages {
             val id = ref.idOrPath
             if (ref.isFolder == Toggle.OFF) {
                 val page = CoreStorage.PageRegistry.resolvePage(id)!!
-                val module = if (page.isModuleSubPage) pages().getPage(page.parentPageId).orElse(null)?.graph?.findNodeById(page.parentModuleNodeId) else null
-                if (module != null) { CoreSolverModules.rename(module, name) }
+                if (page.isModuleSubPage) { CoreSolverModules.rename(page, name) }
                 else { page.name = name }
                 return
             }
@@ -636,8 +635,8 @@ object ClientGuiPages {
                 return list.sortedBy { keys[it] }
             }
 
-            /** The module pages inside each page, by the parent page's id. */
-            fun modulesByParent() = byName(pages().pages).filter { it.isModuleSubPage }.groupBy { it.parentPageId }
+            /** The modules used on each page, by that page's id. A module used on several pages is listed under each. */
+            fun modulesByParent() = pages().pages.associate { p -> p.id to byName(p.graph.nodes.filter { it.isModule }.mapNotNull { it.dedicatedSubPage }.distinct()) }
 
             /** A page matches a search by its name, its folder, or the name of a module inside it. */
             fun matches(p: Page, query: String, modules: Map<String, List<Page>>): Boolean =
@@ -759,20 +758,13 @@ object ClientGuiPages {
         fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) =
             editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
 
-        /** A module page whose parent is gone is cleaned up instead of being shown. */
-        fun cleanUpOrphan(page: Page): Boolean {
-            if (page.parentPageId.isNotEmpty() && CoreStorage.PageRegistry.resolvePage(page.parentPageId) != null) return false
-            CoreStorage.pageManager.cleanupOrphanSubpages()
-            screen.rebuildWidgets()
-            return true
-        }
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val tabY = screen.pageTabY
             tip = null
             val activePage = CoreStorage.pageManager.activePage
             if (activePage.isModuleSubPage) {
-                if (!cleanUpOrphan(activePage)) renderBreadcrumbBar(graphics, activePage, mouseX, mouseY, tabY)
+                renderBreadcrumbBar(graphics, activePage, mouseX, mouseY, tabY)
                 return
             }
             val tabs = layoutTabs()
@@ -843,7 +835,7 @@ object ClientGuiPages {
                 return false
             }
             val activePage = CoreStorage.pageManager.activePage
-            if (activePage.isModuleSubPage) return cleanUpOrphan(activePage) || handleBreadcrumbClick(activePage, mouseX, button)
+            if (activePage.isModuleSubPage) return handleBreadcrumbClick(activePage, mouseX, button)
             val tabs = layoutTabs()
             updateScroll(tabs)
             val leftMargin = screen.dynamicLeftMargin
@@ -1115,7 +1107,7 @@ object ClientGuiPages {
                 return cut
             }
 
-            fun parentText(activePage: Page) = (CoreStorage.PageRegistry.resolvePage(activePage.parentPageId)?.name ?: "").ifEmpty { "Main" } + "  >  "
+            fun parentText(activePage: Page) = (CoreStorage.PageRegistry.resolvePage(activePage.parentPageId) ?: CoreStorage.pageManager.rootOf(activePage)).name + "  >  "
         }
     }
 }

@@ -337,7 +337,29 @@ object CoreSolverModules {
             .count()
     }
 
-    fun removeModuleSubPageSafely(subPageId: String?) { if (!subPageId.isNullOrEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) } }
+    /** Removes a module's page unless a card still uses it. */
+    fun removeModuleSubPageSafely(subPageId: String?) {
+        if (!subPageId.isNullOrEmpty() && users(subPageId).isEmpty()) { CoreStorage.PageRegistry.removeModuleSubPage(subPageId) }
+    }
+
+    /** Every card of a module, with the page it is on. A module's cards all show the one module page. */
+    fun users(subPageId: String): List<Pair<Page, CoreModelNode>> =
+        CoreStorage.pageManager.pages.flatMap { p -> p.graph.nodes.filter { it.isModule && it.subPageId == subPageId }.map { p to it } }
+
+    /** Whether the module [inner] is used on [page], directly or inside a module there. A module can't go on a page it holds, or on its own. */
+    fun holds(page: Page, inner: Page, seen: MutableSet<String> = HashSet()): Boolean = page.id == inner.id || (seen.add(page.id)
+        && page.graph.nodes.any { n -> n.isModule && n.dedicatedSubPage?.let { holds(it, inner, seen) } == true })
+
+    /** A new card for a module from the Modules list, named as the module is. */
+    fun card(page: Page): CoreModelNode {
+        val module = CoreModelNode.create(page.name, 20.0, 1.0, Voltage.LV)
+        module.setModule(Toggle.ON)
+        module.subPageId = page.id
+        module.naming = Naming.CUSTOM
+        syncModulePortsFromSubGraph(module, page.graph)
+        if (autoName(module) == page.name) { module.naming = Naming.AUTO }
+        return module
+    }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
     fun groupIntoModule(graph: CoreModelGraph, targetNodeIds: Set<String>?, moduleName: String?): CoreModelNode? {
@@ -388,10 +410,6 @@ object CoreSolverModules {
         return slots.indexOf(item).takeIf { it >= 0 }
     }
 
-    fun syncModulePortsFromSubPage(module: CoreModelNode?, subPage: Page) {
-        if (module != null) { syncModule(CoreStorage.PageRegistry.resolvePage(subPage.parentPageId)?.graph, module, subPage.graph) }
-    }
-
     /** Refreshes the module's slots from its page and keeps the parent page's wires on their items. */
     fun syncModule(parentGraph: CoreModelGraph?, module: CoreModelNode, subGraph: CoreModelGraph) {
         val inputsBefore = module.inputs.toList()
@@ -404,11 +422,15 @@ object CoreSolverModules {
     fun pointsAtMissingNodes(module: CoreModelNode, subGraph: CoreModelGraph) =
         (module.moduleInputOrigins + module.moduleOutputOrigins).flatten().any { subGraph.findNodeById(it.internalNodeId) == null }
 
-    /** Refreshes the module card on the parent page after its page changed. */
-    fun syncParentModule(subPage: Page?) {
-        if (subPage == null || !subPage.isModuleSubPage) { return }
-        val parent = CoreStorage.PageRegistry.resolvePage(subPage.parentPageId) ?: return
-        syncModulePortsFromSubPage(parent.graph.findNodeById(subPage.parentModuleNodeId), subPage)
+    /** Refreshes every card of a module, on every page, after its page changed; a module one of those cards sits in follows, and so on outward. */
+    fun syncParentModule(subPage: Page?, seen: MutableSet<String> = HashSet()) {
+        if (subPage == null || !subPage.isModuleSubPage || !seen.add(subPage.id)) { return }
+        val users = users(subPage.id)
+        for ((page, module) in users) {
+            syncModule(page.graph, module, subPage.graph)
+            page.graph.markSummaryDirty()
+        }
+        for (page in users.map { it.first }.distinct()) { syncParentModule(page, seen) }
     }
 
     /** Slots follow the page. Parent wires stay on the slot with their item, or go when it is gone. */
@@ -479,11 +501,19 @@ object CoreSolverModules {
             .maxWithOrNull(compareBy({ s -> machines.none { s in it.slots(side.other()) } }, { !it.isFluid }, { it.amount }))
     }
 
-    /** A name typed for a module or for its page goes to both, and stays when the module changes. */
+    /** A name typed for a module goes to its page and to every card of it, and stays when the module changes. */
     fun rename(module: CoreModelNode, name: String) {
-        module.name = name
-        module.naming = Naming.CUSTOM
+        for (m in users(module.subPageId).map { it.second } + module) {
+            m.name = name
+            m.naming = Naming.CUSTOM
+        }
         module.dedicatedSubPage?.name = name
+    }
+
+    /** The same from the module's page, which may have no card. */
+    fun rename(page: Page, name: String) {
+        page.name = name
+        users(page.id).firstOrNull()?.let { rename(it.second, name) }
     }
 
     /** Items already on the card first, then new ones in the order the page's machines list them. */
@@ -502,39 +532,33 @@ object CoreSolverModules {
         }.map { PortOrigin(n.id, it) }
     }
 
-    /** The module's own page graph, from the card or else from the page list. */
-    fun pageGraph(module: CoreModelNode): CoreModelGraph? =
-        if (module.subGraph != null || module.subPageId.isEmpty()) module.subGraph
-        else CoreStorage.PageRegistry.resolvePage(module.subPageId)?.graph
+    fun pageGraph(module: CoreModelNode) = module.subGraph
 
-    /** Expands a Compound Module back into its constituent sub-graph nodes and N:N connections. */
-    fun expandModule(graph: CoreModelGraph, module: CoreModelNode): Boolean {
-        if (!module.isModule) { return false }
-        val subGraph = module.subGraph?.takeIf { it.nodes.isNotEmpty() } ?: return false
-        removeModuleSubPageSafely(module.subPageId)
-        val nodes = subGraph.nodes
-        val offsetX = module.posX - nodes.sumOf { it.posX } / nodes.size
-        val offsetY = module.posY - nodes.sumOf { it.posY } / nodes.size
-        val scale = module.machineCount
-        val rewired = graph.connections.flatMap { e ->
-            when (module.id) {
-                e.toNodeId -> module.moduleInputOrigins.getOrNull(e.inputIndex).orEmpty().map {
-                    ConnectionEdge(e.fromNodeId, e.outputIndex, it.internalNodeId, it.internalPortIndex, e.fixedFlowLimit, e.priority, e.weight)
+    /**
+     * Unpack: copies of the module's machines, with ids of their own, take the card's place, wired as the card was and scaled by its count.
+     * The module stays in the Modules list for its other cards. Returns the copies, or null when there is nothing to unpack.
+     */
+    fun expandModule(graph: CoreModelGraph, module: CoreModelNode): List<CoreModelNode>? {
+        val subGraph = module.subGraph?.takeIf { module.isModule && it.nodes.isNotEmpty() } ?: return null
+        val outer = graph.connections.filter { it.fromNodeId == module.id || it.toNodeId == module.id }
+        val copies = CoreStorageNodes.Clipboard.copyInto(subGraph, graph, module.posX, module.posY)?.nodes ?: return null
+        val ids = subGraph.nodes.map { it.id }.zip(copies.map { it.id }).toMap()
+        val rewired = outer.flatMap { e ->
+            if (e.toNodeId == module.id) {
+                module.moduleInputOrigins.getOrNull(e.inputIndex).orEmpty().mapNotNull { o ->
+                    ids[o.internalNodeId]?.let { ConnectionEdge(e.fromNodeId, e.outputIndex, it, o.internalPortIndex, e.fixedFlowLimit, e.priority, e.weight) }
                 }
-                e.fromNodeId -> module.moduleOutputOrigins.getOrNull(e.outputIndex).orEmpty().map {
-                    ConnectionEdge(it.internalNodeId, it.internalPortIndex, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight)
+            }
+            else {
+                module.moduleOutputOrigins.getOrNull(e.outputIndex).orEmpty().mapNotNull { o ->
+                    ids[o.internalNodeId]?.let { ConnectionEdge(it, o.internalPortIndex, e.toNodeId, e.inputIndex, e.fixedFlowLimit, e.priority, e.weight) }
                 }
-                else -> listOf(e)
             }
         }
+        if (abs(module.machineCount - 1.0) > 1e-6) { for (n in copies) { n.machineCount *= module.machineCount } }
         graph.removeNode(module)
-        for (n in nodes) {
-            n.setPos(n.posX + offsetX, n.posY + offsetY)
-            if (scale > 0.0 && abs(scale - 1.0) > 1e-6) { n.machineCount *= scale }
-            graph.addNode(n)
-        }
-        graph.clearConnections()
-        graph.addConnections(rewired + subGraph.connections)
-        return true
+        graph.removeConnectionIf { it in outer }
+        graph.addConnections(rewired)
+        return copies
     }
 }

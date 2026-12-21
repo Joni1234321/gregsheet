@@ -97,6 +97,7 @@ object ClientGuiCanvas {
                 if (node.isModule) {
                     add("gui.gtcalcboard.subpage.open_canvas", "Enter") { screen.openModuleSubPage(node) }
                     add("gui.gtcalcboard.menu.expand_module", null) { ClientGuiCard.Interaction.handleExpandModule(screen, node) }
+                    if (CoreSolverModules.users(node.subPageId).size > 1) { add("gui.gtcalcboard.menu.own_copy", null) { screen.actionHandler.makeOwnCopy(node) } }
                 }
                 else {
                     add("gui.gtcalcboard.menu.machine_settings", null) { screen.dialogManager.openMachineConfigDialog(node) }

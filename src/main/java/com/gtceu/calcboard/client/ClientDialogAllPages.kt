@@ -105,9 +105,7 @@ class ClientDialogAllPages(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
     fun includedPages(): Set<String> {
         chosen?.let { return it }
         if (tab == Tab.TOTALS) return pages().mapTo(HashSet()) { it.id }
-        var page = CoreStorage.pageManager.activePage
-        while (page.isModuleSubPage) page = CoreStorage.PageRegistry.resolvePage(page.parentPageId)!!
-        return setOf(page.id)
+        return setOf(CoreStorage.pageManager.rootOf(CoreStorage.pageManager.activePage).id)
     }
 
     fun choose(pageIds: Collection<String>) {

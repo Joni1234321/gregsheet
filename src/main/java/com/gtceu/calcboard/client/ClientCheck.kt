@@ -112,7 +112,35 @@ object ClientCheck {
                 report.append("Slots in: ${n.inputs.map { it.displayName }}, out: ${n.outputs.map { it.displayName }}\n")
                 report.append("Page: ${n.dedicatedSubPage?.name ?: "none"}\n")
             }
-        }) { _, pictures -> pictures.add(picture(out, "module")) }
+        }) { board, pictures ->
+            pictures.add(picture(out, "module"))
+            // A second card of the same module, from the Modules tab: both show one page, so a change inside reaches both.
+            onGame {
+                val page = g.nodes.first { it.isModule }.dedicatedSubPage!!
+                board.dock.show(ClientGuiDock.Tab.MODULES)
+                board.actionHandler.placeModule(page)
+                page.graph.nodes.forEach { it.machineCount = 3.0 }
+                page.graph.markSummaryDirty()
+                CoreSolverModules.syncParentModule(page)
+                board.rebuildWidgets()
+                board.markSummaryDirty()
+                board.actionHandler.fitToView()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-linked"))
+            onGame {
+                val cards = g.nodes.filter { it.isModule }
+                report.append("Cards of the module: ${cards.size} (expected 2), on one page: ${cards.map { it.subPageId }.distinct().size == 1} (expected true)\n")
+                report.append("Output rates after tripling inside: ${cards.map { it.outputs.map { o -> o.amount } }} (expected both the same, 3x before)\n")
+                report.append("Placing it on its own page is refused: ${CoreSolverModules.holds(cards[0].dedicatedSubPage!!, cards[0].dedicatedSubPage!!)} (expected true)\n")
+                val copies = CoreSolverModules.expandModule(g, cards[1])
+                report.append("Unpack gives copies: ${copies?.size} (expected 2), module still listed: ${cards[0].dedicatedSubPage != null} (expected true)\n")
+                board.rebuildWidgets()
+                board.actionHandler.fitToView()
+            }
+            Thread.sleep(500)
+            pictures.add(picture(out, "module-unpacked"))
+        }
     }
 
     /**
@@ -1139,6 +1167,8 @@ object ClientCheck {
         var screenBefore: Screen? = null
         var pageBefore = 0
         val temp = CoreStoragePages.Page(UUID.randomUUID().toString(), "$title (temporary)", graph)
+        // Modules stay in the Modules list when their cards go, so the ones a check makes are taken out again.
+        val modulesBefore = get { pages.pages.filter { it.isModuleSubPage }.map { it.id } }
         try {
             onGame {
                 screenBefore = mc.screen
@@ -1156,7 +1186,7 @@ object ClientCheck {
         } finally {
             onGame {
                 pages.removePage(temp)
-                pages.cleanupOrphanSubpages()
+                for (made in pages.pages.filter { it.isModuleSubPage && it.id !in modulesBefore }) pages.removePage(made)
                 pages.switchPage(pageBefore)
                 screenBefore.let { if (it is ClientGuiScreen) ClientGuiScreen.openScreen(it.previousScreen) else mc.setScreen(it) }
             }

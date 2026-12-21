@@ -87,7 +87,7 @@ class GraphSerializationTest {
         assertEquals(4, module.containedMachineCount)
         assertEquals(listOf("Sulfur Trioxide"), module.inputs.map { it.displayName })
         assertEquals(listOf("Sulfuric Acid"), module.outputs.map { it.displayName })
-        assertTrue(CoreSolverModules.expandModule(graph, module))
+        assertEquals(2, CoreSolverModules.expandModule(graph, module)!!.size)
         assertEquals(2, graph.nodes.size)
         assertEquals(1, graph.connections.size)
     }

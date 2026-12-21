@@ -439,9 +439,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         stopCanvasInteraction()
         val pages = CoreStorage.pageManager
         saveViewTo(pages.activePage)
+        // Leaving a module's page: its cards, on every page, take on what changed.
+        CoreSolverModules.syncParentModule(pages.activePage)
         if (!pages.openPage(pageId)) return false
         loadViewFrom(pages.activePage)
         rebuildWidgets()
+        markSummaryDirty()
         return true
     }
 
@@ -456,9 +459,22 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         setPanY(height / 2.0 - (node.posY + 16.0) * zoom)
     }
 
+    /** Opens a module's page from one of its cards; Back returns to that card. */
     fun openModuleSubPage(moduleNode: CoreModelNode) {
+        val from = CoreStorage.pageManager.activePage
         if (!moduleNode.isModule || !openPage(moduleNode.subPageId)) return
+        CoreStorage.pageManager.activePage.parentPageId = from.id
+        CoreStorage.pageManager.activePage.parentModuleNodeId = moduleNode.id
         ClientTutorial.onSubpageEntered()
+        clickSound(1.1f)
+    }
+
+    /** Opens a module's page from the Modules list; Back returns to the page that was open. */
+    fun openModule(page: CoreStoragePages.Page) {
+        val from = CoreStorage.pageManager.rootOf(CoreStorage.pageManager.activePage)
+        if (page === CoreStorage.pageManager.activePage || !openPage(page.id)) return
+        page.parentPageId = from.id
+        page.parentModuleNodeId = ""
         clickSound(1.1f)
     }
 
@@ -468,15 +484,12 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (!current.isModuleSubPage) return
         stopCanvasInteraction()
         saveViewTo(current)
-        if (blank(current.parentPageId) || !pages.openPage(current.parentPageId)) {
-            pages.cleanupOrphanSubpages()
-            rebuildWidgets()
-            return
-        }
+        CoreSolverModules.syncParentModule(current)
+        if (!pages.openPage(current.parentPageId)) pages.openPage(pages.rootOf(current).id)
         val parentPage = pages.activePage
         loadViewFrom(parentPage)
+        markSummaryDirty()
         parentPage.graph.findNodeById(current.parentModuleNodeId)?.let { parentNode ->
-            CoreSolverModules.syncModulePortsFromSubPage(parentNode, current)
             setPanX(width / 2.0 - parentNode.posX * zoom)
             setPanY(height / 2.0 - parentNode.posY * zoom)
         }
@@ -553,6 +566,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         lastPanY = panY
         lastZoom = zoom
         saveViewTo(CoreStorage.pageManager.activePage)
+        CoreSolverModules.syncParentModule(CoreStorage.pageManager.activePage)
         CoreStorage.settings.summaryOverlayCollapsed = toggle(dock.isFolded)
         CoreStorage.settings.dockTab = dock.tab().name
         CoreStorage.saveToFile(CoreStorage.defaultSaveFile, panX, panY, zoom)

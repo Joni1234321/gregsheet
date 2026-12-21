@@ -92,44 +92,23 @@ class CoreStoragePages {
         firePage { it.onPageRemoved(removed, index) }
     }
 
-    /** Drops module subpages whose parent chain no longer reaches a normal page, then repairs the active page and tabs. */
+    /** Repairs the active page and tabs. Module pages stay until they are deleted in the Modules tab, whether a card uses them or not. */
     fun cleanupOrphanSubpages() {
-        val valid = HashSet<String>()
-        for (p in pageList) { if (!p.isModuleSubPage) valid.add(p.id) }
-        var grew: Boolean
-        do {
-            grew = false
-            for (p in pageList) {
-                val parentId = p.parentPageId
-                if (p.isModuleSubPage && !parentId.isEmpty() && valid.contains(parentId)) grew = grew or valid.add(p.id)
-            }
-        } while (grew)
-        for (orphan in ArrayList(pageList)) {
-            if (valid.contains(orphan.id)) continue
-            val idx = pageList.indexOf(orphan)
-            pageList.removeAt(idx)
-            openPageIds.remove(orphan.id)
-            notifyRemoved(orphan, idx)
-        }
-        // Without a normal page every subpage is an orphan, so the list is empty here.
-        if (pageList.isEmpty()) {
-            resetToDefault()
-            return
-        }
+        if (pageList.none { !it.isModuleSubPage }) pageList.add(Page.createDefault("Page 1").also { it.folderPath = UNSORTED })
         if (activeIndex < 0 || activeIndex >= pageList.size) activeIndex = 0
         // Module pages are never tabs; older saves could have them open as one.
         openPageIds.removeIf { id -> getPage(id).map { it.isModuleSubPage }.orElse(true) }
         if (openPageIds.isEmpty()) openPageIds.add(rootOf(activePage).id)
     }
 
-    /** The normal page a module page sits in, through any modules in between; a normal page is its own. */
+    /** The normal page a module page was opened from, through any modules in between (else the first normal page); a normal page is its own. */
     fun rootOf(page: Page): Page {
         var p = page
         for (i in 0 until 16) {
             if (!p.isModuleSubPage) break
             p = getPage(p.parentPageId).orElse(null) ?: break
         }
-        return p
+        return if (p.isModuleSubPage) pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList.firstOrNull { !it.isModuleSubPage } ?: p else p
     }
 
     fun removePage(pageId: String?): Boolean = getPage(pageId).map { removePage(pageList.indexOf(it)) }.orElse(false)
@@ -260,13 +239,7 @@ class CoreStoragePages {
         openTabsList.indices.map { openTabsList.getCompound(it).getString("id") }.filterTo(openPageIds) { getPage(it).isPresent }
         cleanupOrphanSubpages()
         upgradePages()
-        for (sub in pageList) {
-            if (!sub.isModuleSubPage) continue
-            val module = getPage(sub.parentPageId).map { it.graph.findNodeById(sub.parentModuleNodeId) }.orElse(null) ?: continue
-            // The card and its page share one graph, as when the module was made; the card's saved copy is dropped.
-            module.subGraph = sub.graph
-            CoreSolverModules.applyAutoName(module, sub)
-        }
+        for (sub in pageList) { if (sub.isModuleSubPage) { for ((_, module) in CoreSolverModules.users(sub.id)) { CoreSolverModules.applyAutoName(module, sub) } } }
         // Pages no longer sit at the top level: the ones saved there go to the Archive.
         archive(pageList.filter { !it.isModuleSubPage && it.folderPath.isEmpty() }.map { it.id })
     }
@@ -274,20 +247,8 @@ class CoreStoragePages {
     /** Double outputs become one slot; modules whose page that changed, or saved with pin cards, get their slots worked out again, innermost first. */
     fun upgradePages() {
         val merged = pageList.filter { it.graph.mergeDoubleOutputs() == Toggle.ON }
-        val byId = pageList.associateBy { it.id }
-        val subPages = pageList.filter { it.isModuleSubPage }.sortedByDescending { p ->
-            var depth = 0
-            var q: Page? = p
-            while (q != null && q.isModuleSubPage && depth < 16) {
-                depth++
-                q = byId[q.parentPageId]
-            }
-            depth
-        }
-        for (sub in subPages) {
-            val parent = byId[sub.parentPageId] ?: continue
-            val module = parent.graph.findNodeById(sub.parentModuleNodeId)
-            if (module != null && (sub in merged || CoreSolverModules.pointsAtMissingNodes(module, sub.graph))) { CoreSolverModules.syncModule(parent.graph, module, sub.graph) }
+        for (sub in pageList.filter { it.isModuleSubPage }) {
+            if (sub in merged || CoreSolverModules.users(sub.id).any { CoreSolverModules.pointsAtMissingNodes(it.second, sub.graph) }) { CoreSolverModules.syncParentModule(sub) }
         }
     }
 

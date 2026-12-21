@@ -922,6 +922,12 @@ object ClientGui {
 
         fun pasteSelection(screen: ClientGuiScreen, canvasX: Double, canvasY: Double) {
             val res = CoreStorageNodes.Clipboard.paste(screen.graph, canvasX, canvasY) ?: return
+            val here = CoreStorage.pageManager.activePage
+            val looping = res.nodes.firstOrNull { n -> n.isModule && n.dedicatedSubPage?.let { CoreSolverModules.holds(it, here) } == true }
+            if (looping != null) {
+                CoreHistory.AddNodes(res.nodes, res.edges, "").undo(screen.graph)
+                return ClientGuiWidgets.Notice.problem(Component.translatable("message.gtcalcboard.module_inside_itself", looping.name))
+            }
             screen.recordCommand(CoreHistory.AddNodes(res.nodes, res.edges, "Paste ${res.nodes.size} machines"))
             clear()
             res.nodes.forEach { selectedNodeIds.add(it.id) }

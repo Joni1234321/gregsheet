@@ -22,10 +22,10 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
     /** Every machine on a module's page goes to the tier, from the module's card. One undo step. */
     fun setModuleTier(module: CoreModelNode, tier: Voltage) {
-        val page = CoreSolverModules.pageGraph(module) ?: return
-        val step = applyTier(page, tier) ?: return notice("gui.gtcalcboard.page_settings.apply_none_toast", tier.name)
-        page.markSummaryDirty()
-        CoreSolverModules.syncModule(screen.graph, module, page)
+        val page = module.dedicatedSubPage ?: return
+        val step = applyTier(page.graph, tier) ?: return notice("gui.gtcalcboard.page_settings.apply_none_toast", tier.name)
+        page.graph.markSummaryDirty()
+        CoreSolverModules.syncParentModule(page)
         finishTier(CoreHistory.InModule(module.id, step), tier, step.before.size)
     }
 
@@ -35,6 +35,45 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.markSummaryDirty()
         playSound(SoundEvents.UI_BUTTON_CLICK.get(), 1.0f)
         notice("gui.gtcalcboard.page_settings.apply_success_toast", tier.name, changed)
+    }
+
+    /** A card for the module in the middle of the view. Every card of a module shows the same page. */
+    fun placeModule(page: CoreStoragePages.Page) {
+        if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gtcalcboard.module_inside_itself", page.name)
+        val module = CoreSolverModules.card(page)
+        module.setPos(screen.toCanvasX((screen.canvasLeft + screen.width) / 2.0) - module.cardWidth / 2, screen.toCanvasY(screen.height / 2.0) - 40)
+        screen.graph.addNode(module)
+        screen.recordCommand(CoreHistory.AddNodes(listOf(module), listOf(), "Add module " + page.name))
+        screen.selectNode(module.id, Toggle.OFF)
+        screen.rebuildWidgets()
+        screen.markSummaryDirty()
+        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
+    }
+
+    /** Gives this card a module of its own, a copy of the one it shared, so changing it leaves the other cards alone. */
+    fun makeOwnCopy(module: CoreModelNode) {
+        val shared = module.dedicatedSubPage ?: return
+        val graph = CoreModelGraph()
+        CoreStorageNodes.Clipboard.copyInto(shared.graph, graph)
+        val id = UUID.randomUUID().toString()
+        CoreStorage.PageRegistry.addModuleSubPage(id, shared.name, graph, CoreStorage.pageManager.activePage.id, module.id)
+        module.subPageId = id
+        CoreSolverModules.syncModule(screen.graph, module, graph)
+        screen.recordCommand(CoreHistory.ModifyProperty.moduleLink(module.id, shared.id, id))
+        screen.rebuildWidgets()
+        notice("message.gtcalcboard.module_own_copy", shared.name)
+    }
+
+    /** Deletes a module from the Modules list for good, after asking. One that a card still uses stays. */
+    fun deleteModule(page: CoreStoragePages.Page) {
+        val users = CoreSolverModules.users(page.id)
+        if (users.isNotEmpty()) return problem("message.gtcalcboard.module_in_use", page.name, users.map { it.first.name }.distinct().joinToString(", "))
+        screen.dialogManager.openConfirm(tr("modules.delete_title"), tr("modules.delete_message", page.name), tr("modules.delete")) {
+            CoreStorage.pageManager.removePage(page.id)
+            screen.loadViewFrom(CoreStorage.pageManager.activePage)
+            screen.rebuildWidgets()
+            screen.markSummaryDirty()
+        }
     }
 
     /** Every machine count on the page times [factor], so the page makes that much more of everything. One undo step. */
@@ -56,7 +95,6 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val targetNodeIds = removedNodes.mapTo(HashSet()) { it.id }
         val removedEdges = graph.connections.filter { it.fromNodeId in targetNodeIds || it.toNodeId in targetNodeIds }
         graph.removeNode(targetNode)
-        for (rn in removedNodes) { if (rn.isModule) CoreSolverModules.removeModuleSubPageSafely(rn.subPageId) }
         screen.recordCommand(CoreHistory.RemoveNodes(removedNodes, removedEdges, "Delete " + targetNode.name))
         screen.selectionModel.selectedNodeIds.removeAll(targetNodeIds)
         screen.rebuildWidgets()
@@ -144,6 +182,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val page = CoreSolverModules.pageGraph(module) ?: return
         val result = CoreSolverOres(page, ClientSearch.Source()).swapModule(screen.graph, module, slot, ore.material)
         if (result.blockedBy != null) return problem("message.gtcalcboard.module_ore_blocked", result.blockedBy, oreName)
+        CoreSolverModules.syncParentModule(module.dedicatedSubPage)
         finishSwap(result.command!!, oreName, result.changedMachines, result.cutOutside, "message.gtcalcboard.module_ore_wires_cut")
     }
 

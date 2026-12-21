@@ -347,7 +347,7 @@ class CoreModelNode {
     }
 
     var subGraph: CoreModelGraph?
-        get() = (role as? SubPage)?.subGraph
+        get() = (role as? SubPage)?.graph
         set(subGraph) { (role as? SubPage)?.subGraph = subGraph }
 
     var containedMachineCount: Int

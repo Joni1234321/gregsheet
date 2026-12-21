@@ -422,7 +422,74 @@ class ClientGuiSummary(val screen: ClientGuiScreen) {
  * The tabs' contents are [ClientGuiSummary], [ClientGuiPages.Browser] and [ClientGuiWidgets.FavoritesDock].
  */
 class ClientGuiDock(val screen: ClientGuiScreen) {
-    enum class Tab(val key: String) { OVERVIEW("gui.gtcalcboard.summary"), PAGES("gui.gtcalcboard.dock.pages"), FAVORITES("gui.gtcalcboard.favorites") }
+    enum class Tab(val key: String) {
+        OVERVIEW("gui.gtcalcboard.summary"), PAGES("gui.gtcalcboard.dock.pages"), MODULES("gui.gtcalcboard.dock.modules"), FAVORITES("gui.gtcalcboard.favorites")
+    }
+
+    /**
+     * The Modules tab: every module of the board, whatever page it is used on. A click opens the module's page, + puts a card of it on the open page
+     * (all cards of a module show the same page), right-click has the rest.
+     */
+    inner class Modules {
+        val scroll = ClientDialog.Scroll()
+        var hovered: CoreStoragePages.Page? = null
+        var overAdd = false
+
+        fun render(k: ClientDialog.Kit, x: Int, y: Int, w: Int, bottom: Int) {
+            hovered = null
+            val uses = CoreStorage.pageManager.pages.flatMap { p -> p.graph.nodes.filter { it.isModule }.map { it.subPageId to it } }.groupBy({ it.first }, { it.second })
+            val modules = ClientGuiPages.Browser.byName(CoreStorage.pageManager.pages.filter { it.isModuleSubPage })
+            if (modules.isEmpty()) {
+                for ((i, line) in font.split(label("modules.empty"), w - 16).withIndex()) k.g.drawString(font, line, x + 8, y + 8 + i * 10, Theme.FAINT, false)
+                return
+            }
+            k.area(scroll, x + 1, y + 2, w - 2, bottom - y - 4, ROW_H) { top ->
+                var rowY = top
+                for (page in modules) {
+                    val cards = uses[page.id].orEmpty()
+                    val open = page === CoreStorage.pageManager.activePage
+                    val addX = x + w - 20 - ClientDialog.Scroll.BAR_W
+                    if (k.row(x + 1, rowY, w - 2, ROW_H, toggle(open)) { screen.openModule(page) }) hovered = page
+                    if (hovered === page) {
+                        overAdd = k.hit(addX, rowY + 2, 16, ROW_H - 4) { screen.actionHandler.placeModule(page) }
+                        if (overAdd) Theme.hoverBox(k.g, addX, rowY + 2, 16, ROW_H - 4)
+                        k.text("+", addX + 5, rowY + 6, Theme.TEXT)
+                    }
+                    else { k.textRight(if (cards.isEmpty()) tr("modules.unused") else "×" + cards.size, x + w - 8 - ClientDialog.Scroll.BAR_W, rowY + 6, Theme.FAINT) }
+                    cards.firstOrNull()?.let { CoreSolverModules.main(it, Side.OUTPUT) }?.let { ClientRender.Ingredients.render(k.g, it, x + 6, rowY + 2) }
+                    k.text(font.plainSubstrByWidth(page.name, w - 70), x + 28, rowY + 6, if (cards.isEmpty()) Theme.MUTED else Theme.TEXT)
+                    rowY += ROW_H
+                }
+                rowY
+            }
+        }
+
+        fun rightClick(mouseX: Double, mouseY: Double): Boolean {
+            val page = hovered ?: return false
+            val menu = screen.canvasHandler.ctx.contextMenu
+            menu.items.clear()
+            menu.add("gui.gtcalcboard.modules.add_here", null) { screen.actionHandler.placeModule(page) }
+            menu.add("gui.gtcalcboard.subpage.open_canvas", null) { screen.openModule(page) }
+            menu.add("gui.gtcalcboard.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
+            menu.show(mouseX, mouseY)
+            return true
+        }
+
+        fun renderTooltip(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
+            val page = hovered ?: return
+            val tip = Tip().line(page.name)
+            val on = CoreSolverModules.users(page.id).groupingBy { it.first.name }.eachCount()
+            if (overAdd) { tip.line(tr("modules.add_here")) }
+            else {
+                if (on.isEmpty()) tip.line(tr("modules.unused_tip"))
+                for ((name, count) in on) tip.value(name, "×$count")
+                tip.hint(tr("modules.hint"))
+            }
+            ClientRenderTooltips.Board.renderComponentTooltip(graphics, tip, mouseX, mouseY)
+        }
+    }
+
+    val modules = Modules()
 
     val kit = ClientDialog.Kit()
     var tab = tabs().lastOrNull { it.name == CoreStorage.settings.dockTab } ?: Tab.OVERVIEW
@@ -436,7 +503,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     val isFolded get() = folded == Toggle.ON
     /** Open on this tab. */
     fun shows(t: Tab) = folded == Toggle.OFF && tab == t
-    fun tabs() = listOfNotNull(Tab.OVERVIEW, Tab.PAGES, if (screen.favoritesDockWidget.available()) Tab.FAVORITES else null)
+    fun tabs() = listOfNotNull(Tab.OVERVIEW, Tab.PAGES, Tab.MODULES, if (screen.favoritesDockWidget.available()) Tab.FAVORITES else null)
 
     fun setFolded(folded: Toggle) {
         if (this.folded == folded) return
@@ -528,6 +595,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         when (tab) {
             Tab.OVERVIEW -> screen.activeSummary?.let { screen.summaryOverlay.render(kit, 0, contentTop(), w - 1, bottom, it) }
             Tab.PAGES -> screen.pageBrowserDrawer.render(graphics, 0, contentTop(), w - 1, bottom, mouseX, mouseY, partialTicks)
+            Tab.MODULES -> modules.render(kit, 0, contentTop(), w - 1, bottom)
             Tab.FAVORITES -> screen.favoritesDockWidget.render(graphics, mouseX, mouseY, partialTicks)
         }
         if (tab != Tab.OVERVIEW) screen.summaryOverlay.clearHover()
@@ -560,6 +628,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
         else if (tab == Tab.OVERVIEW) { screen.summaryOverlay.renderTooltips(graphics, mouseX, mouseY) }
         else if (tab == Tab.PAGES) { screen.pageBrowserDrawer.renderTooltips(graphics, mouseX, mouseY) }
+        else if (tab == Tab.MODULES) { modules.renderTooltip(graphics, mouseX, mouseY) }
         return true
     }
 
@@ -569,6 +638,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseClicked(mouseX, mouseY, button)) return true
         if (!isMouseOver(mouseX, mouseY)) return false
         if (button == 0 && kit.click(mouseX, mouseY)) return true
+        if (shows(Tab.MODULES) && button == 1) modules.rightClick(mouseX, mouseY)
         if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseClicked(mouseX, mouseY, button)
         return true // the rest of the dock swallows clicks, so they don't reach the board
     }
@@ -584,7 +654,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         if (shows(Tab.FAVORITES) && screen.favoritesDockWidget.mouseScrolled(mouseX, mouseY, delta)) return true
         if (!isMouseOver(mouseX, mouseY)) return false
         if (shows(Tab.PAGES)) screen.pageBrowserDrawer.mouseScrolled(mouseX, mouseY, delta)
-        if (shows(Tab.OVERVIEW)) kit.scroll(mouseX, mouseY, delta)
+        if (shows(Tab.OVERVIEW) || shows(Tab.MODULES)) kit.scroll(mouseX, mouseY, delta)
         return true
     }
 
@@ -599,6 +669,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         const val MAX_W = 240
         const val STRIP_W = 14
         const val HEADER_H = 22
+        const val ROW_H = 20
 
         // ---------------------------------------------------------------- shared parts for the dock's tabs
         /** A text box to draw with [field]. */
