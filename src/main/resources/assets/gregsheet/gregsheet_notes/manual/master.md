@@ -21,7 +21,7 @@ position: 3
 
 - **Overview**: What the page needs, what comes out, what is made and used inside, and the machines.
 - **Pages**: The page list with folders.
-- **Modules**: Every module and how often it is used. Click one to open its page, or + to put it on this page.
+- **Modules**: Every module, the ones on a page first, with its highest tier. Click one to open its page. Drag it onto the board, or press +, to put it on this page.
 - Click the open tab again to fold the panel to a thin strip; click the strip to open it.
 
 ## More

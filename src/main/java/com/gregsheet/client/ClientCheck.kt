@@ -349,6 +349,29 @@ object ClientCheck {
             }
             Thread.sleep(500)
             pictures.add(picture(out, "module-linked"))
+            // Searched for in the Modules tab, then dragged from its row onto the board.
+            val at = { x: Double, y: Double, action: (Double, Double) -> Unit -> onGame { board.viewportTransform.let { action(it.toGameX(x), it.toGameY(y)) } } }
+            val rowY = board.dock.contentTop() + 52.0
+            val dropX = (board.canvasLeft + board.width) / 2.0
+            val dropY = board.height - 100.0
+            at(20.0, board.dock.contentTop() + 12.0) { x, y ->
+                board.mouseClicked(x, y, 0)
+                "purified iron ore".forEach { board.charTyped(it, 0) }
+            }
+            Thread.sleep(300)
+            at(60.0, rowY) { x, y -> board.mouseClicked(x, y, 0) }
+            at(dropX, dropY) { x, y -> board.mouseDragged(x, y, 0, dropX - 60, dropY - rowY) }
+            pointTo(board, dropX, dropY)
+            Thread.sleep(300)
+            pictures.add(picture(out, "module-drag"))
+            at(dropX, dropY) { x, y -> board.mouseReleased(x, y, 0) }
+            onGame {
+                val card = g.nodes.last()
+                report.append("Dragged in: ${g.nodes.count { it.isModule }} cards (expected 3), the last with its top middle at ")
+                report.append("${Math.round(board.toScreenX(card.posX + card.cardWidth / 2) - dropX)}, ${Math.round(board.toScreenY(card.posY + ClientGuiDock.GRAB_Y) - dropY)} from the mouse (expected 0, 0, more with the grid on or cards in the way)\n")
+                board.actionHandler.undo()
+                board.dock.modules.searchBox.value = ""
+            }
             // Renaming it in the Modules tab.
             onGame { board.dock.modules.startRename(g.nodes.first { it.isModule }.dedicatedSubPage!!) }
             Thread.sleep(300)

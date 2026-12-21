@@ -350,15 +350,18 @@ object CoreSolverModules {
         && page.graph.nodes.any { n -> n.isModule && n.dedicatedSubPage?.let { holds(it, inner, seen) } == true })
 
     /** A new card for a module from the Modules list, named as the module is. */
-    fun card(page: Page): CoreModelNode {
+    fun card(page: Page, naming: Naming = if (page.naming == Naming.AUTO) Naming.AUTO else Naming.CUSTOM): CoreModelNode {
         val module = CoreModelNode.create(page.name, 20.0, 1.0, Voltage.LV)
         module.setModule(Toggle.ON)
         module.subPageId = page.id
-        module.naming = if (page.naming == Naming.AUTO) Naming.AUTO else Naming.CUSTOM
+        module.naming = naming
         syncModulePortsFromSubGraph(module, page.graph)
         if (autoName(module) == page.name) { module.naming = Naming.AUTO }
         return module
     }
+
+    /** A card that is never placed, for what the Modules tab shows of a module: its product, tier and size. Kept until the page changes; it renames nothing. */
+    fun sample(page: Page) = page.graph.moduleSample ?: card(page, Naming.CUSTOM).also { page.graph.moduleSample = it }
 
     /** Groups selected nodes (or all nodes if targetNodeIds is null/empty) into a single Compound Module node. */
     fun groupIntoModule(graph: CoreModelGraph, targetNodeIds: Set<String>?, moduleName: String?): CoreModelNode? {

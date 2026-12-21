@@ -84,14 +84,19 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         screen.openModule(page)
     }
 
-    /** A card for the module in the middle of the view. Every card of a module shows the same page. */
-    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0) {
+    /** A card for the module where the mouse is, or in the middle of the view. Every card of a module shows the same page. */
+    fun placeModule(page: CoreStoragePages.Page, count: Double = 1.0, at: Mouse? = null) {
         if (CoreSolverModules.holds(page, CoreStorage.pageManager.activePage)) return problem("message.gregsheet.module_inside_itself", page.name)
         val module = CoreSolverModules.card(page)
         module.machineCount = count
-        module.setPos(screen.toCanvasX((screen.canvasLeft + screen.width) / 2.0) - module.cardWidth / 2, screen.toCanvasY(screen.height / 2.0) - 40)
+        val x = screen.toCanvasX(at?.x ?: ((screen.canvasLeft + screen.width) / 2.0)) - module.cardWidth / 2
+        val y = screen.toCanvasY(at?.y ?: (screen.height / 2.0)) - (if (at == null) 40 else ClientGuiDock.GRAB_Y)
+        val grid = if (ClientGuiCanvas.snapping) ClientGuiCanvas.gridSize() else 1
+        module.setPos(ClientGuiCanvas.snap(x, grid), ClientGuiCanvas.snap(y, grid))
         // Below whatever card is already there.
-        while (screen.graph.nodes.any { Math.abs(it.posX - module.posX) < it.cardWidth && module.posY > it.posY - 20 && module.posY < it.posY + it.displayHeight + 20 }) {
+        while (screen.graph.nodes.any {
+            Math.abs(it.posX - module.posX) < it.cardWidth && module.posY + module.displayHeight > it.posY - 20 && module.posY < it.posY + it.displayHeight + 20
+        }) {
             module.setPos(module.posX, module.posY + 20)
         }
         screen.graph.addNode(module)

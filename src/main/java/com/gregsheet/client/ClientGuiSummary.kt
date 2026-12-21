@@ -497,18 +497,27 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     /**
-     * The Modules tab: New Module, then every module of the board, whatever page it is used on. A click opens the module's page, + puts a card of it on the open page
-     * (all cards of a module show the same page), right-click has the rest.
+     * The Modules tab: search, New Module and Templates, then every module of the board, the ones with a card on some page first. A click opens the module's
+     * page, dragging one onto the board or its + puts a card of it on the open page (all cards of a module show the same page), right-click has the rest.
      */
     inner class Modules {
         val scroll = ClientDialog.Scroll()
+        val searchBox = newField(label("modules.search"), 40).apply { setResponder { scroll.toTop() } }
         var hovered: CoreStoragePages.Page? = null
         var overAdd = false
+        var overNew = false
         /** The module being renamed in its row, and the box it is typed in. */
         var renaming: CoreStoragePages.Page? = null
         var renameBox: EditBox? = null
+        /** Where the mouse went down, the row it went down on, and whether it has moved far enough to drag that module instead of opening it. */
+        var pressed = Mouse(0.0, 0.0)
+        var held: CoreStoragePages.Page? = null
+        var dragging = Toggle.OFF
+        /** The text box with the keyboard. */
+        val focused get() = renameBox ?: searchBox.takeIf { it.isFocused }
 
         fun startRename(page: CoreStoragePages.Page) {
+            searchBox.isFocused = false
             renaming = page
             renameBox = newField(Component.empty(), 64).apply {
                 value = page.name
@@ -528,56 +537,133 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             screen.markSummaryDirty()
         }
 
-        /** Every key goes to the name being typed. Enter keeps it, Esc does not. */
+        /** The dock switched to another tab or folded. */
+        fun onHidden() {
+            finishRename(Toggle.ON)
+            searchBox.isFocused = false
+            held = null
+            dragging = Toggle.OFF
+        }
+
+        /** Every key goes to the text being typed. Enter and Esc end it; Esc drops a new name. */
         fun keyPressed(key: Key): Boolean {
-            val box = renameBox ?: return false
-            val enter = key.isEnter
-            if (enter || key.isEscape) { finishRename(toggle(enter)) }
-            else { box.keyPressed(key) }
+            val box = focused ?: return false
+            when {
+                !key.isEnter && !key.isEscape -> box.keyPressed(key)
+                box === searchBox -> box.isFocused = false
+                else -> finishRename(toggle(key.isEnter))
+            }
             return true
         }
 
         fun render(k: ClientDialog.Kit, x: Int, y: Int, w: Int, bottom: Int) {
             hovered = null
-            val uses = CoreStorage.pageManager.pages.flatMap { p -> p.graph.nodes.filter { it.isModule }.map { it.subPageId to it } }.groupBy({ it.first }, { it.second })
+            overAdd = false
+            val templatesW = font.width(tr("templates.button")) + 12
+            val newX = x + w - templatesW - 25
+            k.input(searchBox, x + 6, y + 4, newX - x - 9, 16)
+            k.rightHit(x + 6, y + 4, newX - x - 9, 16) { searchBox.value = "" }
+            overNew = k.hit(newX, y + 4, 16, 16) { screen.actionHandler.newModule() }
+            if (overNew) Theme.hoverBox(k.g, newX, y + 4, 16, 16)
+            val newColor = if (overNew) Theme.TEXT else Theme.MUTED
+            ClientGuiPages.Browser.drawModuleIcon(k.g, newX + 2, y + 7, newColor)
+            ClientGuiPages.Browser.drawPlus(k.g, newX + 8, y + 12, newColor)
+            k.button(tr("templates.button"), newX + 19, y + 4, templatesW, 16) { screen.dialogManager.openTemplates() }
             val modules = ClientGuiPages.Browser.byName(CoreStorage.pageManager.pages.filter { it.isModuleSubPage })
-            k.button(tr("modules.new"), x + 4, y + 4, w / 2 - 6, 16) { screen.actionHandler.newModule() }
-            k.button(tr("templates.button"), x + w / 2 + 2, y + 4, w / 2 - 6, 16) { screen.dialogManager.openTemplates() }
-            val top = y + 22
-            if (modules.isEmpty()) {
-                for ((i, line) in font.split(label("modules.empty"), w - 16).withIndex()) k.g.drawString(font, line, x + 8, top + 8 + i * 10, Theme.FAINT, false)
+            val query = lower(searchBox.value.trim())
+            val found = modules.filter { query in lower(it.name) }
+            val top = y + 24
+            if (found.isEmpty()) {
+                for ((i, line) in font.split(label(if (modules.isEmpty()) "modules.empty" else "none"), w - 16).withIndex()) {
+                    k.g.drawString(font, line, x + 8, top + 4 + i * 10, Theme.FAINT, false)
+                }
                 return
             }
-            k.area(scroll, x + 1, top + 2, w - 2, bottom - top - 4, ROW_H) { start ->
+            val used = CoreStorage.pageManager.pages.flatMapTo(HashSet()) { p -> p.graph.nodes.filter { it.isModule }.map { it.subPageId } }
+            val (inUse, notUsed) = found.partition { it.id in used }
+            val folded = screen.summaryOverlay.foldedSections
+            k.area(scroll, x, top, w, bottom - top - 2, ROW_H) { start ->
+                val area = ClientGuiSummary.Area(k.g, x, w, top, bottom - top - 2, k.mouseX, k.mouseY)
                 var rowY = start
-                for (page in modules) {
-                    val cards = uses[page.id].orEmpty()
-                    val open = page === CoreStorage.pageManager.activePage
-                    val addX = x + w - 20 - ClientDialog.Scroll.BAR_W
-                    if (k.row(x + 1, rowY, w - 2, ROW_H, toggle(open)) { screen.openModule(page) }) hovered = page
-                    if (hovered === page) {
-                        overAdd = k.hit(addX, rowY + 2, 16, ROW_H - 4) { screen.actionHandler.placeModule(page) }
-                        if (overAdd) Theme.hoverBox(k.g, addX, rowY + 2, 16, ROW_H - 4)
-                        k.text("+", addX + 5, rowY + 6, Theme.TEXT)
+                for ((key, group) in listOf("modules.in_use" to inUse, "modules.not_used" to notUsed)) {
+                    if (group.isEmpty()) continue
+                    rowY = screen.summaryOverlay.renderSectionHeader(area, rowY, key, Theme.MUTED, "gui.gregsheet.$key", group.size, "")
+                    k.hit(x + 8, rowY - 16, w - 16, 14) { ClientGuiPages.Browser.flip(folded, key) }
+                    if (key in folded && query.isEmpty()) continue
+                    for (page in group) {
+                        if (rowY > top - ROW_H && rowY < bottom) { renderRow(k, page, x + 1, rowY, w - 2) }
+                        rowY += ROW_H
                     }
-                    else { k.textRight(if (cards.isEmpty()) tr("modules.unused") else "×" + cards.size, x + w - 8 - ClientDialog.Scroll.BAR_W, rowY + 6, Theme.FAINT) }
-                    cards.firstOrNull()?.let { CoreSolverModules.main(it, Side.OUTPUT) }?.let { ClientRender.Ingredients.render(k.g, it, x + 6, rowY + 2) }
-                    val box = renameBox
-                    if (page === renaming && box != null) { field(k.g, box, x + 24, rowY + 1, w - 50, ROW_H - 2, k.mouseX, k.mouseY, 0f) }
-                    else { k.text(font.plainSubstrByWidth(page.name, w - 70), x + 28, rowY + 6, if (cards.isEmpty()) Theme.MUTED else Theme.TEXT) }
-                    rowY += ROW_H
                 }
                 rowY
             }
+            if (dragging == Toggle.ON) { renderDragged(k) }
         }
 
-        fun rightClick(mouseX: Double, mouseY: Double): Boolean {
-            val page = hovered ?: return false
-            screen.canvasHandler.ctx.contextMenu.openForModule(mouseX, mouseY, page) { startRename(page) }
+        /** What the module makes, its name and the highest tier inside; under the mouse a + in place of the tier. */
+        fun renderRow(k: ClientDialog.Kit, page: CoreStoragePages.Page, x: Int, y: Int, w: Int) {
+            val card = CoreSolverModules.sample(page)
+            val open = page === CoreStorage.pageManager.activePage
+            val right = x + w - 4 - ClientDialog.Scroll.BAR_W
+            if (k.row(x, y, w, ROW_H, toggle(open)) { held = page } && dragging == Toggle.OFF) hovered = page
+            if (hovered === page && !open) {
+                overAdd = k.hit(right - 16, y + 2, 16, ROW_H - 4) { screen.actionHandler.placeModule(page) }
+                if (overAdd) Theme.hoverBox(k.g, right - 16, y + 2, 16, ROW_H - 4)
+                k.text("+", right - 11, y + 6, Theme.TEXT)
+            }
+            else if (ClientGuiLayout.showsTier(card)) { ClientGui.TierLabel.draw(k.g, card.targetTier, right - ClientGui.TierLabel.WIDTH, y + 5) }
+            val made = CoreSolverModules.main(card, Side.OUTPUT)
+            if (made == null) { ClientGuiPages.Browser.drawModuleIcon(k.g, x + 8, y + 6, Theme.FAINT) }
+            else { ClientRender.Ingredients.render(k.g, made, x + 5, y + 2) }
+            val room = right - ClientGui.TierLabel.WIDTH - 6 - (x + 27)
+            val box = renameBox
+            if (page === renaming && box != null) { field(k.g, box, x + 23, y + 1, room + 4, ROW_H - 2, k.mouseX, k.mouseY, 0f) }
+            else { k.text(k.fit(page.name, room), x + 27, y + 6, Theme.TEXT) }
+        }
+
+        /** The dragged module's name at the mouse, and over the board the outline of the card it will be. */
+        fun renderDragged(k: ClientDialog.Kit) {
+            val page = held ?: return
+            k.g.layer(420f) {
+                if (overBoard(Mouse(k.mouseX.toDouble(), k.mouseY.toDouble()))) {
+                    val card = CoreSolverModules.sample(page)
+                    val cardW = (card.cardWidth * screen.zoom).toInt()
+                    val left = k.mouseX - cardW / 2
+                    val top = k.mouseY - (GRAB_Y * screen.zoom).toInt()
+                    k.box(left, top, cardW, (card.displayHeight * screen.zoom).toInt(), Theme.alpha(Theme.CARD, 0xB0), Theme.MODULE)
+                }
+                k.box(k.mouseX + 8, k.mouseY + 4, font.width(page.name) + 12, 14, Theme.PANEL, Theme.HOVER_LINE)
+                k.text(page.name, k.mouseX + 14, k.mouseY + 7, Theme.TEXT)
+            }
+        }
+
+        fun overBoard(mouse: Mouse) = !isMouseOver(mouse) && mouse.y >= screen.headerBottomY && mouse.x < screen.width - screen.summaryRightOffset
+
+        fun mouseDragged(mouse: Mouse): Boolean {
+            if (held == null) return false
+            if (ClientGui.pastSlop(pressed.x, pressed.y, mouse.x, mouse.y)) dragging = Toggle.ON
             return true
         }
 
+        /** Opens the module that was clicked, or puts a card of the dragged one where it is let go; back on the dock nothing happens. */
+        fun mouseReleased(mouse: Mouse): Boolean {
+            val page = held ?: return false
+            val dragged = dragging
+            held = null
+            dragging = Toggle.OFF
+            if (dragged == Toggle.OFF) { screen.openModule(page) }
+            else if (overBoard(mouse)) { screen.actionHandler.placeModule(page, at = mouse) }
+            return true
+        }
+
+        fun rightClick(mouse: Mouse) {
+            val page = hovered
+            if (page == null) { kit.click(mouse) }
+            else { screen.canvasHandler.ctx.contextMenu.openForModule(mouse.x, mouse.y, page) { startRename(page) } }
+        }
+
         fun renderTooltip(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
+            if (overNew) return ClientRenderTooltips.Board.renderTooltip(graphics, label("modules.new"), mouseX, mouseY)
             val page = hovered ?: return
             val tip = Tip().line(page.name)
             val on = CoreSolverModules.users(page.id).groupingBy { it.first.name }.eachCount()
@@ -647,7 +733,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     fun leave(t: Tab) {
         if (t == Tab.PAGES) screen.pageBrowserDrawer.onHidden()
-        if (t == Tab.MODULES) modules.finishRename(Toggle.ON)
+        if (t == Tab.MODULES) modules.onHidden()
         if (t == Tab.OVERVIEW) screen.summaryOverlay.clearHover()
     }
 
@@ -694,8 +780,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         val w = width()
         graphics.fill(0, top, w, bottom, Theme.PANEL)
         graphics.fill(w - 1, top, w, bottom, Theme.LINE)
-        renderTabs(w, top)
         graphics.fill(0, top + HEADER_H - 1, w - 1, top + HEADER_H, Theme.LINE)
+        renderTabs(w - 1, top)
         when (tab) {
             Tab.OVERVIEW -> screen.activeSummary?.let { screen.summaryOverlay.render(kit, 0, contentTop(), w - 1, bottom, it) }
             Tab.PAGES -> screen.pageBrowserDrawer.render(graphics, 0, contentTop(), w - 1, bottom, mouseX, mouseY, partialTicks)
@@ -705,16 +791,18 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         graphics.pose().popPose()
     }
 
-    /** The tab buttons share the header; each gets its word plus an even part of the space left. */
+    /** Plain words that share the header, each with its width plus an even part of the space left; the open one is bright with an amber line, like a page tab. */
     fun renderTabs(w: Int, top: Int) {
         val tabs = tabs()
-        val gap = 3
-        val extra = Math.max(0, (w - 8 - gap * (tabs.size - 1) - tabs.sumOf { font.width(label(it)) }) / tabs.size)
-        var x = 4
+        val extra = Math.max(0, (w - tabs.sumOf { font.width(label(it)) }) / tabs.size)
+        var x = 0
         for ((i, t) in tabs.withIndex()) {
-            val tw = if (i == tabs.size - 1) w - 4 - x else font.width(label(t)) + extra
-            if (kit.tab(label(t), x, top + 4, tw, 14, toggle(t == tab)) { clickTab(t) }) hoveredTab = t
-            x += tw + gap
+            val tw = if (i == tabs.size - 1) w - x else font.width(label(t)) + extra
+            if (kit.hit(x, top, tw, HEADER_H - 1) { clickTab(t) }) hoveredTab = t
+            if (hoveredTab == t) Theme.hoverBox(kit.g, x, top, tw, HEADER_H - 1)
+            if (t == tab) kit.g.fill(x, top + HEADER_H - 2, x + tw, top + HEADER_H, Theme.SELECTED)
+            kit.textCenter(label(t), x + tw / 2, top + 7, if (t == tab || hoveredTab == t) Theme.TEXT else Theme.MUTED)
+            x += tw
         }
     }
 
@@ -725,6 +813,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
 
     /** Draws the dock's tooltips. True when the mouse is on the dock, so the board shows none. */
     fun renderTooltips(graphics: GuiGraphics, mouseX: Int, mouseY: Int): Boolean {
+        if (modules.dragging == Toggle.ON) return true
         if (!isMouseOver(Mouse(mouseX.toDouble(), mouseY.toDouble()))) return false
         if (folded == Toggle.ON) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.unfold_hint"), mouseX, mouseY) }
         else if (hoveredTab == tab) { ClientRenderTooltips.Board.renderTooltip(graphics, label("dock.fold_hint"), mouseX, mouseY) }
@@ -738,16 +827,18 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     fun mouseClicked(mouse: Mouse): Boolean {
         if (modules.renameBox?.mouseClicked(mouse) == true) return true
         modules.finishRename(Toggle.ON)
+        modules.searchBox.isFocused = false
+        modules.pressed = mouse
         if (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseClicked(mouse)) return true
         if (!isMouseOver(mouse)) return false
         if (mouse.button == 0 && kit.click(mouse)) return true
-        if (shows(Tab.MODULES) && mouse.button == 1) modules.rightClick(mouse.x, mouse.y)
+        if (shows(Tab.MODULES) && mouse.button == 1) modules.rightClick(mouse)
         if (shows(Tab.OVERVIEW)) screen.summaryOverlay.mouseClicked(mouse)
         return true // the rest of the dock swallows clicks, so they don't reach the board
     }
 
-    fun mouseReleased(mouse: Mouse) = kit.release() || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouse))
-    fun mouseDragged(mouse: Mouse) = kit.drag(mouse.y) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouse))
+    fun mouseReleased(mouse: Mouse) = kit.release() || modules.mouseReleased(mouse) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseReleased(mouse))
+    fun mouseDragged(mouse: Mouse) = kit.drag(mouse.y) || modules.mouseDragged(mouse) || (shows(Tab.PAGES) && screen.pageBrowserDrawer.mouseDragged(mouse))
 
     fun mouseScrolled(mouse: Mouse): Boolean {
         if (!isMouseOver(mouse)) return false
@@ -757,13 +848,13 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
     }
 
     fun keyPressed(key: Key) = (shows(Tab.PAGES) && screen.pageBrowserDrawer.keyPressed(key)) || modules.keyPressed(key)
-    fun charTyped(char: Char) = modules.renameBox?.charTyped(char)
+    fun charTyped(char: Char) = modules.focused?.charTyped(char)
         ?: (shows(Tab.PAGES) && screen.pageBrowserDrawer.charTyped(char))
-    /** The Pages tab's search or name box, or a module's name box, while it has the keyboard, else null. */
-    val focusedEditBox: EditBox? get() = modules.renameBox ?: if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
+    /** The Pages tab's search or name box, or the Modules tab's, while it has the keyboard, else null. */
+    val focusedEditBox: EditBox? get() = modules.focused ?: if (shows(Tab.PAGES)) screen.pageBrowserDrawer.focusedEditBox else null
 
     fun tick() {
-        modules.renameBox?.tick()
+        modules.focused?.tick()
         if (shows(Tab.PAGES)) screen.pageBrowserDrawer.tick()
     }
 
@@ -772,6 +863,8 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
         const val STRIP_W = 14
         const val HEADER_H = 22
         const val ROW_H = 20
+        /** How far under its top edge, in board units, a module's card hangs on the mouse that drags it in. */
+        const val GRAB_Y = 10
 
         // ---------------------------------------------------------------- shared parts for the dock's tabs
         /** A text box to draw with [field]. */
