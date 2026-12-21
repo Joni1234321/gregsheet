@@ -83,7 +83,7 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 ### Kotlin tightening: what is left (2026-12-21)
 `core` and the nulls in `compat` are done. Left, in this order:
 - (Done) One-of-a-kind classes are `object`s: `CoreStorage`, `CoreCatalogAddon.Catalog`, `CoreCatalogCapabilities`, `CoreModelTypes.Presets`, `ClientSearchFilter.Config`. `getInstance()` is left only on the two viewer bridges, which are found by name.
-- `if (x) Toggle.ON else Toggle.OFF` (about 200): a named pair where one exists, else one helper.
+- (Done) `if (x) Toggle.ON else Toggle.OFF` is `toggle(x)`, and "is it a fluid" is passed as `Stack.Type`.
 - `getX` / `setX` functions without other arguments: properties.
 - `CoreModelNode?` parameters in `core` (about 100), found the same way: take the `?` off, compile, put back what the compiler complains about.
 
@@ -97,5 +97,5 @@ The `ClientWeb*` files and `assets/gtcalcboard/web` belong to the browser board 
 ## Enums instead of booleans
 
 The rule is in `CLAUDE.md`. Done 2026-12-20: fields, parameters and record parts. Left:
-- Many call sites read `x ? Toggle.ON : Toggle.OFF` because the value comes from a question method. Where a real pair exists (`isFluid`: item or fluid, `isSteam`, `isMb`), a named enum with a method on the model (`stack.matter()`) would read better than `Toggle`.
+- `isSteam` and `isMb` parameters are still a `Toggle`; `SteamMode` or `Build` would say more.
 - `ViewerJei.CollectedSlot.setFluidRenderer` keeps its boolean: JEI's interface asks for it.

@@ -3,6 +3,7 @@ import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Naming
+import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.FluidUnit
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.RateUnit
@@ -401,7 +402,7 @@ object ClientRenderTooltips {
             else if (rNode.naming == Naming.AUTO) { tip.line(text("gui.gtcalcboard.tooltip.reroute_junction")) }
             if (rNode.isJunctionBuffer) {
                 val chargeSec = rNode.getJunctionChargeDuration(graph)
-                tip.value(text("gui.gtcalcboard.junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.junctionBufferSize, toggle(rStack.isFluid)))
+                tip.value(text("gui.gtcalcboard.junction.mode_buffer"), ClientGuiFormat.formatBatchAmount(rNode.junctionBufferSize, rStack.type))
                 if (chargeSec > 0.0) { tip.line(text("gui.gtcalcboard.junction.charge_duration", fmt("%.2fs", chargeSec))) }
             }
             appendJunctionFlowRates(tip, rNode, rStack, graph, upstreamSupply, downstreamDemand, downstreamEffDemand, toggle(hasSupply), isInputSource)
@@ -442,7 +443,7 @@ object ClientRenderTooltips {
 
         fun appendJunctionTargetBatch(tip: Tip, rNode: CoreModelNode, rStack: CoreModelRecipe.Stack, graph: CoreModelGraph, upstreamSupply: Double, downstreamDemand: Double, isInputSource: Toggle) {
             val targetAmount = rNode.targetBatchAmount
-            tip.value(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.target" else "gui.gtcalcboard.eta.tooltip.target"), ClientGuiFormat.formatBatchAmount(targetAmount, toggle(rStack.isFluid)))
+            tip.value(text(if (isInputSource == Toggle.ON) "gui.gtcalcboard.dt.tooltip.target" else "gui.gtcalcboard.eta.tooltip.target"), ClientGuiFormat.formatBatchAmount(targetAmount, rStack.type))
             if (isInputSource == Toggle.ON) {
                 // How long the stored amount lasts.
                 tip.value(text("gui.gtcalcboard.dt.tooltip.duration"), ClientGuiFormat.formatETA(CoreSolverSummary.Eta.calculateDepletionTime(graph, rNode, targetAmount, CoreSolverSummary.Eta.calculateNetOutflowRate(graph, rNode))))
@@ -502,17 +503,17 @@ object ClientGuiFormat {
     fun formatRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatCompactNumber(rate) + " SU" }
         if (activeTimeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, stack) }
-        return formatRate(rate, toggle(stack != null && stack.isFluid))
+        return formatRate(rate, stack?.type ?: Stack.Type.ITEM)
     }
 
-    fun formatRate(rate: Double, isFluid: Toggle): String {
+    fun formatRate(rate: Double, type: Stack.Type): String {
         val timeUnit = activeTimeUnit
-        if (timeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, isFluid) }
+        if (timeUnit.isRecipeBatchMode) { return formatRecipeBatchAmount(rate, type) }
         val scaled = rate * timeUnit.factor
         val suffix = timeUnit.suffix
         val fluidMode = activeFluidUnitMode
-        if (scaled == 0.0) { return zeroAmount(isFluid) + suffix }
-        if (isFluid == Toggle.OFF) { return formatScaled(scaled, "", suffix, Toggle.ON) }
+        if (scaled == 0.0) { return zeroAmount(type) + suffix }
+        if (type == Stack.Type.ITEM) { return formatScaled(scaled, "", suffix, Toggle.ON) }
         if (fluidMode == FluidUnit.ALWAYS_MB) { return formatScaled(scaled, " mB", suffix, Toggle.ON) }
         if (fluidMode == FluidUnit.ALWAYS_B) { return formatScaled(scaled / 1000.0, " B", suffix, Toggle.ON) }
         val abs = Math.abs(scaled)
@@ -551,15 +552,15 @@ object ClientGuiFormat {
 
     fun formatRecipeBatchAmount(rawAmount: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatCompactNumber(rawAmount) + " SU" }
-        return formatRecipeBatchAmount(rawAmount, toggle(stack != null && stack.isFluid))
+        return formatRecipeBatchAmount(rawAmount, stack?.type ?: Stack.Type.ITEM)
     }
 
-    fun zeroAmount(isFluid: Toggle) = if (isFluid == Toggle.ON) (if (activeFluidUnitMode == FluidUnit.ALWAYS_B) "0 B" else "0 mB") else "0"
+    fun zeroAmount(type: Stack.Type) = if (type == Stack.Type.FLUID) (if (activeFluidUnitMode == FluidUnit.ALWAYS_B) "0 B" else "0 mB") else "0"
 
-    fun formatRecipeBatchAmount(rawAmount: Double, isFluid: Toggle): String {
-        if (rawAmount == 0.0) { return zeroAmount(isFluid) }
+    fun formatRecipeBatchAmount(rawAmount: Double, type: Stack.Type): String {
+        if (rawAmount == 0.0) { return zeroAmount(type) }
         val abs = Math.abs(rawAmount)
-        if (isFluid == Toggle.OFF) {
+        if (type == Stack.Type.ITEM) {
             if (abs >= 10_000.0) { return formatCompactNumber(rawAmount) }
             return if (isWhole(rawAmount)) fmt("%.0f", rawAmount) else formatWithTrimmedZeros(rawAmount, selectBatchDecimals(abs), "", "")
         }
@@ -572,28 +573,28 @@ object ClientGuiFormat {
 
     fun formatExactRate(rate: Double, stack: CoreModelRecipe.Stack?): String {
         if (stack != null && stack.isStressUnit) { return formatExactStress(rate) }
-        return formatExactRate(rate, toggle(stack != null && stack.isFluid))
+        return formatExactRate(rate, stack?.type ?: Stack.Type.ITEM)
     }
 
     fun formatExactStress(rate: Double) = if (isWhole(rate)) fmt("%,.0f SU", rate) else fmt("%,.2f SU", rate).replace(Regex("\\.?0+ SU"), " SU")
 
     /** Exact rate with thousand separators, e.g. "1,080,000.00 B/s" or "3,200,000/s". */
-    fun formatExactRate(rate: Double, isFluid: Toggle): String {
+    fun formatExactRate(rate: Double, type: Stack.Type): String {
         val timeUnit = activeTimeUnit
-        if (timeUnit.isRecipeBatchMode) { return formatExactBatchAmount(rate, isFluid) }
+        if (timeUnit.isRecipeBatchMode) { return formatExactBatchAmount(rate, type) }
         val scaled = rate * timeUnit.factor
         val suffix = timeUnit.suffix
         val fluidMode = activeFluidUnitMode
-        if (isFluid == Toggle.OFF) { return fmt("%,.4f%s", scaled, suffix).replace(Regex("\\.?0+$suffix"), suffix) }
+        if (type == Stack.Type.ITEM) { return fmt("%,.4f%s", scaled, suffix).replace(Regex("\\.?0+$suffix"), suffix) }
         val abs = Math.abs(scaled)
         if (fluidMode == FluidUnit.ALWAYS_B || (fluidMode != FluidUnit.ALWAYS_MB && abs >= 1000.0)) { return fmt("%,.4f B%s", scaled / 1000.0, suffix).replace(Regex("\\.?0+ B$suffix"), " B$suffix") }
         if (fluidMode != FluidUnit.ALWAYS_MB && abs < 1.0) { return fmt("%,.4f mB%s", scaled, suffix).replace(Regex("\\.?0+ mB$suffix"), " mB$suffix") }
         return fmt("%,.2f mB%s", scaled, suffix)
     }
 
-    fun formatExactBatchAmount(rawAmount: Double, isFluid: Toggle): String {
-        if (rawAmount == 0.0) { return zeroAmount(isFluid) }
-        if (isFluid == Toggle.OFF) { return if (isWhole(rawAmount)) fmt("%,.0f", rawAmount) else formatWithTrimmedZeros(rawAmount, 4, "", "") }
+    fun formatExactBatchAmount(rawAmount: Double, type: Stack.Type): String {
+        if (rawAmount == 0.0) { return zeroAmount(type) }
+        if (type == Stack.Type.ITEM) { return if (isWhole(rawAmount)) fmt("%,.0f", rawAmount) else formatWithTrimmedZeros(rawAmount, 4, "", "") }
         val fluidMode = activeFluidUnitMode
         if (fluidMode == FluidUnit.ALWAYS_MB) { return fmt(if (isWhole(rawAmount)) "%,.0f mB" else "%,.2f mB", rawAmount) }
         val bVal = rawAmount / 1000.0
@@ -626,9 +627,9 @@ object ClientGuiFormat {
     }
 
     /** Batch goal amount for cards, e.g. "100x", "1k x", "10 B", "500 mB". */
-    fun formatBatchAmount(amount: Double, isFluid: Toggle): String {
+    fun formatBatchAmount(amount: Double, type: Stack.Type): String {
         if (amount <= 0.0) { return "0" }
-        if (isFluid == Toggle.ON) { return if (usesBuckets(amount)) formatCompactNumber(amount / 1000.0) + " B" else formatCompactNumber(amount) + " mB" }
+        if (type == Stack.Type.FLUID) { return if (usesBuckets(amount)) formatCompactNumber(amount / 1000.0) + " B" else formatCompactNumber(amount) + " mB" }
         if (amount < 1_000_000.0 && amount == amount.toLong().toDouble()) { return formatExactNumber(amount) + "x" }
         return formatCompactNumber(amount) + "x"
     }
@@ -640,16 +641,16 @@ object ClientGuiFormat {
      * Returns mB for fluids and a count for items. "MB" means megabuckets, any other case of "mb" means mB,
      * and "m" means mB for fluids but million for items.
      */
-    fun parseBatchAmount(input: String?, isFluid: Toggle): Double {
+    fun parseBatchAmount(input: String?, type: Stack.Type): Double {
         val match = BATCH_AMOUNT_PATTERN.matchEntire(input?.trim()?.replace(",", "") ?: return 0.0) ?: return 0.0
         val value = match.groupValues[1].toDouble()
         val unit = match.groups[2]?.value ?: return value
         if (unit == "MB") { return value * 1_000_000_000.0 }
-        if (unit == "m") { return if (isFluid == Toggle.ON) value else value * 1_000_000.0 }
+        if (unit == "m") { return if (type == Stack.Type.FLUID) value else value * 1_000_000.0 }
         return value * when (unit.lowercase()) {
             "st", "stack", "stacks", "stk" -> 64.0
             "megabucket", "megabuckets", "g" -> 1_000_000_000.0
-            "b", "bucket", "buckets" -> if (isFluid == Toggle.ON) 1000.0 else 1.0
+            "b", "bucket", "buckets" -> if (type == Stack.Type.FLUID) 1000.0 else 1.0
             "kb", "m" -> 1_000_000.0
             "gb", "gigabucket", "gigabuckets", "t" -> 1_000_000_000_000.0
             "k" -> 1_000.0
@@ -658,9 +659,9 @@ object ClientGuiFormat {
     }
 
     /** An amount as editable text for input fields. */
-    fun formatEditAmount(amount: Double, isFluid: Toggle): String {
-        if (amount <= 0.0) { return if (isFluid == Toggle.ON) (if (activeFluidUnitMode == FluidUnit.ALWAYS_MB) "10000mB" else "10B") else "100" }
-        if (isFluid == Toggle.OFF) { return formatCleanNumber(amount) }
+    fun formatEditAmount(amount: Double, type: Stack.Type): String {
+        if (amount <= 0.0) { return if (type == Stack.Type.FLUID) (if (activeFluidUnitMode == FluidUnit.ALWAYS_MB) "10000mB" else "10B") else "100" }
+        if (type == Stack.Type.ITEM) { return formatCleanNumber(amount) }
         return if (usesBuckets(amount)) formatCleanNumber(amount / 1000.0) + "B" else formatCleanNumber(amount) + "mB"
     }
 

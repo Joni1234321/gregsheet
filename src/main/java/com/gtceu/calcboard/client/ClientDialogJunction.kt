@@ -416,7 +416,7 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
 
     /** The typed rate per second: a rate with its own unit, or a plain number in the unit shown on screen. */
     fun parseRateInput(): Double {
-        val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, toggle(targetNode.junctionIngredient?.isFluid == true), ClientGuiFormat.activeTimeUnit)
+        val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit)
         return max(0.0, if (parsed.isPresent) parsed.asDouble else num(rateEditBox) / timeFactor())
     }
 

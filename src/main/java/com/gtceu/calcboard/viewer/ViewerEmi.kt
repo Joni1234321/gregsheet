@@ -144,10 +144,10 @@ class ViewerEmi : EmiPlugin {
 
     /** EMI's default recipes (the ones set in its recipe tree) for the search list. */
     object Search {
-        fun resolveContextualDefaultRecipeId(sourceStack: CoreModelRecipe.Stack, targetIsFluid: Toggle): ResourceLocation? {
+        fun resolveContextualDefaultRecipeId(sourceStack: CoreModelRecipe.Stack): ResourceLocation? {
             try {
                 val id = sourceStack.id ?: return null
-                return BoM.getRecipe(if (targetIsFluid == Toggle.ON) EmiStack.of(fluid(id) ?: return null) else EmiStack.of(item(id) ?: return null))?.id
+                return BoM.getRecipe(if (sourceStack.isFluid) EmiStack.of(fluid(id) ?: return null) else EmiStack.of(item(id) ?: return null))?.id
             } catch (ignored: Throwable) { return null }
         }
 

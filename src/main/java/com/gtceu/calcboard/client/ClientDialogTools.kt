@@ -229,14 +229,14 @@ class ClientDialogTools {
 
         fun getDefaultAmountString(stack: CoreModelRecipe.Stack?) = when {
             stack == null -> "100"
-            stack.isFluid -> if (stack.amount >= 1000.0) ClientGuiFormat.formatEditAmount(stack.amount, Toggle.ON) else "10000mB"
-            else -> if (stack.amount > 1.0) ClientGuiFormat.formatEditAmount(stack.amount, Toggle.OFF) else "64"
+            stack.isFluid -> if (stack.amount >= 1000.0) ClientGuiFormat.formatEditAmount(stack.amount, stack.type) else "10000mB"
+            else -> if (stack.amount > 1.0) ClientGuiFormat.formatEditAmount(stack.amount, stack.type) else "64"
         }
 
         fun recalculate() {
             val summary = effectiveSummary
             val selected = selectedIngredient
-            currentResult = if (summary == null || selected == null) CoreSolver.Batch.Result.empty() else CoreSolver.Batch.calculate(summary, selected, ClientGuiFormat.parseBatchAmount(amountEditBox.value, toggle(selected.isFluid)), modeSide)
+            currentResult = if (summary == null || selected == null) CoreSolver.Batch.Result.empty() else CoreSolver.Batch.calculate(summary, selected, ClientGuiFormat.parseBatchAmount(amountEditBox.value, selected.type), modeSide)
         }
 
         fun switchMode(side: Side) {
@@ -332,7 +332,7 @@ class ClientDialogTools {
                 val stack = row.stack
                 val sel = selectedIngredient
                 val isRef = toggle(row.kind != RowKind.VOIDED && sel != null && (stack.matchesOrAlternative(sel) || sel.matchesOrAlternative(stack)))
-                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, toggle(stack.isFluid)), Theme.MUTED)) }
+                if (k.row(rx, ry, rw, ROW_HEIGHT, isRef, null)) { k.tooltip = listOf(Component.literal(stack.displayName), ClientDialog.line(text("gui.gtcalcboard.amount") + " " + ClientGuiFormat.formatExactBatchAmount(row.amount, stack.type), Theme.MUTED)) }
                 ClientRender.Ingredients.render(k.g, stack, rx + 4, ry + 1)
                 val amountX = k.textRight(row.kind.sign + ClientGuiFormat.formatRecipeBatchAmount(row.amount, stack), rx + rw - 5, ry + 5, row.kind.color)
                 k.text(k.fit(stack.displayName, amountX - rx - 30), rx + 24, ry + 5, if (row.kind == RowKind.VOIDED) Theme.MUTED else if (isRef == Toggle.ON) Theme.SELECTED else Theme.TEXT)

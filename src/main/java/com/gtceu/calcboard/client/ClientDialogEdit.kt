@@ -391,7 +391,7 @@ object ClientDialogEdit {
 
         /** Machine count that gives the typed rate, rounded to 4 decimals; null when the text is not a rate. */
         fun requiredCount(stack: CoreModelRecipe.Stack): Double? {
-            val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, toggle(stack.isFluid), ClientGuiFormat.activeTimeUnit)
+            val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit)
             val singleRate = singleMachineRate(targetNode, stack)
             return if (parsed.isEmpty || singleRate <= 0.00001) null else round4(parsed.asDouble / singleRate)
         }

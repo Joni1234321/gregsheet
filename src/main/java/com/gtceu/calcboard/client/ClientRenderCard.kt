@@ -8,6 +8,7 @@ import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelBox.BoxKind
 import com.gtceu.calcboard.core.CoreModelNode.Anchoring
 import com.gtceu.calcboard.core.CoreModelNode.Facing
+import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
@@ -451,7 +452,7 @@ object ClientRenderCard {
         graphics.renderOutline(x + 2, y + 2, 28, 28, if (accent != 0) accent else if (isHovered) Theme.HOVER_LINE else Theme.CARD_LINE)
         if (accent != 0) { graphics.renderOutline(x + 1, y + 1, 30, 30, Theme.alpha(accent, if (isGlow) 0xFF else if (marked) 0x88 else 0x44)) }
         val stack = node.inputs.firstOrNull()
-        val isFluid = toggle(stack != null && stack.isFluid)
+        val type = stack?.type ?: Stack.Type.ITEM
         if (node.isInfiniteSupply) {
             graphics.fill(x + 19, y + 1, x + 31, y + 10, Theme.BAR)
             graphics.renderOutline(x + 19, y + 1, 12, 9, Theme.INPUT)
@@ -461,8 +462,8 @@ object ClientRenderCard {
             graphics.renderOutline(x + 13, y + 1, 18, 9, Theme.VOIDED)
             graphics.drawString(font, "VOID", x + 15, y + 1, Theme.VOIDED, false)
         }
-        else if (node.isFixedDrain) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.externalDrainRate, isFluid), x, y, Theme.OUTPUT) }
-        else if (node.isExternalSupply) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.externalSupplyRate, isFluid), x, y, Theme.INPUT) }
+        else if (node.isFixedDrain) { renderSmallRate(graphics, font, "-" + ClientGuiFormat.formatRate(node.externalDrainRate, type), x, y, Theme.OUTPUT) }
+        else if (node.isExternalSupply) { renderSmallRate(graphics, font, "+" + ClientGuiFormat.formatRate(node.externalSupplyRate, type), x, y, Theme.INPUT) }
         if (node.anchoring == Anchoring.ANCHOR) {
             graphics.fill(x + 1, y + 21, x + 11, y + 31, Theme.BAR)
             graphics.renderOutline(x + 1, y + 21, 10, 10, Theme.SELECTED)
@@ -532,7 +533,7 @@ object ClientRenderCard {
             graphics.drawString(font, editStr, boxX + (boxW - textW) / 2, by + 1, Theme.TEXT, false)
             graphics.pose().popPose()
         } else if (node.hasTargetBatch()) {
-            val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, toggle(node.inputs.isNotEmpty() && node.inputs[0].isFluid))
+            val amountStr = ClientGuiFormat.formatBatchAmount(node.targetBatchAmount, node.inputs.firstOrNull()?.type ?: Stack.Type.ITEM)
             val textW = font.width(amountStr)
             graphics.pose().pushPose()
             graphics.pose().translate(0f, 0f, 200f)

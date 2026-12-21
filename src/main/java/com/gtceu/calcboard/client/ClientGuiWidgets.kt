@@ -811,19 +811,19 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
 
     /** Target batch amount on junctions and goal nodes. Escape cancels. */
     class TargetBatch(widget: ClientGuiCard) : Field(widget, ClientGuiEditors(24) { it.isDigit() || it == '.' || it == ' ' || it.isLetter() }, Toggle.OFF) {
-        fun startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.targetBatchAmount, fluid())) }
+        fun startEditing() { editor.startEditing(ClientGuiFormat.formatEditAmount(widget.node.targetBatchAmount, type())) }
 
         override fun apply(text: String) {
             val node = widget.node
-            val parsed = ClientGuiFormat.parseBatchAmount(text, fluid())
+            val parsed = ClientGuiFormat.parseBatchAmount(text, type())
             if (parsed < 0 || Math.abs(parsed - node.targetBatchAmount) <= EPS) return
             node.targetBatchAmount = parsed
             widget.parent?.markSummaryDirty()
             ClientTutorial.onTargetBatchConfigured(node, parsed)
         }
 
-        /** ON when the first input is a fluid. */
-        fun fluid() = toggle(widget.node.inputs.isNotEmpty() && widget.node.inputs[0].isFluid)
-        override fun idleText(): String = widget.node.targetBatchAmount.let { if (it <= 0) "" else ClientGuiFormat.formatBatchAmount(it, fluid()) }
+        /** What the first input is; an item when there is none. */
+        fun type() = widget.node.inputs.firstOrNull()?.type ?: CoreModelRecipe.Stack.Type.ITEM
+        override fun idleText(): String = widget.node.targetBatchAmount.let { if (it <= 0) "" else ClientGuiFormat.formatBatchAmount(it, type()) }
     }
 }

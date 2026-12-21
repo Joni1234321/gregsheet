@@ -94,7 +94,7 @@ object ClientGui {
         val FRACTION_PATTERN = Regex("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*/\\s*([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*([a-zA-Z]+)?$")
         val STANDARD_PATTERN = Regex("^([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)\\s*(mb|b|su)?\\s*(?:/\\s*([a-zA-Z]+))?$")
 
-        fun parseRate(input: String?, isFluid: Toggle, defaultUnit: RateUnit?): OptionalDouble {
+        fun parseRate(input: String?, defaultUnit: RateUnit?): OptionalDouble {
             val trimmed = lower((input ?: return OptionalDouble.empty()).trim { it <= ' ' })
             if (trimmed.isEmpty()) return OptionalDouble.empty()
             FRACTION_PATTERN.matchEntire(trimmed)?.groupValues?.let { g ->

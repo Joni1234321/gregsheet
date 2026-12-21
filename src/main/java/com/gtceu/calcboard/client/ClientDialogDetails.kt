@@ -9,6 +9,7 @@ import com.gtceu.calcboard.client.ClientDialogDetails.Sections.wideButton
 import com.gtceu.calcboard.client.ClientGui.Theme
 import com.gtceu.calcboard.compat.*
 import com.gtceu.calcboard.core.*
+import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.Supply
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
 import com.gtceu.calcboard.core.CoreModelTypes.Voltage
@@ -81,7 +82,7 @@ object ClientDialogDetails {
             panelHeader(k, px, py, PW, boundStack?.displayName ?: tr("inspector.junction_title"), if (boundStack == null) null else Runnable { ClientRender.Ingredients.render(k.g, boundStack, px + 4, py + 3) })
             val x = px + 8
             var y = py + 28
-            val isFluid = toggle(boundStack != null && boundStack.isFluid)
+            val type = boundStack?.type ?: Stack.Type.ITEM
             val mode = node.supplyMode
             var supply = text(mode.translationKey)
             val supplyCol = when (mode) {
@@ -100,10 +101,10 @@ object ClientDialogDetails {
             labeledValue(k, x, y, tr("inspector.supply_mode"), supply, supplyCol)
             y += 36
             val buffering = toggle(node.isJunctionBuffer)
-            val buffer = if (buffering == Toggle.ON) tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.junctionBufferSize, isFluid) + ")" else tr("junction.mode_passthrough")
+            val buffer = if (buffering == Toggle.ON) tr("junction.mode_buffer") + " (" + ClientGuiFormat.formatBatchAmount(node.junctionBufferSize, type) + ")" else tr("junction.mode_passthrough")
             labeledValue(k, x, y, tr("inspector.buffer_mode"), buffer, if (buffering == Toggle.ON) Theme.INPUT else Theme.MUTED)
             y += 36
-            drawBatch(k, x, y, node, isFluid)
+            drawBatch(k, x, y, node, type)
             y += 40
             wideButton(k, x, y, CONTENT_W, 36, tr("inspector.configure_junction_btn"), tr("inspector.configure_junction_sub"), "»") { screen.dialogManager.openJunctionSupplyDialog(node) }
             y += 44
@@ -118,7 +119,7 @@ object ClientDialogDetails {
             return null
         }
 
-        fun drawBatch(k: Kit, x: Int, y: Int, node: CoreModelNode, isFluid: Toggle) {
+        fun drawBatch(k: Kit, x: Int, y: Int, node: CoreModelNode, type: Stack.Type) {
             k.text(tr("inspector.target_batch"), x, y, Theme.MUTED)
             field(k, x, y + 12, CONTENT_W, 24) { targetWidget?.targetBatchEditor?.startEditing() }
             val targetAmount = node.targetBatchAmount
@@ -126,7 +127,7 @@ object ClientDialogDetails {
                 k.text(tr("inspector.no_target_batch"), x + 6, y + 20, Theme.FAINT)
                 return
             }
-            k.text(ClientGuiFormat.formatBatchAmount(targetAmount, isFluid), x + 6, y + 20, Theme.SELECTED)
+            k.text(ClientGuiFormat.formatBatchAmount(targetAmount, type), x + 6, y + 20, Theme.SELECTED)
             val graph = screen.graph
             // Source junctions show when the stock runs out, others when the target is reached.
             val source = ClientRenderCard.isInputSourceJunction(graph, node)

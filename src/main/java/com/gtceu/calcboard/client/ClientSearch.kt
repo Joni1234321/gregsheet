@@ -440,7 +440,7 @@ object ClientSearch {
             val excludeCategories = ClientSearchFilter.Config.excludedCategories.isNotEmpty()
             val favoriteIds = Cache.favoriteRecipeIds
             val hasQuery = toggle(!query.isNullOrBlank())
-            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target, toggle(target.isFluid)) else null
+            val contextualDefaultId = if (target != null && CoreUtil.ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
             currentContextualDefaultRecipeId = contextualDefaultId
             val candidates = sourceList.parallelStream().filter { sr -> (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId)) && (ClientSearchFilter.Config.includeUnsupported == Toggle.ON || sr.isSupported == Toggle.ON) && (showFavoritesOnly == Toggle.OFF || (sr.recipeId != null && sr.recipeId in favoriteIds)) && matches(sr, parsedQuery) }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0

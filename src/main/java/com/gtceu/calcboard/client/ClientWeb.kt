@@ -5,6 +5,7 @@ import com.gtceu.calcboard.client.ClientWeb.obj
 import com.gtceu.calcboard.compat.CompatPipes
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.core.CoreModelNode.Facing
+import com.gtceu.calcboard.core.CoreModelRecipe.Stack
 import com.gtceu.calcboard.core.CoreModelTypes.RateBasis
 import com.gtceu.calcboard.core.CoreModelTypes.Side
 import com.gtceu.calcboard.core.CoreModelTypes.Toggle
@@ -18,7 +19,6 @@ import com.gtceu.calcboard.core.CoreUtil.id
 import com.gtceu.calcboard.core.CoreUtil.item
 import com.gtceu.calcboard.core.CoreUtil.lower
 import com.gtceu.calcboard.core.CoreUtil.or
-import com.gtceu.calcboard.core.CoreUtil.toggle
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.*
 import com.mojang.blaze3d.systems.RenderSystem
@@ -775,9 +775,9 @@ object ClientWebIcons {
 
     /** Renders icons the web page will need a few per tick, so the game does not stall. */
     object Prewarmer {
-        class Request(val id: String, val fluid: Toggle) {
-            val key = if (fluid == Toggle.ON) DiskCache.fluidKey(id, null) else DiskCache.itemKey(id, null)
-            val file = if (fluid == Toggle.ON) DiskCache.fluidFile(id, null) else DiskCache.itemFile(id, null)
+        class Request(val id: String, val type: Stack.Type) {
+            val key = if (type == Stack.Type.FLUID) DiskCache.fluidKey(id, null) else DiskCache.itemKey(id, null)
+            val file = if (type == Stack.Type.FLUID) DiskCache.fluidFile(id, null) else DiskCache.itemFile(id, null)
         }
 
         val queue = ConcurrentLinkedQueue<Request>()
@@ -791,15 +791,15 @@ object ClientWebIcons {
 
         fun enqueue(node: CoreModelNode?) {
             if (node == null || ClientWeb.running == Toggle.OFF) return
-            enqueue(ClientWebJson.machineId(node), Toggle.OFF)
+            enqueue(ClientWebJson.machineId(node), Stack.Type.ITEM)
             for (stack in node.inputs + node.outputs) enqueue(stack)
         }
 
-        fun enqueue(stack: CoreModelRecipe.Stack?) { if (stack?.id != null) enqueue(stack.id.toString(), toggle(stack.isFluid)) }
+        fun enqueue(stack: CoreModelRecipe.Stack?) { if (stack?.id != null) enqueue(stack.id.toString(), stack.type) }
 
-        fun enqueue(id: String, fluid: Toggle) {
+        fun enqueue(id: String, type: Stack.Type) {
             if (id.isBlank()) return
-            val req = Request(id, fluid)
+            val req = Request(id, type)
             if (failedKeys.contains(req.key) || DiskCache.isCached(req.key, req.file)) return
             if (queuedKeys.add(req.key)) queue.offer(req)
         }
@@ -819,7 +819,7 @@ object ClientWebIcons {
                 queuedKeys.remove(req.key)
                 if (DiskCache.isCached(req.key, req.file)) continue
                 processed++
-                val image = if (req.fluid == Toggle.ON) Renderer.renderFluidImageDirect(mc, req.id) else Renderer.renderItemImageDirect(mc, req.id, null)
+                val image = if (req.type == Stack.Type.FLUID) Renderer.renderFluidImageDirect(mc, req.id) else Renderer.renderItemImageDirect(mc, req.id, null)
                 if (image == null) {
                     CalcBoardMod.LOGGER.warn("[Prewarmer] Render failed (null image) for {}", req.key)
                     failedKeys.add(req.key)
