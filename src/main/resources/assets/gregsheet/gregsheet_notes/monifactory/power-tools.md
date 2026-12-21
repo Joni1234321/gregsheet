@@ -22,7 +22,7 @@ chart:
 
 filter: When, Mines
 | When | Head | Speed | Durability | Mines | Comes with |
-| --- | --- | === | ---: | --- | --- |
+| --- | --- | ---: | ---: | --- | --- |
 | Steam | :gtceu:wrought_iron_drill_head: Wrought Iron | 2 | 384 | iron |  |
 | Steam | :gtceu:bronze_drill_head: Bronze | 3 | 192 | iron |  |
 | Steam | :gtceu:iron_drill_head: Iron | 2 | 256 | iron |  |

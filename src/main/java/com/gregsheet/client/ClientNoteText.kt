@@ -46,6 +46,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         /** How far it may go down to stay in view, once the page is scrolled past [from]. */
         var slide = 0
         var from = 0
+        /** How far in front it is drawn. Item pictures reach 165 forward, and what stays in view covers the ones that pass below it. */
+        var front = 0f
     }
     data class Look(val style: Style = Style.EMPTY, val color: Int = Theme.TEXT, val link: String? = null)
 
@@ -501,12 +503,14 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             val w = Math.round(p.word.width * p.scale)
             val h = Math.round(p.word.height * p.scale)
             if (py + h < top || py > bottom) continue
-            k.g.at(px, py, p.scale) { p.word.draw(k.g) }
             val link = p.word.link
-            if (link != null && k.hit(px, py - 1, w, h + 2) { follow(link) }) {
-                if (p.word.height == FRAME) { k.g.renderOutline(px, py, w, h, Theme.TEXT) }
-                else if (p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
-                else { k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT) }
+            k.g.layer(p.front) {
+                k.g.at(px, py, p.scale) { p.word.draw(k.g) }
+                if (link != null && k.hit(px, py - 1, w, h + 2) { follow(link) }) {
+                    if (p.word.height == FRAME) { k.g.renderOutline(px, py, w, h, Theme.TEXT) }
+                    else if (p.word.height > 9) { Theme.hoverBox(k.g, px, py, w, h) }
+                    else { k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT) }
+                }
             }
             if (p.word.tip != null && k.hover(px, py, w, h)) {
                 k.tooltip = listOf(Component.literal(p.word.tip + (if (link?.startsWith(ITEM_LINK) == true) "\n" + tr("notes.item_click") else "")))
@@ -600,10 +604,12 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                 if (r < 1 || c >= columns) continue
                 p.slide = tops[r + 1 + (r + 1 until joined.size).takeWhile { joined[it] > c }.size] - tops[r + 1]
                 p.from -= tops[1] - top
+                p.front = 170f
             }
             for (p in head) {
                 p.from = top
                 p.slide = tops.last() - tops[1]
+                p.front = 340f
             }
             // Drawn last, so over the rows they pass.
             val over = inside.filter { it.slide > 0 && it !in head } + head
