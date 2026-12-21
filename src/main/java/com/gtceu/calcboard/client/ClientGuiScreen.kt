@@ -113,6 +113,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clearForeignWidgets()
         applyViewportSize()
         dialogManager.init()
+        CoreStorage.pageManager.openTab(CoreStorage.pageManager.activePage)
         // A board read before the game had its item tags named its modules without them, and a new version may work out their slots differently.
         CoreSolverModules.syncAll()
         CoreStorage.pageManager.pageRemovalListener = Consumer { page -> if (ClientTutorial.isTutorialPage(page.id)) { ClientTutorial.stopTutorial() } }
@@ -449,9 +450,11 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         if (blank(pageId)) return false
         stopCanvasInteraction()
         val pages = CoreStorage.pageManager
-        saveViewTo(pages.activePage)
-        leaveModule(pages.activePage)
+        val left = pages.activePage
+        saveViewTo(left)
+        leaveModule(left)
         if (!pages.openPage(pageId)) return false
+        if (left.isModuleSubPage) ClientTutorial.onSubpageExited()
         loadViewFrom(pages.activePage)
         rebuildWidgets()
         markSummaryDirty()
@@ -469,7 +472,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         setPanY(height / 2.0 - (node.posY + 16.0) * zoom)
     }
 
-    /** Opens a module's page from one of its cards; Back returns to that card. */
+    /** Opens a module's page from one of its cards; Esc returns to that card. */
     fun openModuleSubPage(moduleNode: CoreModelNode) {
         val from = CoreStorage.pageManager.activePage
         if (!moduleNode.isModule || !openPage(moduleNode.subPageId)) return
@@ -479,7 +482,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clickSound(1.1f)
     }
 
-    /** Opens a module's page from the Modules list; Back returns to the page that was open. */
+    /** Opens a module's page from the Modules list; Esc returns to the page that was open. */
     fun openModule(page: CoreStoragePages.Page) {
         val from = CoreStorage.pageManager.rootOf(CoreStorage.pageManager.activePage)
         if (page === CoreStorage.pageManager.activePage || !openPage(page.id)) return
@@ -488,6 +491,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         clickSound(1.1f)
     }
 
+    /** Esc on a module's page: back to where it was opened, its tab stays. */
     fun returnToParentPage() {
         val pages = CoreStorage.pageManager
         val current = pages.activePage

@@ -74,6 +74,10 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             var x = tbX + 2
             x = add(x, tr("arrange"), "gui.gtcalcboard.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
             x = add(x, tr("auto_ratio"), "gui.gtcalcboard.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
+            CoreStorage.pageManager.activePage.takeIf { it.isModuleSubPage }?.let {
+                x = add(x, tr("subpage.per_second"), "gui.gtcalcboard.subpage.per_second_tip", if (it.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT,
+                    { screen.actionHandler.togglePerSecond(it) })
+            }
             if (fitInMenu == Toggle.OFF) x = add(x, tr("fit_view"), "gui.gtcalcboard.tooltip.btn_fit_view", Theme.TEXT, screen.actionHandler::fitToView)
             x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gtcalcboard.tooltip.btn_time_unit")
             val pipes = CoreStorage.settings.pipeMod

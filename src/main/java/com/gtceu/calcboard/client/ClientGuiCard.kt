@@ -208,7 +208,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             }
             if (button == 0 && parent != null && row >= 0 && !bounds.resizeHandleBounds.contains(mouseX, mouseY)) {
                 val type = CoreSolverModules.inside(node)[row]
-                for (module in listOf(node) + type.path) { parent.openModuleSubPage(module) }
+                parent.openModuleSubPage(type.path.lastOrNull() ?: node)
                 parent.actionHandler.selectAndShow(type.nodes.map { it.id })
                 return true
             }

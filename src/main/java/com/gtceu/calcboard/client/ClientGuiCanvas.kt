@@ -127,6 +127,19 @@ object ClientGuiCanvas {
             }
         }
 
+        /** A module's menu, on its row in the Modules tab and on its page tab. */
+        fun openForModule(screenX: Double, screenY: Double, page: CoreStoragePages.Page, rename: () -> Unit) {
+            items.clear()
+            if (page !== CoreStorage.pageManager.activePage) {
+                add("gui.gtcalcboard.modules.add_here", null) { screen.actionHandler.placeModule(page) }
+                add("gui.gtcalcboard.subpage.open_canvas", null) { screen.openModule(page) }
+            }
+            add("gui.gtcalcboard.menu.rename", null, action = rename)
+            addPerSecond(page)
+            add("gui.gtcalcboard.modules.delete", null, Toggle.ON) { screen.actionHandler.deleteModule(page) }
+            show(screenX, screenY)
+        }
+
         /** Keeps a module at 1 a second of its main product for a card at ×1, or stops that. */
         fun addPerSecond(page: CoreStoragePages.Page) {
             add(if (page.perSecond == Toggle.ON) "gui.gtcalcboard.menu.per_second_stop" else "gui.gtcalcboard.menu.per_second", null) { screen.actionHandler.togglePerSecond(page) }

@@ -274,7 +274,14 @@ object ClientCheck {
             onGame {
                 board.actionHandler.undo()
                 board.actionHandler.undo()
+                val pages = CoreStorage.pageManager
+                val module = pages.activePage
+                val tabs = pages.openPages.size
                 board.returnToParentPage()
+                report.append("After Esc: on its page ${pages.activeGraph === g} (expected true), the tab still there: ${module in pages.openPages} (expected true)\n")
+                board.openPage(module.id)
+                board.pageTabBar.closeActiveTab()
+                report.append("After closing its tab: on its page ${pages.activeGraph === g} (expected true), tabs ${pages.openPages.size} (expected ${tabs - 1})\n")
             }
             onGame {
                 val cards = g.nodes.filter { it.isModule }

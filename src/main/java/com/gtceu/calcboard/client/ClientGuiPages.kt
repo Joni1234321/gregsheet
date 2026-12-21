@@ -682,12 +682,11 @@ object ClientGuiPages {
 
     /**
      * The tab bar above the board: one tab per open page, all the same width, with the tier on the left, the name
-     * (cut with ".." when long), a close x on the right, inline renaming and horizontal scrolling.
-     * On a module's page it shows a back link and the parent page's name instead.
+     * (cut with ".." when long), a close x on the right, inline renaming and horizontal scrolling. A module's tab is purple, with an icon for the tier.
      */
     class Tabs(val screen: ClientGuiScreen) {
         /** One tab as laid out this frame; x is before horizontal scrolling. */
-        class Tab(val index: Int, val name: String, val ae2: Toggle, val tier: Voltage?, val active: Toggle, val x: Int, val w: Int)
+        class Tab(val index: Int, val name: String, val ae2: Toggle, val tier: Voltage?, val module: Page?, val active: Toggle, val x: Int, val w: Int)
 
         var editingPageIndex = -1
         var renameBox: EditBox? = null
@@ -700,13 +699,10 @@ object ClientGuiPages {
         var lastClickedTabIdx = -1
         /** The full name of the hovered tab when it was cut, else null. */
         var tip: String? = null
-        /** The buttons on the bar of a module's page. */
-        val barKit = ClientDialog.Kit()
 
         fun activeIndex(): Int {
             val pm = CoreStorage.pageManager
-            val active = pm.rootOf(pm.activePage)
-            return Math.max(0, pm.openPages.indexOfFirst { it.id == active.id })
+            return Math.max(0, pm.openPages.indexOf(pm.activePage))
         }
 
         /** With no open pages a single placeholder tab "Page 1" is shown. */
@@ -716,7 +712,7 @@ object ClientGuiPages {
             return (0 until Math.max(1, open.size)).map { i ->
                 val page = open.getOrNull(i)
                 Tab(i, page?.name ?: "Page 1", toggle(page != null && CompatAe2.Patterns.isPageBound(page.id)), page?.defaultVoltageTier,
-                    toggle(i == activeIdx), screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
+                    page?.takeIf { it.isModuleSubPage }, toggle(i == activeIdx), screen.dynamicLeftMargin + i * (TAB_W + 3), TAB_W)
             }
         }
 
@@ -726,17 +722,12 @@ object ClientGuiPages {
         }
 
         fun overBadge(tab: Tab, virtualMouseX: Double, mouseY: Double, tabY: Int) =
-            editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
+            tab.module == null && editingPageIndex != tab.index && hit(virtualMouseX, mouseY, tab.x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, 12)
 
 
         fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
             val tabY = screen.pageTabY
             tip = null
-            val activePage = CoreStorage.pageManager.activePage
-            if (activePage.isModuleSubPage) {
-                renderModuleBar(graphics, activePage, mouseX, mouseY, tabY)
-                return
-            }
             val tabs = layoutTabs()
             updateScroll(tabs)
             val leftMargin = screen.dynamicLeftMargin
@@ -766,22 +757,25 @@ object ClientGuiPages {
             val x = tab.x
             val w = tab.w
             val hover = hit(virtualMouseX, mouseY.toDouble(), x, tabY, w, TAB_HEIGHT)
-            // Active tab: a raised panel joined to the bar below, amber along its top. Others are flat text.
+            // Active tab: a raised panel joined to the bar below, amber (a module's purple) along its top. Others are flat text.
             if (tab.active == Toggle.ON) {
                 graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT + 2, Theme.PANEL)
                 graphics.fill(x, tabY, x + 1, tabY + TAB_HEIGHT + 2, Theme.LINE)
                 graphics.fill(x + w - 1, tabY, x + w, tabY + TAB_HEIGHT + 2, Theme.LINE)
-                graphics.fill(x, tabY, x + w, tabY + 2, Theme.SELECTED)
+                graphics.fill(x, tabY, x + w, tabY + 2, if (tab.module != null) Theme.MODULE else Theme.SELECTED)
             }
             else if (hover) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.ROW_HOVER) }
+            if (tab.module != null) { graphics.fill(x, tabY, x + w, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, if (tab.active == Toggle.ON) 0x38 else 0x1C)) }
             val box = renameBox
             if (editingPageIndex == tab.index && box != null) {
                 return ClientGuiDock.field(graphics, box, x + 2, tabY + 2, Math.max(w - 4, 70), TAB_HEIGHT - 3, virtualMouseX.toInt(), mouseY, partialTicks)
             }
-            drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY)))
-            if (drawName(graphics, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED)
-                && hover) {
-                tip = tab.name
+            if (tab.module != null) { Browser.drawModuleIcon(graphics, x + 5, tabY + 5, Theme.MODULE) }
+            else { drawTierBadge(graphics, tab.tier, x + 4, tabY + 3, ClientGui.TierLabel.WIDTH, toggle(overBadge(tab, virtualMouseX, mouseY.toDouble(), tabY))) }
+            val cut = drawName(graphics, tab, x + w - (if (count > 1) 15 else 4), tabY + 5, if (tab.active == Toggle.ON || hover) Theme.TEXT else Theme.MUTED)
+            if (hover) {
+                val cards = tab.module?.let { CoreSolverModules.users(it.id).size } ?: 0
+                tip = if (cards > 1) tab.name + " · " + tr("subpage.linked", cards) else tab.name.takeIf { cut }
             }
             if (count > 1) {
                 val closeX = x + w - 12
@@ -803,11 +797,6 @@ object ClientGuiPages {
             if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) {
                 commitRename()
                 return false
-            }
-            val activePage = CoreStorage.pageManager.activePage
-            if (activePage.isModuleSubPage) {
-                if (button == 0) { barKit.click(mouseX, mouseY) }
-                return true
             }
             val tabs = layoutTabs()
             updateScroll(tabs)
@@ -857,6 +846,10 @@ object ClientGuiPages {
                 clickSound()
                 return true
             }
+            if (button == 1 && page != null && page.isModuleSubPage) {
+                screen.canvasHandler.ctx.contextMenu.openForModule(screen.lastMouseX, tabY + TAB_HEIGHT + 2.0, page) { startRename(index, page.name) }
+                return true
+            }
             if (button == 1 && page != null) {
                 if (Screen.hasShiftDown()) {
                     screen.dialogManager.openTemplateCloneDialog(page)
@@ -894,10 +887,12 @@ object ClientGuiPages {
             val pm = CoreStorage.pageManager
             val target = pm.openPages.getOrNull(index) ?: return false
             if (Screen.hasShiftDown()) {
-                screen.dialogManager.openDeletePagesDialog(listOf(target.id))
+                if (target.isModuleSubPage) { screen.actionHandler.deleteModule(target) }
+                else { screen.dialogManager.openDeletePagesDialog(listOf(target.id)) }
                 return true
             }
             resetCanvasInteraction()
+            if (target === pm.activePage) { screen.leaveModule(target) }
             pm.closeTab(target.id)
             applyView(pm.activePage)
             screen.rebuildWidgets()
@@ -918,12 +913,13 @@ object ClientGuiPages {
 
         fun performTabSwitch(index: Int): Boolean {
             resetCanvasInteraction()
-            if (ClientTutorial.active == Toggle.ON && index != activeIndex()) {
+            val pm = CoreStorage.pageManager
+            val target = pm.openPages.getOrNull(index)
+            // Going in and out of a module is part of the tutorial.
+            if (ClientTutorial.active == Toggle.ON && index != activeIndex() && !pm.activePage.isModuleSubPage && target?.isModuleSubPage != true) {
                 screen.dialogManager.openTutorialExitDialog(index)
                 return true
             }
-            val pm = CoreStorage.pageManager
-            val target = pm.openPages.getOrNull(index)
             if (target != null && target.id != pm.activePage.id) {
                 screen.openPage(target.id)
                 clickSound()
@@ -1011,49 +1007,16 @@ object ClientGuiPages {
             renameBox = null
             if (newName.isNotEmpty()) {
                 val pm = CoreStorage.pageManager
-                val actualIndex = pm.openPages.getOrNull(pageIdx)?.let { pm.pages.indexOf(it) } ?: -1
-                if (actualIndex >= 0) pm.renamePage(actualIndex, newName)
+                val page = pm.openPages.getOrNull(pageIdx)
+                if (page != null && page.isModuleSubPage) { CoreSolverModules.rename(page, newName) }
+                else if (page != null) { page.name = newName }
             }
             screen.rebuildWidgets()
         }
 
-        // ---------------------------------------------------------------- module page bar
-        fun renderModuleBar(graphics: GuiGraphics, activePage: Page, mouseX: Int, mouseY: Int, tabY: Int) {
-            graphics.layer(300.0f) {
-                RenderSystem.disableDepthTest()
-                var curX = screen.dynamicLeftMargin
-                val right = screen.width - 8
-                graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.BAR)
-                graphics.fill(curX, tabY, right, tabY + TAB_HEIGHT, Theme.alpha(Theme.MODULE, 0x38))
-                graphics.fill(curX, tabY, right, tabY + 1, Theme.MODULE)
-                val k = barKit.begin(graphics, mouseX, mouseY)
-                val backW = font.width(tr("subpage.back")) + 10
-                k.button(tr("subpage.back"), curX, tabY, backW, TAB_HEIGHT, screen::returnToParentPage)
-                curX += backW + 8
-                val tag = tr("subpage.inside")
-                val tagW = font.width(tag) + 22
-                graphics.fill(curX, tabY + 3, curX + tagW, tabY + TAB_HEIGHT - 2, Theme.MODULE)
-                Browser.drawModuleIcon(graphics, curX + 4, tabY + 5, Theme.BAR)
-                graphics.drawString(font, tag, curX + 17, tabY + 5, Theme.BAR, false)
-                curX += tagW + 6
-                graphics.drawString(font, activePage.name, curX, tabY + 5, Theme.TEXT, false)
-                curX += font.width(activePage.name) + 10
-                val perSecondW = font.width(tr("subpage.per_second")) + 10
-                if (k.tab(tr("subpage.per_second"), curX, tabY + 2, perSecondW, TAB_HEIGHT - 4, toggle(activePage.perSecond == Toggle.ON)) { screen.actionHandler.togglePerSecond(activePage) }) {
-                    tip = tr("subpage.per_second_tip")
-                }
-                curX += perSecondW
-                val cards = CoreSolverModules.users(activePage.id).size
-                val note = tr("subpage.linked", cards)
-                if (cards > 1 && curX + font.width(note) + 16 < right) {
-                    graphics.drawString(font, note, right - 6 - font.width(note), tabY + 5, Theme.MUTED, false)
-                }
-            }
-        }
-
         fun hoveredBadgePage(mouseX: Double, mouseY: Double): Page? {
             val tabY = screen.pageTabY
-            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2 || CoreStorage.pageManager.activePage.isModuleSubPage) return null
+            if (mouseY < tabY || mouseY > tabY + TAB_HEIGHT + 2) return null
             val tab = layoutTabs().firstOrNull { overBadge(it, mouseX + scrollX, mouseY, tabY) } ?: return null
             return CoreStorage.pageManager.openPages.getOrNull(tab.index)
         }
@@ -1075,7 +1038,7 @@ object ClientGuiPages {
 
             /** The name after the tier, "AE2" first when linked to a pattern, cut with ".." to fit. True if cut. */
             fun drawName(graphics: GuiGraphics, tab: Tab, maxX: Int, y: Int, color: Int): Boolean {
-                var x = tab.x + 4 + ClientGui.TierLabel.WIDTH + 4
+                var x = tab.x + (if (tab.module != null) 18 else 8 + ClientGui.TierLabel.WIDTH)
                 if (tab.ae2 == Toggle.ON) x = graphics.drawString(font, "AE2 ", x, y, Theme.INPUT, false)
                 val cut = font.width(tab.name) > maxX - x
                 graphics.drawString(font, if (cut) font.plainSubstrByWidth(tab.name, maxX - x - font.width("..")) + ".." else tab.name, x, y, color, false)

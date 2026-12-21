@@ -78,11 +78,13 @@ class CoreStoragePages {
             pageList[0].graph.clear()
             return false
         }
+        val active = activePage
         val removed = pageList.removeAt(index)
+        val tab = openPageIds.indexOf(removed.id)
         openPageIds.remove(removed.id)
-        if (activeIndex >= pageList.size) activeIndex = pageList.size - 1
-        if (removed.isModuleSubPage) { getPage(removed.parentPageId).ifPresent { parent -> activeIndex = pageList.indexOf(parent) } }
-        if (openPageIds.isEmpty()) openPageIds.add(rootOf(activePage).id)
+        // The open page stays open; when it was the one removed, the page after it in the tabs is next.
+        activeIndex = pageList.indexOf(if (active !== removed) active else tabAfter(removed, tab))
+        if (openPageIds.isEmpty()) openPageIds.add(activePage.id)
         notifyRemoved(removed, index)
         cleanupOrphanSubpages()
         return true
@@ -97,10 +99,14 @@ class CoreStoragePages {
     fun cleanupOrphanSubpages() {
         if (pageList.none { !it.isModuleSubPage }) pageList.add(Page.createDefault("Page 1").also { it.folderPath = UNSORTED })
         if (activeIndex < 0 || activeIndex >= pageList.size) activeIndex = 0
-        // Module pages are never tabs; older saves could have them open as one.
-        openPageIds.removeIf { id -> getPage(id).map { it.isModuleSubPage }.orElse(true) }
-        if (openPageIds.isEmpty()) openPageIds.add(rootOf(activePage).id)
+        openPageIds.removeIf { !getPage(it).isPresent }
+        if (openPageIds.isEmpty()) openPageIds.add(activePage.id)
     }
+
+    /** What to show once a page's tab, the [tab]-th, is gone: for a module the page it was opened from while that is open, else the tab now in its place. */
+    fun tabAfter(gone: Page, tab: Int): Page =
+        getPage(gone.parentPageId.takeIf { it in openPageIds } ?: openPageIds.getOrNull(clamp(tab, 0, openPageIds.size - 1)))
+            .orElse(null) ?: pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList[0]
 
     /** The normal page a module page was opened from, through any modules in between (else the first normal page); a normal page is its own. */
     fun rootOf(page: Page): Page {
@@ -120,26 +126,24 @@ class CoreStoragePages {
         val prev = activePage
         activeIndex = index
         val cur = pageList[index]
-        if (!cur.isModuleSubPage) openTab(cur)
+        openTab(cur)
         firePage { it.onPageSwitched(prev, cur, index) }
     }
 
-    fun renamePage(index: Int, newName: String?) { if (index >= 0 && index < pageList.size) pageList[index].name = newName ?: "" }
     fun getPage(pageId: String?): Optional<Page> = if (blank(pageId)) Optional.empty() else Optional.ofNullable(pageList.firstOrNull { it.id == pageId })
 
     val openPages: List<Page> get() {
         val list = openPageIds.mapNotNullTo(ArrayList()) { getPage(it).orElse(null) }
         if (list.isEmpty()) {
-            val active = rootOf(activePage)
-            list.add(active)
-            if (!openPageIds.contains(active.id)) openPageIds.add(active.id)
+            list.add(activePage)
+            openPageIds.add(activePage.id)
         }
         return list
     }
 
     fun openPage(pageId: String?): Boolean {
         val page = getPage(pageId).orElse(null) ?: return false
-        if (!page.isModuleSubPage) openTab(page)
+        openTab(page)
         switchPage(pageList.indexOf(page))
         return true
     }
@@ -151,8 +155,7 @@ class CoreStoragePages {
         if (idx < 0) return
         openPageIds.removeAt(idx)
         getPage(pageId).ifPresent { p -> firePage { it.onTabClosed(p, pageId) } }
-        if (openPageIds.isEmpty()) { if (!pageList.isEmpty()) openPage(pageList.firstOrNull { !it.isModuleSubPage && !isArchived(it) } ?: pageList[0]) }
-        else if (activePage.id == pageId) { openPage(openPageIds[Math.min(idx, openPageIds.size - 1)]) }
+        if (openPageIds.isEmpty() || activePage.id == pageId) { openPage(tabAfter(getPage(pageId).orElse(activePage), idx)) }
     }
 
     val allFolders: List<String> get() = pageList.map { it.folderPath.trim() }.filter { !it.isEmpty() }.distinct().sorted().toCollection(ArrayList())
