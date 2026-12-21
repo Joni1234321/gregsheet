@@ -3,7 +3,7 @@ parent: monifactory/multiblocks
 position: 3
 ---
 
-# HV
+# :hv:
 
 Quest chapters: **Groundwork**, **Progression** and **Into the Microverse**.
 

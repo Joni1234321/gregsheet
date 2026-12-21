@@ -3,7 +3,7 @@ parent: monifactory/multiblocks
 position: 5
 ---
 
-# IV
+# :iv:
 
 Quest chapter: **Scaling Up**, the quest Multiblock Madness.
 

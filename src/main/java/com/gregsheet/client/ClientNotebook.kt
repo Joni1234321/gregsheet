@@ -238,7 +238,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
                 val hov = k.hit(rx, ry, textX - rx, ROW_H) { if (!folded.remove(p.key)) folded.add(p.key) }
                 k.text(if (p.key in folded) "▶" else "▼", textX - 11, ry + 4, if (hov) Theme.TEXT else Theme.FAINT)
             }
-            k.text(k.fit(p.title, rx + rw - textX - 4), textX, ry + 4, when { open -> Theme.SELECTED; depth == 0 -> Theme.TEXT; else -> Theme.MUTED })
+            ClientNoteText.title(k, p.title, textX, ry + 4, rx + rw - textX - 4, when { open -> Theme.SELECTED; depth == 0 -> Theme.TEXT; else -> Theme.MUTED })
         }
         k.button(tr("notes.new"), x, y + h - 18, w, 18, Kit.Style.PRIMARY, ::newNote)
     }
@@ -254,7 +254,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
             k.button(tr("notes.delete"), right, y, deleteW, 16, Kit.Style.DANGER, ::delete)
             k.button(tr("notes.edit"), x + w - editW, y, editW, 16, Kit.Style.PRIMARY, ::edit)
         }
-        k.g.at(x + 26, y + 2, 1.5f) { k.text(k.fit(p.title, (right - x - 34) * 2 / 3), 0, 0, Theme.TEXT) }
+        k.g.at(x + 26, y + 2, 1.5f) { ClientNoteText.title(k, p.title, 0, 0, (right - x - 34) * 2 / 3, Theme.TEXT) }
         k.g.fill(x, y + 21, x + w, y + 22, Theme.LINE)
         // A page with pages under it ends in a list of them.
         val under = pages.filter { it.parent == p.key }.joinToString("") { "\n- [${it.title}](/${it.key})" }

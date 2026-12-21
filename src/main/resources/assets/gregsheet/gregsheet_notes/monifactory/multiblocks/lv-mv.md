@@ -3,7 +3,7 @@ parent: monifactory/multiblocks
 position: 2
 ---
 
-# LV and MV
+# :lv: :mv:
 
 Quest chapters: **The Factory**, **Progression** and **Groundwork**.
 

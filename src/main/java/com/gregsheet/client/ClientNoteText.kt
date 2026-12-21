@@ -221,7 +221,7 @@ class ClientNoteText(val text: String, val width: Int) {
                     g[6].isNotEmpty() -> Symbols.picture(g[6])?.let { listOf(small(it)) }
                     g[7].isNotEmpty() -> words(g[7], look.copy(color = Theme.INPUT, link = g[8]))
                     g[9].isNotEmpty() -> color(g[9])?.let { words(g[10], look.copy(color = it)) }
-                    g[11].isNotEmpty() -> symbol(g[11])?.let { listOf(it) }
+                    g[11].isNotEmpty() -> symbol(g[11], look.link)?.let { listOf(it) }
                     else -> listOf(plain(m.value, look.copy(color = Theme.INPUT, link = m.value), 0))
                 } ?: continue
                 text(s.substring(from, m.range.first))
@@ -232,15 +232,28 @@ class ClientNoteText(val text: String, val width: Int) {
             return out
         }
 
+        /** A page's title on one line, :symbols: too; what does not fit is cut with "..". */
+        fun title(k: Kit, s: String, x: Int, y: Int, w: Int, color: Int) {
+            var at = x
+            for (word in if (':' in s) words(s, Look(color = color)) else listOf(plain(k.fit(s, w), Look(color = color), 0))) {
+                if (at + word.width > x + w) {
+                    k.text("..", at, y, color)
+                    break
+                }
+                k.g.at(at, y, 1f) { word.draw(k.g) }
+                at += word.width + word.space
+            }
+        }
+
         /** A picture as high as a line of text. */
         fun small(p: Symbols.Picture) = (p.width * 10 / p.height).let { w -> Word(w, 0) { it.picture(p.name, 0, -1, w, 10) } }
 
         /** A tier's label, a picture of the player's, or an item or fluid; null when nothing has that name, so 10:30:15 stays text. */
-        fun symbol(name: String): Word? {
-            Symbols.tier(name)?.let { tier -> return Word(TierLabel.WIDTH, 0) { TierLabel.draw(it, tier, 0, -1) } }
+        fun symbol(name: String, link: String? = null): Word? {
+            Symbols.tier(name)?.let { tier -> return Word(TierLabel.WIDTH, 0, link) { TierLabel.draw(it, tier, 0, -1) } }
             Symbols.picture("$name.png")?.let { return small(it) }
             val stack = Symbols.stack(name) ?: return null
-            return Word(11, 0, tip = stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
+            return Word(11, 0, link, stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
         }
     }
 

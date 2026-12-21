@@ -3,7 +3,7 @@ parent: monifactory/multiblocks
 position: 8
 ---
 
-# UHV and Up
+# :uhv: and Up
 
 Quest chapters: **Home Stretch** and **Power Generation**.
 

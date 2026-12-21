@@ -8,7 +8,7 @@ position: 10
 
 | Stage | Monifactory | GTNH |
 | --- | --- | --- |
-| Steam, :lv: | :gtceu:bronze_large_boiler: Large Bronze Boiler with Steam Turbines: one runs 12.5 LV turbines. Or :methane: methane from Rubber Logs in :gtceu:lv_gas_turbine: Gas Turbines. | High Pressure Coal Boilers, then a Large Bronze Boiler in late LV. Light fuel from oil from mid-LV. |
+| Steam, :lv: | :gtceu:bronze_large_boiler: Large Bronze Boiler with Steam Turbines: one runs 12.5 :lv: turbines. Or :methane: methane from Rubber Logs in :gtceu:lv_gas_turbine: Gas Turbines. | High Pressure Coal Boilers, then a Large Bronze Boiler in late :lv:. Light fuel from oil from mid-:lv:. |
 | :mv: | :benzene: **Benzene** or :lpg: LPG in :gtceu:mv_gas_turbine: Gas Turbines. | :benzene: **Benzene** from wood (Pyrolyse Oven, then a Distillery), or diesel. |
 | :hv: | :nitrobenzene: **Nitrobenzene**, by far the best gas turbine fuel here. Lapotronic Generators burn gems, once Microminers bring them in. | Benzene through a Distillation Tower, or cetane-boosted diesel. |
 | :ev: | :gtceu:gas_large_turbine: **Large Gas Turbine** on nitrobenzene, or a :gtceu:large_combustion_engine: Large Combustion Engine with oxygen. | Large Gas Turbine on benzene, or **nuclear** reactors. |
