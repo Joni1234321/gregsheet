@@ -869,6 +869,7 @@
   "gui.gregsheet.status.loading_recipes": "Loading recipes...",
   "gui.gregsheet.hotkey_hud.junction": "Junction",
   "gui.gregsheet.subpage.per_second": "×1 = 1 per Second",
+  "gui.gregsheet.subpage.per_second_short": "×1 = 1/s",
   "gui.gregsheet.subpage.per_second_tip": "Keeps this module at 1 item or 1 B of its main product per second, so a card is set by its rate, like 250 mB/s, instead of a count",
   "gui.gregsheet.menu.per_second": "Make ×1 = 1 per Second",
   "gui.gregsheet.menu.per_second_stop": "Stop Keeping ×1 = 1 per Second",

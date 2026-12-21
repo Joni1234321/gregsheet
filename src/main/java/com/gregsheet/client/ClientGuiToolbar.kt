@@ -65,7 +65,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
 
     /**
      * The page's buttons on the left and the board's on the right. When they would meet, Tasks and Notes go first (they are in More), then Undo and Redo, the
-     * name on the Pipes button, and Settings, which More then has.
+     * long names of Pipes and 1 per Second, and Settings, which More then has.
      */
     fun layoutBar() {
         for (hide in 0..4) {
@@ -79,7 +79,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun addPageButtons(hide: Int): Int {
         var x = add(tbX, tr("arrange"), "gui.gregsheet.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
         x = add(x, tr("auto_ratio"), "gui.gregsheet.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
-        x = lineAfter(addPerSecond(x))
+        x = lineAfter(addPerSecond(x, hide))
         x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gregsheet.tooltip.btn_time_unit")
         val pipes = CoreStorage.settings.pipeMod
         x = addMenu(x, Menu.PIPES, when { pipes == PipeMod.OFF -> tr("settings.pipes") + " "; hide > 2 -> ""; else -> pipes.displayName + " " } + "▼",
@@ -124,11 +124,11 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     }
 
     /** While a module is open. Apart from [addPageButtons], whose function references a live push can only swap while they keep their order. */
-    fun addPerSecond(x: Int): Int {
+    fun addPerSecond(x: Int, hide: Int): Int {
         val page = CoreStorage.pageManager.activePage
         if (!page.isModuleSubPage) return x
-        return add(x, tr("subpage.per_second"), "gui.gregsheet.subpage.per_second_tip", if (page.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT,
-            { screen.actionHandler.togglePerSecond(page) })
+        return add(x, tr(if (hide > 2) "subpage.per_second_short" else "subpage.per_second"), "gui.gregsheet.subpage.per_second_tip",
+            if (page.perSecond == Toggle.ON) Theme.SELECTED else Theme.TEXT, { screen.actionHandler.togglePerSecond(page) })
     }
 
     /** Settings in More, while its button has no room. */
