@@ -51,13 +51,25 @@ class ClientCheck(val name: String, val out: Path) {
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
         Files.createDirectories(out)
-        check()
+        // One that breaks off still reports what it found, and the lines it was at
+        try { check() } catch (e: Throwable) {
+            val lines = e.stackTrace.filter { it.className.startsWith(ClientCheck::class.java.name) }.map { it.lineNumber }
+            say("WRONG: stopped by $e in ${e.stackTrace.firstOrNull()}, ClientCheck lines $lines")
+        }
         return "${report.lines().count { it.startsWith("WRONG") }.let { if (it == 0) "OK" else "$it WRONG" }}: pictures ${pictures.joinToString()}\n$report"
     }
 
     fun say(line: String) { report.append(line).append('\n') }
     /** Says whether something is as it should be. The two are compared as text. */
     fun expect(what: String, found: Any?, wanted: Any? = true) { say(if ("$found" == "$wanted") "OK: $what: $found" else "WRONG: $what: $found, expected $wanted") }
+
+    /** Waits until it is so, 10 seconds at most. */
+    fun waitFor(ready: () -> Boolean) {
+        for (i in 1..500) {
+            if (get(ready)) { return }
+            Thread.sleep(20)
+        }
+    }
 
     /** Does something in the game, gives it time to show, and takes a picture of the window. */
     fun shot(picture: String, wait: Long = 500, action: () -> Unit = {}) {
@@ -1725,6 +1737,8 @@ class ClientCheck(val name: String, val out: Path) {
             val dialog = get { dialogs.machineConfigDialog!! }
             val parts = dialog.partsView
             val node = get { dialog.node!! }
+            // The parts it needs are read in the background the first time
+            waitFor { CoreCatalogParts.Structures.load.state == Load.DONE }
             val list = {
                 get {
                     parts.boxes(node).joinToString(", ") {
@@ -1738,13 +1752,20 @@ class ClientCheck(val name: String, val out: Path) {
                 val h = find(dialog.kit.hits)
                 (h.x + h.w / 2.0 - board.width / 2) * dialog.zoom + board.width / 2 to (h.y + h.h / 2.0 - board.height / 2) * dialog.zoom + board.height / 2
             }
+            // Until the pop-up is drawn again, twice so scrolling has settled: a game in the background draws only a few times a second
+            val drawn = {
+                repeat(2) {
+                    onGame { dialog.kit.hits.clear() }
+                    waitFor { dialog.kit.hits.isNotEmpty() }
+                }
+            }
             val click = { button: Int, find: (List<ClientDialog.Kit.Hit>) -> ClientDialog.Kit.Hit ->
-                Thread.sleep(300)
+                drawn()
                 onGame {
                     middle(find).let { (x, y) -> dialog.mouseClicked(Mouse(x, y, button)) }
                     dialog.mouseReleased(Mouse(0.0, 0.0))
                 }
-                Thread.sleep(300)
+                drawn()
             }
             // The box of the nth part of a slot; it knows where it was drawn
             val boxOf = { slot: ClientDialogAddons.PartSlot, nth: Int -> parts.boxes(node).filter { it.slot == slot }[nth] }
