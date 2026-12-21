@@ -41,7 +41,11 @@ object PowerOptions {
     fun card(fuel: CoreModelNode, change: (CoreModelNode) -> Unit) = fuel.copy().also { CoreModelGraph().addNode(it); change(it); it.machineCount = 1.0 }
 
     /** Machines that burn as many fuels at once as fill one amp of a tier. GregTech's own engines the board knows by itself. */
-    val ONE_AMP = mapOf(id("monilabs:large_lapotronic_generator") to Voltage.EV, id("monilabs:extreme_lapotronic_generator") to Voltage.IV)
+    fun oneAmp(machine: ResourceLocation) = when (machine.toString()) {
+        "monilabs:large_lapotronic_generator" -> Voltage.EV
+        "monilabs:extreme_lapotronic_generator" -> Voltage.IV
+        else -> null
+    }
 
     /**
      * A large turbine gets a rotor holder of the tier; its rotor is a plain one, 100% power and efficiency, until one is picked. Another generator gets the
@@ -50,7 +54,7 @@ object PowerOptions {
     fun large(node: CoreModelNode, machine: ResourceLocation, tier: Voltage) {
         CoreModelNodeLogic.HardwareSync.reconcileForMachine(node, machine)
         if (!CompatGregtechTurbines.isLargeTurbine(node)) {
-            val amp = ONE_AMP[machine]
+            val amp = oneAmp(machine)
             if (amp != null) node.parallel = CompatGregtechPower.fit(amp.voltage.toDouble(), Math.abs(node.baseEUt))
             CompatGregtechHatches.EnergyHatches.installDefaultEnergyHatch(node, amp ?: node.recipeTier)
             return

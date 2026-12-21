@@ -90,7 +90,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                         .map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() } }
                     val by = lines.getOrNull(i - 1)?.let(FILTER::matchEntire)?.let { m -> m.groupValues[1].split(",").map { it.trim() }.filter { it in rows.firstOrNull().orEmpty() } }
                     val over = lines.getOrNull(i - 1).orEmpty().trim()
-                    val graph = Graph.KIND.matchEntire(over)?.groupValues?.get(1)
+                    val graph = if (over.startsWith(GRAPH)) over.removePrefix(GRAPH).trim() else null
                     if (graph != null && rows.size > 2 && rows[0].size > 1) { y = Graph(this, rows).let { when (graph) { "grid" -> it.grid(y); "bars" -> it.bars(y); else -> it.line(y) } } }
                     else if (over == CHART) { y = chart(rows, y) }
                     else if (over == ENTRIES) { y = entries(rows, y) }
@@ -99,7 +99,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     else { y = table(rows, rows.filterIndexed { r, row -> r == 0 || filter.keeps(row, rows[0]) }, filters(by, rows[0], rows.drop(1), y)) }
                     i = end - 1
                 }
-                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW || Graph.KIND.matches(line)) &&
+                (FILTER.matches(line) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW || line.startsWith(GRAPH)) &&
                     lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
@@ -570,7 +570,6 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             const val BARS_W = 360
             /** Pieces of a smooth line from one point to the next. */
             const val STEPS = 12
-            val KIND = Regex("graph: *(grid|line|bars) *")
             val NUMBER = Regex("\\d+(\\.\\d+)?")
         }
     }
@@ -600,6 +599,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         const val ENTRY_H = 16
         /** The line over a flowchart, and the least length of its arrows. */
         const val FLOW = "flow:"
+        /** The line over a graph: this and grid, bars or line. */
+        const val GRAPH = "graph:"
         const val ARROW = 12
         val FILTER = Regex("filter: *(.+)")
         val COLOR = Regex("\\{(#[0-9A-Fa-f]{6}|[a-z]+) ")
