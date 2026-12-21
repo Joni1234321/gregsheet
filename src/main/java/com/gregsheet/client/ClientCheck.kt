@@ -1074,7 +1074,9 @@ object ClientCheck {
             return onTempPage("Check: notes", g, report, {}, {}) { board, pictures ->
                 val notes = board.dialogManager.notesDialog!!
                 val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") },
-                    "manual" to { notes.go("manual/wiring") }, "mine" to {
+                    "manual" to { notes.go("manual/wiring") }, "multiblocks" to { notes.go("monifactory/multiblocks") },
+                    "walls" to { notes.go("monifactory/multiblocks/sharing-walls") }, "ev" to { notes.go("monifactory/multiblocks/ev") },
+                    "iv" to { notes.go("monifactory/multiblocks/iv") }, "mine" to {
                         notes.go(ClientNotebook.Shelf.keyOf(file))
                         notes.follow(ClientNoteText.TICK + 2)
                         report.append("Ticked: ${"- [x] :mv:" in notes.page.text} (expected true)\n")

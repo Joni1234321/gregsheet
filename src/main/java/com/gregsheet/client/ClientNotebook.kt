@@ -73,7 +73,7 @@ class ClientNotebook(parent: ClientGuiScreen) : Popup(parent, 900, 560) {
     var openKey = lastRead
     /** The pages read before this one, for the back button. */
     val before = ArrayDeque<String>()
-    val folded = hashSetOf("manual")
+    val folded = hashSetOf("manual", "monifactory/multiblocks")
     val listScroll = Scroll()
     val pageScroll = Scroll()
     val symbolScroll = Scroll()
