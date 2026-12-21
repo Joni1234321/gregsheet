@@ -535,11 +535,19 @@ class ClientGuiInput(val screen: ClientGuiScreen) {
         override fun onMouseUp(ctx: Context, canvasX: Double, canvasY: Double, button: Int): Boolean {
             if (button != 0) return false
             val screen = ctx.screen
-            // A click on a slot, or a wire put back on its own card, wires nothing.
-            if (ctx.pastSlop(canvasX, canvasY) && ctx.wires.wireStartNode?.isPointInside(canvasX, canvasY) == false) {
+            val start = ctx.wires.wireStartNode
+            // A click on a tile lists the recipes to replace what is on it; a wire put back on its own card wires nothing.
+            if (ctx.pastSlop(canvasX, canvasY) && start?.isPointInside(canvasX, canvasY) == false) {
                 ctx.wires.handleWireReleased(screen.toScreenX(canvasX), screen.toScreenY(canvasY), button, screen)
             }
-            else { screen.selectionModel.clearPorts() }
+            else {
+                screen.selectionModel.clearPorts()
+                if (start != null && !ctx.pastSlop(canvasX, canvasY) && ClientGuiWires.Interaction.swapsRecipe(start.node, ctx.wires.wireStartSide, ctx.wires.wireStartPortIdx)) {
+                    screen.selectNode(start.node.id, Toggle.OFF)
+                    screen.dialogManager.openRecipeSwitchDialog(start.node, ctx.wires.wireStartSide)
+                    ClientGui.Safety.clickSound(1.1f)
+                }
+            }
             ctx.stateMachine.returnToIdle()
             return true
         }
