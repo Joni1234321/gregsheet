@@ -22,7 +22,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var templateCloneDialog: ClientDialogEdit.TemplateClone? = null
     var searchDialog: ClientSearchDialog? = null
     var machineConfigDialog: ClientDialogMachine? = null
-    var noteDialog: ClientNotes.Editor? = null
+    var notesDialog: ClientNotebook? = null
     var confirmDialog: Confirm? = null
     var tutorialExitDialog: ClientTutorialUi.ExitConfirm? = null
     var allPagesDialog: ClientDialogAllPages? = null
@@ -43,7 +43,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         templateCloneDialog = templateCloneDialog ?: ClientDialogEdit.TemplateClone(screen)
         searchDialog = searchDialog ?: ClientSearchDialog(screen)
         machineConfigDialog = machineConfigDialog ?: ClientDialogMachine(screen)
-        noteDialog = noteDialog ?: ClientNotes.Editor(screen)
+        notesDialog = notesDialog ?: ClientNotebook(screen)
         confirmDialog = confirmDialog ?: Confirm(screen)
         tutorialExitDialog = tutorialExitDialog ?: ClientTutorialUi.ExitConfirm(screen)
         allPagesDialog = allPagesDialog ?: ClientDialogAllPages(screen)
@@ -61,7 +61,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         welcomeDialog.screen = screen
         tutorialLauncherDialog.screen = screen
         allModals.clear()
-        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, noteDialog,
+        for (modal in listOf(quickPageSwitcherDialog, templateCloneDialog, welcomeDialog, tutorialLauncherDialog, settingsDialog, allPagesDialog, notesDialog,
             searchDialog, machineConfigDialog, tutorialExitDialog, backupsDialog, tasksDialog, autoConnectDialog, patternBindingDialog, junctionSupplyDialog,
             crossPageSourceSearchDialog, targetOutputRateDialog, insideCountDialog, pageSettingsDialog, swapOreDialog, confirmDialog)) { trackModal(modal) }
     }
@@ -150,8 +150,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openSettingsDialog(tab: ClientDialogTools.Settings.SettingsTab? = null) { show(settingsDialog) { it.openTab(tab) } }
     fun openAllPages(tab: ClientDialogAllPages.Tab) { show(allPagesDialog) { it.open(tab) } }
     fun openBackups() { show(backupsDialog) { it.open() } }
-    /** Writes a new note, or changes the one in that file. */
-    fun openNote(file: String?) { show(noteDialog) { it.open(file) } }
+    /** Notes, on the page with that key, or the one read last. */
+    fun openNotes(page: String? = null) { show(notesDialog) { it.open(page) } }
     fun openTasks() { show(tasksDialog) { it.open() } }
     /** Asks before doing something that can't be undone. */
     fun openConfirm(title: String, message: String, button: String, action: Runnable) { show(confirmDialog) { it.open(title, message, button, action) } }

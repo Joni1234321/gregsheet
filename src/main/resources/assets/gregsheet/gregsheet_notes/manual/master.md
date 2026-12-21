@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Balance"
-  parent: manual.md
-  position: 3
+parent: manual
+position: 3
 ---
 
 # Balance

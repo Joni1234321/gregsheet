@@ -3,7 +3,6 @@ import com.gregsheet.GregsheetMod
 import com.gregsheet.client.ClientGui.Profiler
 import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.compat.CompatGui
-import com.gregsheet.compat.CompatGuideMe
 import com.gregsheet.core.*
 import com.gregsheet.viewer.*
 import com.mojang.blaze3d.platform.InputConstants
@@ -629,7 +628,6 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
-                if (textChanged == Toggle.ON && ModCompat.isGuideMeLoaded()) CompatGuideMe.reload()
                 CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()

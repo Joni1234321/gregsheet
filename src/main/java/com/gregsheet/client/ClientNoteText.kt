@@ -1,0 +1,291 @@
+package com.gregsheet.client
+import com.gregsheet.client.ClientDialog.Kit
+import com.gregsheet.client.ClientGui.SmoothTexture
+import com.gregsheet.client.ClientGui.Theme
+import com.gregsheet.client.ClientGui.TierLabel
+import com.gregsheet.core.*
+import com.gregsheet.core.CoreModelRecipe.Stack
+import java.io.InputStream
+import java.nio.file.*
+import javax.imageio.ImageIO
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.network.chat.*
+import net.minecraft.resources.ResourceLocation
+import net.minecraftforge.registries.ForgeRegistries
+/**
+ * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and two things of our own: {red coloured} text and :symbols:.
+ */
+class ClientNoteText(val text: String, val width: Int) {
+    /** A piece that is never broken, drawn at 0, 0. With a space of 0 after it the next one stays on its line. */
+    class Word(val width: Int, val space: Int, val link: String? = null, val tip: String? = null, val height: Int = 9, val draw: (GuiGraphics) -> Unit)
+    class Placed(val word: Word, val x: Int, val y: Int, val scale: Float)
+    data class Look(val style: Style = Style.EMPTY, val color: Int = Theme.TEXT, val link: String? = null)
+
+    val placed = ArrayList<Placed>()
+    val height = layOut()
+
+    fun layOut(): Int {
+        val lines = text.split("\n")
+        var y = 0
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            val heading = HEADING.matchEntire(line)
+            val item = ITEM.matchEntire(line)
+            val picture = PICTURE.matchEntire(line.trim())?.let { Symbols.picture(it.groupValues[1]) }
+            when {
+                line.isBlank() -> y += 6
+                heading != null -> {
+                    val level = heading.groupValues[1].length
+                    val scale = when (level) { 1 -> 1.6f; 2 -> 1.3f; else -> 1.1f }
+                    y = flow(words(heading.groupValues[2], Look(color = Theme.SELECTED)), 0, y + 4, width, scale) + 2
+                    if (level <= 2) y = fill(0, y - 1, width, 1, Theme.LINE) + 4
+                }
+                line.startsWith("```") -> {
+                    val end = (i + 1 until lines.size).firstOrNull { lines[it].startsWith("```") } ?: lines.size
+                    fill(0, y, width, (end - i - 1) * LINE_H + 8, Theme.SLOT)
+                    y += 5
+                    for (n in i + 1 until end) y = flow(listOf(plain(lines[n], Look(color = Theme.POWER), 0)), 6, y, width - 12)
+                    y += 5
+                    i = end
+                }
+                RULE.matches(line) -> y = fill(0, y + 5, width, 1, Theme.LINE) + 5
+                line.startsWith(">") -> {
+                    val at = placed.size
+                    val top = y
+                    y += 5
+                    while (i < lines.size && lines[i].startsWith(">")) y = flow(words(lines[i++].substring(1).trim()), 10, y, width - 16)
+                    i--
+                    y += 3
+                    box(at, 0, top, width, y - top, Theme.CARD)
+                    box(at + 1, 0, top, 2, y - top, Theme.POWER)
+                    y += 3
+                }
+                line.trimStart().startsWith("|") -> {
+                    val end = (i until lines.size).firstOrNull { !lines[it].trimStart().startsWith("|") } ?: lines.size
+                    val rows = lines.subList(i, end).map { it.trim() }.filter { !DIVIDER.matches(it) }
+                    if (rows.isNotEmpty()) y = table(rows.map { row -> row.removePrefix("|").removeSuffix("|").split("|").map { words(it.trim()) } }, y)
+                    i = end - 1
+                }
+                item != null -> {
+                    val (indent, mark, tick, rest) = item.destructured
+                    val x = indent.length / 2 * 12 + 2
+                    if (tick.isEmpty()) { put(plain(if (mark.length > 1) mark else "•", Look(color = Theme.MUTED), 0), x, y) }
+                    else { put(tickBox(toggle(tick != "[ ] "), i), x, y) }
+                    val textX = x + (if (mark.length > 1) font.width(mark) + 5 else if (tick.isEmpty()) 10 else 14)
+                    y = flow(words(rest, if (tick.isEmpty() || tick == "[ ] ") Look() else Look(color = Theme.FAINT)), textX, y, width - textX)
+                }
+                picture != null -> {
+                    val w = Math.min(width, picture.width / 2)
+                    val h = w * picture.height / picture.width
+                    put(Word(w, 0, height = h) { it.picture(picture.name, 0, 0, w, h) }, 0, y)
+                    y += h + 4
+                }
+                else -> y = flow(words(line), 0, y, width)
+            }
+            i++
+        }
+        return y
+    }
+
+    fun put(word: Word, x: Int, y: Int, scale: Float = 1f) { placed.add(Placed(word, x, y, scale)) }
+
+    /** Returns the y under it. */
+    fun fill(x: Int, y: Int, w: Int, h: Int, color: Int): Int {
+        box(placed.size, x, y, w, h, color)
+        return y + h
+    }
+
+    /** A filled box behind everything placed from that index on. */
+    fun box(at: Int, x: Int, y: Int, w: Int, h: Int, color: Int) { placed.add(at, Placed(Word(w, 0, height = h) { it.fill(0, 0, w, h, color) }, x, y, 1f)) }
+
+    fun tickBox(ticked: Toggle, line: Int) = Word(9, 0, TICK + line) {
+        it.fill(0, 0, 9, 9, Theme.SLOT)
+        it.renderOutline(0, 0, 9, 9, if (ticked == Toggle.ON) Theme.POWER else Theme.HOVER_LINE)
+        if (ticked == Toggle.ON) it.drawString(font, "✔", 1, 0, Theme.POWER, false)
+    }
+
+    /** The words in runs that must stay together: up to one with a space after it. */
+    fun runs(words: List<Word>): List<List<Word>> {
+        val runs = ArrayList<MutableList<Word>>()
+        for (w in words) {
+            if (runs.isEmpty() || runs.last().last().space > 0) { runs.add(arrayListOf(w)) }
+            else { runs.last().add(w) }
+        }
+        return runs
+    }
+
+    /** Sets words from x, y on, breaking lines at the width. Returns the y under the last line. */
+    fun flow(words: List<Word>, x: Int, y: Int, w: Int, scale: Float = 1f): Int {
+        val lineH = Math.round(LINE_H * scale)
+        val room = (w / scale).toInt()
+        var cx = 0
+        var cy = y
+        for (run in runs(words)) {
+            if (cx > 0 && cx + run.sumOf { it.width } > room) {
+                cx = 0
+                cy += lineH
+            }
+            for (word in run) {
+                put(word, x + Math.round(cx * scale), cy, scale)
+                cx += word.width + word.space
+            }
+        }
+        return cy + lineH
+    }
+
+    /** Columns get the width they need; when that is too much, the narrow ones do and the others share the rest. */
+    fun table(rows: List<List<List<Word>>>, top: Int): Int {
+        val columns = rows.maxOf { it.size }
+        val widths = IntArray(columns)
+        var room = width - columns * 2 * CELL
+        val need = (0 until columns).map { c -> c to rows.maxOf { row -> row.getOrNull(c)?.sumOf { it.width + it.space } ?: 0 } }.sortedBy { it.second }
+        need.forEachIndexed { n, (c, wanted) ->
+            widths[c] = Math.min(wanted, room / (columns - n))
+            room -= widths[c]
+        }
+        val total = widths.sum() + columns * 2 * CELL
+        var y = top
+        for ((r, row) in rows.withIndex()) {
+            val at = placed.size
+            var x = 0
+            var bottom = y + LINE_H
+            for ((c, cell) in row.withIndex()) {
+                bottom = Math.max(bottom, flow(cell, x + CELL, y + 4, widths[c]))
+                x += widths[c] + 2 * CELL
+            }
+            bottom += 2
+            box(at, 0, y, total, bottom - y, when { r == 0 -> Theme.BAR; r % 2 == 0 -> Theme.CARD; else -> Theme.SLOT })
+            fill(0, bottom - 1, total, 1, Theme.SLOT_LINE)
+            y = bottom
+        }
+        return y + 4
+    }
+
+    /** Draws the part of the page between top and bottom. A click on a link, or on a tick box, goes to [follow]. */
+    fun draw(k: Kit, x: Int, y: Int, top: Int, bottom: Int, follow: (String) -> Unit) {
+        for (p in placed) {
+            val px = x + p.x
+            val py = y + p.y
+            val w = Math.round(p.word.width * p.scale)
+            val h = Math.round(p.word.height * p.scale)
+            if (py + h < top || py > bottom) continue
+            k.g.at(px, py, p.scale) { p.word.draw(k.g) }
+            if (p.word.link != null && k.hit(px, py - 1, w, h + 2) { follow(p.word.link) }) k.g.fill(px, py + h, px + w, py + h + 1, Theme.INPUT)
+            if (p.word.tip != null && k.hover(px, py - 1, w, h + 2)) k.tooltip = listOf(Component.literal(p.word.tip))
+        }
+    }
+
+    companion object {
+        const val LINE_H = 12
+        /** Room left and right of a table cell's text. */
+        const val CELL = 6
+        /** The link of a tick box: this and its line. */
+        const val TICK = "tick:"
+        val HEADING = Regex("(#{1,4}) +(.*)")
+        val ITEM = Regex("( *)([-*]|\\d+\\.) +(\\[[ xX]] )?(.*)")
+        val RULE = Regex("-{3,}\\s*")
+        val DIVIDER = Regex("[|: -]*-[|: -]*")
+        val PICTURE = Regex("!\\[[^\\]]*]\\(([^)\\s]+)\\)")
+        val WORD = Regex("(\\S*)(\\s*)")
+        /** In order: \escaped, `code`, **bold**, ~~struck~~, *italic*, ![picture](file), [text](link), {colour text}, :symbol:, a web address. */
+        val INLINE = Regex("\\\\([\\\\*_`\\[{:~|])|`([^`]+)`|\\*\\*(.+?)\\*\\*|~~(.+?)~~|(?<![\\w*])\\*(?![ *])(.+?)\\*(?![\\w*])|!\\[[^\\]]*]\\(([^)\\s]+)\\)" +
+            "|\\[([^\\]]+)]\\(([^)\\s]+)\\)|\\{(#[0-9A-Fa-f]{6}|[a-z]+) ([^{}]+)}|:([a-z0-9_./-]+(?::[a-z0-9_./-]+)?):|https?://[^\\s)]+")
+        val COLORS = mapOf("red" to Theme.PROBLEM, "orange" to Theme.OUTPUT, "yellow" to Theme.WIRE_POWER, "green" to Theme.POWER, "blue" to Theme.INPUT,
+            "purple" to Theme.VOIDED, "grey" to Theme.MUTED)
+        fun color(name: String): Int? = if (name.startsWith("#")) name.substring(1).toInt(16) or 0xFF000000.toInt() else COLORS[name]
+
+        fun plain(s: String, look: Look, space: Int): Word {
+            val shown = Component.literal(s).withStyle(look.style)
+            return Word(font.width(shown), space, look.link) { it.drawString(font, shown, 0, 0, look.color, false) }
+        }
+
+        fun words(s: String, look: Look = Look()): List<Word> {
+            val out = ArrayList<Word>()
+            fun text(part: String) {
+                for (m in WORD.findAll(part)) {
+                    if (m.value.isNotEmpty()) out.add(plain(m.groupValues[1], look, if (m.groupValues[2].isEmpty()) 0 else font.width(" ")))
+                }
+            }
+            var from = 0
+            for (m in INLINE.findAll(s)) {
+                val g = m.groupValues
+                val inside = when {
+                    g[1].isNotEmpty() -> listOf(plain(g[1], look, 0))
+                    g[2].isNotEmpty() -> listOf(plain(g[2], look.copy(color = Theme.POWER), 0))
+                    g[3].isNotEmpty() -> words(g[3], look.copy(style = look.style.withBold(true)))
+                    g[4].isNotEmpty() -> words(g[4], look.copy(style = look.style.withStrikethrough(true)))
+                    g[5].isNotEmpty() -> words(g[5], look.copy(style = look.style.withItalic(true)))
+                    g[6].isNotEmpty() -> Symbols.picture(g[6])?.let { listOf(small(it)) }
+                    g[7].isNotEmpty() -> words(g[7], look.copy(color = Theme.INPUT, link = g[8]))
+                    g[9].isNotEmpty() -> color(g[9])?.let { words(g[10], look.copy(color = it)) }
+                    g[11].isNotEmpty() -> symbol(g[11])?.let { listOf(it) }
+                    else -> listOf(plain(m.value, look.copy(color = Theme.INPUT, link = m.value), 0))
+                } ?: continue
+                text(s.substring(from, m.range.first))
+                out.addAll(inside)
+                from = m.range.last + 1
+            }
+            text(s.substring(from))
+            return out
+        }
+
+        /** A picture as high as a line of text. */
+        fun small(p: Symbols.Picture) = (p.width * 10 / p.height).let { w -> Word(w, 0) { it.picture(p.name, 0, -1, w, 10) } }
+
+        /** A tier's label, a picture of the player's, or an item or fluid; null when nothing has that name, so 10:30:15 stays text. */
+        fun symbol(name: String): Word? {
+            Symbols.tier(name)?.let { tier -> return Word(TierLabel.WIDTH, 0) { TierLabel.draw(it, tier, 0, -1) } }
+            Symbols.picture("$name.png")?.let { return small(it) }
+            val stack = Symbols.stack(name) ?: return null
+            return Word(11, 0, tip = stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
+        }
+    }
+
+    /** What a :name: can stand for. */
+    object Symbols {
+        class Picture(val name: ResourceLocation, val width: Int, val height: Int)
+        /** By file name and time, so a changed file is read again. */
+        val pictures = HashMap<String, Picture?>()
+        fun tier(name: String) = Voltage.entries.firstOrNull { lower(it.name) == name }
+
+        /** A picture in the notes folder, else one beside our own pages; null when there is none or it can't be read. */
+        fun picture(file: String): Picture? {
+            val path = try { ClientNotebook.Shelf.folder.resolve(file).takeIf { Files.isRegularFile(it) } } catch (ignored: InvalidPathException) { null }
+            return pictures.getOrPut(file + (path?.let { Files.getLastModifiedTime(it) } ?: "")) {
+                val bytes: InputStream? = path?.let { Files.newInputStream(it) } ?: ResourceLocation.tryParse("gregsheet:${ClientNotebook.Shelf.OURS}/$file")
+                    ?.let { Minecraft.getInstance().resourceManager.getResource(it).orElse(null)?.open() }
+                val image = try { bytes?.use { ImageIO.read(it) } } catch (ignored: java.io.IOException) { null }
+                image?.let { Picture(id("gregsheet:note/${pictures.size}")!!.also { name -> SmoothTexture(it, name, 3) }, it.width, it.height) }
+            }
+        }
+
+        /** "benzene" is looked for as a fluid, then as an item, GregTech's before Minecraft's; "gtceu:pyrolyse_oven" is taken as it is. */
+        fun stack(name: String): Stack? {
+            if (name.contains(':')) return itemOf(ResourceLocation.tryParse(name)) ?: fluidOf(ResourceLocation.tryParse(name))
+            val ids = listOf("gtceu", "minecraft").map { ResourceLocation.tryParse("$it:$name") }
+            return ids.firstNotNullOfOrNull(::fluidOf) ?: ids.firstNotNullOfOrNull(::itemOf)
+        }
+
+        fun itemOf(id: ResourceLocation?) = if (id != null && ForgeRegistries.ITEMS.containsKey(id)) Stack.item(id, null, 1.0) else null
+        fun fluidOf(id: ResourceLocation?) = if (id != null && ForgeRegistries.FLUIDS.containsKey(id)) Stack.fluid(id, null, 1.0) else null
+
+        /** Names to pick from: tiers, the player's pictures and what is on the open page; with words typed, all items and fluids whose id has them. */
+        fun find(typed: String): List<String> {
+            val words = lower(typed).split(' ', '_').filter { it.isNotEmpty() }
+            val files = Files.list(ClientNotebook.Shelf.folder).use { all -> all.map { it.fileName.toString() }.filter { it.endsWith(".png") }.toList() }
+            val own = Voltage.entries.map { lower(it.name) } + files.map { it.removeSuffix(".png") }
+            if (words.isEmpty()) {
+                val used = CoreStorage.pageManager.activePage.graph.nodes.flatMap { n -> listOfNotNull(n.machineIcon) + (n.outputs + n.inputs).mapNotNull { it.id } }
+                return (own + used.map(::shortName)).distinct()
+            }
+            val ids = (ForgeRegistries.FLUIDS.keys + ForgeRegistries.ITEMS.keys)
+                .filter { id -> words.all { it in id.path } && !id.path.startsWith("flowing_") }
+            return own.filter { name -> words.all { it in name } } + ids.sortedBy { it.path.length }.take(200).map(::shortName).distinct()
+        }
+
+        fun shortName(id: ResourceLocation) = if (stack(id.path)?.id == id) id.path else id.toString()
+    }
+}

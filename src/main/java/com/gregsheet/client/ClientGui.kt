@@ -65,6 +65,17 @@ data class Box(val x: Int, val y: Int, val width: Int, val height: Int) {
 
 fun GuiGraphics.fill(b: Box, color: Int) = fill(b.x, b.y, b.x + b.width, b.y + b.height, color)
 fun GuiGraphics.outline(b: Box, color: Int) = renderOutline(b.x, b.y, b.width, b.height, color)
+/** Draws a whole texture through the text drawing, in white: the Dark Mode Everywhere mod recolours plain textures, but not that. */
+fun GuiGraphics.picture(texture: ResourceLocation, x: Int, y: Int, w: Int, h: Int) {
+    drawManaged {
+        val quad = bufferSource().getBuffer(RenderType.text(texture))
+        for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) {
+            quad.vertex(pose().last().pose(), (x + u * w).toFloat(), (y + v * h).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat())
+                .uv2(LightTexture.FULL_BRIGHT).endVertex()
+        }
+    }
+}
+
 /** Draws in a layer this far in front. */
 inline fun GuiGraphics.layer(z: Float, draw: () -> Unit) = at(0f, 0f, 1f, z, draw)
 /** Draws with this point as the origin, scaled. */
@@ -133,6 +144,8 @@ object ClientGui {
         class Letter(val sheetX: Int, val sheetY: Int, val width: Int, val wide: Float) : GlyphInfo {
             var drawn: BakedGlyph? = null
             override fun getAdvance() = wide
+            /** Bold text is each letter twice, this far apart; the usual whole pixel is a smear in a smooth font. */
+            override fun getBoldOffset() = 0.35f
             override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = drawn!!
         }
 
@@ -345,13 +358,7 @@ object ClientGui {
             val texture = Textures.names.getOrPut(design.name + tier) {
                 id("gregsheet:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) }
             }
-            graphics.drawManaged {
-                val quad = graphics.bufferSource().getBuffer(RenderType.text(texture))
-                for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) {
-                    quad.vertex(graphics.pose().last().pose(), (x + u * design.width).toFloat(), (y + v * HEIGHT).toFloat(), 0f).color(-1)
-                        .uv(u.toFloat(), v.toFloat()).uv2(LightTexture.FULL_BRIGHT).endVertex()
-                }
-            }
+            graphics.picture(texture, x, y, design.width, HEIGHT)
             return design.width
         }
     }

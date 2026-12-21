@@ -1,9 +1,7 @@
 ---
-navigation:
-  title: "Gregsheet Manual"
-  position: 20
+position: 20
 ---
 
 # Gregsheet Manual
 
-<SubPages />
+How everything on the board works.

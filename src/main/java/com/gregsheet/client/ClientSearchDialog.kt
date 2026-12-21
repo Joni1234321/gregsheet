@@ -408,7 +408,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.input(searchBox, l.listX, btnY, l.searchW, TOP_BTN_H)
             topButton(k, tr("search.help_btn"), l.helpBtnX, btnY, l.helpW, Toggle.OFF, "gui.gregsheet.search.help_tooltip") {
                 hide()
-                ClientNotes.open("manual/search")
+                parent.dialogManager.openNotes("manual/search")
             }
             topButton(k, if (showFavoritesOnly == Toggle.ON) "★" else "☆", l.favBtnX, btnY, TOP_BTN_W, showFavoritesOnly,
                 "gui.gregsheet.filter.favorites_tooltip") {

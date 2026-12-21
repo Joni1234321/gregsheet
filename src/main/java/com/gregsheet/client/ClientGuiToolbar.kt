@@ -78,7 +78,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
             x = addMenu(x, Menu.PIPES, (if (pipes == PipeMod.OFF) tr("settings.pipes") else pipes.displayName) + " ▼", "gui.gregsheet.tooltip.btn_pipes",
                 if (pipes == PipeMod.OFF) ItemStack.EMPTY else pipeIcon(pipes))
             if (hide == 0) x = add(x, tr("toolbar.tasks"), "gui.gregsheet.tooltip.btn_tasks", Theme.TEXT, { screen.dialogManager.openTasks() })
-            if (hide == 0) x = add(x, tr("toolbar.notes"), "gui.gregsheet.tooltip.btn_notes", Theme.TEXT, { ClientNotes.open() })
+            if (hide == 0) x = add(x, tr("toolbar.notes"), "gui.gregsheet.tooltip.btn_notes", Theme.TEXT, { screen.dialogManager.openNotes() })
             x = add(x, tr("toolbar.settings"), "gui.gregsheet.tooltip.btn_settings", Theme.TEXT, { screen.dialogManager.openSettingsDialog() })
             x = addMenu(x, Menu.MORE, tr("toolbar.more") + " ▼", "gui.gregsheet.toolbar.more_tooltip")
             if (x <= rightStart) break
@@ -245,7 +245,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         }
         menuItems.add(divider())
         menuItems.add(MenuItem(tr("toolbar.tasks"), "K", "gui.gregsheet.tooltip.btn_tasks", screen.dialogManager::openTasks, Toggle.OFF))
-        menuItems.add(MenuItem(tr("toolbar.notes"), "N", "gui.gregsheet.tooltip.btn_notes", { ClientNotes.open() }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("toolbar.notes"), "N", "gui.gregsheet.tooltip.btn_notes", { screen.dialogManager.openNotes() }, Toggle.OFF))
         menuItems.add(MenuItem(tr("backups.title"), null, "gui.gregsheet.tooltip.btn_backups", screen.dialogManager::openBackups, Toggle.OFF))
         if (ModCompat.isBoMSupported()) {
             menuItems.add(MenuItem(tr("toolbar.parts_list"), "M", "gui.gregsheet.tooltip.btn_parts_list",
@@ -254,7 +254,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         menuItems.add(MenuItem(tr("toolbar.totals"), "B", "gui.gregsheet.tooltip.btn_totals",
             { screen.dialogManager.openAllPages(ClientDialogAllPages.Tab.TOTALS) }, Toggle.OFF))
         menuItems.add(divider())
-        menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gregsheet.tooltip.btn_guide", { ClientNotes.open("manual") }, Toggle.OFF))
+        menuItems.add(MenuItem(tr("guide.modal_title"), null, "gui.gregsheet.tooltip.btn_guide", { screen.dialogManager.openNotes("manual") }, Toggle.OFF))
         menuItems.add(MenuItem(tr("tutorial_btn"), null, "gui.gregsheet.tooltip.btn_tutorial", screen.dialogManager::openTutorialLauncher, Toggle.OFF))
         menuItems.add(MenuItem(tr("toolbar.hotkeys"), "H", "gui.gregsheet.tooltip.btn_hotkeys", screen.hotkeyHudWidget::toggle, Toggle.OFF))
     }
@@ -486,7 +486,7 @@ object ClientGuiHotkeys {
                 return true
             }
             GLFW.GLFW_KEY_N -> if (noMods) {
-                ClientNotes.open()
+                screen.dialogManager.openNotes()
                 return true
             }
             // T cycles the time unit, Shift+T the fluid unit

@@ -1,0 +1,50 @@
+---
+position: 30
+---
+
+# Writing Notes
+
+Press **New Note** under the list. The buttons over the text put things in for you, and the page beside it shows how it will look. **Done**, Esc or Ctrl+S saves; so does closing Notes.
+
+## Text
+
+| You type | It shows |
+| --- | --- |
+| `**bold**` | **bold** |
+| `*italic*` | *italic* |
+| `~~struck~~` | ~~struck~~ |
+| `{orange colour}` | {red red}, {orange orange}, {yellow yellow}, {green green}, {blue blue}, {purple purple}, {grey grey} |
+| `{#FF66CC any colour}` | {#FF66CC any colour} |
+| `[a page](power)` | [a page](power) |
+| `[a site](https://...)` | a link that opens in your browser |
+
+## Symbols
+
+A name between two colons is a picture. The **Symbol** button lists them and finds any item or fluid.
+
+| You type | It shows |
+| --- | --- |
+| `:mv:` | :mv: :hv: :ev: and so on, your tier labels |
+| `:benzene:` | :benzene: a fluid |
+| `:gtceu:pyrolyse_oven:` | :gtceu:pyrolyse_oven: an item, by its full id |
+| `:my_mark:` | your own picture `my_mark.png` |
+
+For symbols of your own, put a PNG in the folder `gregsheet/notes` of the game. `![](my_mark.png)` on a line of its own shows it large.
+
+## Lines
+
+- `# Heading`, `## Smaller`, `### Smallest`
+- `- point` makes a list, two spaces before it put it deeper
+  - like this
+- `1. step` makes a numbered list
+- [ ] `- [ ] to do` makes a box to tick, with a click on the page
+- `> quote` makes a box like this one:
+
+> A quote, for the one thing to remember.
+
+- `| a | b |` makes a table; the **Table** button writes one
+- `---` draws a line across
+
+## Outside the Game
+
+Every note is a small text file in `gregsheet/notes`. Change it in any text editor and the page here follows within a second.

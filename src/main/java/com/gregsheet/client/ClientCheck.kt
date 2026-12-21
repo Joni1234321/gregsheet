@@ -1064,24 +1064,40 @@ object ClientCheck {
         }
     }
 
-    /** The Notes reader on the power guide and the manual, a note of the player's written in the editor, and the same note read. */
+    /** Notes: the power guide, how to write, a manual page, and a note of the player's with a link and a ticked box, read, edited, and with the symbols. */
     fun notes(out: Path): String {
+        val g = CoreModelGraph()
+        machine(g, "gtceu:pyrolyse_oven", "Pyrolyse Oven", 1.0, 0.0, 0.0, "minecraft:dark_oak_log", "minecraft:charcoal")
         val report = StringBuilder()
-        val file = ClientNotes.write(null, "", "Check note", "Slow: a < b and {c}.\n\n## List\n\n- one\n- **two**\n\n| Fuel | EU |\n| --- | --- |\n| <ItemLink id=\"gtceu:pyrolyse_oven\" /> | 360 |")
-        report.append("Read back: ${ClientNotes.read(file).body.startsWith("Slow: a < b and {c}.")} (expected true)\n")
+        val file = ClientNotebook.Shelf.write(null, "Check note", "At 10:30:15 a < b.\n\n- [ ] :mv: **Build** the :gtceu:pyrolyse_oven: oven\n- [x] {orange done}, see [power](power)")
         try {
-            return onTempPage("Check: notes", CoreModelGraph(), report, {}, {}) { board, pictures ->
-                for ((name, open) in listOf("start" to { ClientNotes.open("index") }, "power" to { ClientNotes.open("power") },
-                    "manual" to { ClientNotes.open("manual/wiring") }, "editor" to { board().dialogManager.openNote(file) }, "mine" to { ClientNotes.openMine(file) })) {
-                    onGame {
-                        if (Minecraft.getInstance().screen !is ClientGuiScreen) Minecraft.getInstance().setScreen(board)
-                        open()
-                    }
-                    Thread.sleep(700)
+            return onTempPage("Check: notes", g, report, {}, {}) { board, pictures ->
+                val notes = board.dialogManager.notesDialog!!
+                val shots = listOf<Pair<String, () -> Unit>>("power" to { board.dialogManager.openNotes("power") }, "writing" to { notes.go("writing") },
+                    "manual" to { notes.go("manual/wiring") }, "mine" to {
+                        notes.go(ClientNotebook.Shelf.keyOf(file))
+                        notes.follow(ClientNoteText.TICK + 2)
+                        report.append("Ticked: ${"- [x] :mv:" in notes.page.text} (expected true)\n")
+                    }, "editor" to {
+                        notes.edit()
+                    }, "symbols" to {
+                        notes.type("Typed :benzene: ")
+                        notes.picking = Toggle.ON
+                    }, "symbols-found" to { notes.symbolBox.value = "turbine" })
+                for ((name, step) in shots) {
+                    onGame { step() }
+                    Thread.sleep(500)
                     pictures.add(picture(out, name))
                 }
+                onGame {
+                    notes.stopEditing()
+                    report.append("Saved: ${"Typed :benzene:" in java.nio.file.Files.readString(file)} (expected true)\n")
+                    notes.follow("power")
+                    report.append("Link leads to: ${notes.page.key} (expected power)\n")
+                    notes.close()
+                }
             }
-        } finally { java.nio.file.Files.deleteIfExists(ClientNotes.folder.resolve(file)) }
+        } finally { java.nio.file.Files.deleteIfExists(file) }
     }
 
     /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */

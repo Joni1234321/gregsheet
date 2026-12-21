@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Wires & Junctions"
-  parent: manual.md
-  position: 2
+parent: manual
+position: 2
 ---
 
 # Wires & Junctions

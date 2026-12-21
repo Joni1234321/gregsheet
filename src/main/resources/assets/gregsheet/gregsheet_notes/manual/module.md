@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Modules & Shared Machines"
-  parent: manual.md
-  position: 4
+parent: manual
+position: 4
 ---
 
 # Modules & Shared Machines

@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Pages, Folders & Backups"
-  parent: manual.md
-  position: 5
+parent: manual
+position: 5
 ---
 
 # Pages, Folders & Backups

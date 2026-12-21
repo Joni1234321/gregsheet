@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Getting Started"
-  parent: manual.md
-  position: 0
+parent: manual
+position: 0
 ---
 
 # Getting Started

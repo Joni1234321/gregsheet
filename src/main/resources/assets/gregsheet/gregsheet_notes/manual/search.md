@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Recipe Search"
-  parent: manual.md
-  position: 1
+parent: manual
+position: 1
 ---
 
 # Recipe Search
@@ -35,7 +33,7 @@ navigation:
 ## Search Prefixes
 
 - Input: `in:iron`, `input:steam`, or `>iron`.
-- Output: `out:steel`, `output:oxygen`, or `\<steel`.
+- Output: `out:steel`, `output:oxygen`, or `<steel`.
 - Both: `in:iron out:steel`.
 - AND: space or '&' (`pyrolyse oil` needs both words).
 - OR: '|' (`oil | creosote`).

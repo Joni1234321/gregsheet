@@ -72,6 +72,12 @@ object ClientGuiWidgets {
             graphics.disableScissor()
             renderDecorations(graphics)
         }
+
+        /** The board's colours in place of the game's black and white box. */
+        override fun renderBackground(graphics: GuiGraphics) {
+            graphics.fill(x, y, x + width, y + height, Theme.SLOT)
+            graphics.renderOutline(x, y, width, height, if (isFocused) Theme.HOVER_LINE else Theme.SLOT_LINE)
+        }
     }
 
     /** Toast message at the bottom center of the board, fading in and out. */

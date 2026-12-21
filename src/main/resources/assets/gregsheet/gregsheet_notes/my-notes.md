@@ -1,11 +1,7 @@
 ---
-navigation:
-  title: "My Notes"
-  position: 30
+position: 40
 ---
 
 # My Notes
 
-Press **New Note** at the top to write one. Open a note and press **Edit** to change it.
-
-<SubPages />
+Press **New Note** under the list to write one, and **Edit** on a note to change it. [Writing Notes](writing) shows what a note can hold.

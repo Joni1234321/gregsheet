@@ -1,8 +1,6 @@
 ---
-navigation:
-  title: "Selecting, Clipboard & Keys"
-  parent: manual.md
-  position: 6
+parent: manual
+position: 6
 ---
 
 # Selecting, Clipboard & Keys
