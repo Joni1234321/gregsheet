@@ -220,6 +220,8 @@ dependencies {
     // Applied Energistics 2 (AE2) API & Integration
     compileOnly fg.deobf("local:appliedenergistics2-forge-${ae2_version}:${ae2_version}")
     testImplementation fg.deobf("local:appliedenergistics2-forge-${ae2_version}:${ae2_version}")
+    // GuideME, the reader of AE2's manual: our Notes
+    compileOnly fg.deobf("local:guideme-${guideme_version}:${guideme_version}")
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.0'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'

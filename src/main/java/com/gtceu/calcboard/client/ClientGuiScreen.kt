@@ -3,6 +3,7 @@ import com.gtceu.calcboard.CalcBoardMod
 import com.gtceu.calcboard.client.ClientGui.Profiler
 import com.gtceu.calcboard.client.ClientGui.Safety.clickSound
 import com.gtceu.calcboard.compat.CompatGui
+import com.gtceu.calcboard.compat.CompatGuideMe
 import com.gtceu.calcboard.core.*
 import com.gtceu.calcboard.viewer.*
 import com.mojang.blaze3d.platform.InputConstants
@@ -628,6 +629,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
             val mc = Minecraft.getInstance()
             mc.execute {
                 if (textChanged == Toggle.ON) mc.languageManager.onResourceManagerReload(mc.resourceManager)
+                if (textChanged == Toggle.ON && ModCompat.isGuideMeLoaded()) CompatGuideMe.reload()
                 CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()

@@ -53,7 +53,7 @@ public final class HotPush {
             if (Arrays.equals(entry.getValue(), before.get(entry.getKey()))) continue;
             if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
                 changed.put(entry.getKey(), entry.getValue());
-            } else if (entry.getKey().startsWith("assets/gtcalcboard/lang/")) {
+            } else if (entry.getKey().startsWith("assets/gtcalcboard/lang/") || entry.getKey().startsWith("assets/gtcalcboard/calcboard_notes/")) {
                 textChanged = true;
             } else if (entry.getKey().startsWith("assets/gtcalcboard/web/")) {
                 webChanged = true;

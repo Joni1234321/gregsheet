@@ -33,7 +33,7 @@ object ClientCheck {
             "modulenested" -> moduleNested(out)
             "wires" -> wires(out)
             "power" -> power(out)
-            "guide" -> guide(out)
+            "notes" -> notes(out)
             "reasons" -> reasons(out)
             "buildtier" -> buildTier(out)
             "drag" -> drag(out)
@@ -1064,15 +1064,24 @@ object ClientCheck {
         }
     }
 
-    /** The manual's Power by Stage chapter: its top and, scrolled down, its end. */
-    fun guide(out: Path) = onTempPage("Check: guide", CoreModelGraph(), StringBuilder(), {
-        it.dialogManager.guideDialog!!.openCategory(ClientTutorialUi.Guide.Chapter.POWER)
-    }, {}) { board, pictures ->
-        pictures.add(picture(out, "guide"))
-        onGame { board.dialogManager.guideDialog!!.scroll.by(10000) }
-        Thread.sleep(300)
-        pictures.add(picture(out, "guide-end"))
-        onGame { board.dialogManager.guideDialog!!.close() }
+    /** The Notes reader on the power guide and the manual, a note of the player's written in the editor, and the same note read. */
+    fun notes(out: Path): String {
+        val report = StringBuilder()
+        val file = ClientNotes.write(null, "", "Check note", "Slow: a < b and {c}.\n\n## List\n\n- one\n- **two**\n\n| Fuel | EU |\n| --- | --- |\n| <ItemLink id=\"gtceu:pyrolyse_oven\" /> | 360 |")
+        report.append("Read back: ${ClientNotes.read(file).body.startsWith("Slow: a < b and {c}.")} (expected true)\n")
+        try {
+            return onTempPage("Check: notes", CoreModelGraph(), report, {}, {}) { board, pictures ->
+                for ((name, open) in listOf("start" to { ClientNotes.open("index") }, "power" to { ClientNotes.open("power") },
+                    "manual" to { ClientNotes.open("manual/wiring") }, "editor" to { board().dialogManager.openNote(file) }, "mine" to { ClientNotes.openMine(file) })) {
+                    onGame {
+                        if (Minecraft.getInstance().screen !is ClientGuiScreen) Minecraft.getInstance().setScreen(board)
+                        open()
+                    }
+                    Thread.sleep(700)
+                    pictures.add(picture(out, name))
+                }
+            }
+        } finally { java.nio.file.Files.deleteIfExists(ClientNotes.folder.resolve(file)) }
     }
 
     /** Switch Recipe as the first pop-up of a new screen: the whole machine name shows in the search box. */

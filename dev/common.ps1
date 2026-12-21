@@ -62,11 +62,12 @@ function Get-InstalledJar {
     $jars[0]
 }
 
-# Button text and web pages reach a running game through a resource pack, because the game keeps the mod file open.
+# Button text, web pages and our notes reach a running game through a resource pack, because the game keeps the mod file open.
 $TextPackName = 'Calcboard live text'
 $TextPack = Join-Path $Game "resourcepacks\$TextPackName"
 $TextPackLang = Join-Path $TextPack 'assets\gtcalcboard\lang'
 $TextPackWeb = Join-Path $TextPack 'assets\gtcalcboard\web'
+$TextPackNotes = Join-Path $TextPack 'assets\gtcalcboard\calcboard_notes'
 
 function Write-LiveText {
     New-Item -ItemType Directory -Force $TextPackLang | Out-Null
@@ -76,12 +77,15 @@ function Write-LiveText {
     Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\lang\*.json') $TextPackLang -Force
     if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
     Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\web') $TextPackWeb -Recurse
+    if (Test-Path $TextPackNotes) { Remove-Item $TextPackNotes -Recurse -Force }
+    Copy-Item (Join-Path $Root 'src\main\resources\assets\gtcalcboard\calcboard_notes') $TextPackNotes -Recurse
 }
 
 # The pack wins over the mod's own files, so its copies must go when a new mod file is installed.
 # The lang files stay, empty, so the pack keeps its namespace and does not have to be switched on again.
 function Clear-LiveText {
     if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
+    if (Test-Path $TextPackNotes) { Remove-Item $TextPackNotes -Recurse -Force }
     if (-not (Test-Path $TextPackLang)) { return }
     Get-ChildItem $TextPackLang -Filter '*.json' | ForEach-Object { [IO.File]::WriteAllText($_.FullName, '{}') }
 }

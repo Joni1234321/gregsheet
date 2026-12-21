@@ -1,0 +1,32 @@
+---
+navigation:
+  title: "Balance"
+  parent: manual.md
+  position: 3
+---
+
+# Balance
+
+## Balance Around This
+
+- Click **☰** on the machine that makes your final product, or right-click it, and choose **Balance Around This**.
+- **Balance** then works out every other machine to match it.
+
+## Top Bar and More
+
+- **Balance** (Alt+R): Sets the machine counts along the whole line. Whole or exact numbers follow the Default Ratio Mode setting.
+- **More** > **Balance (exact)**: Always uses decimals, such as 2.37 machines.
+- **More** > **Connect** (Shift+C): Wires up matching slots. You pick the items first.
+- **More** > **Max Flow**: Sets every machine on the page to MAX tier.
+
+## The Left Panel
+
+- **Overview**: What the page needs, what comes out, what is made and used inside, and the machines.
+- **Pages**: The page list with folders.
+- **Modules**: Every module and how often it is used. Click one to open its page, or + to put it on this page.
+- Click the open tab again to fold the panel to a thin strip; click the strip to open it.
+
+## More
+
+- **Settings** on the top bar opens Board Settings. **Pipes** picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.
+- **Backups**, **Parts List** and **All-Page Totals** are in **More** too. Totals and parts are two tabs of one pop-up: tick the pages to count on its left side.

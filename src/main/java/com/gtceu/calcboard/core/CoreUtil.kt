@@ -82,6 +82,7 @@ object ModCompat {
     fun setTestOverride(modId: String, loaded: Toggle) { TEST_OVERRIDES[modId] = loaded == Toggle.ON }
     fun clearTestOverrides() { TEST_OVERRIDES.clear() }
     fun isGTLoaded() = isModLoaded("gtceu")
+    fun isGuideMeLoaded() = isModLoaded("guideme")
     fun isThermalLoaded() = isModLoaded("thermal") || isModLoaded("thermal_expansion") || isModLoaded("thermal_foundation")
     fun isSysteamsLoaded() = isModLoaded("systeams")
     fun isStarTLoaded() = arrayOf("start_core",

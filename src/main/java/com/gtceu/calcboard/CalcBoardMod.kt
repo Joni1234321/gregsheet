@@ -26,6 +26,7 @@ import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.config.ModConfig
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext
+import net.minecraftforge.fml.loading.FMLEnvironment
 import org.lwjgl.glfw.GLFW
 import org.slf4j.Logger
 @Mod(CalcBoardMod.MOD_ID)
@@ -37,6 +38,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
         }
         ViewerEmiMenu.Types.MENUS.register(context.modEventBus)
         context.registerConfig(ModConfig.Type.CLIENT, Config.SPEC, "gtcalcboard-client.toml")
+        if (FMLEnvironment.dist.isClient && ModCompat.isGuideMeLoaded()) { CompatGuideMe.register() }
     }
 
     object Config {
@@ -79,6 +81,7 @@ class CalcBoardMod(context: FMLJavaModLoadingContext) {
                     CompatAe2.Patterns.start()
                     MinecraftForge.EVENT_BUS.register(CompatAe2Gui.CraftConfirm::class.java)
                 }
+                if (ModCompat.isGuideMeLoaded()) { MinecraftForge.EVENT_BUS.register(CompatGuideMe.Buttons::class.java) }
                 CoreModelProps.Badges.loopScaledListener = java.util.function.Consumer { ClientTutorial.onLoopScaled() }
                 ClientWeb.start()
             }

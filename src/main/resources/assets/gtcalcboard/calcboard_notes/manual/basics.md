@@ -1,0 +1,29 @@
+---
+navigation:
+  title: "Getting Started"
+  parent: manual.md
+  position: 0
+---
+
+# Getting Started
+
+## Moving Around
+
+- **Right-Click / Middle-Click Drag** or **WASD**: Move the board.
+- **Scroll Mouse Wheel**: Zoom in and out.
+- **Home**, or **Fit View** in **More** or when you right-click empty board: Fit everything on screen.
+
+## Adding Recipes
+
+1. In the EMI item list, hover over any item and press **R** (Recipes) or **U** (Uses).
+2. Click the **+** button on the recipe screen to put the machine on the board.
+3. Or press **Space**, or right-click empty board and choose **Add Recipe...**, and pick a recipe there. Type a machine's name ("blast" or "ebf") and it shows above the recipes: a click puts the machine down and lists its recipes.
+
+## Machine Cards
+
+- The head row has the machine's tier (click it to change it), its name with ▾ (click it to pick another machine), and on the right **☰** for the card's menu (Switch Recipe, Balance Around This, Flip Sides, Delete and more).
+- Inputs are tiles down the left side and outputs down the right, each with its rate and name. Click a tile to switch to another recipe with that item: an input tile lists what the machine makes with it, an output tile all the ways the machine makes it. A blue tile is an input nothing feeds yet, an amber tile an output nothing uses. The yellow tile last on the left is the power the machine takes or makes. Steam needs no wires: a boiler's yellow tile adds to the page's steam, and steam machines and turbines burn from it. The Overview's **Power** section says how much steam is left over or short.
+- Click a card to select it. Double-click a plain part of it for **Machine Settings**: tier, coils, hatches and other parts. Drag it by any plain part.
+- Click the machine icon in the middle, or the machine's name, to pick another machine, multiblocks included.
+- Scroll on the big count to change how many machines there are.
+- **Arrange** on the top bar lays the page out neatly along its wires.

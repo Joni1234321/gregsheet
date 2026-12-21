@@ -1,0 +1,50 @@
+---
+navigation:
+  title: "Recipe Search"
+  parent: manual.md
+  position: 1
+---
+
+# Recipe Search
+
+## Drop a Wire to Search
+
+- Drag a wire from any slot and let go on empty board: Recipe Search opens, showing only recipes that use (or make) that item.
+- Pick a recipe and the machine comes in already wired.
+- Hold **Shift** while picking to balance the new machine too.
+- The first row, **Take from Outside** for an input or **Send Out** for an output, adds a source or drain tile instead: the item comes from, or goes to, outside the page.
+- Hold **Ctrl** when you let go to get the small popup instead (junction, drain or void).
+- Or right-click a slot and choose **Find What Makes This**, **Find What Uses This**, **Take from Outside** or **Send Out**.
+
+## Machine Tabs
+
+- The tabs under the search box show one recipe type each, with how many recipes matched.
+
+## One Row per Material Family
+
+- A recipe that repeats for every material, like Crushed Ore + Water → Purified Ore, shows as one row with an orange edge: "Crushed Ore → Purified Ore".
+- Click it to list the materials, type one to narrow the list, then pick. **Back** or **Esc** returns to the results.
+- The first row there, **Any material**, adds a card without a material: "Ore Washer (any Crushed Ore)". Wire a real item into it, like Crushed Gold Ore, and it becomes that recipe; the cards wired after it follow.
+- Typing the material in the first place (`crushed iron`) gives its recipe directly.
+
+## Switch Recipe: Product First
+
+- Switch Recipe on a card lists what its machine can make. Click a product, like Benzene, to see every recipe of that machine that gives it, fastest first.
+- Each row says how much one machine makes at the card's tier and what a unit costs in power ("87.5 mB/s · 0.73 EU/mB"). **Back** or **Esc** returns to the products.
+
+## Search Prefixes
+
+- Input: `in:iron`, `input:steam`, or `>iron`.
+- Output: `out:steel`, `output:oxygen`, or `\<steel`.
+- Both: `in:iron out:steel`.
+- AND: space or '&' (`pyrolyse oil` needs both words).
+- OR: '|' (`oil | creosote`).
+- NOT: '!' (`!in:water`, `pyrolyse !charcoal`).
+- Mod: `@gtceu` or `@minecraft`.
+- Tag: `#forge:logs` or `in:#forge:dusts`.
+- Machine: `**pyrolyse_oven**` or `m:macerator`.
+- Exact words: `"sulfuric acid"`.
+
+## Pausing the Game
+
+- The **⏸** / **▶** button in the bottom-right corner sets whether singleplayer pauses while the board is open.
