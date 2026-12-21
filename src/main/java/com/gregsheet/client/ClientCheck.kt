@@ -1364,6 +1364,20 @@ object ClientCheck {
                 Thread.sleep(300)
                 pictures.add(picture(out, page))
             }
+            for (page in listOf("wood-and-plants", "metals", "platinum-group")) {
+                onGame { notes.go("gtnh/flowcharts/$page") }
+                Thread.sleep(300)
+                pictures.add(picture(out, page))
+                onGame { notes.pageScroll.moveTo(400) }
+                Thread.sleep(300)
+                pictures.add(picture(out, "$page-lower"))
+            }
+            val arrow = notes.laidOut!!.placed.first { "EU/t" in it.word.tip.orEmpty() }
+            onGame { notes.pageScroll.moveTo(arrow.y - 80) }
+            Thread.sleep(300)
+            notes.pageScroll.let { pointTo(board, it.x + arrow.x + 20.0, it.y - it.offset + arrow.y + 14.0) }
+            Thread.sleep(300)
+            pictures.add(picture(out, "map-tooltip"))
             onGame { notes.go("monifactory/veins") }
             Thread.sleep(300)
             pictures.add(picture(out, "veins"))

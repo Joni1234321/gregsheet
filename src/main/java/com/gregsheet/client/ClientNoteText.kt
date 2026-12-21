@@ -13,13 +13,15 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.phys.Vec2
 import net.minecraftforge.registries.ForgeRegistries
 /**
  * A page of notes laid out for one width. The text is Markdown: # headings, - lists, 1. lists, - [ ] tick boxes, > quotes, | tables |, --- lines, ``` code,
- * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and seven things of our own: {red coloured} text, :symbols:, a line
+ * **bold**, *italic*, ~~struck~~, `code`, [links](page), ![pictures](file.png), and eight things of our own: {red coloured} text, :symbols:, a line
  * "filter: Stage, Kind" over a table, which shows the rows as pictures to narrow the table down with ("pick: Stage, Kind" has only buttons, and no rows until
  * one is picked), "chart:" over one, which frames its items,
- * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, and "flow:", which joins its cells with arrows.
+ * "graph: line", "graph: grid" or "graph: bars", which draws it as a [Graph], "buttons:", which makes its texts buttons, "flow:", which joins its cells with arrows,
+ * and "map:", a flowchart whose rows are boxes with a place and arrows to others.
  */
 class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filter()) {
     /** What the filtered tables of a page are narrowed down to: the words typed, and a cell's text per column picked. */
@@ -98,6 +100,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     else if (over == CHART) { y = chart(rows, y) }
                     else if (over == ENTRIES) { y = entries(rows, y) }
                     else if (over == FLOW) { y = steps(rows, y) }
+                    else if (over == MAP) { y = map(rows, y) }
                     else if (by.isEmpty() || rows.size < 2) { if (rows.isNotEmpty()) y = table(rows, rows, y) }
                     else {
                         y = filters(by, rows[0], rows.drop(1), y, if (picking) null else by[0])
@@ -106,7 +109,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     i = end - 1
                 }
                 (line.startsWith(FILTERS) || line.startsWith(PICKER) || line.trim() == CHART || line.trim() == ENTRIES || line.trim() == FLOW ||
-                    line.startsWith(GRAPH)) &&
+                    line.trim() == MAP || line.startsWith(GRAPH)) &&
                     lines.getOrNull(i + 1)?.trimStart()?.startsWith("|") == true -> {}
                 item != null -> {
                     val (indent, mark, tick, rest) = item.destructured
@@ -156,23 +159,28 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return runs
     }
 
+    /** The words in lines that fit the room. */
+    fun broken(words: List<Word>, room: Int): List<List<Word>> {
+        val lines = arrayListOf(ArrayList<Word>())
+        for (run in runs(words)) {
+            if (lines.last().isNotEmpty() && lines.last().sumOf { it.width + it.space } + run.sumOf { it.width } > room) { lines.add(ArrayList()) }
+            lines.last().addAll(run)
+        }
+        return lines
+    }
+
     /** Sets words from x, y on, breaking lines at the width. Returns the y under the last line. */
     fun flow(words: List<Word>, x: Int, y: Int, w: Int, scale: Float = 1f): Int {
-        val lineH = Math.round(LINE_H * scale)
-        val room = (w / scale).toInt()
-        var cx = 0
         var cy = y
-        for (run in runs(words)) {
-            if (cx > 0 && cx + run.sumOf { it.width } > room) {
-                cx = 0
-                cy += lineH
-            }
-            for (word in run) {
+        for (line in broken(words, (w / scale).toInt())) {
+            var cx = 0
+            for (word in line) {
                 put(word, x + Math.round(cx * scale), cy, scale)
                 cx += word.width + word.space
             }
+            cy += Math.round(LINE_H * scale)
         }
-        return cy + lineH
+        return cy
     }
 
     /**
@@ -374,6 +382,82 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         return bottoms.last() + 6
     }
 
+    /**
+     * A flowchart with arrows in every direction. A row is a box: its place "x,y" (y goes up), its text, the places its arrows go to, and its tooltip. A * in front
+     * of an arrow's place makes it part of the main way, a ? one that can be left out, and ~0.3 behind it bends it. A box takes the colour of its text, and a
+     * link or an item in it makes the whole box the link. A chart too wide for the page is drawn smaller.
+     */
+    fun map(rows: List<List<String>>, top: Int): Int {
+        class Spot(val row: List<String>) {
+            val x = row[0].substringBefore(',').toFloat()
+            val y = -row[0].substringAfter(',').toFloat()
+            val texts = row[1].split("<br>").map { words(it.trim()) }
+            val color = COLOR.find(row[1])?.let { color(it.groupValues[1]) }
+        }
+        val spots = rows.map(::Spot)
+        val boxW = spots.maxOf { spot -> spot.texts.maxOf { text -> runs(text).maxOf { run -> run.sumOf { it.width } } } }.coerceAtLeast(SPOT_W) + 2 * GAP
+        val lines = spots.associateWith { spot -> spot.texts.flatMap { broken(it, boxW - 2 * GAP) } }
+        fun high(spot: Spot) = lines[spot]!!.size * LINE_H + 4
+        val pairs = spots.flatMapIndexed { i, a -> spots.drop(i + 1).map { a to it } }
+        /** How far apart two places are, so that no two boxes touch and an arrow fits between them. */
+        val side = pairs.filter { (a, b) -> Math.abs(a.y - b.y) < 0.5f && a.x != b.x }.minOfOrNull { (a, b) -> Math.abs(a.x - b.x) }?.coerceIn(0.5f, 1f) ?: 1f
+        val span = spots.maxOf { it.x } - spots.minOf { it.x }
+        val least = (boxW + 2 * ARROW) / side
+        val scale = Math.min(1f, width / (span * least + boxW))
+        val dx = if (span > 0) Math.min(least * 1.3f, (width / scale - boxW) / span) else least
+        val dy = pairs.filter { (a, b) -> Math.abs(a.x - b.x) * dx < boxW && a.y != b.y }
+            .maxOfOrNull { (a, b) -> ((high(a) + high(b)) / 2 + 2 * ARROW) / Math.abs(a.y - b.y) } ?: (4f * LINE_H)
+        val first = spots.minOf { it.x }
+        val rise = spots.minOf { it.y * dy - high(it) / 2 }
+        fun middle(spot: Spot) = Vec2((spot.x - first) * dx + boxW / 2, spot.y * dy - rise)
+        fun covers(spot: Spot, at: Vec2) = Math.abs(at.x - middle(spot).x) <= boxW / 2 + 1 && Math.abs(at.y - middle(spot).y) <= high(spot) / 2 + 1
+        val arrows = spots.flatMap { from ->
+            from.row.getOrElse(2) { "" }.split(' ').filter { it.isNotEmpty() }.mapNotNull { way ->
+                val to = spots.firstOrNull { it.row[0] == way.trimStart('*', '?').substringBefore('~') } ?: return@mapNotNull null
+                val a = middle(from)
+                val b = middle(to)
+                val bend = way.substringAfter('~', "0").toFloat()
+                val over = Vec2((a.x + b.x) / 2 + (b.y - a.y) * bend, (a.y + b.y) / 2 - (b.x - a.x) * bend)
+                val pieces = Math.max(8, (Math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()) / 2).toInt())
+                val line = (0..pieces).map { it / pieces.toFloat() }.map { t ->
+                    Vec2((1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * over.x + t * t * b.x, (1 - t) * (1 - t) * a.y + 2 * t * (1 - t) * over.y + t * t * b.y)
+                }.filter { !covers(from, it) && !covers(to, it) }
+                if (line.size < 2) null else way to (if (bend == 0f && way[0] != '?') listOf(line.first(), line.last()) else line)
+            }
+        }
+        val deep = Math.round(spots.maxOf { middle(it).y + high(it) / 2 })
+        put(Word(0, 0, height = deep) { g ->
+            for ((way, line) in arrows) {
+                val color = if (way[0] == '*') Theme.TEXT else Theme.HOVER_LINE
+                val half = if (way[0] == '*') 1f else 0.6f
+                if (way[0] == '?') { line.chunked(4).forEach { stroke(g, it.take(3), half, color) } }
+                else { stroke(g, line, half, color) }
+                head(g, line[line.size - 2], line.last(), color)
+            }
+        }, 0, top, scale)
+        for (spot in spots) {
+            val h = high(spot)
+            val at = middle(spot)
+            val words = lines[spot]!!.flatten()
+            val linked = words.firstOrNull { it.link != null }
+            val x = Math.round((at.x - boxW / 2) * scale)
+            val y = top + Math.round((at.y - h / 2) * scale)
+            put(Word(boxW, 0, linked?.link, spot.row.getOrNull(3)?.ifEmpty { null }?.replace("<br>", "\n") ?: linked?.tip, h) { g ->
+                g.fill(0, 0, boxW, h, Theme.CARD)
+                if (spot.color != null) g.fill(0, 0, boxW, h, Theme.alpha(spot.color, 0x28))
+                g.renderOutline(0, 0, boxW, h, spot.color ?: Theme.CARD_LINE)
+                lines[spot]!!.forEachIndexed { n, line ->
+                    var left = (boxW - line.sumOf { it.width + it.space } + line.last().space) / 2
+                    for (word in line) {
+                        g.at(left, 4 + n * LINE_H, 1f) { word.draw(g) }
+                        left += word.width + word.space
+                    }
+                }
+            }, x, y, scale)
+        }
+        return top + Math.round(deep * scale) + 8
+    }
+
     /** What columns that want those widths get: when it is too much for the room, the narrow ones get theirs and the others share the rest. */
     fun share(wanted: List<Int>, room: Int): IntArray {
         val widths = IntArray(wanted.size)
@@ -527,8 +611,8 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             val named = points.indices.filter { points[it][0].isNotEmpty() }
             val room = (named.zipWithNext { a, b -> b - a }.minOrNull() ?: 1) * gap
             values.forEachIndexed { c, line ->
-                val curve = curve(line).map { (PLOT_H * (1 - it / (step * (marks.size - 1)))).toFloat() }
-                page.put(Word(page.width - left, 0, height = PLOT_H) { stroke(it, curve, gap / STEPS, color(c + 1)) }, left, y)
+                val curve = curve(line).mapIndexed { i, v -> Vec2(i * gap / STEPS, (PLOT_H * (1 - v / (step * (marks.size - 1)))).toFloat()) }
+                page.put(Word(page.width - left, 0, height = PLOT_H) { stroke(it, curve, 0.8f, color(c + 1)) }, left, y)
             }
             for (i in named) {
                 val x = left + Math.round(i * gap)
@@ -557,22 +641,6 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
                     v[i] + t * (slope[i] + t * (3 * d[i] - 2 * slope[i] - slope[i + 1] + t * (slope[i] + slope[i + 1] - 2 * d[i])))
                 }
             } + v.last()
-        }
-
-        /** A line through those heights, dx apart. */
-        fun stroke(g: GuiGraphics, ys: List<Float>, dx: Float, color: Int) {
-            val to = g.bufferSource().getBuffer(RenderType.gui())
-            val pose = g.pose().last().pose()
-            for (i in 1 until ys.size) {
-                val x = (i - 1) * dx
-                val long = Math.hypot(dx.toDouble(), (ys[i] - ys[i - 1]).toDouble()).toFloat()
-                val nx = (ys[i] - ys[i - 1]) / long * 0.8f
-                val ny = dx / long * 0.8f
-                to.vertex(pose, x + nx, ys[i - 1] - ny, 0f).color(color).endVertex()
-                to.vertex(pose, x - nx, ys[i - 1] + ny, 0f).color(color).endVertex()
-                to.vertex(pose, x + dx - nx, ys[i] + ny, 0f).color(color).endVertex()
-                to.vertex(pose, x + dx + nx, ys[i] - ny, 0f).color(color).endVertex()
-            }
         }
 
         companion object {
@@ -611,6 +679,9 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         const val ENTRY_H = 16
         /** The line over a flowchart, and the least length of its arrows. */
         const val FLOW = "flow:"
+        /** The line over a flowchart of placed boxes, and the least room for a box's text. */
+        const val MAP = "map:"
+        const val SPOT_W = 64
         /** The line over a graph: this and grid, bars or line. */
         const val GRAPH = "graph:"
         const val ARROW = 12
@@ -632,6 +703,31 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
         val COLORS = mapOf("red" to Theme.PROBLEM, "orange" to Theme.OUTPUT, "yellow" to Theme.WIRE_POWER, "green" to Theme.POWER, "blue" to Theme.INPUT,
             "purple" to Theme.VOIDED, "grey" to Theme.MUTED)
         fun color(name: String): Int? = if (name.startsWith("#")) name.substring(1).toInt(16) or 0xFF000000.toInt() else COLORS[name]
+
+        /** A line through those points, as thick as twice [half]. */
+        fun stroke(g: GuiGraphics, points: List<Vec2>, half: Float, color: Int) {
+            for ((a, b) in points.zipWithNext()) {
+                val long = Math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()).toFloat()
+                val nx = (b.y - a.y) / long * half
+                val ny = (b.x - a.x) / long * half
+                quad(g, color, a.x + nx, a.y - ny, a.x - nx, a.y + ny, b.x - nx, b.y + ny, b.x + nx, b.y - ny)
+            }
+        }
+
+        /** The head of an arrow that comes from [from] and ends at [to]. */
+        fun head(g: GuiGraphics, from: Vec2, to: Vec2, color: Int) {
+            val long = Math.hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble()).toFloat()
+            val dx = (to.x - from.x) / long
+            val dy = (to.y - from.y) / long
+            val x = to.x - dx * 6
+            val y = to.y - dy * 6
+            quad(g, color, x + dy * 3.5f, y - dx * 3.5f, x - dy * 3.5f, y + dx * 3.5f, to.x, to.y, to.x, to.y)
+        }
+
+        fun quad(g: GuiGraphics, color: Int, vararg at: Float) {
+            val to = g.bufferSource().getBuffer(RenderType.gui())
+            for (i in at.indices step 2) to.vertex(g.pose().last().pose(), at[i], at[i + 1], 0f).color(color).endVertex()
+        }
 
         fun plain(s: String, look: Look, space: Int): Word {
             val shown = Component.literal(s).withStyle(look.style)

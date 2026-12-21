@@ -64,6 +64,16 @@ flow:
 | :oil: Oil | :gtceu:distillation_tower: Distillation Tower | :light_fuel: Light Fuel | :gtceu:lv_mixer: Mixer | :diesel: {orange Diesel} |
 | ^ | ^ | :heavy_fuel: Heavy Fuel | ^ | ^ |
 
+`map:` right above a table draws boxes at fixed places, with arrows in every direction, like the [Flowcharts](gtnh/flowcharts/wood-and-plants) of GTNH. A row is a box: its place (`1,0` is one to the right, `0,1` one up), its text, the places its arrows go to with a space between, and a tooltip. A `*` in front of an arrow's place is the main way, a `?` one you can leave out, and `~0.3` behind it bends it.
+
+map:
+| 0,0 | {green :minecraft:spruce_log: Log} | *1,0 |
+| 1,1 | {green :nitrogen: Nitrogen} | ?1,0 |
+| 1,0 | {blue :gtceu:pyrolyse_oven: Pyrolyse Oven} | *2,0 1,-1 | 60 EU/t |
+| 1,-1 | :minecraft:charcoal: Charcoal | 2,-1 |
+| 2,-1 | {blue :gtceu:lv_extractor: Extractor} | 2,0 |
+| 2,0 | {orange :wood_tar: Wood Tar} | |
+
 ## Graphs
 
 `graph: line` right above a table draws its columns as lines, with the first column along the bottom:

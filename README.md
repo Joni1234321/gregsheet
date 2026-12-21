@@ -16,4 +16,4 @@ Inspired by SatisFlow, Foreman 2 and Helmod.
 
 MIT License. See [LICENSE](LICENSE).
 
-Not under MIT: the two GTNH pages in Notes (`gregsheet_notes/gtnh/`) are translated and adapted from the [Stages page of the Chinese GTNH wiki](https://gtnh.huijiwiki.com/wiki/%E9%98%B6%E6%AE%B5), under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
+Not under MIT: the GTNH pages in Notes (`gregsheet_notes/gtnh/`) are translated and adapted from the [Stages page of the Chinese GTNH wiki](https://gtnh.huijiwiki.com/wiki/%E9%98%B6%E6%AE%B5) and its [flowcharts](https://gtnh.huijiwiki.com/wiki/%E6%A8%A1%E6%9D%BF:FlowChart), under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
