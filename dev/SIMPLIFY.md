@@ -47,6 +47,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Nulls in `compat` | `?` on about 550 parameters nothing passes null to (node, addon, stack, most tiers and ids), the checks for it, and 109 of the 128 lines with `!!`. The compiler found each caller that does pass null; those keep their `?` |
 
+| Fewer layers, shorter names (2026-12-22) | About 1,280 lines. Hooks nobody listened to (our own Forge events, adapter extensions, page and folder listeners); one base class for machines and modules; saved fields named once (`fields`); one way to finish an edit (`screen.edit`, `ModifyProperty` for any setting); in-game checks as one small class; and `dev/short-names.mjs` (`ON`, `Stack`, `Page`, `attempt { }`, `notice(...)`, wrapped lines joined at 160 characters). Left alone on purpose: undo by saving the whole board (a module card would come back with old slots after its page changed), and automatic layout for pop-ups (their positions are tuned by hand) |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -82,16 +84,15 @@ The `ClientWeb*` files and `assets/gregsheet/web` belong to the browser board wo
   - (Done, about 270 lines) Unused code, the page settings side panel, 6 settings nothing read, 18 button texts; one off-screen drawing (`ClientGui.OffScreen`); settings are read from `CoreStorage.settings`; Auto-Connect's pop-up uses the same matching as Auto-Connect itself (`AutoConnectGraphIndex`). `KINETIC_RPM`, `TURBINE_ROTOR_*` and the like look unused but keep those values when a board loads.
   - EMI and JEI recipe converters (`ViewerEmi.Converter`, `ViewerJei.Converter`), 60 to 80 lines: machine choice, icon and fusion steps.
   - Looked at and left: `CompatSteam` as a subclass of `CompatThermal` (they differ on purpose in five places), and the input / output pairs that look alike but follow different rules.
-  - `ClientCheck`, 80 to 100 lines: the checks share a skeleton.
   - Not to remove: Create, New Age, Diesel Generators and Star Technology support (about 1,600 lines). Monifactory has none of those mods, but the user will play Star Technology (2026-12-21).
-- The 4 event message getters, the JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them.
+- The JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them. Our own events went: since the rename to `com.gregsheet` nothing outside knows them.
 
 ### Kotlin tightening: what is left (2026-12-21)
 `core` and the nulls in `compat` are done. Left, in this order:
 - (Done) One-of-a-kind classes are `object`s: `CoreStorage`, `CoreCatalogAddon.Catalog`, `CoreCatalogCapabilities`, `CoreModelTypes.Presets`, `ClientSearchFilter.Config`. `getInstance()` is left only on the two viewer bridges, which are found by name.
-- (Done) `if (x) Toggle.ON else Toggle.OFF` is `toggle(x)`, and "is it a fluid" is passed as `Stack.Type`.
-- (Done) `getX()` without arguments and `setX(v)` are properties. Left as functions: `isX()` / `hasX()` (questions), what Minecraft, EMI, JEI and Forge call, the add-on events (other mods call them), and `ThreadingConfig` (its setters check each other).
-- (Done) The same for our own types (node, graph, page, box, stack, tier...) in `core`, `client` and `viewer`. `AddonRegister.register` keeps its `?`: other mods and KubeJS call it. `ResourceLocation?` and `String?` were not gone through in `core` and `client`.
+- (Done) `if (x) ON else OFF` is `toggle(x)`, and "is it a fluid" is passed as `StackType`.
+- (Done) `getX()` without arguments and `setX(v)` are properties. Left as functions: `isX()` / `hasX()` (questions), what Minecraft, EMI, JEI and Forge call, and `ThreadingConfig` (its setters check each other).
+- (Done) The same for our own types (node, graph, page, box, stack, tier...) in `core`, `client` and `viewer`. `ResourceLocation?` and `String?` were not gone through in `core` and `client`.
 
 ## Traps
 

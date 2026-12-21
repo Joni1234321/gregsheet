@@ -1,5 +1,5 @@
 # Runs a check inside the running game and saves its pictures: powershell -ExecutionPolicy Bypass -File dev\check.ps1 shared
-# Checks (ClientCheck in the mod): screenshot (what the game shows now), shared (the shared machine tag), module (a module card and its name). Pictures go to build\checks\<name>.
+# Checks (ClientCheck in the mod): screenshot (what the game shows now), shared (the shared machine tag), module (a module card and its name); an unknown name prints the list. Pictures go to build\checks\<name>.
 param([Parameter(Mandatory)][string]$Name)
 . (Join-Path $PSScriptRoot 'common.ps1')
 

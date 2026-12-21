@@ -54,11 +54,11 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/catalog/MultiblockMachineInspector` | `CoreCatalogMultiblocks.Inspector` |
 | `api/catalog/NativeCatalogSearchHelper` | `CoreCatalog.NativeSearch` |
 | `api/catalog/TurbineCatalog` | `CoreCatalog.Turbines` |
-| `api/event/CatalogLifecycleEvent` | `CoreModelEvents.CatalogLifecycle` |
-| `api/event/FlowGraphEvent` | `CoreModelEvents.Graph` |
-| `api/event/MachineAddonRegisterEvent` | `CoreModelEvents.AddonRegister` |
-| `api/event/ModAdapterRegisterEvent` | `CoreModelEvents.AdapterRegister` |
-| `api/event/RecipeNodeEvent` | `CoreModelEvents.Node` |
+| `api/event/CatalogLifecycleEvent` | removed |
+| `api/event/FlowGraphEvent` | removed |
+| `api/event/MachineAddonRegisterEvent` | removed |
+| `api/event/ModAdapterRegisterEvent` | removed |
+| `api/event/RecipeNodeEvent` | removed |
 | `api/history/BoardCommand` | `CoreHistory.Command` |
 | `api/history/ComponentDeleter` | `CoreHistory.Deleter` |
 | `api/history/HistoryManager` | `CoreHistory` |
@@ -72,13 +72,13 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/history/command/DisconnectWireCommand` | `CoreHistory.DisconnectWire` |
 | `api/history/command/ExpandModuleCommand` | `CoreHistory.ExpandModule` |
 | `api/history/command/FlipFrameCommand` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
-| `api/history/command/FlipNodesCommand` | `CoreHistory.FlipNodes` |
+| `api/history/command/FlipNodesCommand` | `ClientGuiActions.flip` (a `CoreHistory.ModifyProperty` per card) |
 | `api/history/command/FrameLayoutSnapshot` | removed: shared machines are a tag now (`CoreHistory.SetNodes`) |
 | `api/history/command/GroupModuleCommand` | `CoreHistory.GroupModule` |
 | `api/history/command/ModifyFramePropertiesCommand` | `CoreHistory.ModifyFrame` |
 | `api/history/command/ModifyNotePropertiesCommand` | removed |
 | `api/history/command/ModifyPropertyCommand` | `CoreHistory.ModifyProperty` |
-| `api/history/command/MoveComponentsCommand` | `CoreHistory.MoveComponents` |
+| `api/history/command/MoveComponentsCommand` | `CoreHistory.MoveNodes` |
 | `api/history/command/MoveNodesCommand` | `CoreHistory.MoveNodes` |
 | `api/history/command/RemoveFramesCommand` | `CoreHistory.RemoveFrames` |
 | `api/history/command/RemoveNodesCommand` | `CoreHistory.RemoveNodes` |
@@ -180,7 +180,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/spi/extension/ICompoundRecipeProvider` | `CoreMods.CompoundRecipes` |
 | `api/spi/extension/IEnergySimulationProvider` | `CoreMods.EnergySimulation` |
 | `api/spi/extension/IHardwareAddonProvider` | `CoreMods.HardwareAddons` |
-| `api/spi/extension/IModExtension` | `CoreMods.Extension` |
+| `api/spi/extension/IModExtension` | removed: `CoreMods.Adapter` has the functions |
 | `api/spi/extension/IMultiblockBOMProvider` | `CoreMods.PartsProvider` |
 | `api/spi/extension/IPortProjectionProvider` | `CoreMods.PortProjection` |
 | `api/spi/viewer/IRecipeViewerBridge` | `CoreMods.ViewerBridge` |
@@ -195,9 +195,9 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `api/storage/BoardSettings` | `CoreStorageSettings` |
 | `api/storage/FolderBlueprintCodec` | removed with blueprints |
 | `api/storage/FolderBlueprintPackage` | removed with blueprints |
-| `api/storage/IBoardStorageExtension` | `CoreStorage.Extension` |
-| `api/storage/IFolderChangeListener` | `CoreStorage.FolderListener` |
-| `api/storage/IPageLifecycleListener` | `CoreStorage.PageListener` |
+| `api/storage/IBoardStorageExtension` | `CoreStorage.Extra` |
+| `api/storage/IFolderChangeListener` | removed |
+| `api/storage/IPageLifecycleListener` | `CoreStoragePages.onPageRemoved` |
 | `api/storage/NodeClipboard` | `CoreStorageNodes.Clipboard` |
 | `api/storage/PageType` | `CoreStorage.PageType` |
 | `api/storage/RecipeNodeSerializer` | `CoreStorageNodes` |
@@ -616,13 +616,14 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `CompatGregtechMcf` | `CompatGregtechMultiblocks.Mcf` |
 | `CoreStorageSettings` | `CoreStorage.Settings` |
 | `CoreModelPorts` | `CoreModelTypes.Ports` |
-| `CoreModelEvents` | `CoreModelTypes.Events` |
+| `CoreModelEvents` | removed |
 | `CoreModelPresets` | `CoreModelTypes.Presets` |
 | `CoreSolverBatch` | removed |
 | `CompatCreateGui` | `CompatGui.Create` |
 | `CompatDiesel` | `CompatCreate.Diesel` |
 | `ViewerJeiConverter` | `ViewerJei.Converter` |
 | `ViewerEmiConverter` | `ViewerEmi.Converter` |
+| `CoreHistory.ArrangeBoard` | `CoreHistory.MoveNodes` |
 | `CoreCatalogCrawler` | `CoreCatalog.Crawler` |
 | `CoreHistoryCommands` | `CoreHistory` |
 

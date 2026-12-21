@@ -57,7 +57,7 @@ Original notes:
 - Add `client/web/BoardEditApi.java` and register `POST /api/edit` in `ClientWeb.registerHandlers`. A request holds a page id and one action.
 - Run edits on the game's main thread with `ClientWeb.GameThread.call`.
 - Reuse the commands in `CoreHistory`, and record them in that page's `CoreStoragePages.Page.getHistoryManager()`. Undo is then shared with the game.
-- After each edit: recalculate with `CoreSolver.computeSummary`, save with `CoreStorage.saveForCurrentContext()`, and call `ClientWeb.SyncBus.publishCurrentBoard()`. If `ClientGuiScreen` is open on that page, also call `rebuildWidgets()` and `markSummaryDirty()`.
+- After each edit: recalculate with `CoreSolver.computeSummary`, save with `CoreStorage.saveForCurrentContext()`, and call `ClientWeb.SyncBus.publishCurrentBoard()`. If `ClientGuiScreen` is open on that page, also call `rebuildWidgets()`.
 - **Safety:** every answer currently sends `Access-Control-Allow-Origin: *`, so any website the user visits can read their boards. Remove it, including in `ClientWeb.SyncBus.handleSseConnection`. Check the `Host` and `Origin` headers, and require a per-session key for edits. Keep the server on 127.0.0.1. Make sure the preview script still works with these checks.
 
 ### 3. First usable version (done)
