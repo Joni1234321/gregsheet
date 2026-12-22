@@ -1269,12 +1269,12 @@ class ClientCheck(val name: String, val out: Path) {
             shot("search")
             /** A material's name lists how it is made first, and what only reshapes it after its parts. */
             shot("bronze") {
-                for ((name, machine) in listOf("polyethylene" to "Chemical Reactor", "steel" to "Alloy Smelter", "bronze" to "Mixer")) {
+                for ((name, made) in listOf("polyethylene" to "Liquid Polyethylene", "steel" to "Steel Ingot", "bronze" to "Bronze Dust")) {
                     dialog.openAt(0.0, 0.0)
                     dialog.searchBox.value = name
                     dialog.updateSearchResultsSynchronously(name)
                     val found = dialog.rows.mapNotNull { row -> dialog.recipeOf(row)?.let { "${it.displayName} (${it.categoryName})" } ?: (row as? ClientSearch.Query.FamilyRow)?.family?.title }
-                    expect("First recipe for $name", dialog.rows.firstNotNullOfOrNull { dialog.recipeOf(it) }?.categoryName, machine)
+                    expect("First recipe for $name", dialog.rows.firstNotNullOfOrNull { dialog.recipeOf(it) }?.displayName, made)
                     say("$name: ${found.take(14).joinToString()} ... ${found.takeLast(4).joinToString()}")
                 }
             }

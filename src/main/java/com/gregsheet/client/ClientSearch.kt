@@ -437,9 +437,9 @@ object ClientSearch {
             }, 50, TimeUnit.MILLISECONDS)
         }
 
-        /** isHearted: goes first, because the player gave it EMI's heart and it makes what is looked for. */
+        /** heart: what EMI's heart added to the score, because the player gave it one and it makes what is looked for; 0 without. */
         data class ScoredRecipe(val recipe: Searchable, val score: Int, val contextualScore: Int, val isDefault: Toggle, val isFavorite: Toggle,
-            val isHearted: Toggle)
+            val heart: Int)
         /** One machine tab above the results: a recipe type and how many matches it has. */
         data class Tab(val categoryId: String?, val name: String, val count: Int)
         /** The rows to list (only the chosen tab's): recipes and folded families, best first; the tabs for every match, and total, the count on the All tab. */
@@ -516,6 +516,8 @@ object ClientSearch {
             val members = if (ClientTutorial.active == ON) mapOf()
                 else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
             val makings = if (ClientTutorial.active == ON) mapOf() else Makings.current(Cache.GLOBAL_VERSION, sourceList)
+            /** Whether the search is just a material's name: then a heart on Bronze Foil does not say how Bronze is made. */
+            val namesMaterial = toggle(target == null && makings.values.any { making -> typed.any { it in making.materials } })
             val candidates = sourceList.parallelStream().filter { sr ->
                     (family == null || members[sr]?.family === family) && (product == null || sr.hasExactOutput(product)) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
                         && (ClientSearchFilter.Config.includeUnsupported == ON || sr.isSupported == ON)
@@ -535,15 +537,17 @@ object ClientSearch {
                 /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
                 var totalScore = contextualScore + step.ordinal * 100 - (if (cat in VANILLA_CATEGORIES) 50 else 0)
                 /** The name of a material alone asks how it is made, also when that comes out as Liquid Polyethylene or a Hot Titanium Ingot. */
-                if (making != null && typed.any { it in making.materials }) { totalScore += TYPED_MATERIAL }
+                val makesTyped = making != null && typed.any { it in making.materials }
+                if (makesTyped) { totalScore += TYPED_MATERIAL }
                 if (hasQuery == ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
                 if (later(sr) != null) { totalScore += LATER }
                 /** A heart says "this is how I make it", so one that only uses what is typed stays in its place. */
                 val hearted = toggle(sr.recipeId in heartedIds && (target != null || words.isEmpty() || findMatchedOutput(sr, parsedQuery, null, null) != null
                     || words.any { it.text in sr.categoryLower }))
-                if (hearted == ON) { totalScore += HEARTED }
-                ScoredRecipe(sr, totalScore, contextualScore, OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds), hearted)
+                val heart = when { hearted == OFF -> 0; namesMaterial == ON && !makesTyped -> HEARTED_PART; else -> HEARTED }
+                totalScore += heart
+                ScoredRecipe(sr, totalScore, contextualScore, OFF, toggle(sr.recipeId != null && sr.recipeId in favoriteIds), heart)
             }.filter { target == null || it.contextualScore > 0 }.toList()
             val counts = HashMap<String?, Int>()
             val names = HashMap<String?, String?>()
@@ -565,12 +569,12 @@ object ClientSearch {
                 else listed.filter { it.recipe in members }.groupBy { members[it.recipe]!!.family }.map { (f, matches) ->
                         val needs = matches.map { later(it.recipe) }
                         FamilyRow(f, matches.distinctBy { members[it.recipe]!!.material }.size,
-                            matches.maxOf { if (it.isHearted == ON) it.score - HEARTED else it.score },
+                            matches.maxOf { it.score - it.heart },
                             if (null in needs) null else needs.minBy { it!!.tier })
                     }.filter { it.materials >= CoreModelRecipe.Families.MIN_MATERIALS }
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
             /** A hearted recipe also gets a row of its own, above the family it is in. */
-            val plain = listed.filter { it.isHearted == ON || members[it.recipe]?.family !in foldedFamilies }
+            val plain = listed.filter { it.heart > 0 || members[it.recipe]?.family !in foldedFamilies }
             /** Recipes that differ only in a modifier are one row, in the place of the best of them; the others get null here. */
             val together = IdentityHashMap<Searchable, ModifierRow?>()
             if (fold == ON && showFavoritesOnly == OFF && ClientTutorial.active == OFF) {
@@ -613,7 +617,7 @@ object ClientSearch {
             val hidden = Collections.newSetFromMap(IdentityHashMap<ScoredRecipe, Boolean>())
             for (small in found) {
                 val large = copies[small.recipe] ?: continue
-                hidden.add(if (compareValuesBy(large, small, { it.isHearted == ON }, { it.isFavorite == ON }) > 0) small else large)
+                hidden.add(if (compareValuesBy(large, small, { it.heart > 0 }, { it.isFavorite == ON }) > 0) small else large)
             }
             return found.filter { it !in hidden }
         }
@@ -655,6 +659,8 @@ object ClientSearch {
             const val LATER = -10_000_000
             /** Added to the score of a hearted recipe: more than any words or wire give, and less than LATER takes. */
             const val HEARTED = 1_000_000
+            /** The same for a hearted part of the material typed: above the other parts, below everything that makes the material. */
+            const val HEARTED_PART = 10_000
             /** Added to the score of a recipe that makes the material typed: more than a machine's name with the word in it gives. */
             const val TYPED_MATERIAL = 20_000
 
