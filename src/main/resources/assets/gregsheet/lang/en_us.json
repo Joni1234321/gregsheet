@@ -792,6 +792,7 @@
   "gui.gregsheet.search.my_tier": "My tier",
   "gui.gregsheet.search.my_tier_any": "Any",
   "gui.gregsheet.search.my_tier_tip": "What you can't build yet goes to the bottom, under Later\nIt looks at power and ingredients, not at the multiblocks you have or your quests",
+  "gui.gregsheet.search.from": "from %s",
   "gui.gregsheet.search.later": "Later",
   "gui.gregsheet.search.needs_power": "needs %s power",
   "gui.gregsheet.search.needs_input": "needs %s, from %s",

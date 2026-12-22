@@ -5,7 +5,7 @@ position: 1
 
 # Recipe Search
 
-- Each recipe has two lines: what goes in, and under it what comes out. Time, power and the tier are at the right.
+- Each recipe is named by what comes out. Under it, small, is what goes in. Time, power and the tier are at the right.
 
 ## Drop a Wire to Search
 

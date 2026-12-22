@@ -746,18 +746,24 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val tier = if (makesProduct) productInfo(sr).tier else names.tier
         val textX = x - 1 + maxOf(58, iconW + 4)
         val half = if (options == null) (starX - 4 - textX) / 2 else w / 3
-        /** First line: what goes in, and at the right the recipe type and the tier label. */
+        /** First line: what comes out, what was looked for first like its icon, and at the right the recipe type and the tier label. */
         val tierX = starX - 4 - ClientGui.TierLabel.WIDTH
         if (tier != null) ClientGui.TierLabel.draw(k.g, tier, tierX, y + 4)
         val typeX = k.textRight(k.fit(type, half - ClientGui.TierLabel.WIDTH - 6), tierX - 6, y + 5, Theme.MUTED)
-        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + inputs.joinToString(" + ").ifEmpty { sr.displayName },
-            minOf(typeX, textEnd) - 8 - textX), textX, y + 5, Theme.TEXT)
-        /** Second line: what comes out, what was looked for first like its icon, and at the right what is missing, time and power. */
+        val made = names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }
+        /** A generator's fuel makes no item, so its row is named by the fuel. */
+        val title = made.ifEmpty { inputs }.joinToString(" + ").ifEmpty { sr.displayName }
+        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + title, minOf(typeX, textEnd) - 8 - textX), textX, y + 5,
+            if (isDefault) Theme.SELECTED else Theme.TEXT)
+        /** Second line: what goes in, small, or the machine that needs nothing (a Water Collector), and at the right what is missing, time and power. */
         val noteW = minOf(half, font.width(note(k, sr, need, half)))
         renderNote(k, stats(sr), need, starX - 4 - noteW, y + 17, noteW)
-        if (names.outputs.isNotEmpty()) {
-            k.text(k.fit("➔ " + names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + "),
-                minOf(starX - 4 - noteW, textEnd) - 8 - textX), textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
+        val from = inputs.joinToString(" + ").ifEmpty { sr.displayName }
+        if (from != title) {
+            val scale = ClientGui.crisp(k.g, 0.75f)
+            k.g.at(textX.toFloat(), y + 24 - 7 * scale, scale) {
+                k.text(k.fit(tr("search.from", from), ((minOf(starX - 4 - noteW, textEnd) - 8 - textX) / scale).toInt()), 0, 0, Theme.MUTED)
+            }
         }
         /** Favourite star at the right edge: shown when it is a favourite or the row is lit */
         val isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe)
