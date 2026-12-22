@@ -143,8 +143,15 @@ object ClientGuiCanvas {
             add(if (page.perSecond == ON) "gui.gregsheet.menu.per_second_stop" else "gui.gregsheet.menu.per_second", null) { screen.actionHandler.togglePerSecond(page) }
         }
 
+        /** With another machine marked already, this one can take its place or join it. */
         fun addBaseAnchorToggle(node: CoreModelNode) {
-            add("gui.gregsheet.menu.toggle_base_anchor", null) { ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node) }
+            val marked = screen.graph.baseNodes
+            add(if (node in marked) "gui.gregsheet.menu.base_anchor_stop" else "gui.gregsheet.menu.toggle_base_anchor", null) {
+                ClientGuiCard.Interaction.handleTargetBaseToggle(screen, node)
+            }
+            if (!node.isJunction && node !in marked && marked.any { !it.isJunction }) {
+                add("gui.gregsheet.menu.base_anchor_also", null) { ClientGuiCard.Interaction.balanceAround(screen, marked.filter { !it.isJunction } + node) }
+            }
         }
 
         fun addDuplicate(node: CoreModelNode) {
@@ -312,6 +319,8 @@ object ClientGuiCanvas {
             add("gui.gregsheet.menu.shared_frame", "Ctrl+Shift+S") { screen.actionHandler.shareSelection() }
             addSelectionTasks()
             addSeparator()
+            val machines = screen.selectionModel.selectedNodeIds.mapNotNull(screen.graph::findNodeById).filter { !it.isJunction }
+            if (machines.size > 1) { add("gui.gregsheet.menu.base_anchor_these", null) { ClientGuiCard.Interaction.balanceAround(screen, machines) } }
             add("gui.gregsheet.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performBalance() }
             addSeparator()
             add("gui.gregsheet.menu.copy_selection", "Ctrl+C") { screen.copySelection() }

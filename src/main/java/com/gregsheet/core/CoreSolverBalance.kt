@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation
  * Machines that feed the anchor (upstream) grow to what is asked of them; machines it feeds (downstream) grow to use what
  * reaches them. The counts are spread without rounding until they stop changing, then rounded up once. A side branch, fed by a machine before the
  * anchor but not leading to it, keeps its size: its machines are fitted to each other first ([fitSideBranches]).
+ * Several machines can keep their count ([sizeAround]): those that do not feed each other are all anchors, and of a chain the one that is used up first.
  */
 object CoreSolverBalance {
     const val MAX_BALANCE_COUNT = 100_000.0
@@ -34,6 +35,7 @@ object CoreSolverBalance {
         if (countMode == Counts.FRACTIONAL || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == ON) round4(raw)
         else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
 
+    /** Balances around the anchor and every other machine marked for it. */
     fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
         if (graph.nodes.isEmpty()) { return Result.EMPTY }
         graph.cleanupInvalidConnections()
@@ -44,38 +46,33 @@ object CoreSolverBalance {
         }
         val warnings = LinkedHashMap<String, Divergence>()
         val clamped = booleanArrayOf(false)
-        val otherAnchors = graph.nodes.filter { it.anchoring == Anchoring.ANCHOR && it !== anchor }.associateTo(HashMap()) { it.id to it.machineCount }
-        val count = anchor.machineCount
-        val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
-        val target = when {
-            anchor.isJunction -> 1.0
-            anchor.isModule -> count // a part of a module, exact: 1/11 of it so that it holds 1 Greenhouse
-            keepFraction -> round4(count)
-            else -> quantize(graph, anchor, count, Counts.WHOLE, Rounding.UP)
+        val marked = (listOf(anchor) + graph.baseNodes).distinct()
+        val held = marked.flatMapTo(HashSet()) { groupOf(graph, it) }
+        for (m in marked) {
+            val count = m.machineCount
+            val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
+            setCount(graph, m, when {
+                m.isJunction -> 1.0
+                m.isModule -> count // a part of a module, exact: 1/11 of it so that it holds 1 Greenhouse
+                keepFraction -> round4(count)
+                else -> quantize(graph, m, count, Counts.WHOLE, Rounding.UP)
+            })
         }
-        setCount(graph, anchor, target)
-        for (id in otherAnchors.keys) { if (hasUnmetDemand(graph, graph.findNodeById(id)!!)) { warnings[id] = Divergence.ANCHOR_CONFLICT } }
-        if (warnings.isEmpty()) {
-            fitSideBranches(graph, anchor, null, countMode, warnings, clamped)
-            val needed = spread(graph, anchor, warnings, clamped)
-            // A loop that cannot run at full speed gets a warning on its machines. That shows before rounding, as a rounded-up machine is slow without harm.
-            CoreSolver.solve(graph)
-            for (loop in CoreSolver.loops(graph)) {
-                val machines = loop.nodeIds.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
-                if (machines.none { it.efficiency < 0.95 && (needed.containsKey(it.id) || CoreSolver.reason(graph, it)?.spare == 0.0) }) { continue }
-                for (n in machines) { warnings[n.id] = if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP }
-            }
-            for ((id, c) in needed) {
-                val n = graph.findNodeById(id)!!
-                if (!n.isJunction && !groupOf(graph, anchor).contains(n.id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
-            }
-            setCount(graph, anchor, target)
-            otherAnchors.forEach { (id, before) ->
-                val n = graph.findNodeById(id)!!
-                if (abs(n.machineCount - before) > 1e-3 || hasUnmetDemand(graph, n)) { warnings[id] = Divergence.ANCHOR_CONFLICT }
-            }
-            CoreSolver.solve(graph)
+        val targets = marked.associateWith { it.machineCount }
+        val needed = sizeAround(graph, marked, held, countMode, warnings, clamped)
+        // A loop that cannot run at full speed gets a warning on its machines. That shows before rounding, as a rounded-up machine is slow without harm.
+        CoreSolver.solve(graph)
+        for (loop in CoreSolver.loops(graph)) {
+            val machines = loop.nodeIds.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
+            if (machines.none { it.efficiency < 0.95 && (needed.containsKey(it.id) || CoreSolver.reason(graph, it)?.spare == 0.0) }) { continue }
+            for (n in machines) { warnings[n.id] = if (loop.gain > 1.0 + EPS) Divergence.POSITIVE_FEEDBACK else Divergence.RECIRCULATION_LOOP }
         }
+        for ((id, c) in needed) {
+            val n = graph.findNodeById(id)!!
+            if (!n.isJunction && !held.contains(id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
+        }
+        targets.forEach { (m, count) -> setCount(graph, m, count) }
+        CoreSolver.solve(graph)
         warnings.forEach { (id, reason) ->
             val n = graph.findNodeById(id)!!
             n.properties.set(CoreModelProps.DIVERGENCE_WARNING, true)
@@ -163,6 +160,37 @@ object CoreSolverBalance {
         return true
     }
 
+    /**
+     * Unrounded counts round all [marked] machines, whose counts stay as they are. The anchors are those that do not feed each other. When another one would
+     * then need more than it has, it is used up first, so it takes the place of the anchors it is linked to and they have room to spare: one Distillation
+     * Tower and one Cracker both stay at one, whichever is the bigger. What feeds a marked machine before an anchor is sized for all of it.
+     */
+    fun sizeAround(graph: CoreModelGraph, marked: List<CoreModelNode>, held: Set<String>, countMode: Counts, warnings: MutableMap<String, Divergence>,
+        clamped: BooleanArray): Map<String, Double> {
+        val start = graph.nodes.associate { it.id to it.machineCount }
+        val order = ArrayDeque(marked)
+        val first = HashSet<CoreModelNode>()
+        fun size(anchors: List<CoreModelNode>, fixed: Set<String>): Map<String, Double> {
+            start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
+            warnings.clear()
+            clamped[0] = false
+            fitSideBranches(graph, anchors, null, countMode, warnings, clamped)
+            return spread(graph, anchors, warnings, clamped, null, fixed)
+        }
+        while (true) {
+            val anchors = ArrayList<CoreModelNode>()
+            for (m in order) { if (anchors.none { groupOf(graph, it).contains(m.id) || graph.reaches(it.id, m.id) || graph.reaches(m.id, it.id) }) { anchors.add(m) } }
+            val needed = size(anchors, setOf())
+            if (anchors.size == marked.size) { return needed }
+            fun use(m: CoreModelNode) = needed.getOrDefault(m.id, 0.0) / start.getValue(m.id)
+            val short = marked.maxBy { use(it) }
+            if (use(short) <= 1 + 1e-6) { return size(anchors, held) }
+            if (!first.add(short)) { return size(anchors, held).also { warnings[short.id] = Divergence.ANCHOR_CONFLICT } }
+            order.remove(short)
+            order.addFirst(short)
+        }
+    }
+
     fun setCount(graph: CoreModelGraph, n: CoreModelNode, count: Double) {
         n.machineCount = count
         if (n.isCompoundNode) { graph.syncCompoundParameters(n) }
@@ -176,21 +204,21 @@ object CoreSolverBalance {
      * Fits the machines of each side branch to each other: the machine that lets the most of the others keep their count is the branch's own anchor (the
      * bigger branch on a tie), so a second Balance changes nothing. Branches of a branch go first, as their demand counts for the machine feeding them.
      */
-    fun fitSideBranches(graph: CoreModelGraph, anchor: CoreModelNode, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
+    fun fitSideBranches(graph: CoreModelGraph, around: List<CoreModelNode>, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
         clamped: BooleanArray) {
-        for (branch in Spread(graph, anchor, LoopDemand.ALL, warnings, clamped, part).sideBranches()) {
+        for (branch in Spread(graph, around, LoopDemand.ALL, warnings, clamped, part).sideBranches()) {
             val machines = branch.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
             val start = machines.associate { it.id to it.machineCount }
             fun sized(from: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
-                val counts = spread(graph, from, warnings, clamped, branch).filterKeys { start.containsKey(it) }
+                val counts = spread(graph, listOf(from), warnings, clamped, branch).filterKeys { start.containsKey(it) }
                 return counts.mapValues { (id, c) -> quantize(graph, graph.findNodeById(id)!!, c, countMode, Rounding.UP) }
             }
-            val own = machines.filter { it.anchoring == Anchoring.ANCHOR }.ifEmpty { machines }.map { m ->
+            val own = machines.map { m ->
                 val counts = sized(m, HashMap(), booleanArrayOf(false))
                 start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
                 Triple(m, counts.count { (id, c) -> abs(c - start.getValue(id)) > 1e-3 }, start.entries.sumOf { (id, c) -> counts[id] ?: c })
             }.minWithOrNull(compareBy({ it.second }, { -it.third }))?.first ?: continue
-            fitSideBranches(graph, own, branch, countMode, warnings, clamped)
+            fitSideBranches(graph, listOf(own), branch, countMode, warnings, clamped)
             sized(own, warnings, clamped).forEach { (id, c) -> setCount(graph, graph.findNodeById(id)!!, c) }
         }
     }
@@ -203,16 +231,17 @@ object CoreSolverBalance {
      * An anchor used only inside its loop, like an electrolyzer between two reactors, says how big the loop is but not how the others share it: then the line
      * is sized round one of those that are used outside, and scaled to the anchor's count.
      */
-    fun spread(graph: CoreModelGraph, anchor: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray,
-        part: Set<String>? = null): Map<String, Double> {
+    fun spread(graph: CoreModelGraph, around: List<CoreModelNode>, warnings: MutableMap<String, Divergence>, clamped: BooleanArray,
+        part: Set<String>? = null, fixed: Set<String> = setOf()): Map<String, Double> {
         val start = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
         fun reset() = start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
         val over = booleanArrayOf(false)
-        val small = Spread(graph, anchor, LoopDemand.FEEDS_ITSELF, HashMap(), over, part)
-        for (other in small.usedForAnchor(anchor)) {
+        val small = Spread(graph, around, LoopDemand.FEEDS_ITSELF, HashMap(), over, part, fixed)
+        val anchor = around.first()
+        for (other in if (around.size == 1) small.usedForAnchor(anchor) else listOf()) {
             other.machineCount = 1.0
             val capped = booleanArrayOf(false)
-            val round = Spread(graph, other, LoopDemand.FEEDS_ITSELF, HashMap(), capped, part)
+            val round = Spread(graph, listOf(other), LoopDemand.FEEDS_ITSELF, HashMap(), capped, part)
             val made = if (round.run() && !capped[0]) round.counts[anchor.id] else null
             if (made != null) {
                 val counts = round.counts.mapValues { it.value * start.getValue(anchor.id) / made }
@@ -225,18 +254,18 @@ object CoreSolverBalance {
             if (small.run() && !over[0] && small.loopsAreFed()) { return small.counts }
             reset()
         }
-        val s = Spread(graph, anchor, LoopDemand.ALL, warnings, clamped, part)
+        val s = Spread(graph, around, LoopDemand.ALL, warnings, clamped, part, fixed)
         if (s.run()) { return s.counts }
         reset()
-        return Spread(graph, anchor, LoopDemand.NONE, warnings, clamped, part).apply { run() }.counts
+        return Spread(graph, around, LoopDemand.NONE, warnings, clamped, part, fixed).apply { run() }.counts
     }
 
     /**
      * One Balance run: the board's own flow rules ([CoreSolver.Flow]) at full speed, with the counts moved on the board until they settle. It sizes only
-     * machines in [part] when that is given.
+     * machines in [part] when that is given, and leaves those before the anchors that are [fixed] at the count they have.
      */
-    class Spread(val g: CoreModelGraph, anchor: CoreModelNode, demand: LoopDemand, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
-        val part: Set<String>? = null) {
+    class Spread(val g: CoreModelGraph, around: List<CoreModelNode>, demand: LoopDemand, val warnings: MutableMap<String, Divergence>, val clamped: BooleanArray,
+        val part: Set<String>? = null, val fixed: Set<String> = setOf()) {
         val f = CoreSolver.Flow(g, ON)
         val ins = HashMap<String, MutableList<ConnectionEdge>>()
         val outs = HashMap<String, MutableList<ConnectionEdge>>()
@@ -257,7 +286,7 @@ object CoreSolverBalance {
             for (part in CoreSolver.stronglyConnected(g)) {
                 if (part.size > 1 || outs(part.first()).any { part.contains(it.toNodeId) }) { for (id in part) { loop[id] = part } }
             }
-            anchors = groupOf(g, anchor)
+            anchors = around.flatMapTo(LinkedHashSet()) { groupOf(g, it) }
             if (demand == LoopDemand.NONE) {
                 for (e in g.connections) {
                     if (loop.containsKey(e.fromNodeId) && loop.getValue(e.fromNodeId).contains(e.toNodeId) && !anchors.contains(e.toNodeId)) { f.skip.add(e) }
@@ -317,7 +346,7 @@ object CoreSolverBalance {
          * False if the counts were still moving at the end.
          */
         fun run(): Boolean {
-            val ids = down.filter { !node(it).isJunction } + up.filter { !node(it).isJunction }
+            val ids = down.filter { !node(it).isJunction } + up.filter { !node(it).isJunction && !fixed.contains(it) }
             var step: DoubleArray? = null
             var ratio = 0.0
             for (pass in 0 until 500) {

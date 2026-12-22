@@ -217,8 +217,10 @@ class CoreModelGraph {
         return nodeMap[id] ?: nodeList.firstOrNull { it.id == id }?.also { nodeMap[id] = it }
     }
 
+    /** The machines Balance keeps the count of ("Balance Around This"). */
+    val baseNodes get() = nodeList.filter { it.anchoring == Anchoring.ANCHOR }
     fun findBaseNode() = nodeList.firstOrNull { it.anchoring == Anchoring.ANCHOR }
-    fun setBaseNode(target: CoreModelNode?) { for (n in nodeList) { n.anchoring = if (n === target) Anchoring.ANCHOR else Anchoring.FREE } }
+    fun setBaseNodes(ids: Set<String>) { for (n in nodeList) { n.anchoring = if (n.id in ids) Anchoring.ANCHOR else Anchoring.FREE } }
 
     fun clear() {
         for (n in nodeList) { n.parentGraph = null }

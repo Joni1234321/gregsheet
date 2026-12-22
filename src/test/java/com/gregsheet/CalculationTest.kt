@@ -211,6 +211,32 @@ class CalculationTest {
         assertEquals(10.0, consumer.machineCount, 0.001)
     }
 
+    /** Balanced around several machines, all keep their count: the one used up first sizes the line, and lines of their own are sized each round their own. */
+    @Test
+    fun balanceAroundSeveralMachines() {
+        val graph = CoreModelGraph()
+        val pump = graph.machine("Pump", 20.0, outs = listOf(fluid("gtceu:oil", 10.0)))
+        val tower = graph.machine("Tower", 20.0, listOf(fluid("gtceu:oil", 100.0)), listOf(fluid("gtceu:naphtha", 60.0), fluid("gtceu:gas", 30.0)))
+        val splitter = graph.machine("Splitter", 20.0, listOf(fluid("gtceu:naphtha", 40.0)), listOf(fluid("gtceu:ethylene", 40.0)))
+        val plastic = graph.machine("Plastic", 20.0, listOf(fluid("gtceu:ethylene", 5.0)))
+        val freezer = graph.machine("Freezer", 20.0, listOf(fluid("gtceu:oil", 50.0)), count = 2.0)
+        val saw = graph.machine("Saw", 20.0, outs = listOf(item("minecraft:oak_planks", 8.0)))
+        val press = graph.machine("Press", 20.0, listOf(item("minecraft:oak_planks", 2.0)))
+        for ((from, to) in listOf(pump to tower, tower to splitter, splitter to plastic, pump to freezer, saw to press)) { graph.addConnection(from.id, 0, to.id, 0) }
+        fun counts() = listOf(pump, tower, splitter, plastic, freezer, saw, press).map { it.machineCount }
+        // The Splitter takes 40 of the Tower's 60, so the Tower has room to spare, but gets all the oil it asks for; the Freezer's oil comes on top.
+        graph.setBaseNodes(setOf(tower.id, splitter.id, freezer.id, saw.id))
+        for (first in listOf(tower, splitter, freezer, saw)) {
+            for (n in listOf(pump, plastic, press)) { n.machineCount = 7.0 }
+            assertFalse(graph.balanceFromAnchor(first).hasDivergence())
+            assertEquals(listOf(20.0, 1.0, 1.0, 8.0, 2.0, 1.0, 4.0), counts(), "from ${first.name}")
+        }
+        // With two Splitters the Tower is used up first.
+        splitter.machineCount = 2.0
+        assertFalse(graph.balanceFromAnchor(splitter).hasDivergence())
+        assertEquals(listOf(20.0, 1.0, 2.0, 12.0, 2.0, 1.0, 4.0), counts())
+    }
+
     /** A machine fed 80% runs at 80%, makes 80% and uses 80% of its power; what it feeds may still run full. */
     @Test
     fun bottleneckEfficiencyAndThroughputPropagation() {

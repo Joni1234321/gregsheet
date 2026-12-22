@@ -9,6 +9,7 @@ position: 3
 
 - Click **☰** on the machine that makes your final product, or right-click it, and choose **Balance Around This**.
 - **Balance** then works out every other machine to match it.
+- To keep the count of several machines, such as two multiblocks you have one of, choose **Also Balance Around This** on the next one, or select them all, right-click and choose **Balance Around These**. The one that runs out first sets the size of the line, and the others have room to spare.
 
 ## Top Bar and More
 

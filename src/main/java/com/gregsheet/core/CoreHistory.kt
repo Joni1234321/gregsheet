@@ -192,8 +192,12 @@ class CoreHistory {
     }
 
     /** Which machine Balance keeps, by id; null for none. */
-    class SetAnchor(val before: String?, val after: String?, override val description: String) : TwoWay {
-        override fun apply(graph: CoreModelGraph, replay: Replay) { graph.setBaseNode(graph.findNodeById(replay.pick(before, after))) }
+    class SetAnchor(graph: CoreModelGraph, nodes: List<CoreModelNode>) : TwoWay {
+        /** Null in steps a running game made before these were sets; undoing one of those changes nothing. */
+        val before: Set<String>? = graph.baseNodes.mapTo(HashSet()) { it.id }
+        val after: Set<String>? = nodes.mapTo(HashSet()) { it.id }
+        override val description = if (nodes.isEmpty()) "Modify base anchor" else "Balance around " + nodes.joinToString { it.name ?: "" }
+        override fun apply(graph: CoreModelGraph, replay: Replay) { graph.setBaseNodes(replay.pick(before, after) ?: return) }
     }
 
     /** Dragging cards, or Arrange: where each was [before], by node id, and where it is now. */

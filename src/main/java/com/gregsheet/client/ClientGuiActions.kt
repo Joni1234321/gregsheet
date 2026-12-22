@@ -189,9 +189,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         val graph = screen.graph
         val steps = ArrayList<CoreHistory.Command>()
         steps.add(CoreHistory.ModifyProperty.count(node, count))
-        if (balance == ON && node.anchoring == Anchoring.FREE) {
-            steps.add(ClientGuiCard.Interaction.createBaseToggleCommand(graph.findBaseNode(), node, Anchoring.ANCHOR))
-        }
+        if (balance == ON && node.anchoring == Anchoring.FREE) { steps.add(CoreHistory.SetAnchor(graph, listOf(node))) }
         steps.forEach { it.redo(graph) }
         if (balance == ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
         else { screen.recordCommand(CoreHistory.Compound(steps, step)) }
@@ -603,15 +601,20 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
 
         /**
          * What was changed just before, in [first], is undone together with it. A module kept at 1 a second is balanced exactly and then brought to that rate,
-         * whatever the anchor's count: it is worked out at 100 so that four decimals are plenty.
+         * whatever the anchor's count: it is worked out at 100 so that four decimals are plenty. With several machines to balance around there is no count
+         * to pick for no waste, so that is a plain Balance.
          */
         fun performBalance(asked: Mode, first: List<CoreHistory.Command> = listOf()) {
             val graph = screen.graph
             val page = CoreStorage.pageManager.activePage
             val perSecond = page.isModuleSubPage && page.perSecond == ON
-            val mode = if (perSecond) Mode.FRACTIONAL else asked
+            val mode = when {
+                perSecond -> Mode.FRACTIONAL
+                asked == Mode.HARMONIZED && graph.baseNodes.size > 1 -> Mode.INTEGER_CEIL
+                else -> asked
+            }
             val baseNode = anchorNode(graph)
-            val baseName = if (baseNode != null) baseNode.name else "Graph"
+            val baseName = graph.baseNodes.ifEmpty { listOfNotNull(baseNode) }.joinToString(limit = 3) { it.name ?: "" }
             val oldCounts = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
             if (perSecond && baseNode != null && !baseNode.isJunction) { CoreSolverModules.scale(graph, 100 / baseNode.machineCount) }
             val result = if (baseNode == null) null else when (mode) {

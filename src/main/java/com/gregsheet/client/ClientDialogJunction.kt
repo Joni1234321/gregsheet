@@ -386,8 +386,8 @@ class ClientDialogJunction(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         }
         targetNode.setJunctionBuffer(buffering)
         targetNode.junctionBufferSize = max(0.0, num(bufferSizeEditBox))
-        if (isAnchor == ON && isRateMode(selectedMode)) { graph.setBaseNode(targetNode) }
-        else if (targetNode.anchoring == Anchoring.ANCHOR) { graph.setBaseNode(null) }
+        if (isAnchor == ON && isRateMode(selectedMode)) { graph.setBaseNodes(setOf(targetNode.id)) }
+        else { targetNode.anchoring = Anchoring.FREE }
         val targets = ArrayList<Ports.CrossPageTarget>()
         for (row in rows) {
             val priority = clamp(num(row.priority).toInt(), 0, 99)

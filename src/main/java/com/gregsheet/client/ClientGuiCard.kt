@@ -358,25 +358,22 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
             }
         }
 
-        fun handleTargetBaseToggle(parent: ClientGuiScreen, node: CoreModelNode) {
-            val now = if (node.anchoring == Anchoring.FREE) Anchoring.ANCHOR else Anchoring.FREE
-            val step = createBaseToggleCommand(parent.graph.findBaseNode(), node, now)
+        /** Balances around this machine alone, or no longer around it. */
+        fun handleTargetBaseToggle(parent: ClientGuiScreen, node: CoreModelNode) =
+            balanceAround(parent, if (node.anchoring == Anchoring.FREE) listOf(node) else parent.graph.baseNodes - node)
+
+        /** Balance keeps the counts of these machines, and of no others. */
+        fun balanceAround(parent: ClientGuiScreen, nodes: List<CoreModelNode>) {
+            val step = CoreHistory.SetAnchor(parent.graph, nodes)
             step.redo(parent.graph)
             parent.edit(step)
-            if (now == Anchoring.ANCHOR) {
-                ClientTutorial.onAnchorConfigured()
-                notice("message.gregsheet.base_set", getBaseDisplayName(node))
-                playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
-            }
-            else { notice("message.gregsheet.base_cleared") }
+            if (nodes.isEmpty()) { return notice("message.gregsheet.base_cleared") }
+            ClientTutorial.onAnchorConfigured()
+            notice("message.gregsheet.base_set", nodes.joinToString(limit = 3) { getBaseDisplayName(it) })
+            playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
         }
 
-        /** Also records the machine that loses the marker, so that undo gives it back. */
-        fun createBaseToggleCommand(previousBase: CoreModelNode?, node: CoreModelNode, now: Anchoring) =
-            CoreHistory.SetAnchor(previousBase?.id, if (now == Anchoring.ANCHOR) node.id else null,
-                if (now == Anchoring.FREE || previousBase == null) "Modify base anchor" else "Balance around " + getBaseDisplayName(node))
-
-        fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name
+        fun getBaseDisplayName(node: CoreModelNode) = (if (node.isJunction) node.junctionIngredient else null)?.displayName ?: node.name ?: ""
 
         /** Makes a single block the electric machine of this tier, on full power. */
         fun setTier(node: CoreModelNode, tier: Voltage, machine: ResourceLocation?) {
