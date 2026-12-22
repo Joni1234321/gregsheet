@@ -91,10 +91,14 @@ class ClientDialogTools {
             }
 
             /** Shown on benzene. */
-            fun molecules() = pick("molecules", MoleculeLook.entries, CoreStorage.settings::molecules, { tr("molecules." + lower(it.name)) }, { look ->
-                val shown = ClientRenderTooltips.Molecules.all["benzene"]!!.pictures[look]!!
-                ClientDialog.Menu.Picture(34, 30) { g, x, y -> (shown.width * 28 / shown.height).let { w -> g.picture(shown.texture, x + 34 - w, y + 1, w, 28) } }
-            })
+            fun molecules() {
+                val benzene = ClientRenderTooltips.Molecules.all["benzene"]!!
+                fun small(shown: ClientRenderTooltips.Molecules.Picture?) = ClientDialog.Menu.Picture(34, if (shown == null) 10 else 30) { g, x, y ->
+                    shown?.let { (it.width * 28 / it.height).let { w -> g.picture(it.texture, x + 34 - w, y + 1, w, 28) } }
+                }
+                pick("molecules", FlatLook.entries, CoreStorage.settings::molecules, { tr("molecules." + lower(it.name)) }, { small(benzene.flat[it]) })
+                pick("molecules_3d", SolidLook.entries, CoreStorage.settings::molecules3d, { tr("molecules." + lower(it.name)) }, { small(benzene.solid[it]) })
+            }
 
             fun heading(key: String, count: Int? = null) {
                 k.heading(tr("settings.$key"), x, y + 12, count)

@@ -292,8 +292,10 @@ enum class TierDesign(val width: Int) {
  * or a small box in the item's own colour. */
 enum class FormulaLook { PICTURE, CHIP, PLAIN, NAME, BOXES, OWN_COLOR }
 
-/** How a molecule is drawn in a tooltip: its lines, those with a circle in each benzene ring, with every atom as a letter, as balls on sticks, or as full-sized balls. */
-enum class MoleculeLook { LINES, CIRCLES, ATOMS, STICKS, BALLS }
+/** How a molecule is drawn in a tooltip: its lines, those with a circle in each benzene ring, or with every atom as a letter. */
+enum class FlatLook { LINES, CIRCLES, ATOMS, NONE }
+/** The same in 3D, beside that: as balls on sticks, or as full-sized balls. */
+enum class SolidLook { STICKS, BALLS, NONE }
 
 /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
 enum class WireStyle { CURVED, RIGHT_ANGLES, CIRCUIT }

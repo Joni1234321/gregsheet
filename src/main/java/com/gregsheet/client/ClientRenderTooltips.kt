@@ -89,7 +89,7 @@ object ClientRenderTooltips {
     }
 
     /**
-     * Small drawings of molecules, in the way picked in Settings. Where their lines, letters and balls go stands in `gregsheet_notes/molecules.txt` and
+     * Small drawings of molecules, flat and in 3D, in the ways picked in Settings. Where their lines, letters and balls go stands in `gregsheet_notes/molecules.txt` and
      * `molecule-models.txt`, written by `dev/molecules.mjs`.
      */
     object Molecules {
@@ -102,7 +102,10 @@ object ClientRenderTooltips {
             val models = Flavours.read("molecule-models.txt") { it }
             Flavours.read("molecules.txt") { parts ->
                 val name = parts[0].substringBefore(",")
-                Drawing(parts[2], parts[3], parts[4], pictures(name, parts, models[name]!!))
+                val model = models[name]!!
+                Drawing(parts[2], parts[3], parts[4], flat(name, parts, model), listOf(SolidLook.STICKS, SolidLook.BALLS).associateWith {
+                    solid("$name/${lower(it.name)}", many(model[5]), many(model[6]), it)
+                })
             }
         }.also { list = it }
 
@@ -110,25 +113,23 @@ object ClientRenderTooltips {
 
         fun many(part: String) = part.split(", ").filter { it.isNotEmpty() }
 
-        fun pictures(name: String, parts: List<String>, model: List<String>): Map<MoleculeLook, Picture> {
-            fun flat(look: MoleculeLook, size: String, lines: List<String>, letters: String, circles: List<String>, wide: Int, high: Int) =
-                Flat("$name/${lower(look.name)}", size.split(" ").map { it.toFloat() }, lines, many(letters), circles, wide, high)
+        fun flat(name: String, parts: List<String>, model: List<String>): Map<FlatLook, Picture> {
+            fun MutableMap<FlatLook, Picture>.add(look: FlatLook, size: String, lines: List<String>, letters: String, circles: List<String>, wide: Int, high: Int) =
+                put(look, Flat("$name/${lower(look.name)}", size.split(" ").map { it.toFloat() }, lines, many(letters), circles, wide, high))
             val lines = many(parts[6])
             val circles = many(parts[8])
             return buildMap {
-                put(MoleculeLook.LINES, flat(MoleculeLook.LINES, parts[5], lines, parts[7], listOf(), 120, 64))
-                if (circles.isNotEmpty()) {
-                    put(MoleculeLook.CIRCLES, flat(MoleculeLook.CIRCLES, parts[5], lines.filter { !it.endsWith("r") }, parts[7], circles, 120, 64))
-                }
-                if (model[2] != "-") { put(MoleculeLook.ATOMS, flat(MoleculeLook.ATOMS, model[2], many(model[3]), model[4], listOf(), 160, 90)) }
-                for (look in listOf(MoleculeLook.STICKS, MoleculeLook.BALLS)) put(look, solid("$name/${lower(look.name)}", many(model[5]), many(model[6]), look))
+                add(FlatLook.LINES, parts[5], lines, parts[7], listOf(), 120, 64)
+                if (circles.isNotEmpty()) { add(FlatLook.CIRCLES, parts[5], lines.filter { !it.endsWith("r") }, parts[7], circles, 120, 64) }
+                if (model[2] != "-") { add(FlatLook.ATOMS, model[2], many(model[3]), model[4], listOf(), 160, 90) }
             }
         }
 
         /** One molecule: [also] is another name it has, or "-", [formula] its atoms added up, [mass] grams per mole. */
-        class Drawing(val also: String, val formula: String, val mass: String, val pictures: Map<MoleculeLook, Picture>) {
-            /** Only lines where another way would look the same, without a ring for a circle, or is too crowded. */
-            val shown get() = pictures[CoreStorage.molecules] ?: pictures[MoleculeLook.LINES]!!
+        class Drawing(val also: String, val formula: String, val mass: String, val flat: Map<FlatLook, Picture>, val solid: Map<SolidLook, Picture>) {
+            /** The flat one and the one in 3D. Only lines where another way would look the same, without a ring for a circle, or is too crowded. */
+            val shown get() = listOfNotNull(if (CoreStorage.molecules == FlatLook.NONE) null else flat[CoreStorage.molecules] ?: flat[FlatLook.LINES],
+                solid[CoreStorage.molecules3d])
         }
 
         /** [size] is its width and height, drawn [most] times as large, or smaller where a large one would not fit. */
@@ -199,36 +200,39 @@ object ClientRenderTooltips {
             P(1.8f, 0xFF8A1E), S(1.8f, 0xF2DC3A), Cl(1.75f, 0x33D633), Ti(2.15f, 0xBFC2C7), Ru(2.05f, 0x3C9AA0), Sb(2.06f, 0xA070BC), W(2.1f, 0x4FA3D8),
             Os(2.0f, 0x4C7FA8), Pb(2.02f, 0x7A7F8C), U(1.86f, 0x2FA8F0)
         }
-        class Ball(val x: Float, val y: Float, val z: Float, val r: Float, val color: Int)
+        /** Those of a stick know which way it goes ([ax], [ay], [az], 1 long): they are lit as one round rod. */
+        class Ball(val x: Float, val y: Float, val z: Float, val r: Float, val color: Int, val ax: Float = 0f, val ay: Float = 0f, val az: Float = 0f)
 
         /** An atom is "element x y z" in hundredths of an ångström, "-" where a plastic goes on, a stick "atom atom order". Sticks are rows of small balls. */
-        fun solid(name: String, atoms: List<String>, sticks: List<String>, look: MoleculeLook): Picture {
+        fun solid(name: String, atoms: List<String>, sticks: List<String>, look: SolidLook): Picture {
             val spots = atoms.map { atom -> atom.split(" ").let { it[0] to it.drop(1).map { v -> v.toFloat() / 100 } } }
             fun element(i: Int) = attempt { Element.valueOf(spots[i].first) }
             val balls = ArrayList<Ball>()
             for ((i, spot) in spots.withIndex()) {
                 val (x, y, z) = spot.second
-                element(i)?.let { balls.add(Ball(x, y, z, it.size * (if (look == MoleculeLook.BALLS) 1f else 0.26f), it.color)) }
+                element(i)?.let { balls.add(Ball(x, y, z, it.size * (if (look == SolidLook.BALLS) 1f else 0.26f), it.color)) }
             }
-            for (stick in if (look == MoleculeLook.STICKS) sticks else listOf()) {
+            for (stick in if (look == SolidLook.STICKS) sticks else listOf()) {
                 val (a, b, order) = stick.split(" ").map { it.toInt() }
                 val (ax, ay, az) = spots[a].second
                 val (bx, by, bz) = spots[b].second
                 val length = Math.hypot((bx - ax).toDouble(), (by - ay).toDouble()).toFloat()
+                val whole = Math.hypot(length.toDouble(), (bz - az).toDouble()).toFloat()
                 val r = if (order == 1) 0.14f else 0.1f
                 for (n in 0 until order) {
                     val off = if (length < 0.01f) 0f else (n - (order - 1) / 2f) * 0.3f / length
-                    for (k in 0..40) {
-                        val t = k / 40f
+                    for (k in 0..80) {
+                        val t = k / 80f
                         val color = (if (t < 0.5f) element(a) ?: element(b) else element(b) ?: element(a))!!.color
-                        balls.add(Ball(ax + (bx - ax) * t - (by - ay) * off, ay + (by - ay) * t + (bx - ax) * off, az + (bz - az) * t, r, color))
+                        balls.add(Ball(ax + (bx - ax) * t - (by - ay) * off, ay + (by - ay) * t + (bx - ax) * off, az + (bz - az) * t, r, color,
+                            (bx - ax) / whole, (by - ay) / whole, (bz - az) / whole))
                     }
                 }
             }
             val left = balls.minOf { it.x - it.r }
             val top = balls.minOf { it.y - it.r }
             return Solid(name, listOf(balls.maxOf { it.x + it.r } - left, balls.maxOf { it.y + it.r } - top),
-                balls.map { Ball(it.x - left, it.y - top, it.z, it.r, it.color) }, if (look == MoleculeLook.STICKS) 14f else 11f)
+                balls.map { Ball(it.x - left, it.y - top, it.z, it.r, it.color, it.ax, it.ay, it.az) }, if (look == SolidLook.STICKS) 14f else 11f)
         }
 
         /** Balls in the light, each pixel showing the one in front. */
@@ -248,8 +252,12 @@ object ClientRenderTooltips {
                             if (z <= front[py * image.width + px]) continue
                             front[py * image.width + px] = z
                             // The light comes from the upper left, over the viewer's shoulder.
-                            val light = Math.max(0f, -0.45f * nx - 0.55f * ny + 0.7f * nz)
-                            val shine = Math.pow(Math.max(0f, -0.25f * nx - 0.31f * ny + 0.92f * nz).toDouble(), 40.0).toFloat() * 0.55f
+                            val along = nx * ball.ax + ny * ball.ay + nz * ball.az
+                            val straight = Math.sqrt(Math.max(0.1, 1.0 - along * along)).toFloat()
+                            fun lit(x: Float, y: Float, z: Float) =
+                                Math.max(0f, (x * (nx - along * ball.ax) + y * (ny - along * ball.ay) + z * (nz - along * ball.az)) / straight)
+                            val light = lit(-0.45f, -0.55f, 0.7f)
+                            val shine = Math.pow(lit(-0.25f, -0.31f, 0.92f).toDouble(), 40.0).toFloat() * 0.55f
                             fun part(shift: Int) = clamp((ball.color shr shift and 0xFF) * (0.4f + 0.62f * light) + 255 * shine, 0f, 255f).toInt() shl shift
                             image.setRGB(px, py, 0xFF000000.toInt() or part(16) or part(8) or part(0))
                         }
@@ -389,11 +397,15 @@ object ClientRenderTooltips {
             }
             var textW = 0
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
-            val molecule = (lines as? Tip)?.molecule?.shown
+            val molecule = (lines as? Tip)?.molecule?.shown.orEmpty()
+            // Flat and 3D stand side by side, or below each other where that gets too wide.
+            val beside = molecule.sumOf { it.width } <= 150
+            val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOf { it.width }
+            val moleculeH = if (beside) molecule.maxOfOrNull { it.height } else molecule.sumOf { it.height + 6 } - 6
             val facts = (lines as? Tip)?.facts.orEmpty()
             val element = (lines as? Tip)?.element
-            val picW = Math.max(molecule?.width ?: 0, if (element == null) 0 else Elements.TABLE_W)
-            val picH = listOfNotNull(molecule?.height, element?.size, element?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
+            val picW = maxOf(0, moleculeW, if (element == null) 0 else Elements.TABLE_W)
+            val picH = listOfNotNull(moleculeH, element?.size, element?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
             val aside = if (picW == 0) 0 else picW + 10
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
             val factsH = Math.max(facts.size * 12, picH)
@@ -414,7 +426,12 @@ object ClientRenderTooltips {
                 val top = y + textH + 4
                 graphics.fill(x + 1, top - 5, x + w - 1, top - 4, Theme.CARD_LINE)
                 val picY = top + (factsH - picH) / 2
-                molecule?.let { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY, it.width, it.height) }
+                var at = 0
+                for (it in molecule) {
+                    if (beside) { graphics.picture(it.texture, x + 5 + (picW - moleculeW) / 2 + at, picY + (moleculeH!! - it.height) / 2, it.width, it.height) }
+                    else { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY + at, it.width, it.height) }
+                    at += if (beside) it.width + 10 else it.height + 6
+                }
                 element?.drawAtom(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - element.size / 2f)
                 element?.drawTable(graphics, x + 5, picY + picH - Elements.TABLE_H)
                 facts.forEachIndexed { i, (label, value) ->
