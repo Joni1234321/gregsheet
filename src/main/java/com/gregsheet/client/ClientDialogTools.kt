@@ -51,7 +51,7 @@ class ClientDialogTools {
                 pick("board_size", GuiScale.entries, settings::boardGuiScale, { it.displayName }) { parent.onGuiScaleChanged() }
                 pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
                 pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
-                pick("wire_style", WireStyle.entries, settings::wireStyle, { "" }, ::wireSample)
+                pick("wire_style", WireStyle.entries, settings::wireStyle, picture = { wireSample(it) })
                 pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName })
                 check("grid_snap", settings::gridSnapEnabled)
                 if (Minecraft.getInstance().hasSingleplayerServer()) check("pause", settings::pauseGameInSingleplayer)
@@ -101,7 +101,7 @@ class ClientDialogTools {
             }
 
             /** A setting with several values: the one in use on the right, which opens the list of them under the row. */
-            fun <T> pick(key: String, values: List<T>, setting: KMutableProperty0<T>, name: (T) -> String,
+            fun <T> pick(key: String, values: List<T>, setting: KMutableProperty0<T>, name: (T) -> String = { "" },
                 picture: ((T) -> ClientDialog.Menu.Picture)? = null, after: () -> Unit = {}) {
                 val top = y
                 row(key) {
