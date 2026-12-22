@@ -33,7 +33,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     val layoutBounds: ClientGuiLayout.Bounds get() {
         val editing = targetBatchEditor.editor.isEditing
-        val countText = countEditor.displayText
+        val countText = countEditor.number
         val title = if (node.isJunction) "" else textCache.title(this, ClientRenderCard.graphOf(this), node)
         val key = LayoutKey(node.posX, node.posY, node.cardWidth, node.cardHeight, node.autoCardHeight, node.facing, node.inputs.size, node.outputs.size,
             node.addons.size, node.energyType, node.targetTier, toggle(node.hasTargetBatch()), toggle(node.isModule), node.circuitNumber, editing, countText,
@@ -149,7 +149,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         if (mouse.button != 0) return false
         val x = node.posX.toInt()
         if (nameEditor.editor.isEditing == ON) { nameEditor.onDrag(mouse.x, (x + ClientRenderCard.nameX(node)).toDouble()) }
-        else if (countEditor.editor.isEditing == ON) { countEditor.onDrag(mouse.x, (layoutBounds.countBoxBounds.x + 2).toDouble()) }
+        else if (countEditor.editor.isEditing == ON) { if (countEditor.selecting == ON) { countEditor.editor.onDrag(countEditor.textX(mouse)) } }
         else if (parallelEditor.editor.isEditing == ON) { parallelEditor.onDrag(mouse.x, (x + 6).toDouble()) }
         else if (targetBatchEditor.editor.isEditing == ON) { targetBatchEditor.onDrag(mouse.x, (x - 10).toDouble()) }
         else { return false }
@@ -252,7 +252,10 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
         }
         if (bounds.countBoxBounds.contains(mouse)) {
             if (countEditor.editor.isEditing == OFF) { countEditor.startEditing() }
-            else { countEditor.onClick(mouse.x, (bounds.countBoxBounds.x + 2).toDouble(), shiftToggle()) }
+            else {
+                countEditor.selecting = ON
+                countEditor.editor.onClick(countEditor.textX(mouse), shiftToggle())
+            }
             return true
         }
         if (bounds.countPlusBtnBounds.contains(mouse)) return adjustMachineCount(1, shiftToggle())

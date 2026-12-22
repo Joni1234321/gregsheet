@@ -735,7 +735,27 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
         val editText get() = widget.node.let { node ->
             CoreSolverModules.ratedBy(node)?.let { editableRate(it.amount * node.machineCount, it) } ?: Numbers.formatCount(node.machineCount)
         }
-        fun startEditing() { editor.startEditing(editText) }
+        /** The number starts selected, so typing takes its place; the unit of a rate stays. */
+        fun startEditing() {
+            editor.startEditing(editText)
+            editor.highlightPos = 0
+            editor.cursorPos = editor.text.indexOfFirst { !it.isDigit() && it != '.' }.let { if (it < 0) editor.text.length else it }
+            selecting = OFF
+        }
+
+        /** Whether the mouse was pressed in the text being typed: the click that opened it selects nothing as it moves. */
+        var selecting = OFF
+        val sign get() = if (CoreSolverModules.ratedBy(widget.node) == null) "×" else ""
+        /** What stands on the card, typed or not. The cursor is no part of it, or the box would change its width with every blink. */
+        val number get() = if (editor.isEditing == ON) editor.text else idleText()
+        val shown get() = sign + number
+
+        /** Where the mouse is in the typed text, which is drawn as large as the count and in its place. */
+        fun textX(mouse: Mouse): Double {
+            val bounds = widget.layoutBounds
+            val box = bounds.countBoxBounds
+            return (mouse.x - box.x - box.width / 2.0) / bounds.countScale + font.width(shown) / 2 - font.width(sign)
+        }
 
         override fun apply(text: String) {
             if (text == editText) return
@@ -759,10 +779,12 @@ class ClientGuiEditors(val maxLength: Int, val charFilter: (Char) -> Boolean) {
             return shownText
         }
 
+        /** A comma is a decimal point too, as on the number pad of many keyboards. */
         override fun charTyped(char: Char): Boolean {
             if (editor.isEditing == OFF) return false
-            if (char == '.' && editor.text.contains(".") && !editor.selectedText.contains(".")) { return false }
-            return editor.charTyped(char)
+            val typed = if (char == ',') '.' else char
+            if (typed == '.' && editor.text.contains(".") && !editor.selectedText.contains(".")) { return false }
+            return editor.charTyped(typed)
         }
     }
 

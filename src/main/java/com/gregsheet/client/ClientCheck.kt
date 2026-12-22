@@ -292,12 +292,15 @@ class ClientCheck(val name: String, val out: Path) {
             pointAt(a.posX + 20, a.posY + a.displayHeight + 5)
             shot("shared-hover")
             // A click on another card's count finishes the first one.
+            val mac = g.nodes.first { it !== a && it !== b }
+            fun clickCount(node: CoreModelNode) = bounds(node).countBoxBounds.let { click(board.toScreenX(it.x + it.width / 2.0), board.toScreenY(it.y + it.height / 2.0)) }
+            fun open() = board.nodeWidgets.count { it.isAnyEditorActive }
             onGame {
-                val mac = g.nodes.first { it !== a && it !== b }
-                fun clickCount(node: CoreModelNode) = bounds(node).countBoxBounds.let { click(board.toScreenX(it.x + it.width / 2.0), board.toScreenY(it.y + it.height / 2.0)) }
-                fun open() = board.nodeWidgets.count { it.isAnyEditorActive }
                 clickCount(a)
-                board.keyPressed(GLFW.GLFW_KEY_END, 0, 0)
+                "0,2".forEach { board.charTyped(it, 0) }
+            }
+            shot("shared-count")
+            onGame {
                 board.charTyped('5', 0)
                 clickCount(mac)
                 expect("Counts open after clicking a second one", open(), 1)

@@ -250,24 +250,26 @@ object ClientRenderCard {
 
         /** The machine count (the rate of a module kept at 1 a second), large, with - and + beside it on hover. Click to type a count, scroll to change it. */
         fun renderCount() {
-            val countEditor = widget.countEditor
+            val editor = widget.countEditor.editor
+            val typing = editor.isEditing == ON
             val box = bounds.countBoxBounds
-            if (countEditor.editor.isEditing == ON) {
+            if (typing) {
                 graphics.fill(box, Theme.BAR)
                 graphics.outline(box, Theme.SELECTED)
-                val editor = countEditor.editor
-                val text = countEditor.displayText
-                val textX = box.x + (box.width - font.width(text)) / 2
-                if (editor.hasSelection()) { drawSelectedText(editor, textX, box.y + 2) }
-                else { graphics.drawString(font, text, textX, box.y + 3, Theme.TEXT, false) }
-                return
             }
-            if (box.contains(mx, my)) { Theme.hoverBox(graphics, box) }
-            val text = (if (CoreSolverModules.ratedBy(node) == null) "×" else "") + countEditor.displayText
+            else if (box.contains(mx, my)) { Theme.hoverBox(graphics, box) }
+            val text = widget.countEditor.shown
             graphics.at(box.x + box.width / 2.0f, box.y + box.height / 2.0f, ClientGui.crisp(graphics, bounds.countScale)) {
-                graphics.drawString(font, text, -font.width(text) / 2, -4, if (isOperational == ON) Theme.TEXT else Theme.PROBLEM, false)
+                val left = -font.width(text) / 2
+                if (typing) {
+                    /** The selection, or a thin blinking cursor. */
+                    fun edge(index: Int) = left + font.width(text.take(widget.countEditor.sign.length + index))
+                    if (editor.hasSelection()) { graphics.fill(edge(editor.selectionStart), -6, edge(editor.selectionEnd), 5, Theme.alpha(Theme.INPUT, 0x66)) }
+                    else if (System.currentTimeMillis() / 500 % 2 == 0L) { edge(editor.cursorPos).let { graphics.fill(it - 1, -6, it, 5, Theme.SELECTED) } }
+                }
+                graphics.drawString(font, text, left, -4, if (typing || isOperational == ON) Theme.TEXT else Theme.PROBLEM, false)
             }
-            if (hovered == ON) {
+            if (hovered == ON && !typing) {
                 smallButton(bounds.countMinusBtnBounds, "-", toggle(Numbers.nextCount(node.machineCount, -1, ClientGuiCard.shiftToggle()) != null))
                 smallButton(bounds.countPlusBtnBounds, "+", ON)
             }
