@@ -1,0 +1,119 @@
+# Flavour text, shown at the bottom of a slot's tooltip. Written by hand. A line is: GregTech's names of the materials | another name it has, or - | what it is made of, or - | the text.
+# The other name and what it is made of are for mixtures: a molecule has its other name in molecules.txt. Keep a text under about 140 characters, and true.
+
+# Crude oil
+oil | petroleum | chains of all lengths, sulfur | Plankton that sank to the sea floor and was cooked under rock for millions of years. Petroleum is Latin for rock oil.
+oil_light | light crude | mostly short chains | Flows easily and gives the most gasoline for the least work, so refineries pay extra for it.
+oil_medium | medium crude | chains of all lengths, sulfur | Comes up mixed with salt water and gas. Drake's well of 1859, which began the oil rush, was only 21 meters deep.
+oil_heavy | heavy crude | long chains, a lot of sulfur | So thick that wells pump steam down to make it flow. Bacteria ate its lighter parts long ago.
+oilsands | tar sands | sand, clay, water, bitumen | Sand grains, each in a skin of water with tar around it. Canada digs it up by the truckload and washes it with hot water.
+
+# What the first tower gives, still with its sulfur
+sulfuric_gas | sour gas | chains of 1–4 carbons, sulfur | Smells of rotten eggs at a few parts in a billion. A strong dose numbs the nose first, which is what makes it deadly.
+sulfuric_naphtha | sour naphtha | chains of 5–12 carbons, sulfur | Its sulfur would poison the platinum in a refinery's reformer, so hydrogen has to take it out first.
+sulfuric_light_fuel | sour gas oil | chains of 10–20 carbons, sulfur | Burned like this, its sulfur comes back down as acid rain. Hydrogen pulls it out as hydrogen sulfide.
+sulfuric_heavy_fuel | high-sulfur fuel oil | chains of 20–70 carbons, sulfur | The bottom of the tower. Most ships burned this until 2020, when the sulfur limit at sea fell from 3.5% to 0.5%.
+
+# The same without sulfur
+refinery_gas | still gas | chains of 1–4 carbons, hydrogen | Leaves the top of the tower without ever turning liquid. A refinery burns it to heat its own furnaces.
+naphtha | white gas | chains of 5–12 carbons | An old Persian word for oil that seeps out of the ground. Much of the world's plastic begins as naphtha in a steam cracker.
+light_fuel | gas oil | chains of 10–20 carbons | Nearly diesel already. As heating oil it is dyed, often red, so that nobody drives on it without paying the road tax.
+heavy_fuel | bunker oil | chains of 20–70 carbons | So thick when cold that a ship heats it to about 130 °C before it goes into the engine.
+natural_gas | fossil gas | mostly methane, some ethane | Has no smell of its own. The gas company adds one, so that a leak gets noticed.
+
+# Cracked: long chains broken into short ones
+lightly_hydro_cracked_gas, lightly_hydro_cracked_naphtha, lightly_hydro_cracked_light_fuel, lightly_hydro_cracked_heavy_fuel | - | broken chains, capped with hydrogen | Heat snaps the chains and hydrogen caps the loose ends, so it gives calm, saturated molecules such as butane and propane.
+severely_hydro_cracked_gas, severely_hydro_cracked_naphtha, severely_hydro_cracked_light_fuel, severely_hydro_cracked_heavy_fuel | - | very short chains, full of hydrogen | Cracked until little but methane and ethane is left. Friedrich Bergius made fuel from coal this way: Nobel Prize, 1931.
+lightly_steam_cracked_gas, lightly_steam_cracked_naphtha, lightly_steam_cracked_light_fuel, lightly_steam_cracked_heavy_fuel | - | broken chains with double bonds | Steam only keeps the pieces apart. With no hydrogen to cap them, the loose ends close into double bonds: the start of plastic.
+severely_steam_cracked_gas, severely_steam_cracked_naphtha, severely_steam_cracked_light_fuel, severely_steam_cracked_heavy_fuel | cracked gas | very short chains with double bonds | A real steam cracker runs at 850 °C, and the gas stays in it for a few tenths of a second. Any longer and it turns to soot.
+hydro_cracked_ethane, hydro_cracked_ethylene, hydro_cracked_propane, hydro_cracked_propene, hydro_cracked_butane, hydro_cracked_butene, hydro_cracked_butadiene | - | bits of chain, capped with hydrogen | A short chain broken once more. With hydrogen on every end, the last stop is methane.
+steam_cracked_ethane, steam_cracked_ethylene, steam_cracked_propane, steam_cracked_propene, steam_cracked_butane, steam_cracked_butene, steam_cracked_butadiene | - | bits of chain with double bonds | A short chain torn once more, with some soot. Real crackers are shut down every month or two to burn it off their pipes.
+
+# Fuels
+lpg | autogas | propane, butane | A few bar turn it liquid, and it shrinks about 250 times. That is how weeks of cooking fit in one bottle.
+raw_gasoline | straight-run gasoline | chains of 4–12 carbons | Early refineries poured it into the river. People wanted lamp oil, and nobody had a car yet.
+gasoline | petrol | chains of 4–12 carbons, toluene | Pharmacies sold it as a stain remover. Bertha Benz filled up at one in 1888, on the first long drive ever made by car.
+high_octane_gasoline | racing fuel | gasoline, octane, anti-knock agent | High octane does not mean more energy. It can be squeezed harder before it goes off by itself.
+diesel | derv | light fuel, a little heavy fuel | Needs no spark: the engine squeezes air until it is hot enough to light it. A diesel engine ran on peanut oil in Paris in 1900.
+cetane_boosted_diesel | premium diesel | diesel, tetranitromethane | Cetane is octane turned around: it tells how readily a fuel goes off by itself when squeezed.
+bio_diesel | FAME | plant oil or fish oil, an alcohol | Glycerol is swapped for alcohol, and the oil gets thin enough for an engine. Made from old frying oil, its exhaust smells of fries.
+rocket_fuel | - | dimethylhydrazine, an oxidizer | With dinitrogen tetroxide it burns on contact, no spark needed. The Moon landers took off again on nearly the same mix.
+tetraethyllead | - | - | Its inventor washed his hands in it before reporters in 1924 to show it was safe. He had already had lead poisoning himself.
+ethyl_tertbutyl_ether | - | - | Stops gasoline from knocking, as lead did, without the lead. Nearly half of it can come from farm ethanol.
+octane | - | - | The gasoline scale is named after its branched cousin, which scores 100. This straight one scores below zero.
+lubricant | base oil | chains of 20–50 carbons | A film thinner than a hair keeps metal from touching metal. Before oil wells, the finest came from whales.
+drilling_fluid | drilling mud | water, lubricant | Cools the drill, carries the chips up, and holds the well shut with its weight.
+
+# Light molecules
+hydrogen | - | - | Refineries are among its biggest users: it takes the sulfur out of oil and caps the chains they crack.
+hydrogen_sulfide | - | - | Most of the world's sulfur is no longer mined. It is made from this, taken out of oil and gas.
+sulfur | brimstone | - | Oil and gas have to lose it, so the world has more than it needs. It lies in bright yellow hills beside refineries and ports.
+methane | - | - | Cows, swamps and rice fields make it too. Under the sea it sits caged in ice that burns when you light it.
+ethane | - | - | On Titan, a moon of Saturn, whole lakes are made of it and methane. On Earth nearly all of it becomes ethylene.
+propane | - | - | Boils at −42 °C, so its bottle still works in winter. Butane stays liquid in the frost, and the stove goes out.
+butane | - | - | The liquid in a lighter. About two bar hold it in, and it turns to gas the moment it is let out.
+ethylene | - | - | Ripe fruit breathes it out, so one brown banana hurries the whole bowl. Hardly any chemical is made in larger amounts.
+propene | - | - | In 1920 it was turned into rubbing alcohol, often called the first chemical made from oil.
+butene | - | - | A little of it in polyethylene hangs short arms on the chains, and that makes stretch film stretch.
+butadiene | - | - | Two double bonds in four carbons. When the war cut off natural rubber, tires were made from this and styrene.
+isoprene | - | - | The link that natural rubber is a chain of. Trees breathe it out on hot days, which helps to give far hills their blue haze.
+acetylene | - | - | Miners' lamps made it by dripping water on carbide. With oxygen it burns at over 3,000 °C, enough to weld steel.
+cyclohexane | - | - | The ring is not flat but folded like a chair. Nearly all of it becomes nylon.
+dodecene | - | - | Twelve carbons that love grease. Hung on a benzene ring, they are the tail of most washing powder.
+
+# Benzene and its family
+benzene | - | - | Once used as aftershave, and to take the caffeine out of coffee, until it turned out to cause leukemia.
+toluene | - | - | The T in TNT, and the smell of paint thinner. Named after tolu balsam, a resin it was once made from.
+ethylbenzene | - | - | Hardly anybody ever sees it: about 99% goes straight on to become styrene.
+styrene | - | - | Named after storax, the sweet tree resin it was first made from in 1839. Foam cups are its plastic.
+cumene | - | - | Air turns it into phenol and acetone in one go, and nearly all the world's phenol is made like that.
+dimethylbenzene | - | - | Xylene, from the Greek word for wood: it was first found in wood tar.
+naphthalene | - | - | The smell of old mothballs. They shrink because it goes from solid straight to gas.
+phenol | - | - | The first antiseptic: Joseph Lister soaked bandages in it in 1865, and far fewer patients died of their wounds.
+acetone | - | - | Nail polish remover. Your body makes a little of it too when it burns fat.
+
+# From wood, coal and plants
+coal | - | carbon, tar, water, ash | Swamp forests of 300 million years ago. In some pieces you can still find the print of a fern.
+coke | - | nearly pure carbon | Coal baked without air. Since Abraham Darby fed it to a blast furnace in 1709, iron no longer had to cost a forest.
+charcoal | - | nearly pure carbon | Wood baked without air. It drew the horses in the Chauvet cave some 30,000 years ago, and its own carbon gave away the date.
+coal_gas | town gas | hydrogen, methane, carbon monoxide | Lit the streets of London from 1807, long before electric light.
+coal_tar | - | naphthalene, phenol, hundreds more | Only waste, until William Perkin, aged 18, made the first synthetic dye from it by accident in 1856.
+wood_gas | producer gas | carbon monoxide, hydrogen, methane | When there was no gasoline in the war, hundreds of thousands of cars ran on this, with a stove bolted to the back.
+wood_tar | pine tar | resins, phenols | Kept Viking ships dry. It still goes on wooden boats, horse hooves and baseball bats.
+wood_vinegar | pyroligneous acid | water, acetic acid, methanol | Drips out of the smoke while wood turns to charcoal. Methanol is called wood alcohol because it came from here.
+charcoal_byproducts | wood smoke | wood gas, tar and vinegar | Everything in wood that is not charcoal. Most burners just let it blow away.
+creosote | - | phenols, cresols | The smell of old railway tracks: it keeps the wooden sleepers from rotting for decades.
+biomass | - | plants, water | Plants in water: oil, some millions of years too early.
+fermented_biomass | - | alcohols, acids, ammonia, gas | Bacteria got there first. A cow's stomach works much the same way.
+seed_oil | vegetable oil | fatty acids tied to glycerol | Lamps burned it for thousands of years before anybody drilled a well.
+fish_oil | train oil | fatty acids tied to glycerol | Lit lamps and softened leather, and went into generations of children by the spoon.
+ethanol | - | - | Yeast makes it until it dies of it, at about 15%. Millions of cars in Brazil run on it.
+methanol | - | - | Burns with a flame so pale that racing crews could not see it. Two spoonfuls can blind you.
+glycerol | - | - | What is left over from bio diesel. Sweet, thick and harmless, so it ends up in toothpaste and cake icing.
+
+# Acids and brine
+sulfuric_acid | - | - | More of it is made than of almost any other chemical. Most of its sulfur comes out of oil and gas.
+nitration_mixture | mixed acid | nitric acid, sulfuric acid | The nitric acid does the work. The sulfuric acid takes away the water, and can be used again.
+aqua_regia | royal water | nitric acid, hydrochloric acid | Dissolves gold. In 1940 two Nobel medals were hidden from the Nazis in a jar of it, and cast again after the war.
+fluoroantimonic_acid | - | antimony pentafluoride, HF | The strongest acid there is. It eats glass, so it is kept in Teflon.
+salt_water | brine | water, salt | Electricity splits it into chlorine, hydrogen and lye: three industries out of one pot of sea water.
+liquid_air | - | nitrogen, oxygen, argon | Pale blue from its oxygen. Let it warm up slowly and the nitrogen leaves first, at −196 °C.
+
+# Plastics and rubber
+polyethylene | - | - | Found by accident in 1933, as a white wax in a vessel that had leaked.
+polyvinyl_chloride | - | - | Found by accident in 1872, as a white lump in a flask left in the sun.
+polytetrafluoroethylene | - | - | Found in 1938, when a gas bottle was empty but still weighed as much as a full one. They sawed it open.
+polycaprolactam | - | - | Germany's answer to nylon, made in 1938 to get around the American patent.
+polyvinyl_butyral | - | - | The clear layer inside a windshield that holds on to the splinters.
+polyvinyl_acetate | - | - | White wood glue is this in water. Chewing gum often has it too.
+polyphenylene_sulfide | - | - | Rings like metal when you drop it.
+polybenzimidazole | - | - | Does not burn in air. Firefighters and astronauts wear it.
+polydimethylsiloxane | - | - | Silly Putty, contact lenses, and the drop that keeps a deep fryer from foaming over.
+silicone_rubber | - | - | The boots that walked on the Moon had soles of it.
+kapton_k | - | - | The golden foil on space probes, at home from about −270 to 400 °C.
+polyether_ether_ketone | - | - | Strong and harmless enough to stand in for bone, in spines and skulls.
+raw_rubber | - | - | The milk of a tree. Soft in summer and brittle in winter, until sulfur ties its chains together.
+rubber | - | - | Charles Goodyear is said to have dropped rubber and sulfur on a hot stove in 1839. It charred like leather and did not melt.
+styrene_butadiene_rubber | - | - | The tread of most car tires.
+polychlorinated_biphenyl | - | - | Never burns and never breaks down. The second is why it turns up in polar bears, and why it is banned.
+pcb_coolant | askarel | PCBs, distilled water | Cooled transformers for fifty years, as it cannot catch fire. It cannot go away either.

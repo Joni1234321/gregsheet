@@ -2018,20 +2018,25 @@ class ClientCheck(val name: String, val out: Path) {
             graph.addNode(it)
         }
 
-    /** Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. A cold gas, a ring and a fluid without a drawing are hovered on the board. */
+    /**
+     * Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. The names in `flavour.txt` are materials too.
+     * A cold gas, a ring and a fluid without a drawing are hovered on the board.
+     */
     fun molecules() {
         val formulas = CompatPipes.registered()!!.associate { Reflect.call(it, "getName").toString() to Reflect.call(it, "getChemicalFormula").toString() }
         fun atoms(formula: String) = ClientFormulas.Formula(formula, 0).atoms.associate { (element, n) -> element.substringBefore('-') to n }
-        val drawings = get { ClientRenderTooltips.Molecules.of(Stack.fluid(id("gtceu:benzene"), "Benzene", 1.0)).let { ClientRenderTooltips.Molecules.list!! } }
+        val drawings = get { Stack.fluid(id("gtceu:benzene"), "Benzene", 1.0).let { ClientRenderTooltips.Tip().about(it) }.let { ClientRenderTooltips.Molecules.list!! } }
         say("${drawings.size} materials have a drawing")
         for ((name, drawing) in drawings) {
             val formula = formulas[name]
             if (formula == null || atoms(formula) != atoms(drawing.formula)) { say("DIFFERS: $name is ${drawing.formula}, the game says $formula") }
         }
+        say("${ClientRenderTooltips.Flavours.list!!.size} materials have a flavour text")
+        for (name in ClientRenderTooltips.Flavours.list!!.keys - formulas.keys) { say("NOT IN THE GAME: $name") }
         val mac = machine("gtceu:lv_chemical_reactor", "Phenol", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:iron_dust")
         mac.inputs[0] = Stack.fluid(id("gtceu:liquid_oxygen"), "Liquid Oxygen", 1000.0)
         mac.outputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
-        mac.addOutput(Stack.fluid(id("minecraft:lava"), "Lava", 1000.0))
+        mac.addOutput(Stack.fluid(id("gtceu:sulfuric_light_fuel"), "Sulfuric Light Fuel", 1000.0))
         expect("Liquid Oxygen", "${CompatPipes.matter(mac.inputs[0])} ${CompatPipes.temperature(mac.inputs[0])}", "LIQUID 85")
         onPage({ board.actionHandler.fitToView() }) {
             for (port in get { bounds(mac).ports(Side.INPUT).take(1) + bounds(mac).ports(Side.OUTPUT) }) {

@@ -22,24 +22,28 @@ object ClientRenderTooltips {
 
     /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
     class Tip : ArrayList<Component>() {
-        /** Under a divider, for flavour: the drawing of its molecule, and beside it rows of a label and a value, as chemistry sites have them. */
+        /** Under a divider, for flavour: the drawing of its molecule, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
         var molecule: Molecules.Drawing? = null
         val facts = ArrayList<Pair<String, Component>>()
+        var story = ""
 
         /** What a chemist would want to know. How hot a fluid is also decides which pipes can carry it. */
         fun about(stack: Stack): Tip = apply {
             fun fact(label: String, value: String) { facts.add(label to Component.literal(value)) }
             molecule = Molecules.of(stack)
+            val flavour = Flavours.of(stack)
+            story = flavour?.story ?: ""
             molecule?.let {
                 val known = CompatPipes.formula(stack)
                 // The formula after the name says the same, unless it is in pieces ("C₆H₄(CH₃)₂") or only an element ("O")
                 if ("(" in known || ClientFormulas.Formula(known, 0).atoms.toSet() != ClientFormulas.Formula(it.formula, 0).atoms.toSet()) {
                     facts.add(tr("tooltip.fact_formula") to ClientFormulas.letters(it.formula, Theme.FORMULA))
                 }
-                if (it.also != "-") { fact(tr("tooltip.fact_also_called"), it.also) }
-                fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol")
             }
-            if (!stack.isFluid && molecule == null) return@apply
+            listOfNotNull(molecule?.also, flavour?.also).firstOrNull { it != "-" }?.let { fact(tr("tooltip.fact_also_called"), it) }
+            if (flavour != null && flavour.madeOf != "-") { fact(tr("tooltip.fact_made_of"), flavour.madeOf) }
+            molecule?.let { fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol") }
+            if (!stack.isFluid && molecule == null && flavour == null) return@apply
             fact(tr("tooltip.fact_state"), tr("tooltip.matter_" + if (stack.isFluid) lower(CompatPipes.matter(stack).name) else "solid"))
             if (stack.isFluid) {
                 CompatPipes.temperature(stack).let { fact(tr("tooltip.fact_temperature"), fmt("%,d K (%,d °C)", it, Math.round(it - 273.15))) }
@@ -81,18 +85,10 @@ object ClientRenderTooltips {
         /** By material name; read when the first one is asked for, and again after a push. */
         var list: Map<String, Drawing>? = null
 
-        fun of(stack: Stack): Drawing? {
-            if (CompatPipes.matter(stack) == CompatPipes.Matter.PLASMA) return null
-            val file = id("gregsheet:${ClientNotebook.Shelf.OURS}/molecules.txt")!!
-            return (list ?: read(Minecraft.getInstance().resourceManager.getResource(file).orElse(null)?.open()?.use { String(it.readAllBytes()) } ?: "")
-                .also { list = it })[Reflect.call(CompatPipes.material(stack), "getName")]
-        }
-
-        fun read(text: String): Map<String, Drawing> = text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.flatMap { line ->
-            val parts = line.split("|").map { part -> part.trim().split(", ").filter { it.isNotEmpty() } }
-            val drawing = Drawing(parts[0][0], parts[2][0], parts[3][0], parts[4][0], parts[5][0].split(" ").map { it.toFloat() }, parts[6], parts[7])
-            parts[0].map { it to drawing }
-        }.toMap()
+        fun of(stack: Stack): Drawing? = (list ?: Flavours.read("molecules.txt") { parts ->
+            fun many(part: String) = part.split(", ").filter { it.isNotEmpty() }
+            Drawing(many(parts[0])[0], parts[2], parts[3], parts[4], parts[5].split(" ").map { it.toFloat() }, many(parts[6]), many(parts[7]))
+        }.also { list = it })[Flavours.name(stack)]
 
         /**
          * One molecule: [also] is another name it has, or "-", [formula] its atoms added up, [mass] grams per mole, [size] its width and height;
@@ -147,7 +143,31 @@ object ClientRenderTooltips {
         }
     }
 
+    /** What mixtures are made of, and a text about the real thing, written by hand in `gregsheet_notes/flavour.txt`. */
+    object Flavours {
+        /** By material name; read when the first one is asked for, and again after a push. */
+        var list: Map<String, Flavour>? = null
+
+        class Flavour(val also: String, val madeOf: String, val story: String)
+
+        fun of(stack: Stack): Flavour? = (list ?: read("flavour.txt") { Flavour(it[1], it[2], it[3]) }.also { list = it })[name(stack)]
+
+        fun name(stack: Stack) = if (CompatPipes.matter(stack) == CompatPipes.Matter.PLASMA) null else Reflect.call(CompatPipes.material(stack), "getName")
+
+        /** One of our lists in `gregsheet_notes`: a line has parts between bars, the first of them the materials it is about. */
+        fun <T> read(file: String, make: (List<String>) -> T): Map<String, T> =
+            (Minecraft.getInstance().resourceManager.getResource(id("gregsheet:${ClientNotebook.Shelf.OURS}/$file")!!).orElse(null)
+                ?.open()?.use { String(it.readAllBytes()) } ?: "").lines().filter { it.isNotBlank() && !it.startsWith("#") }.flatMap { line ->
+                val parts = line.split("|").map { it.trim() }
+                val made = make(parts)
+                parts[0].split(", ").map { it to made }
+            }.toMap()
+    }
+
     object Board {
+        /** How wide the text at the bottom of a slot's tooltip may get, where nothing above it is wider. */
+        const val STORY_W = 230
+
         /** Draws a tooltip beside the mouse, kept inside the (possibly scaled) board area. */
         fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) =
             draw(graphics, lines) { w, h -> byMouse(mouseX, mouseY, w, h, screenWidth, screenHeight) }
@@ -188,9 +208,11 @@ object ClientRenderTooltips {
             val aside = molecule?.let { it.width + 10 } ?: 0
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
             val factsH = Math.max(facts.size * 12, molecule?.height ?: 0)
-            val w = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { partW(graphics, it.second) }) + 10
+            val inner = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { partW(graphics, it.second) })
+            val story = font.split(Component.literal((lines as? Tip)?.story ?: ""), Math.max(inner, STORY_W))
+            val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
             val textH = shown.size * 10 + (if (shown.size > 1) 9 else 7)
-            val h = textH + (if (facts.isEmpty()) 0 else factsH + 8)
+            val h = textH + (if (facts.isEmpty()) 0 else factsH + 8) + (if (story.isEmpty()) 0 else story.size * 10 + 4)
             val (x, y) = place(w, h)
             graphics.flush()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
@@ -209,6 +231,8 @@ object ClientRenderTooltips {
                     graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
                     drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
                 }
+                if (story.isNotEmpty()) { graphics.fill(x + 1, top + factsH + 1, x + w - 1, top + factsH + 2, Theme.CARD_LINE) }
+                story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) }
             }
             graphics.flush()
             RenderSystem.enableDepthTest()
