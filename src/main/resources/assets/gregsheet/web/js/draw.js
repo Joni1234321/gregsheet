@@ -20,6 +20,7 @@ const C = {
     problem: "#e5534b",
     module: "#a58bd8",
     voided: "#c084fc",
+    formula: "#7fd1c2",
     wireItem: "#8a8f99",
     wireFluid: "#5fa8c8",
     wirePower: "#f2d03b",
@@ -780,16 +781,30 @@ function tileBox(x, y, w, h, tint) {
     ctx.stroke();
 }
 
+/** How wide a chemical formula's chip is; 0 without a formula. */
+function formulaW(formula) {
+    ctx.font = font(6.5);
+    return formula ? Math.ceil(ctx.measureText(formula).width) + 5 : 0;
+}
+
+/** A chemical formula as a small teal chip, 9 high. */
+function drawFormula(formula, x, y) {
+    const w = formulaW(formula);
+    roundRect(ctx, x, y, w, 9, 1.5);
+    ctx.fillStyle = rgba(C.formula, 0.15);
+    ctx.fill();
+    drawText(formula, x + w / 2, y + 5, C.formula, 6.5, 400, "center");
+}
+
 /** The big line and the small line beside a tile's icon, set against the icon's side, and the formula at the far end of the big line if it fits. */
 function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor, formula = "") {
     const room = w - 27, textX = iconLeft ? x + 23 : x + w - 23, align = iconLeft ? "left" : "right";
     ctx.font = font(10, 600);
     const line = truncateText(ctx, big, room), lineW = ctx.measureText(line).width;
     drawText(line, textX, y + 8, bigColor, 10, 600, align);
+    const chip = formulaW(formula);
+    if (chip && lineW + 1 + chip <= room) drawFormula(formula, iconLeft ? x + w - 3 - chip : x + 3, y + 3);
     ctx.font = font(8);
-    if (formula && lineW + 4 + ctx.measureText(formula).width <= room) {
-        drawText(formula, iconLeft ? x + w - 4 : x + 4, y + 8.5, C.muted, 8, 400, iconLeft ? "right" : "left");
-    }
     drawText(truncateText(ctx, small, room), textX, y + 17.5, smallColor, 8, 400, align);
 }
 
@@ -854,11 +869,10 @@ function drawSupplyTile(n) {
     }
     const mark = { INFINITE: "∞", FIXED_RATE: "= " + formatRate(n.setRate, port.type), VOID_SINK: "Void" }[n.supplyMode] || "Drain " + formatRate(n.setRate, port.type);
     ctx.font = font(8);
-    const long = ctx.measureText(port.formula || "").width > Math.max(ctx.measureText(mark).width, 26), formula = long ? "" : port.formula || "";
-    const markW = Math.max(ctx.measureText(mark).width, ctx.measureText(formula).width) + 4;
+    const markW = ctx.measureText(mark).width, chip = formulaW(port.formula), chipW = chip <= Math.max(markW, 28) ? chip : 0, farW = Math.max(markW, chipW) + 4;
     drawText(mark, iconLeft ? x + w - 4 : x + 4, iy + 8, tint, 8, 400, iconLeft ? "right" : "left");
-    drawText(formula, iconLeft ? x + w - 4 : x + 4, iy + 17.5, C.muted, 8, 400, iconLeft ? "right" : "left");
-    tileText(iconLeft ? x : x + markW, iy, w - markW, iconLeft, formatRate(n.tileRate || 0, port.type), C.text, stripFormatting(port.displayName || port.id || ""), C.muted);
+    if (chipW) drawFormula(port.formula, iconLeft ? x + w - 3 - chipW : x + 3, iy + 13);
+    tileText(iconLeft ? x : x + farW, iy, w - farW, iconLeft, formatRate(n.tileRate || 0, port.type), C.text, stripFormatting(port.displayName || port.id || ""), C.muted);
     drawPortPin(pin.x, pin.y, tint);
 }
 

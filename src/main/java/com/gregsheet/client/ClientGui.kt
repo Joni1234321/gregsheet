@@ -185,9 +185,22 @@ object ClientGui {
             /** ₀ to ₉. */
             val LOW_DIGITS = 0x2080..0x2089
             val texts = HashMap<String, Component>()
-            /** The formula of this item or fluid in that font, in grey; empty when it has none. */
+            /** The formula of this item or fluid in that font, in teal; empty when it has none. */
             fun of(stack: Stack) = CompatPipes.formula(stack).let { text ->
-                texts.getOrPut(text) { Component.literal(text).withStyle { it.withFont(NAME).withColor(Theme.MUTED) } }
+                texts.getOrPut(text) { Component.literal(text).withStyle { it.withFont(NAME).withColor(Theme.FORMULA) } }
+            }
+            fun scale(graphics: GuiGraphics) = crisp(graphics, 0.62f)
+            /** How wide its chip is; 0 without a formula. */
+            fun chipW(graphics: GuiGraphics, formula: Component) =
+                font.width(formula).let { if (it == 0) 0 else ceil(it * scale(graphics)).toInt() + 5 }
+            /** Draws it as a small teal chip, 9 high, with its corner pixels cut like a tile's. */
+            fun chip(graphics: GuiGraphics, formula: Component, x: Int, y: Int) {
+                val right = x + chipW(graphics, formula)
+                val fill = Theme.alpha(Theme.FORMULA, 0x26)
+                graphics.fill(x + 1, y, right - 1, y + 9, fill)
+                graphics.fill(x, y + 1, x + 1, y + 8, fill)
+                graphics.fill(right - 1, y + 1, right, y + 8, fill)
+                graphics.at(x + 2.5f, y + 2.25f, scale(graphics)) { graphics.drawString(font, formula, 0, 0, Theme.FORMULA, false) }
             }
         }
 
@@ -351,6 +364,8 @@ object ClientGui {
         const val PROBLEM = 0xFFE5534B.toInt()
         const val MODULE = 0xFFA58BD8.toInt()
         const val VOIDED = 0xFFC084FC.toInt()
+        /** Chemical formulas, a colour nothing else has. */
+        const val FORMULA = 0xFF7FD1C2.toInt()
         const val WIRE_ITEM = 0xFF8A8F99.toInt()
         const val WIRE_FLUID = 0xFF5FA8C8.toInt()
         /** Power wires and their rail: steam to steam machines and turbines. */

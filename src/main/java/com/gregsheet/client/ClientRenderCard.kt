@@ -412,7 +412,7 @@ object ClientRenderCard {
         }
 
         /**
-         * The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. The chemical formula stands small at the
+         * The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. The chemical formula is a chip at the
          * far end of the big line, where there is room for it.
          */
         fun tileText(t: Box, iconLeft: Toggle, lines: Lines, tierW: Int = 0) {
@@ -421,11 +421,9 @@ object ClientRenderCard {
             val line = fit(lines.big, room - tierW)
             graphics.drawString(font, line, if (iconLeft == ON) textX else textX - font.width(line), t.y + 3, lines.bigColor, false)
             val scale = ClientGui.crisp(graphics, 0.75f)
-            val formulaW = font.width(lines.formula) * scale
-            if (font.width(line) + 4 + formulaW <= room) {
-                graphics.at(if (iconLeft == ON) t.x + t.width - 4 - formulaW else t.x + 4f, t.y + 4.75f, scale) {
-                    graphics.drawString(font, lines.formula, 0, 0, Theme.MUTED, false)
-                }
+            val chipW = Formula.chipW(graphics, lines.formula)
+            if (chipW > 0 && font.width(line) + 1 + chipW <= room) {
+                Formula.chip(graphics, lines.formula, if (iconLeft == ON) t.x + t.width - 3 - chipW else t.x + 3, t.y + 3)
             }
             graphics.at(textX, t.y + 14, scale) {
                 val under = fit(lines.small, (room / scale).toInt())
@@ -609,14 +607,13 @@ object ClientRenderCard {
                 Supply.VOID_SINK -> tr("junction.tile_void")
                 else -> tr("junction.tile_drain", ClientGuiFormat.formatRate(node.externalDrainRate, stack))
             }
-            val formula = Formula.of(stack).takeIf { font.width(it) <= Math.max(font.width(mark), 34) } ?: Component.empty()
-            val markW = Math.max(font.width(mark), font.width(formula)) * 3 / 4 + 4
-            for ((text, down, color) in listOf(Triple(Component.literal(mark), 4, tint), Triple(formula, 14, Theme.MUTED))) {
-                graphics.at(if (iconLeft == ON) x + t.width - 4 - font.width(text) * 3 / 4 else x + 4, iy + down, 0.75f) {
-                    graphics.drawString(font, text, 0, 0, color, false)
-                }
-            }
-            tileText(Box(if (iconLeft == ON) x else x + markW, iy, t.width - markW, 24), iconLeft,
+            val markW = font.width(mark) * 3 / 4
+            graphics.at(if (iconLeft == ON) x + t.width - 4 - markW else x + 4, iy + 4, 0.75f) { graphics.drawString(font, mark, 0, 0, tint, false) }
+            val formula = Formula.of(stack)
+            val chipW = Formula.chipW(graphics, formula).let { if (it <= Math.max(markW, 28)) it else 0 }
+            if (chipW > 0) { Formula.chip(graphics, formula, if (iconLeft == ON) x + t.width - 3 - chipW else x + 3, iy + 13) }
+            val farW = Math.max(markW, chipW) + 4
+            tileText(Box(if (iconLeft == ON) x else x + farW, iy, t.width - farW, 24), iconLeft,
                 Lines(ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.displayName))
             val ax = Math.round(port.anchorX)
             val ay = Math.round(port.anchorY)
