@@ -1307,6 +1307,21 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("Esc goes back to the search", "${table.isVisible} ${dialog.isVisible} ${dialog.searchBox.value}", "false true greenhouse")
                 cards.forEach(g::removeNode)
             }
+            /** Show All on the Alloy Smelter, with the mouse on Bronze's Tin Ingot: a button that stands among the ingredients. */
+            step {
+                dialog.updateSearchResultsSynchronously("alloy smelter")
+                dialogs.openRecipeTable(dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine })
+            }
+            val table = dialogs.recipeTable!!
+            val at = get { table.rows.indexOfFirst { (it as? ClientSearchDialog.OptionRow)?.first?.recipe?.displayName == "Bronze Ingot" } }
+            val bronze = table.rows[at] as ClientSearchDialog.OptionRow
+            step { table.scroll.show(at + 8) }
+            table.scroll.let { pointTo(it.x + 36.0 + get { table.takes(bronze.first).size } * ClientSearchTable.SLOT, it.y + at * it.step - it.offset + 11.0) }
+            shot("search-table-ingredient")
+            onGame {
+                expect("${table.title}: under the mouse", bronze.pointed?.modifier, bronze.options[1].modifier)
+                table.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE))
+            }
             /** Tin Dust or a Tin Ingot for Bronze takes the same time, so it is an ingredient: its buttons stand before the arrow. */
             shot("search-ingredient") { dialog.show("bronze ingot") }
             onGame {
