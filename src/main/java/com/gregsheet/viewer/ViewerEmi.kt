@@ -220,7 +220,8 @@ class ViewerEmi : EmiPlugin {
         /** The choice a slot is shown with, the same one a card starts on: Oak Log for any log, where EMI shows the tag's first, Dark Oak Log. */
         fun common(slot: EmiIngredient): EmiStack {
             val all = slot.emiStacks
-            return if (all.size > 1 && all[0].key !is Fluid) all.minWith(compareBy(Stack.MOST_COMMON) { it.id }) else all.firstOrNull() ?: EmiStack.EMPTY
+            if (all.size < 2 || all[0].key is Fluid) return all.firstOrNull() ?: EmiStack.EMPTY
+            return all.minWith { a, b -> CoreModelRecipe.Stack.ByCommon.compare(a.id, b.id) }
         }
 
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */

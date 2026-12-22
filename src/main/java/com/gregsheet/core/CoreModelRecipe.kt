@@ -250,6 +250,12 @@ object CoreModelRecipe {
             return text(key).takeIf { it != key } ?: tag.path.split('/', '_').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
         }
 
+        /** Most common first: Minecraft's own before GregTech's before other mods', then the shortest name: Oak Log, not Dark Oak Log or Stripped Ashen Wood. */
+        object ByCommon : Comparator<ResourceLocation> {
+            fun rank(id: ResourceLocation) = when (id.namespace) { "minecraft" -> 0; "gtceu" -> 1; else -> 2 }
+            override fun compare(a: ResourceLocation, b: ResourceLocation) = (rank(a) - rank(b)).let { if (it != 0) it else a.path.length - b.path.length }
+        }
+
         /** Tag names by the choices they stand for, "" for choices without a tag. */
         object TagNames { val found = ConcurrentHashMap<List<ResourceLocation>, String>() }
 
@@ -296,12 +302,6 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
-            /** Whose items a slot with a choice starts on, best first. */
-            val COMMON_MODS = listOf("minecraft", "gtceu")
-            /** Minecraft's own before GregTech's before other mods', then the shortest name: Oak Log, not Dark Oak Log or Stripped Ashen Wood. */
-            val MOST_COMMON: Comparator<ResourceLocation> =
-                compareBy({ COMMON_MODS.indexOf(it.namespace).let { rank -> if (rank < 0) COMMON_MODS.size else rank } }, { it.path.length })
-
             fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
             fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) =
                 Stack(Type.FLUID, id, name, amountMilliBuckets, chance)

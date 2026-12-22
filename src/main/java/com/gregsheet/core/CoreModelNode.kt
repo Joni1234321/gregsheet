@@ -386,11 +386,13 @@ class CoreModelNode {
         syncProjectedPorts()
     }
 
-    /** Item slots that take a choice start on the most common one ([Stack.MOST_COMMON]). */
+    /** Item slots that take a choice start on the most common one ([CoreModelRecipe.Stack.ByCommon]). */
     fun pickCommonChoices() {
         val spec = baseSpec
         val inputs = spec.baseInputs.map { it.copy() }
-        if (inputs.count { stack -> stack.isItem && stack.alternatives.size > 1 && stack.selectAlternative(stack.alternatives.minWith(Stack.MOST_COMMON)) } > 0) {
+        val choices = inputs.filter { it.isItem && it.hasAlternatives() }
+        if (choices.isNotEmpty()) {
+            for (stack in choices) { stack.selectAlternative(stack.alternatives.minWith(CoreModelRecipe.Stack.ByCommon)) }
             setBaseSpec(CoreModelRecipe.Spec(spec.recipeId, spec.categoryId, spec.baseDurationTicks, spec.baseEUt, inputs, spec.baseOutputs))
         }
     }
