@@ -597,6 +597,9 @@ object ClientRenderTooltips {
     object Board {
         /** How wide the text at the bottom of a slot's tooltip may get, where nothing above it is wider. */
         const val STORY_W = 230
+        /** About the most a slot's tooltip takes up: a card finds the place for its tooltips with this, not with the size of the one shown. */
+        const val MOST_W = 280
+        const val MOST_H = 186
 
         /** Draws a tooltip beside the mouse, kept inside the (possibly scaled) board area. */
         fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) =
@@ -710,17 +713,39 @@ object ClientRenderTooltips {
 
     /** The mouse over the board, in GUI pixels and (cx, cy) in board units, with the board's tooltip for whatever is under it. */
     class Hover(graphics: GuiGraphics, screen: ClientGuiScreen, mouseX: Int, mouseY: Int) : BoardFrame(graphics, screen, mouseX, mouseY) {
-        fun show(text: String) = show(listOf(Component.literal(text)))
-
-        fun show(lines: List<Component>): Boolean {
-            Board.renderComponentTooltip(graphics, lines, mouseX, mouseY, screen.width, screen.height)
+        fun show(text: String): Boolean {
+            Board.renderTooltip(graphics, Component.literal(text), mouseX, mouseY, screen.width, screen.height)
             return true
         }
 
-        /** Over or under the card, so the card itself stays readable. [align] is 0 for the card's left edge, 0.5 for its middle and 1 for its right edge. */
-        fun showBy(widget: ClientGuiCard, align: Double, lines: List<Component>): Boolean {
+        fun showBy(widget: ClientGuiCard, text: String) = showBy(widget, listOf(Component.literal(text)))
+
+        /**
+         * Beside the card, so the card itself stays readable. All tooltips of a card stand in one place, wherever the mouse is on it and however big they are:
+         * under it where the biggest one fits, else over it, right of it or left of it, else on the side with more room, over a part of the card.
+         */
+        fun showBy(widget: ClientGuiCard, lines: List<Component>): Boolean {
             val card = onScreen(widget)
-            Board.draw(graphics, lines) { w, h -> overOrUnder(card, card.x + ((card.width - w) * align).toInt(), w, h) }
+            val left = screen.canvasLeft + 4
+            val right = screen.width - screen.summaryRightOffset - 4
+            val top = screen.headerBottomY + 2
+            val bottom = screen.height - 4
+            val under = card.y + card.height + 5
+            val over = card.y - 5
+            val after = card.x + card.width + 5
+            val before = card.x - 5
+            Board.draw(graphics, lines) { w, h ->
+                val x = if (card.x + Board.MOST_W <= right) card.x else card.x + card.width - w
+                val spot = when {
+                    under + Board.MOST_H <= bottom -> x to under
+                    over - Board.MOST_H >= top -> x to over - h
+                    after + Board.MOST_W <= right -> after to card.y
+                    before - Board.MOST_W >= left -> before - w to card.y
+                    bottom - under >= over - top -> x to under
+                    else -> x to over - h
+                }
+                clamp(spot.first, left, right - w) to clamp(spot.second, top, bottom - h)
+            }
             return true
         }
 
@@ -776,7 +801,7 @@ object ClientRenderTooltips {
             for (n in group) { tip.value(n.name?.takeIf { it.isNotBlank() } ?: n.machineDisplayName, "×" + ClientGuiFormat.formatExactNumber(n.machineCount)) }
             tip.line(tr("shared.busy", CoreModelGraph.machinesToBuild(busy), fmt("%.0f%%", CoreModelGraph.sharedLoad(busy) * 100.0)))
             tip.hint(tr("shared.hint"))
-            return show(tip)
+            return showBy(widget, tip)
         }
 
         fun renderWidgetHoverAction(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
@@ -785,11 +810,11 @@ object ClientRenderTooltips {
             fun tierTip(key: String, tier: Voltage?, hint: String) =
                 if (node.isModule) Tip().line(tr("tooltip.module_tier", node.targetTier!!.name)).hint(tr("tooltip.module_tier_hint"))
                 else Tip().line(tr(key, tier!!.name)).hint(tr(hint))
-            return b.menuBtnBounds.contains(cx, cy) && show(tr("tooltip.card_menu"))
-                || b.noteBtnBounds.contains(cx, cy) && show(tr("tooltip.module_note"))
-                || b.powerTierBounds.contains(cx, cy) && show(tierTip("tooltip.power_tier", node.powerTier,
+            return b.menuBtnBounds.contains(cx, cy) && showBy(widget, tr("tooltip.card_menu"))
+                || b.noteBtnBounds.contains(cx, cy) && showBy(widget, tr("tooltip.module_note"))
+                || b.powerTierBounds.contains(cx, cy) && showBy(widget, tierTip("tooltip.power_tier", node.powerTier,
                     if (node.powerTiers().isNotEmpty()) "tooltip.power_tier_hint" else "tooltip.machine_tier_hint"))
-                || b.tierBounds.contains(cx, cy) && show(tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
+                || b.tierBounds.contains(cx, cy) && showBy(widget, tierTip("tooltip.machine_tier", node.targetTier, "tooltip.machine_tier_hint"))
                 || renderInsideTooltip(widget)
                 || renderDeadLoopTooltip(widget, graph)
                 || renderJunctionTooltip(widget, graph)
@@ -798,21 +823,21 @@ object ClientRenderTooltips {
                 || renderMachineIconTooltip(widget)
                 || renderCountBoxTooltip(widget)
                 || renderCircuitBadgeTooltip(widget)
-                || b.isHeaderHovered(cx, cy) && !node.role.isOperational(graph) && show(Tip().problems(node.getOperationalWarnings(graph)))
+                || b.isHeaderHovered(cx, cy) && !node.role.isOperational(graph) && showBy(widget, Tip().problems(node.getOperationalWarnings(graph)))
         }
 
         /** The bar at the foot of a card in a dead loop. */
         fun renderDeadLoopTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
             if (!widget.layoutBounds.reasonBarBounds.contains(cx, cy)) return false
             val reason = CoreSolver.reason(graph, widget.node)?.takeIf { it.kind == CoreSolver.Reason.Kind.DEAD_LOOP } ?: return false
-            return showBy(widget, 0.0, Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
+            return showBy(widget, Tip().line(reason.text(widget.node)).deadLoop(widget.node, reason))
         }
 
         /** A row of a module's list of machines: its full name, and what a click does. */
         fun renderInsideTooltip(widget: ClientGuiCard): Boolean {
             val row = widget.layoutBounds.insideBounds.indexOfFirst { it.contains(cx, cy) }
             if (row < 0) return false
-            return show(Tip().line(CoreSolverModules.inside(widget.node)[row].name).hint(tr(
+            return showBy(widget, Tip().line(CoreSolverModules.inside(widget.node)[row].name).hint(tr(
                 if (widget.layoutBounds.insideCount(row).contains(cx, cy)) "tooltip.inside_count_hint" else "tooltip.inside_hint")))
         }
 
@@ -834,7 +859,7 @@ object ClientRenderTooltips {
                 tip.debug("Adapter", adapter.javaClass.simpleName + " (Priority " + adapter.priority + ")")
                 n.machineIcon?.let { tip.debug("Machine Icon", it) }
             }
-            return showBy(widget, 0.5, tip)
+            return showBy(widget, tip)
         }
 
         fun renderCanvasHandlerTooltips(): Boolean {
@@ -882,7 +907,7 @@ object ClientRenderTooltips {
         fun renderCircuitBadgeTooltip(widget: ClientGuiCard): Boolean {
             val circuit = widget.node.circuitNumber
             if (!widget.layoutBounds.circuitIconBounds.contains(cx, cy) || circuit < 0) return false
-            return show(Tip().line(tr("circuit_required", circuit)).line(tr("circuit_required_desc", circuit)))
+            return showBy(widget, Tip().line(tr("circuit_required", circuit)).line(tr("circuit_required_desc", circuit)))
         }
 
         /** The exact count, only when the big "x7.53" on the card is rounded. */
@@ -890,11 +915,12 @@ object ClientRenderTooltips {
             val count = widget.node.machineCount
             val rated = CoreSolverModules.ratedBy(widget.node)
             if (rated != null) {
-                return widget.layoutBounds.countBoxBounds.contains(cx, cy) && show(Tip().line(tr("tooltip.card_rate", rated.displayName)).hint(tr("tooltip.card_rate_hint")))
+                return widget.layoutBounds.countBoxBounds.contains(cx, cy)
+                    && showBy(widget, Tip().line(tr("tooltip.card_rate", rated.displayName)).hint(tr("tooltip.card_rate_hint")))
             }
             val exact = ClientGuiFormat.formatExactNumber(count)
             if (!widget.layoutBounds.countBoxBounds.contains(cx, cy) || exact.replace(",", "") == Numbers.formatCount(count)) return false
-            return show(Tip().value(tr("count"), exact))
+            return showBy(widget, Tip().value(tr("count"), exact))
         }
 
         /** Formats a slot's rates: short, or short with the exact rate after it while Shift is held. */
@@ -914,8 +940,6 @@ object ClientRenderTooltips {
             val stack = node.slots(side).getOrNull(idx) ?: return false
             val graph = screen.graph
             val isBatch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
-            val slot = widget.layoutBounds.findPort(side, idx)!!.slotBounds
-            val align = if (slot.x + slot.width / 2 < widget.layoutBounds.cardBounds.let { it.x + it.width / 2 }) 0.0 else 1.0
             val stats = when {
                 side == Side.INPUT -> if (isBatch) graph.getBatchInputPortStats(node, idx) else graph.getInputPortStats(node, idx)
                 isBatch -> graph.getBatchOutputPortStats(node, idx)
@@ -945,7 +969,7 @@ object ClientRenderTooltips {
                 tip.hint(tr("tooltip.tag_alts", (stack.alternatives.indexOf(stack.id) + 1).toString(), stack.alternatives.size.toString()))
             }
             // The exact numbers and the controls show only while Shift is held (it is in the Hotkeys list), so the tooltip stays short.
-            if (rates.showExact == OFF) { return showBy(widget, align, tip) }
+            if (rates.showExact == OFF) { return showBy(widget, tip) }
             if (ClientGuiWires.Interaction.swapsRecipe(node, side, idx)) { tip.keys("Click", tr(if (side == Side.INPUT) "tooltip.click_input" else "tooltip.click_output")) }
             tip.keys("Drag", tr("tooltip.drag_connect"))
             tip.keys("Shift+Drag", tr("tooltip.shift_auto_ratio"))
@@ -953,7 +977,7 @@ object ClientRenderTooltips {
             tip.keys("Right-Click", tr("tooltip.slot_menu"))
             if (side == Side.OUTPUT) { tip.keys("Ctrl/Alt+Right-Click", tr("tooltip.alt_right_click_void")) }
             tip.hint(tr("tooltip.recipes_uses"))
-            return showBy(widget, align, tip)
+            return showBy(widget, tip)
         }
 
         /** Chance line, shown only for chanced slots; per-tier boosts show the base and boosted chance. */
@@ -1063,7 +1087,8 @@ object ClientRenderTooltips {
         fun renderJunctionTooltip(widget: ClientGuiCard, graph: CoreModelGraph): Boolean {
             val rNode = widget.node
             if (!rNode.isJunction) { return false }
-            val rStack = rNode.inputs.firstOrNull() ?: return show(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else tr("tooltip.reroute_junction"))
+            val rStack = rNode.inputs.firstOrNull()
+                ?: return showBy(widget, if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else tr("tooltip.reroute_junction"))
             val hasIncoming = graph.connections.any { it.toNodeId == rNode.id && it.inputIndex == 0 }
             val upstreamSupply = CoreSolverWorkspace.calculateJunctionProduction(rNode, graph)
             var downstreamDemand = CoreSolver.portDemand(graph, rNode, 0, RateBasis.NOMINAL)
@@ -1100,7 +1125,7 @@ object ClientRenderTooltips {
             }
             if (rNode.hasTargetBatch()) { tip.hint(tr("eta.tooltip.click_edit")).hint(tr("eta.tooltip.shift_reset")) }
             else { tip.hint(tr("eta.tooltip.click_set")) }
-            return show(tip)
+            return showBy(widget, tip)
         }
 
         fun appendJunctionFlowRates(tip: Tip, rNode: CoreModelNode, rStack: Stack, graph: CoreModelGraph, upstreamSupply: Double,
