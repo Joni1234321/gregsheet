@@ -42,6 +42,10 @@ class ViewerEmiAdapter : Viewer.Adapter {
         else -> null
     }
 
+    override fun kept(viewerRecipe: Any?) = (viewerRecipe as? EmiRecipe)?.catalysts.orEmpty().mapNotNull {
+        ViewerEmi.Converter.convertEmiStack(ViewerEmi.Stacks.common(it), it.amount.toDouble(), 0.0)
+    }.filter { !RecipeConversion.isDummyConditionMarker(it.id) }
+
     override fun displayRecipes(ingredient: Stack) = display(ingredient, ON)
     override fun displayUses(ingredient: Stack) = display(ingredient, OFF)
     fun display(ingredient: Stack, recipes: Toggle) = attempt { lookUp(ViewerEmi.Stacks.toEmiStack(ingredient), recipes) } ?: false

@@ -38,7 +38,7 @@ position: 1
 
 ## All Recipes of a Machine
 
-- Type a machine's name, like `greenhouse`, and press **Show All** on its row: every recipe it has, over the whole board, with pictures of what goes in and what comes out.
+- Type a machine's name, like `greenhouse`, and press **Show All** on its row: every recipe it has, over the whole board, with pictures of what goes in and what comes out. Things it needs but does not use up, like a sapling or a circuit, are there too.
 - A click adds that recipe. **Shift+click** adds it and stays, to pick more; their cards go under each other.
 - The box at the top right narrows the list with the same words as recipe search. **R** / **U** look up the item under the mouse, and **Esc** goes back to the search.
 

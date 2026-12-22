@@ -73,9 +73,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val rowInfo = IdentityHashMap<Searchable, RowInfo>()
     /**
      * A row's "20 s · 2 EU/t", the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power), and the
-     * names of what goes in and comes out, a slot with choices by its tag ("Logs"). node: the recipe as a board machine.
+     * names of what goes in and comes out, a slot with choices by its tag ("Logs"). node: the recipe as a board machine. kept: what it
+     * needs but does not use up.
      */
-    class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>, val node: CoreModelNode? = null)
+    class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>, val node: CoreModelNode? = null,
+        val kept: List<Stack> = listOf())
     val filterDialog = ClientSearchFilter(parent)
     /** The list under the My tier field. */
     val menu = ClientDialog.Menu()
@@ -451,7 +453,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
         RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "),
-            if (power > 0) node.targetTier ?: node.recipeTier else null, names(Side.INPUT), names(Side.OUTPUT), node)
+            if (power > 0) node.targetTier ?: node.recipeTier else null, names(Side.INPUT), names(Side.OUTPUT), node, Viewer.activeAdapter.kept(k.recipe))
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
@@ -1051,7 +1053,7 @@ object ClientSearchPreview {
             else { lines.add(Component.literal(stack.displayName)) }
             if (stack.amount > 0) { lines.add(muted(fmt("%s %.0f", amountLabel, stack.amount))) }
         }
-        if (stack.chance < 0.999) { lines.add(muted(label("chance", fmt("%.1f", stack.chance * 100.0)).string)) }
+        if (stack.chance < 0.999) { lines.add(muted(if (stack.chance == 0.0) tr("search.kept") else label("chance", fmt("%.1f", stack.chance * 100.0)).string)) }
         if (mc.options.advancedItemTooltips && stack.isFluid) { lines.add(Component.literal(id.toString()).withStyle { it.withColor(Theme.FAINT) }) }
         lines.add(label("tooltip.recipes_uses").withStyle { it.withColor(Theme.FAINT) })
         ClientRenderTooltips.Board.renderComponentTooltip(graphics, lines, mouseX, mouseY, screenW, screenH)
@@ -1089,7 +1091,7 @@ object ClientSearchPreview {
 
 /** Every recipe of a machine over the whole board, a row of pictures each: Show All on the machine's row in recipe search. */
 class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
-    val searchBox = ClientGuiDock.newField(label("search.search_help"), 256)
+    val searchBox = ClientGuiDock.newField(label("search.placeholder"), 256)
     val scroll = ClientDialog.Scroll()
     lateinit var machine: ClientSearch.Query.Machine
     /** All of them, in the order they are listed. */
@@ -1099,7 +1101,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     var title = ""
     /** What was typed in recipe search: Esc goes back to it. */
     var typed = ""
-    /** The most inputs a recipe was seen to have, so that all arrows stand in one column. */
+    /** The most a recipe was seen to take, so that all arrows stand in one column. */
     var columns = 1
     /** The picture under the mouse. */
     var hovered: Stack? = null
@@ -1112,8 +1114,9 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         typed = search.searchBox.value
         search.hide()
         val hearted = ClientSearch.Cache.heartedRecipeIds
-        recipes = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }.thenBy { it.displayName })
-        columns = recipes.take(200).maxOf { search.rowInfo(it).node?.inputs?.size ?: 1 }
+        recipes = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }
+            .thenBy { it.displayName }.thenBy { it.recipeId.toString() })
+        columns = recipes.take(200).maxOf { sr -> search.rowInfo(sr).let { it.kept.size + (it.node?.inputs?.size ?: 1) } }
         searchBox.value = ""
         searchBox.isFocused = false
         visible = ON
@@ -1192,21 +1195,25 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val room = tierX - 8 - STATS_W - x - 6
         if (info.node == null) { k.text(k.fit(sr.displayName, room), x + 6, y + 7, Theme.TEXT) }
         else {
-            columns = maxOf(columns, info.node.inputs.size)
+            val takes = info.kept + info.node.inputs
+            columns = maxOf(columns, takes.size)
             val cells = (room - 18) / SLOT
             val left = minOf(columns, cells * 2 / 3)
-            renderSlots(k, info.node.inputs, x + 6, y + 3, left)
+            renderSlots(k, takes, info.node.circuitNumber, x + 6, y + 3, left)
             k.text("➔", x + 9 + left * SLOT, y + 7, Theme.FAINT)
-            renderSlots(k, info.node.outputs, x + 24 + left * SLOT, y + 3, cells - left)
+            renderSlots(k, info.node.outputs, -1, x + 24 + left * SLOT, y + 3, cells - left)
         }
         return lit
     }
 
-    /** As many pictures as fit, then "+3", with the names of those in its tooltip. */
-    fun renderSlots(k: ClientDialog.Kit, stacks: List<Stack>, x: Int, y: Int, room: Int) {
+    /** As many pictures as fit, then "+3", with the names of those in its tooltip. circuit: the number on a programmed circuit among them. */
+    fun renderSlots(k: ClientDialog.Kit, stacks: List<Stack>, circuit: Int, x: Int, y: Int, room: Int) {
         val shown = if (stacks.size > room) room - 1 else stacks.size
         for ((i, stack) in stacks.take(shown).withIndex()) {
-            ClientRender.Ingredients.render(k.g, stack, x + i * SLOT, y)
+            if (circuit >= 0 && RecipeConversion.isProgrammedCircuit(stack.id)) {
+                ClientRender.Ingredients.renderItemStack(k.g, ClientRender.Ingredients.getProgrammedCircuitStack(circuit), x + i * SLOT, y)
+            }
+            else { ClientRender.Ingredients.render(k.g, stack, x + i * SLOT, y) }
             if (stack.isFluid || stack.amount > 1) { Viewer.drawAmount(k.g, stack.amount, stack.type, x + i * SLOT, y) }
             if (k.hover(x + i * SLOT, y, 16, 16)) { hovered = stack }
         }

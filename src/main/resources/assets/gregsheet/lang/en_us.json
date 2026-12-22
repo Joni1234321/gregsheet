@@ -762,6 +762,7 @@
   "gui.gregsheet.search.tab_all": "All",
   "gui.gregsheet.search.help_btn": "Help",
   "gui.gregsheet.search.machine_row": "Machine · %s recipes · click to place it and pick a recipe",
+  "gui.gregsheet.search.kept": "Not used up",
   "gui.gregsheet.search.show_all": "Show All",
   "gui.gregsheet.search.table_title": "%s · %s recipes",
   "gui.gregsheet.search.table_hint": "Click: add · Shift+click: add and stay here · R / U: look up · Esc: back to search",

@@ -1240,7 +1240,10 @@ class ClientCheck(val name: String, val out: Path) {
             }
             shot("search")
             /** Show All on the Greenhouse: its table, two picks that stay and close, and Esc back to the search. */
-            step { dialog.updateSearchResultsSynchronously("greenhouse") }
+            step {
+                dialog.openAt(0.0, 0.0)
+                dialog.updateSearchResultsSynchronously("greenhouse")
+            }
             val greenhouse = get { dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine } }
             shot("search-table") {
                 dialog.searchBox.value = "greenhouse"
@@ -1251,6 +1254,7 @@ class ClientCheck(val name: String, val out: Path) {
                 val recipes = table.rows.filterIsInstance<Searchable>()
                 val before = g.nodes.toList()
                 expect("${table.title}: rows", recipes.size, greenhouse.recipes.size)
+                expect("Recipes with a kept item, like the sapling", recipes.count { dialog.rowInfo(it).kept.isNotEmpty() }, recipes.size)
                 table.pick(recipes.first(), ON)
                 expect("Open after Shift+click", table.isVisible)
                 table.pick(recipes.last(), OFF)

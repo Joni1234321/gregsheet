@@ -207,6 +207,8 @@ object Viewer {
         fun computeFingerprint(): CoreModelRecipe.Fingerprint = CoreModelRecipe.Fingerprint.EMPTY
         fun collectSearchableRecipes(): List<Searchable>
         fun convertToNode(viewerRecipe: Any?): CoreModelNode?
+        /** What a recipe needs in the machine without using it up (chance 0), which its card does not list: a Greenhouse's sapling, a mold, a circuit. */
+        fun kept(viewerRecipe: Any?): List<Stack> = listOf()
         fun displayRecipes(ingredient: Stack): Boolean
         fun displayUses(ingredient: Stack): Boolean
         val favoriteRecipeIds: Set<ResourceLocation>
