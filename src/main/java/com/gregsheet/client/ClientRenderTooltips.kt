@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import org.lwjgl.opengl.GL11
 import java.awt.BasicStroke
 import java.awt.Color
@@ -24,9 +25,9 @@ object ClientRenderTooltips {
 
     /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
     class Tip : ArrayList<Component>() {
-        /** Under a divider, for flavour: its molecule or atom, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
+        /** Under a divider, for flavour: its molecule, atom or crystal, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
         var molecule: Molecules.Drawing? = null
-        var element: Elements.Element? = null
+        var model: Elements.Model? = null
         val facts = ArrayList<Pair<String, Component>>()
         var story = ""
 
@@ -36,7 +37,10 @@ object ClientRenderTooltips {
             molecule = Molecules.of(stack)
             val flavour = Flavours.of(stack)
             story = flavour?.story ?: ""
-            element = Elements.of(stack)
+            val alloy = Alloys.of(stack)
+            // GregTech writes steel as Fe and coal as C.
+            val atom = if (alloy != null || flavour != null && flavour.madeOf != "-") null else Elements.of(stack)
+            model = alloy ?: atom
             molecule?.let {
                 val known = CompatPipes.formula(stack)
                 // The formula after the name says the same, unless it is in pieces ("C₆H₄(CH₃)₂") or only an element ("O")
@@ -46,14 +50,21 @@ object ClientRenderTooltips {
             }
             listOfNotNull(molecule?.also, flavour?.also).firstOrNull { it != "-" }?.let { fact(tr("tooltip.fact_also_called"), it) }
             if (flavour != null && flavour.madeOf != "-") { fact(tr("tooltip.fact_made_of"), flavour.madeOf) }
-            element?.let {
+            alloy?.let {
+                it.parts.chunked(4).forEachIndexed { i, parts -> facts.add((if (i == 0) tr("tooltip.fact_made_of") else "") to it.shares(parts)) }
+                fact(tr("tooltip.fact_crystal"), it.lattice)
+                if (it.melts != "-") { fact(tr("tooltip.fact_melts"), fmt("%,d °C", it.melts.toInt())) }
+                if (it.density != "-") { fact(tr("tooltip.fact_density"), it.density + " g/cm³") }
+                if (it.year != "-") { fact(tr("tooltip.fact_first_made"), it.year) }
+            }
+            atom?.let {
                 fact(tr("tooltip.fact_element"), "${it.number}, ${it.group}")
                 fact(tr("tooltip.fact_atomic_mass"), it.mass + " u")
                 fact(tr("tooltip.fact_electrons"), it.shells.joinToString())
                 if (it.heat.size == 2) { fact(tr("tooltip.fact_" + it.heat[0]), fmt("%,d °C", it.heat[1].toInt())) }
                 fact(tr("tooltip.fact_discovered"), if (it.year == "-") tr("tooltip.discovered_ancient") else it.year)
             } ?: molecule?.let { fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol") }
-            if (!stack.isFluid && molecule == null && flavour == null && element == null) return@apply
+            if (!stack.isFluid && molecule == null && flavour == null && model == null) return@apply
             fact(tr("tooltip.fact_state"), tr("tooltip.matter_" + if (stack.isFluid) lower(CompatPipes.matter(stack).name) else "solid"))
             if (stack.isFluid) {
                 CompatPipes.temperature(stack).let { fact(tr("tooltip.fact_temperature"), fmt("%,d K (%,d °C)", it, Math.round(it - 273.15))) }
@@ -291,7 +302,7 @@ object ClientRenderTooltips {
     /** The elements by the formula GregTech gives them ("Ni", "U-235", and "C" for diamond too), from `gregsheet_notes/elements.txt`. */
     object Elements {
         /** By formula; read when the first one is asked for, and again after a push. */
-        var list: Map<String, Element>? = null
+        var list: Map<String, Atom>? = null
         /** Picture pixels per GUI pixel. */
         const val RES = 5
         /** The small periodic table: a cell with its gap, and the size of all. */
@@ -301,20 +312,39 @@ object ClientRenderTooltips {
         val COLORS = mapOf("alkali metal" to 0xE3AE4B, "alkaline earth metal" to 0xD6D96A, "transition metal" to 0xE89A88, "post-transition metal" to 0x86C0DB,
             "metalloid" to 0x74CDA2, "nonmetal" to 0x8EDB7C, "halogen" to 0x5FD3C8, "noble gas" to 0xC79AE3, "lanthanide" to 0xCDAA6C, "actinide" to 0xEA98BE)
 
-        fun of(stack: Stack): Element? = all()[ClientFormulas.of(stack).text]
+        /** What turns above the table, [size] wide and high, and which cells it lights up. */
+        interface Model {
+            val size: Int
+            val lit: List<Atom>
+            /** With its middle at x, y. */
+            fun draw(graphics: GuiGraphics, x: Float, y: Float)
+        }
+
+        /** The periodic table with these elements lit up. */
+        fun drawTable(graphics: GuiGraphics, x: Int, y: Int, lit: List<Atom>) = graphics.drawManaged {
+            fun cell(e: Atom, grow: Int, color: Int) = Box(x + (e.column - 1) * CELL - grow, y + (e.row - 1) * CELL + (if (e.row > 7) 2 else 0) - grow,
+                CELL - 1 + 2 * grow, CELL - 1 + 2 * grow).let { graphics.fill(it, color) }
+            for (e in all().values) if ('-' !in e.formula) { cell(e, 0, Theme.alpha(e.color, 0x58)) }
+            for (e in lit) cell(e, 1, Theme.TEXT)
+            for (e in lit) cell(e, 0, e.color)
+        }
+
+        fun of(stack: Stack): Atom? = all()[ClientFormulas.of(stack).text]
         fun all() = list ?: Flavours.read("elements.txt") { p ->
             val (column, row) = p[7].split(" ").map { it.toInt() }
-            Element(p[0], p[1].toInt(), p[2], p[3], p[4].split(" ").map { it.toInt() }, p[5].split(" "), p[6], column, row)
+            Atom(p[0], p[1].toInt(), p[2], p[3], p[4].split(" ").map { it.toInt() }, p[5].split(" "), p[6], column, row, p[8].toInt(16))
         }.also { list = it }
 
-        /** One element: [shells] is how many electrons go round in each ring, [heat] "melts" or "boils" and at how many °C, or only "-", [year] "-" when known of old. */
-        class Element(val formula: String, val number: Int, val mass: String, val group: String, val shells: List<Int>, val heat: List<String>, val year: String,
-            val column: Int, val row: Int) {
+        /**
+         * One element: [shells] is how many electrons go round in each ring, [heat] "melts" or "boils" and at how many °C, or only "-", [year] "-" when known of
+         * old, [ball] its colour in a crystal.
+         */
+        class Atom(val formula: String, val number: Int, val mass: String, val group: String, val shells: List<Int>, val heat: List<String>, val year: String,
+            val column: Int, val row: Int, val ball: Int) : Model {
             val color = COLORS[group]!! or 0xFF000000.toInt()
             val gap = Math.min(5.5f, 22f / shells.size)
             fun radius(shell: Int) = 8 + gap * (shell + 1)
-            /** How wide and high the atom is. */
-            val size = Math.ceil(2.0 * radius(shells.lastIndex) + 3).toInt()
+            override val size = Math.ceil(2.0 * radius(shells.lastIndex) + 3).toInt()
             val rings by lazy { shells.indices.map { i -> id("gregsheet:atom/${number}_$i")!!.also { ClientGui.SmoothTexture(ring(i), it, 3) } } }
 
             /** One ring with its electrons, the innermost with the nucleus too. It fills the picture but for 2 at each side. */
@@ -336,8 +366,10 @@ object ClientRenderTooltips {
                 return image
             }
 
-            /** The atom with its middle at x, y. Its electrons go round, the inner ones faster. */
-            fun drawAtom(graphics: GuiGraphics, x: Float, y: Float) {
+            override val lit get() = listOf(this)
+
+            /** Its electrons go round, the inner ones faster. */
+            override fun draw(graphics: GuiGraphics, x: Float, y: Float) {
                 for (i in shells.indices) {
                     graphics.at(x, y, (radius(i) + 2) / 32) {
                         graphics.pose().mulPose(Axis.ZP.rotationDegrees(Util.getMillis() % 3_600_000 * 0.05f / (i + 1)))
@@ -346,15 +378,97 @@ object ClientRenderTooltips {
                 }
                 formula.substringBefore('-').let { graphics.at(x - font.width(it) / 2f, y - 4, 1f) { graphics.drawString(font, it, 0, 0, Theme.TEXT, false) } }
             }
+        }
+    }
 
-            /** The periodic table with this element lit up. */
-            fun drawTable(graphics: GuiGraphics, x: Int, y: Int) = graphics.drawManaged {
-                fun cell(e: Element, grow: Int, color: Int) = Box(x + (e.column - 1) * CELL - grow, y + (e.row - 1) * CELL + (if (e.row > 7) 2 else 0) - grow,
-                    CELL - 1 + 2 * grow, CELL - 1 + 2 * grow).let { graphics.fill(it, color) }
-                for (e in all().values) if ('-' !in e.formula) { cell(e, 0, Theme.alpha(e.color, 0x58)) }
-                cell(this, 1, Theme.TEXT)
-                cell(this, 0, color)
+    /** Alloys and hard carbides by material name, from `gregsheet_notes/alloys.txt`: a crystal that turns, its atoms mixed as in the real thing. */
+    object Alloys {
+        /** By material name; read when the first one is asked for, and again after a push. */
+        var list: Map<String, Alloy>? = null
+
+        /** A place in the crystal, its edges at -1 and 1, y up and z towards the viewer. */
+        class Spot(val x: Float, val y: Float, val z: Float) {
+            fun to(o: Spot) = Math.sqrt(((x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) + (z - o.z) * (z - o.z)).toDouble())
+        }
+        /** Where its metals sit ([frame] is what lines run between), and the gaps between them, where carbon and nitrogen go. */
+        class Lattice(val frame: List<Spot>, inner: List<Spot>, val gaps: List<Spot>) {
+            val metals = frame + inner
+            val edges = frame.flatMapIndexed { i, a -> frame.drop(i + 1).filter { a.to(it) < 2.05 }.map { a to it } }
+        }
+
+        /** The 27 places on a 3 x 3 x 3 cube, by how many of their three numbers are 0: 0 its corners, 1 the middles of its edges, 2 of its faces, 3 its own. */
+        val CUBE = (0..26).map { Spot(it % 3 - 1f, it / 3 % 3 - 1f, it / 9 - 1f) }.groupBy { s -> listOf(s.x, s.y, s.z).count { it == 0f } }
+        fun ring(count: Int, radius: Float, y: Float) = (0 until count).map { 2 * Math.PI * (it + 0.25) / count }
+            .map { Spot(radius * Math.cos(it).toFloat(), y, radius * Math.sin(it).toFloat()) }
+        val HEXAGONS = ring(6, 1.2f, -0.95f) + ring(6, 1.2f, 0.95f)
+        val CAPS = listOf(Spot(0f, -0.95f, 0f), Spot(0f, 0.95f, 0f))
+        val LATTICES = mapOf("body-centered cubic" to Lattice(CUBE[0]!!, CUBE[3]!!, CUBE[1]!!), "face-centered cubic" to Lattice(CUBE[0]!!, CUBE[2]!!, CUBE[1]!!),
+            "rock salt" to Lattice(CUBE[0]!!, CUBE[2]!!, CUBE[1]!! + CUBE[3]!!),
+            "tetragonal" to Lattice(CUBE[0]!!.map { Spot(it.x, it.y * 0.65f, it.z) }, CUBE[3]!!, listOf()),
+            "hexagonal close-packed" to Lattice(HEXAGONS, CAPS + ring(3, 0.69f, 0f), listOf()), "hexagonal" to Lattice(HEXAGONS, CAPS, ring(3, 0.69f, 0f)))
+
+        fun of(stack: Stack): Alloy? = (list ?: Flavours.read("alloys.txt") { p ->
+            Alloy(p[1], p[2].split(" ").chunked(2).map { (symbol, share) -> Elements.all()[symbol]!! to share.toFloat() }, p[3], p[4], p[5])
+        }.also { list = it })[Flavours.name(stack)]
+
+        /** [parts] are its elements with their percent by weight; [melts] in °C, [density] and [year] are "-" where that is not known. */
+        class Alloy(val lattice: String, val parts: List<Pair<Elements.Atom, Float>>, val melts: String, val density: String, val year: String) : Elements.Model {
+            override val size get() = 66
+            override val lit get() = parts.map { it.first }
+
+            /** "Fe 71%  Cr 18%", the letters in the colour of their atoms. */
+            fun shares(parts: List<Pair<Elements.Atom, Float>>): Component = Component.empty().apply {
+                parts.forEachIndexed { i, (atom, share) ->
+                    append(Tip.colored(ClientTierLabels.bright(Color(atom.ball)).rgb and 0xFFFFFF, (if (i == 0) "" else "  ") + atom.formula))
+                    append(" " + share.toString().removeSuffix(".0") + "%")
+                }
             }
+
+            /** Which atom sits where. A share of the atoms becomes a share of the places, one at least; the light ones go in the gaps, if there are any. */
+            val balls: List<Pair<Spot, Elements.Atom>> by lazy {
+                val at = LATTICES[lattice]!!
+                val (small, large) = parts.map { (atom, share) -> atom to share / atom.mass.toFloat() }
+                    .partition { at.gaps.isNotEmpty() && it.first.formula in listOf("C", "N") }
+                val metals = large.sumOf { it.second.toDouble() }
+                val counts = large.drop(1).map { (atom, share) -> atom to Math.max(1, Math.round(share / metals * at.metals.size).toInt()) }
+                // Every fifth place, so that the same ones do not end up side by side.
+                val mixed = counts.flatMap { (atom, n) -> List(n) { atom } }
+                at.metals.indices.map { i -> at.metals[i * 5 % at.metals.size] to (mixed.getOrNull(i) ?: large[0].first) } +
+                    small.flatMap { (atom, share) -> (if (share > 0.5 * metals) at.gaps else at.gaps.take(1)).map { it to atom } }
+            }
+
+            /** Turns once in 15 seconds, seen from a little above, the far atoms behind the near ones. */
+            override fun draw(graphics: GuiGraphics, x: Float, y: Float) {
+                val turn = Util.getMillis() % 15_000 / 15_000.0 * 2 * Math.PI
+                val sin = Math.sin(turn).toFloat()
+                val cos = Math.cos(turn).toFloat()
+                fun seen(s: Spot): Spot {
+                    val near = s.z * cos - s.x * sin
+                    return Spot((s.x * cos + s.z * sin) * 19, (near * 0.36f - s.y * 0.93f) * 19, near * 0.93f + s.y * 0.36f)
+                }
+                val things = ArrayList<Pair<Float, () -> Unit>>()
+                for ((a, b) in LATTICES[lattice]!!.edges) {
+                    val from = seen(a)
+                    val to = seen(b)
+                    things.add((from.z + to.z) / 2 to {
+                        graphics.at(x + from.x, y + from.y, 0.5f) {
+                            graphics.pose().mulPose(Axis.ZP.rotation(Math.atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble()).toFloat()))
+                            val length = 2 * Math.hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble())
+                            graphics.fill(0, 0, Math.round(length).toInt(), 1, Theme.HOVER_LINE)
+                        }
+                    })
+                }
+                for ((spot, atom) in balls) seen(spot).let { s ->
+                    val r = (if (atom.formula in listOf("C", "N")) 3.2f else 5.2f) * (1 + s.z * 0.08f)
+                    things.add(s.z to { graphics.at(x + s.x, y + s.y, r / 10) { graphics.picture(ball(atom.ball), -10, -10, 20, 20) } })
+                }
+                for ((_, draw) in things.sortedBy { it.first }) draw()
+            }
+        }
+
+        val textures = HashMap<Int, ResourceLocation>()
+        fun ball(color: Int) = textures.getOrPut(color) {
+            Molecules.Solid("ball/" + fmt("%06x", color), listOf(2f, 2f), listOf(Molecules.Ball(1f, 1f, 0f, 1f, color)), 10f).texture
         }
     }
 
@@ -403,9 +517,9 @@ object ClientRenderTooltips {
             val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOf { it.width }
             val moleculeH = if (beside) molecule.maxOfOrNull { it.height } else molecule.sumOf { it.height + 6 } - 6
             val facts = (lines as? Tip)?.facts.orEmpty()
-            val element = (lines as? Tip)?.element
-            val picW = maxOf(0, moleculeW, if (element == null) 0 else Elements.TABLE_W)
-            val picH = listOfNotNull(moleculeH, element?.size, element?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
+            val model = (lines as? Tip)?.model
+            val picW = maxOf(0, moleculeW, if (model == null) 0 else Elements.TABLE_W)
+            val picH = listOfNotNull(moleculeH, model?.size, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
             val aside = if (picW == 0) 0 else picW + 10
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
             val factsH = Math.max(facts.size * 12, picH)
@@ -432,11 +546,11 @@ object ClientRenderTooltips {
                     else { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY + at, it.width, it.height) }
                     at += if (beside) it.width + 10 else it.height + 6
                 }
-                element?.drawAtom(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - element.size / 2f)
-                element?.drawTable(graphics, x + 5, picY + picH - Elements.TABLE_H)
+                model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f)
+                model?.let { Elements.drawTable(graphics, x + 5 + (picW - Elements.TABLE_W) / 2, picY + picH - Elements.TABLE_H, it.lit) }
                 facts.forEachIndexed { i, (label, value) ->
                     val rowY = top + (factsH - facts.size * 12) / 2 + i * 12
-                    if (i > 0) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5, rowY, Theme.LINE) }
+                    if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5, rowY, Theme.LINE) }
                     graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
                     drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
                 }

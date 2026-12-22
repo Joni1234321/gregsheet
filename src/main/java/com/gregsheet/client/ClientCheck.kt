@@ -2020,7 +2020,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /**
      * Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. The names in `flavour.txt` are materials too.
-     * A cold gas, an element, a ring and a fluid without a drawing are hovered on the board.
+     * A cold gas, an element, a ring, a fluid without a drawing and two alloys are hovered on the board.
      */
     fun molecules() {
         val formulas = CompatPipes.registered()!!.associate { Reflect.call(it, "getName").toString() to Reflect.call(it, "getChemicalFormula").toString() }
@@ -2040,6 +2040,7 @@ class ClientCheck(val name: String, val out: Path) {
         mac.addInput(Stack.item(id("gtceu:nickel_dust"), "gtceu:nickel_dust", 1.0))
         mac.outputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
         mac.addOutput(Stack.fluid(id("gtceu:sulfuric_light_fuel"), "Sulfuric Light Fuel", 1000.0))
+        for (name in listOf("steel_ingot", "stainless_steel_ingot")) mac.addOutput(Stack.item(id("gtceu:$name"), "gtceu:$name", 1.0))
         expect("Liquid Oxygen", "${CompatPipes.matter(mac.inputs[0])} ${CompatPipes.temperature(mac.inputs[0])}", "LIQUID 85")
         onPage({ board.actionHandler.fitToView() }) {
             for (port in get { bounds(mac).ports(Side.INPUT) + bounds(mac).ports(Side.OUTPUT) }) {

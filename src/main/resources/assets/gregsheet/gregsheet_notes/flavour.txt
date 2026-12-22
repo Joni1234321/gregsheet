@@ -1,5 +1,5 @@
 # Flavour text, shown at the bottom of a slot's tooltip. Written by hand. A line is: GregTech's names of the materials | another name it has, or - | what it is made of, or - | the text.
-# The other name and what it is made of are for mixtures: a molecule has its other name in molecules.txt. Keep a text under about 140 characters, and true.
+# The other name and what it is made of are for mixtures: a molecule has its other name in molecules.txt. What has a Made of is not shown as an element. Keep a text under about 140 characters, and true.
 
 # Crude oil
 oil | petroleum | chains of all lengths, sulfur | Plankton that sank to the sea floor and was cooked under rock for millions of years. Petroleum is Latin for rock oil.
@@ -74,8 +74,8 @@ acetone | - | - | Nail polish remover. Your body makes a little of it too when i
 
 # From wood, coal and plants
 coal | - | carbon, tar, water, ash | Swamp forests of 300 million years ago. In some pieces you can still find the print of a fern.
-coke | - | nearly pure carbon | Coal baked without air. Since Abraham Darby fed it to a blast furnace in 1709, iron no longer had to cost a forest.
-charcoal | - | nearly pure carbon | Wood baked without air. It drew the horses in the Chauvet cave some 30,000 years ago, and its own carbon gave away the date.
+coke | - | - | Coal baked without air. Since Abraham Darby fed it to a blast furnace in 1709, iron no longer had to cost a forest.
+charcoal | - | - | Wood baked without air. It drew the horses in the Chauvet cave some 30,000 years ago, and its own carbon gave away the date.
 coal_gas | town gas | hydrogen, methane, carbon monoxide | Lit the streets of London from 1807, long before electric light.
 coal_tar | - | naphthalene, phenol, hundreds more | Only waste, until William Perkin, aged 18, made the first synthetic dye from it by accident in 1856.
 wood_gas | producer gas | carbon monoxide, hydrogen, methane | When there was no gasoline in the war, hundreds of thousands of cars ran on this, with a stove bolted to the back.
@@ -251,15 +251,84 @@ livermorium | - | - | Named after the lab in Livermore, a town that also has a l
 tennessine | - | - | Made from those 22 milligrams of berkelium by shooting calcium at them for 150 days. It gave six atoms.
 oganesson | - | - | The end of the table so far. Yuri Oganessian saw his name on it in his lifetime, as only Seaborg had before him.
 
-# Not quite elements, though the game writes them as one
-steel | - | iron, up to 2% carbon | Dear enough for swords and springs only, until Henry Bessemer blew air through molten iron in 1856.
-damascus_steel | wootz | iron, about 1.5% carbon | Swords with a pattern like flowing water. The art was lost by 1900, and nobody is quite sure how it was done.
-magnetic_steel | - | iron, a little carbon | Steel holds on to its magnetism where soft iron soon forgets it, so compass needles were made of it.
+# Not elements, though the game writes them as one
 magnetic_terbium | - | - | Below about −50 °C it is a magnet all by itself. Any warmer and it needs other metals to keep its atoms in line.
 ash | - | potash, lime, silica | What the tree took out of the ground. The water it was soaked in, boiled with fat, makes soap.
 dark_ash | - | ash, unburned carbon | Ash with some of the coal still in it. Somebody opened the fire too soon.
+
+# Alloys. Their real mix and numbers are in alloys.txt; what stands here as made of is for the ones only games have.
+steel | - | - | The carbon sits in the gaps between the iron atoms and keeps them from sliding. Too little is soft iron, too much is brittle.
+magnetic_steel | - | - | Steel holds on to its magnetism where soft iron soon forgets it, so compass needles were made of it.
+damascus_steel | wootz | - | Swords with a pattern like flowing water. The art was lost by 1900, and nobody is quite sure how it was done.
+stainless_steel | inox | - | It does rust, once: the chromium makes a skin a few atoms thick that lets nothing through, and heals when you scratch it.
+vanadium_steel | chrome vanadium | - | What it says on every good wrench. Henry Ford built the Model T of it, lighter and tougher than the rest.
+tungsten_steel | Mushet steel | - | Robert Mushet's steel got hard by just cooling in the air. He had it mixed in secret, in the middle of a forest.
+hssg | high-speed steel | - | Stays hard while it glows red. In Paris in 1900 people stood around a lathe that cut steel with a red-hot tip.
+hsse | cobalt steel | - | High-speed steel with cobalt, which keeps it hard when it gets hotter still. It drills stainless steel.
+hsss | super high-speed steel | - | Among the hardest steels there are. Its drills go through other steel, but drop one and it snaps.
+hsla_steel | high-strength steel | - | A pinch of niobium keeps its grains tiny. Cars and bridges of it are a good part lighter and just as strong.
+maraging_steel_300 | - | - | Steel without carbon. Fencing blades are made of it, and uranium centrifuges, so who buys it gets checked.
+electrical_steel | transformer steel | - | Silicon keeps currents from running around in it. The hum of a transformer is this, stretching 100 times a second.
+zeron_100 | super duplex steel | - | Half its grains are stacked one way and half the other, which stops cracks. It carries sea water on oil rigs.
+incoloy_ma_956 | - | - | Never melted together: steel balls beat the powders for days until they weld, with specks of yttrium oxide in between.
+kanthal | - | - | The glowing wire in a toaster. In the heat it grows a skin of aluminium oxide, the stuff of rubies, and lasts for years.
+watertight_steel | - | - | Only GregTech knows this one. By its recipe it would keep out water, and smell a little of sulfur.
+black_steel | - | - | From TerraFirmaCraft, where it takes steel, nickel and black bronze, a good anvil and a lot of hammering.
+red_steel | - | - | From TerraFirmaCraft, where a bucket of red steel is for water and one of blue steel for lava.
+blue_steel | - | - | From TerraFirmaCraft, where a bucket of blue steel is for lava and one of red steel for water.
+bronze | - | - | Ended the Stone Age. Copper is found in many places and tin in few, so ships carried tin from Cornwall to Israel.
+brass | - | - | Kills germs: a brass door handle cleans itself in a few hours. Trumpets are made of it for the sound, or so players say.
+cupronickel | - | - | Kings in Bactria, now Afghanistan, struck coins of it. Then nobody did for 2,000 years, until about 1860.
+black_bronze | Corinthian bronze | - | A little gold gives it a black shine. The Romans put it above silver, and Japan made sword fittings of it.
+bismuth_bronze | - | - | Hardly tarnishes, so it was used for mirrors and the reflectors of lamps.
+cobalt_brass | - | - | Brass made hard enough for gears and saw blades, at least in GregTech.
+potin | - | - | The Gauls cast coins of it in long strips, like chocolate bars, and broke them off.
+electrum | green gold | - | Gold as it often comes out of the river, with silver in it. The first coins were made of it, before 600 BC.
+rose_gold | Russian gold | - | The copper makes it blush. It was the fashion in Russia around 1800, and Fabergé used it for his eggs.
+sterling_silver | - | - | Pure silver bends too easily, so a bit of copper goes in. A pound sterling was once a pound of it.
+invar | FeNi36 | - | Hardly grows when it gets warm, so clocks of it run right in summer too. It won Charles Guillaume the Nobel Prize in 1920.
+nichrome | - | - | Glows for years without burning up. Before Albert Marsh made it in 1905 there was no such thing as an electric toaster.
+hastelloy_c_276 | - | - | Stands up to hot acid and wet chlorine at once, where stainless steel would be lace in a week.
+hastelloy_x | - | - | The burners of jet engines are made of it. It holds its shape in a flame of 1,200 °C.
+stellite_100 | - | - | Elwood Haynes is said to have made the first stellite so that his wife had cutlery that did not tarnish.
+ultimet | - | - | Made for the places where acid and wear come together, such as the screws and valves of chemical plants.
+magnalium | - | - | Lighter than aluminium and stronger. Ground to powder it is the crackle in fireworks.
+niobium_titanium | - | - | Below −263 °C a current in it runs forever. Every MRI scanner has many kilometers of it, in liquid helium.
+soldering_alloy | solder | - | Tin melts at 232 °C and lead at 327 °C, but together they already do at 183 °C.
+tin_alloy | - | - | The thin layer in a food can where the tin has eaten into the steel, and so cannot peel off.
+battery_alloy | hard lead | - | The grids in a car battery. Pure lead would sag under its own weight.
+osmiridium | - | - | Comes out of the river as hard little grains. One of them was welded to the tip of every good fountain pen.
+ruridit | - | - | Its name is just ruthenium and iridium run together. GregTech made it up.
+rhodium_plated_palladium | - | - | White gold rings get their shine from rhodium too: a skin thinner than a thousandth of a millimeter.
+rtm_alloy | - | - | Ruthenium, tungsten, molybdenum. All three melt above 2,300 °C, so it is made to get hot.
+uranium_triplatinum | - | - | Its electrons move as if they weighed hundreds of times too much, and below −272.6 °C they meet no resistance.
+tungsten_carbide | Widia | - | Widia is short for wie Diamant, German for like diamond. It is the ball in a ballpoint pen.
+titanium_carbide | - | - | Harder than sapphire. Mixed into steel it makes blades that need no sharpening for years.
+tantalum_carbide | - | - | Hardly anything melts later: it is still solid where tungsten has long been a puddle.
+titanium_tungsten_carbide | - | - | The titanium keeps hot steel chips from sticking to the blade. Most lathes cut with something like it.
+niobium_nitride | - | - | So sensitive when it is cold that one single particle of light can switch off its superconductivity.
+molybdenum_disilicide | - | - | Heats the hottest electric furnaces, to 1,800 °C, under a skin of glass that it makes for itself.
+
+sodium_potassium | NaK | potassium, sodium | Two solid metals that are liquid together. It cooled the reactors of Soviet spy satellites, and burns in air.
+vanadium_gallium | - | vanadium, gallium | Superconducts below −259 °C, also in magnetic fields that are too strong for most others.
+magnesium_diboride | - | magnesium, boron | Stood on the shelves of labs for fifty years before anybody noticed, in 2001, that it superconducts.
+yttrium_barium_cuprate | YBCO | yttrium, barium, copper, oxygen | The first to superconduct in cheap liquid nitrogen. The meeting about it in 1987 became the Woodstock of physics.
+mercury_barium_calcium_cuprate | - | mercury, barium, copper, oxygen | In 1993 it set a record that stood for decades: at normal pressure it superconducts up to −140 °C.
+red_alloy | - | copper, redstone | Copper that drank redstone. It comes from RedPower, the mod that first ran wires down a wall.
+blue_alloy | - | silver, electrotine | The blue sister of red alloy, also from RedPower.
+naquadah_alloy | - | naquadah, osmiridium, trinium | Stargate metal with something real in it.
+dark_steel | - | iron, obsidian | Ender IO's steel. It swallowed obsidian, and explosions leave it cold.
+end_steel | - | dark steel, end stone, vibrant alloy | Dark steel that has been to the End and back.
+conductive_alloy | - | iron, redstone | Iron taught to carry power, in Ender IO.
+energetic_alloy | - | gold, redstone, glowstone | Gold with everything that glows melted into it, in Ender IO.
+vibrant_alloy | - | energetic alloy, ender pearl | Energetic alloy that will not sit still since the pearl went in.
 pulsating_alloy | - | iron, ender pearl | Iron from Ender IO that is never quite sure where it is.
 soularium | - | gold, soul sand | Gold melted together with soul sand, in Ender IO. Nobody asked the souls.
+lumium | - | tin, silver, glowstone | From Thermal Expansion. Lamps of it need no lamp.
+signalum | - | copper, silver, redstone | From Thermal Expansion. Redstone runs through it faster than through anything.
+enderium | - | lead, platinum, ender pearl | From Thermal Expansion. Cold to the touch, and it seems to be somewhere else.
+manyullyn | - | ardite, cobalt | From Tinkers' Construct, where for years every serious sword was purple.
+sodium_lead_alloy | - | lead, sodium | The first step to leaded gasoline. Made for that alone, by the hundred thousand tons.
 
 # Elements that are not
 neutronium | - | packed neutrons | The stuff of neutron stars. A spoonful would weigh as much as a mountain.
