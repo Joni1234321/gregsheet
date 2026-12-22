@@ -1313,7 +1313,7 @@ class ClientCheck(val name: String, val out: Path) {
                 dialogs.openRecipeTable(dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine })
             }
             val table = dialogs.recipeTable!!
-            val at = get { table.rows.indexOfFirst { (it as? ClientSearchDialog.OptionRow)?.first?.recipe?.displayName == "Bronze Ingot" } }
+            val at = get { table.rows.indexOfFirst { it is ClientSearchDialog.OptionRow && it.all.size > 1 && it.first.recipe.displayName == "Bronze Ingot" } }
             val bronze = table.rows[at] as ClientSearchDialog.OptionRow
             step { table.scroll.show(at + 8) }
             table.scroll.let { pointTo(it.x + 36.0 + get { table.takes(bronze.first).size } * ClientSearchTable.SLOT, it.y + at * it.step - it.offset + 11.0) }
