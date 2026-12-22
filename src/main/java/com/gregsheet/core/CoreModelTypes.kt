@@ -289,10 +289,7 @@ enum class TierDesign(val width: Int) {
 }
 
 /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
-enum class WireStyle(val translationKey: String) {
-    CURVED("gui.gregsheet.wire_style.curved"), RIGHT_ANGLES("gui.gregsheet.wire_style.right_angles"), CIRCUIT("gui.gregsheet.wire_style.circuit");
-    val displayName: String get() = text(translationKey)
-}
+enum class WireStyle { CURVED, RIGHT_ANGLES, CIRCUIT }
 
 /** The mod whose pipes a wire's tooltip and thickness follow (CompatPipes). */
 enum class PipeMod(val translationKey: String) {

@@ -807,11 +807,11 @@ object ClientRender {
             else Math.min(65.0f, Math.max(30.0f, 20.0f + Math.sqrt(-proj.toDouble()).toFloat() * 2.2f))
 
         /**
-         * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the Wire Style setting, and returns the number of points.
+         * Writes the wire from (x1, y1) to (x2, y2) into out as x, y pairs, in the [style] given, and returns the number of points.
          * dir1X and dir2X are the sides the two slots face: 1 right, -1 left. lane is where the wire runs up or down (from lanes), NaN for halfway.
          */
-        fun path(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, lane: Float, out: FloatArray): Int {
-            val style = CoreStorage.settings.wireStyle
+        fun path(x1: Float, y1: Float, x2: Float, y2: Float, dir1X: Float, dir2X: Float, lane: Float, out: FloatArray,
+            style: WireStyle = CoreStorage.settings.wireStyle): Int {
             if (style != WireStyle.CURVED) { return corners(x1, y1, x2, y2, dir1X, dir2X, lane, toggle(style == WireStyle.CIRCUIT), out) }
             val cx1 = x1 + controlOffset((x2 - x1) * dir1X) * dir1X
             val cx2 = x2 + controlOffset((x1 - x2) * dir2X) * dir2X

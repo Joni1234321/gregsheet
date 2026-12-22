@@ -51,7 +51,7 @@ class ClientDialogTools {
                 pick("board_size", GuiScale.entries, settings::boardGuiScale, { it.displayName }) { parent.onGuiScaleChanged() }
                 pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
                 pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
-                pick("wire_style", WireStyle.entries, settings::wireStyle, { it.displayName })
+                pick("wire_style", WireStyle.entries, settings::wireStyle, { "" }, ::wireSample)
                 pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName })
                 check("grid_snap", settings::gridSnapEnabled)
                 if (Minecraft.getInstance().hasSingleplayerServer()) check("pause", settings::pauseGameInSingleplayer)
@@ -157,6 +157,19 @@ class ClientDialogTools {
         /** A few tiers in this design, shown in place of a name. */
         fun tierSample(design: TierDesign) =
             ClientDialog.Menu.Picture(6 * 27) { g, x, y -> for (i in 0 until 6) ClientGui.TierLabel.draw(g, Voltage.entries[i + 1], x + i * 27, y, design) }
+
+        /** A wire stepping down from one slot to another in this style, shown in place of a name. */
+        fun wireSample(style: WireStyle) = ClientDialog.Menu.Picture(44) { g, x, y ->
+            g.at(x, y, 0.5f) {
+                with(ClientRender.Connections) {
+                    beginBatch(g)
+                    addPathToBatch(SCRATCH_PATH, path(4f, 3f, 84f, 17f, 1f, -1f, Float.NaN, SCRATCH_PATH, style), Theme.TEXT, 2.5f)
+                    addDotToBatch(4f, 3f, 3f, Theme.WIRE_ITEM)
+                    addDotToBatch(84f, 17f, 3f, Theme.WIRE_ITEM)
+                    endBatch()
+                }
+            }
+        }
 
         companion object {
             const val WIDTH = 344
