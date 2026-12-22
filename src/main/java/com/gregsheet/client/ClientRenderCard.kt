@@ -1,4 +1,5 @@
 package com.gregsheet.client
+import com.gregsheet.client.ClientGui.BoardFont.Formula
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientGuiLayout.Bounds.*
 import com.gregsheet.compat.CompatPipes
@@ -9,6 +10,7 @@ import com.gregsheet.core.Numbers.formatCompactNumber
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 /** Draws recipe cards, junctions and module pins on the board. */
@@ -74,7 +76,7 @@ object ClientRenderCard {
     }
 
     /** The two lines of a slot tile: big on top, small under it. */
-    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formula: String = "")
+    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formula: Component = Component.empty())
 
     /** Draws one card. mouseX and mouseY are in board units; (mx, my) is the same mouse, far away while it is not over this card or a wire dot on its edge. */
     class Painter(val widget: ClientGuiCard, val graphics: GuiGraphics, val mouseX: Int, val mouseY: Int) {
@@ -369,7 +371,7 @@ object ClientRenderCard {
                 val iy = t.y + 4
                 ClientRender.Ingredients.render(graphics, stack, ix, iy)
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
-                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, CompatPipes.formula(stack))) }
+                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, Formula.of(stack))) }
             }
             if (reason != null && reason.spare == 0.0 && side == Side.INPUT && reason.port == idx) {
                 val color = reasonColor(reason)
@@ -607,9 +609,9 @@ object ClientRenderCard {
                 Supply.VOID_SINK -> tr("junction.tile_void")
                 else -> tr("junction.tile_drain", ClientGuiFormat.formatRate(node.externalDrainRate, stack))
             }
-            val formula = CompatPipes.formula(stack).takeIf { font.width(it) <= Math.max(font.width(mark), 34) } ?: ""
+            val formula = Formula.of(stack).takeIf { font.width(it) <= Math.max(font.width(mark), 34) } ?: Component.empty()
             val markW = Math.max(font.width(mark), font.width(formula)) * 3 / 4 + 4
-            for ((text, down, color) in listOf(Triple(mark, 4, tint), Triple(formula, 14, Theme.MUTED))) {
+            for ((text, down, color) in listOf(Triple(Component.literal(mark), 4, tint), Triple(formula, 14, Theme.MUTED))) {
                 graphics.at(if (iconLeft == ON) x + t.width - 4 - font.width(text) * 3 / 4 else x + 4, iy + down, 0.75f) {
                     graphics.drawString(font, text, 0, 0, color, false)
                 }

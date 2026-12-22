@@ -318,8 +318,8 @@ object ClientRenderTooltips {
             val rate = stats.requiredOrProducedRate
             val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
             val tip = Tip()
-            val formula = CompatPipes.formula(stack)
-            tip.add(Component.literal(stack.displayName + "  ").append(Tip.colored(Theme.MUTED, if (formula.isEmpty()) "" else "$formula  "))
+            val formula = ClientGui.BoardFont.Formula.of(stack)
+            tip.add(Component.literal(stack.displayName + "  ").append(formula).append(if (formula.string.isEmpty()) "" else "  ")
                 .append(Tip.colored(if (voided == ON) Theme.VOIDED else Theme.of(side),
                 rates.of(rate) + (ClientGuiFormat.otherSlowForm(rate, stack)?.let { " · $it" } ?: ""))))
             if (node.isAuxiliaryPort(side, idx)) {

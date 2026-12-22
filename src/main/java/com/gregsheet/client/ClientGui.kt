@@ -1,6 +1,7 @@
 package com.gregsheet.client
 import com.google.gson.*
 import com.gregsheet.GregsheetMod
+import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
 import com.mojang.blaze3d.font.GlyphInfo
 import com.mojang.blaze3d.font.SheetGlyphInfo
@@ -11,6 +12,7 @@ import com.mojang.blaze3d.vertex.*
 import com.mojang.brigadier.CommandDispatcher
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
+import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
 import java.io.*
 import java.lang.reflect.Method
@@ -163,10 +165,31 @@ object ClientGui {
         const val PAD = RES
         const val SHEET_W = 2048
         val getFontSet: Method = ObfuscationReflectionHelper.findMethod(Font::class.java, "m_92863_", ResourceLocation::class.java)
-        val smooth = HashMap<Typeface, SmoothFont>()
-        val font = Font({ name -> if (name != Style.DEFAULT_FONT || CoreStorage.typeface == Typeface.PIXEL) minecrafts(name)
-            else smooth.getOrPut(CoreStorage.typeface) { SmoothFont(CoreStorage.typeface) } }, false)
+        val smooth = HashMap<String, SmoothFont>()
+        val font = Font({ name ->
+            val face = CoreStorage.typeface
+            when {
+                face == Typeface.PIXEL -> minecrafts(if (name == Formula.NAME) Style.DEFAULT_FONT else name)
+                name == Formula.NAME -> smooth("formula", Formula.LETTERS)
+                name == Style.DEFAULT_FONT -> smooth(lower(face.name), java.awt.Font(face.family, java.awt.Font.PLAIN, (face.size * RES).toInt()))
+                else -> minecrafts(name)
+            }
+        }, false)
+        fun smooth(name: String, letters: java.awt.Font) = smooth.getOrPut(name) { SmoothFont(name, letters) }
         fun minecrafts(name: ResourceLocation) = getFontSet.invoke(Minecraft.getInstance().font, name) as FontSet
+
+        /** Chemical formulas have a narrow font of their own beside a PC font: in Consolas every small digit is as wide as a letter. */
+        object Formula {
+            val NAME = id("gregsheet:formula")!!
+            val LETTERS = java.awt.Font("Bahnschrift", java.awt.Font.PLAIN, (9.5 * RES).toInt()).deriveFont(AffineTransform.getScaleInstance(0.85, 1.0))!!
+            /** ₀ to ₉. */
+            val LOW_DIGITS = 0x2080..0x2089
+            val texts = HashMap<String, Component>()
+            /** The formula of this item or fluid in that font, in grey; empty when it has none. */
+            fun of(stack: Stack) = CompatPipes.formula(stack).let { text ->
+                texts.getOrPut(text) { Component.literal(text).withStyle { it.withFont(NAME).withColor(Theme.MUTED) } }
+            }
+        }
 
         class Letter(val sheetX: Int, val sheetY: Int, val width: Int, val wide: Float) : GlyphInfo {
             var drawn: BakedGlyph? = null
@@ -176,9 +199,10 @@ object ClientGui {
             override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = drawn!!
         }
 
-        class SmoothFont(face: Typeface) : FontSet(Minecraft.getInstance().textureManager, id("gregsheet:font/" + lower(face.name))!!) {
-            val texture = id("gregsheet:font/" + lower(face.name))!!
-            val awt = java.awt.Font(face.family, java.awt.Font.PLAIN, (face.size * RES).toInt())
+        class SmoothFont(name: String, val awt: java.awt.Font) : FontSet(Minecraft.getInstance().textureManager, id("gregsheet:font/$name")!!) {
+            val texture = id("gregsheet:font/$name")!!
+            /** The low digits of a formula (₂) are the font's own digits, smaller and set lower: not every font has them, and Consolas has wide ones. */
+            val low = awt.deriveFont(awt.size2D * 0.68f)!!
             val context = FontRenderContext(null, true, true)
             val ascent = ceil(awt.getLineMetrics("Ag", context).ascent).toInt()
             val rowH = ascent + ceil(awt.getLineMetrics("Ag", context).descent).toInt() + 2 * PAD
@@ -188,9 +212,9 @@ object ClientGui {
             init {
                 var x = 0
                 var y = 0
-                for (c in (0x20..0x17F) + (0x2010..0x2044) + (0x2080..0x2089)) {
-                    if (c in 0x7F..0x9F || !awt.canDisplay(c)) continue
-                    val wide = awt.getStringBounds(String(Character.toChars(c)), context).width.toFloat()
+                for (c in (0x20..0x17F) + (0x2010..0x2044) + Formula.LOW_DIGITS) {
+                    if (c in 0x7F..0x9F || c !in Formula.LOW_DIGITS && !awt.canDisplay(c)) continue
+                    val wide = (if (c in Formula.LOW_DIGITS) low else awt).getStringBounds(written(c), context).width.toFloat()
                     val w = ceil(wide).toInt() + 2 * PAD
                     if (x + w > SHEET_W) {
                         x = 0
@@ -202,18 +226,20 @@ object ClientGui {
                 sheetH = Mth.smallestEncompassingPowerOfTwo(y + rowH)
             }
 
+            fun written(c: Int) = (if (c in Formula.LOW_DIGITS) '0' + (c - Formula.LOW_DIGITS.first) else c.toChar()).toString()
+
             /** Draws every letter into the texture, the first time one is shown. */
             fun draw() {
                 val image = BufferedImage(SHEET_W, sheetH, BufferedImage.TYPE_INT_ARGB)
                 val g = image.createGraphics()
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
                 g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-                g.font = awt
                 val types = GlyphRenderTypes.createForColorTexture(texture)
                 // Minecraft writes on a line 7 below the text's top, and counts a letter's top from 3 above it.
                 val top = 10 - (ascent + PAD) / RES.toFloat()
                 for ((c, l) in letters) {
-                    g.drawString(String(Character.toChars(c)), l.sheetX + PAD, l.sheetY + PAD + ascent)
+                    g.font = if (c in Formula.LOW_DIGITS) low else awt
+                    g.drawString(written(c), l.sheetX + PAD, l.sheetY + PAD + ascent + (if (c in Formula.LOW_DIGITS) awt.size * 4 / 25 else 0))
                     l.drawn = BakedGlyph(types, l.sheetX / SHEET_W.toFloat(), (l.sheetX + l.width) / SHEET_W.toFloat(), l.sheetY / sheetH.toFloat(),
                         (l.sheetY + rowH) / sheetH.toFloat(), -PAD / RES.toFloat(), (l.width - PAD) / RES.toFloat(), top, top + rowH / RES.toFloat())
                 }
