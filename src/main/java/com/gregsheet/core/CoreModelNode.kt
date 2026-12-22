@@ -386,14 +386,11 @@ class CoreModelNode {
         syncProjectedPorts()
     }
 
-    /**
-     * Item slots that take a choice start on the most common one: Minecraft's own before GregTech's before other mods', then the shortest name (Oak Log, not
-     * Stripped Ashen Wood).
-     */
+    /** Item slots that take a choice start on the most common one ([Stack.MOST_COMMON]). */
     fun pickCommonChoices() {
         val spec = baseSpec
         val inputs = spec.baseInputs.map { it.copy() }
-        if (inputs.count { stack -> stack.isItem && stack.alternatives.size > 1 && stack.selectAlternative(stack.alternatives.minWith(compareBy<ResourceLocation> { COMMON_MODS.indexOf(it.namespace).let { rank -> if (rank < 0) COMMON_MODS.size else rank } }.thenBy { it.path.length })) } > 0) {
+        if (inputs.count { stack -> stack.isItem && stack.alternatives.size > 1 && stack.selectAlternative(stack.alternatives.minWith(Stack.MOST_COMMON)) } > 0) {
             setBaseSpec(CoreModelRecipe.Spec(spec.recipeId, spec.categoryId, spec.baseDurationTicks, spec.baseEUt, inputs, spec.baseOutputs))
         }
     }
@@ -713,8 +710,6 @@ class CoreModelNode {
 
     companion object {
         /** Width of a machine card, shared with the web board. */
-        /** Whose items a slot with a choice starts on, best first. */
-        val COMMON_MODS = listOf("minecraft", "gtceu")
         const val DEFAULT_CARD_WIDTH = 300
         /** The head row's height: tiles start this far below the card's top. */
         const val CARD_HEAD = 20

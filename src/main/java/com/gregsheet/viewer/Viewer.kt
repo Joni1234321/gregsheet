@@ -36,10 +36,9 @@ object Viewer {
     /** Puts a recipe on the page as one undo step (a multi-step recipe is several cards). Returns the new machines. */
     fun placeRecipe(recipe: Any?, x: Double, y: Double): List<CoreModelNode> {
         val page = CoreStorage.pageManager.activePage
-        val nodes = (if (ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x,
-            y) else null) ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
+        val nodes = (if (ModCompat.isEmiLoaded()) ViewerEmi.StepDetector.tryDetectAndBuild(recipe, x, y)?.onEach { it.pickCommonChoices() } else null)
+            ?: listOf(ClientSearchDialog.Spawner.convertRecipeToNode(recipe)?.apply { posX = x; posY = y } ?: return listOf())
         for (n in nodes) {
-            n.pickCommonChoices()
             ClientGuiActions.Provisioning.provision(n, page)
             page.graph.addNode(n)
             ClientTutorial.onNodeAdded(n)
@@ -124,12 +123,13 @@ object Viewer {
         if (reqReflector > 0) CompatGregtechHardware.Reflectors.installReflector(node, reqReflector)
     }
 
-    /** The saved preset, the tier the machine runs at, the recipe as first made (for later resets) and the fuel a combustion generator needs. */
+    /** The saved preset, the tier the machine runs at, the recipe as first made (for later resets), its choices and the fuel a combustion generator needs. */
     fun finishNode(node: CoreModelNode) {
         Presets.applyPresetIfPresent(node)
         node.targetTier = node.adapter.sanitizeTargetTier(node, node.targetTier ?: node.recipeTier)
         val pureInputs = node.adapter.sanitizeLegacyCoreInputs(node, node.inputs)
         node.setBaseSpec(CoreModelRecipe.Spec(node.id, node.recipeCategoryId, node.baseDurationTicks, node.baseEUt, pureInputs, node.outputs))
+        node.pickCommonChoices()
         node.mergeDoubleOutputs()
         CompatGregtechCombustion.ensureCombustionInputs(node)
     }

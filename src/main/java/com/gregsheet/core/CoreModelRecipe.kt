@@ -229,6 +229,8 @@ object CoreModelRecipe {
         fun matches(other: Stack?) = other != null && type == other.type && id == other.id
         fun matchesOrAlternative(other: Stack) = matches(other) || other.type == type && other.id != null && alternatives.contains(other.id)
         val displayName: String get() = (if (id == null) null else resolveRegistryDisplayName()) ?: savedName ?: ""
+        /** What the slot takes, for a text: "Logs" for a whole tag, else its item or fluid. */
+        val slotName: String get() = tagName ?: displayName
         /**
          * What an item slot with several choices takes, as one name: the smallest item tag that holds them all ("Logs"). Null with one choice or no such tag.
          */
@@ -294,6 +296,12 @@ object CoreModelRecipe {
         override fun hashCode() = Objects.hash(type, id)
 
         companion object {
+            /** Whose items a slot with a choice starts on, best first. */
+            val COMMON_MODS = listOf("minecraft", "gtceu")
+            /** Minecraft's own before GregTech's before other mods', then the shortest name: Oak Log, not Dark Oak Log or Stripped Ashen Wood. */
+            val MOST_COMMON: Comparator<ResourceLocation> =
+                compareBy({ COMMON_MODS.indexOf(it.namespace).let { rank -> if (rank < 0) COMMON_MODS.size else rank } }, { it.path.length })
+
             fun item(id: ResourceLocation?, name: String?, amount: Double, chance: Double = 1.0) = Stack(Type.ITEM, id, name, amount, chance)
             fun fluid(id: ResourceLocation?, name: String?, amountMilliBuckets: Double, chance: Double = 1.0) =
                 Stack(Type.FLUID, id, name, amountMilliBuckets, chance)

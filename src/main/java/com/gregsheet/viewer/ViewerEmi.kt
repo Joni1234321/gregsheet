@@ -217,6 +217,12 @@ class ViewerEmi : EmiPlugin {
         val ITEM_EMI_CACHE: MutableMap<ResourceLocation, EmiStack> = ConcurrentHashMap()
         val FLUID_EMI_CACHE: MutableMap<ResourceLocation, EmiStack> = ConcurrentHashMap()
 
+        /** The choice a slot is shown with, the same one a card starts on: Oak Log for any log, where EMI shows the tag's first, Dark Oak Log. */
+        fun common(slot: EmiIngredient): EmiStack {
+            val all = slot.emiStacks
+            return if (all.size > 1 && all[0].key !is Fluid) all.minWith(compareBy(Stack.MOST_COMMON) { it.id }) else all.firstOrNull() ?: EmiStack.EMPTY
+        }
+
         /** EMI stack for a board stack; Create stress units show as a cogwheel. */
         fun toEmiStack(ingredient: Stack): EmiStack {
             val stackId = ingredient.id ?: return EmiStack.EMPTY
@@ -277,8 +283,18 @@ class ViewerEmi : EmiPlugin {
             graphics.pose().translate(originX.toFloat(), originY.toFloat(), 0f)
             for (widget in widgets) {
                 attempt {
-                    widget.render(graphics, localMouseX, localMouseY, 0f)
                     val b = widget.bounds
+                    if (widget is SlotWidget && widget.stack.emiStacks.size > 1 && widget.stack.emiStacks[0].key !is Fluid) {
+                        /** The most common choice, with the slot's own amount and mark for a choice. */
+                        widget.drawBackground(graphics, localMouseX, localMouseY, 0f)
+                        val x = b.x() + (b.width() - 16) / 2
+                        val y = b.y() + (b.height() - 16) / 2
+                        Stacks.common(widget.stack).render(graphics, x, y, 0f, EmiIngredient.RENDER_ICON)
+                        widget.stack.render(graphics, x, y, 0f,
+                            EmiIngredient.RENDER_AMOUNT or EmiIngredient.RENDER_INGREDIENT or EmiIngredient.RENDER_REMAINDER)
+                        widget.drawOverlay(graphics, localMouseX, localMouseY, 0f)
+                    }
+                    else { widget.render(graphics, localMouseX, localMouseY, 0f) }
                     if (widget is SlotWidget && b != null && b.contains(localMouseX, localMouseY)) {
                         graphics.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x55FFFFFF)
                     }
@@ -294,9 +310,9 @@ class ViewerEmi : EmiPlugin {
             }
         }
 
-        /** A slot's first stack: its item tooltip, else EMI's tooltip text, else its name and amount. */
+        /** A slot's most common choice: its item tooltip, else EMI's tooltip text, else its name and amount. */
         fun tooltipFor(widget: Widget): List<Component> {
-            val stack = (widget as? SlotWidget)?.stack?.takeIf { !it.isEmpty }?.emiStacks?.firstOrNull() ?: return listOf()
+            val stack = (widget as? SlotWidget)?.stack?.takeIf { !it.isEmpty }?.let { Stacks.common(it) } ?: return listOf()
             val itemStack = stack.itemStack
             if (!blank(itemStack)) itemStack.getTooltipLines(Minecraft.getInstance().player, TooltipFlag.Default.NORMAL).let { if (!blank(it)) return it }
             stack.tooltipText.let { if (!blank(it)) return it }
@@ -568,7 +584,7 @@ class ViewerEmi : EmiPlugin {
         fun recipeName(recipe: EmiRecipe): String {
             val catName = recipe.category?.id?.path?.takeIf { it != "default" && it.isNotEmpty() }?.let { RecipeConversion.formatName(it) }
                 ?.takeIf { it.isNotEmpty() }
-            val inputName = recipe.inputs.firstOrNull()?.emiStacks?.firstOrNull()?.name?.string
+            val inputName = recipe.inputs.firstOrNull()?.let { Stacks.common(it) }?.name?.string
             if (catName != null) return if (blank(inputName)) catName else "$catName ($inputName)"
             val idPath = recipe.id?.path?.substringAfterLast('/') ?: ""
             val isHash = idPath.length > 16 && !idPath.contains("_") && idPath.matches(Regex("^[a-zA-Z0-9]+$"))

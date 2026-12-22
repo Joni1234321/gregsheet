@@ -102,8 +102,8 @@ class ViewerEmiAdapter : Viewer.Adapter {
     override fun renderRowIcon(graphics: GuiGraphics, viewerRecipe: Any?, listX: Int, rowY: Int, matchedOutputId: ResourceLocation?,
         matchedOutputName: String?) = when (viewerRecipe) {
         is EmiRecipe -> Viewer.renderRowIcon(graphics, listX, rowY,
-            viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { it.emiStacks[0].copy().setAmount(it.amount) }, PowerFlow.CONSUMER,
-            viewerRecipe.outputs,
+            viewerRecipe.inputs.filter { !it.isEmpty && it.emiStacks.isNotEmpty() }.map { ViewerEmi.Stacks.common(it).copy().setAmount(it.amount) },
+            PowerFlow.CONSUMER, viewerRecipe.outputs,
             { s -> (matchedOutputId != null && matchedOutputId == s.id) || (matchedOutputName != null && s.name != null && matchedOutputName.equals(s.name.string,
                 ignoreCase = true)) },
             { s, x ->

@@ -446,7 +446,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun rowInfo(sr: Searchable): RowInfo = rowInfo.computeIfAbsent(sr) { k ->
         val node = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null })
             ?: return@computeIfAbsent RowInfo("", null, k.inputNames.orEmpty().distinct(), k.outputNames.orEmpty().distinct())
-        fun names(side: Side) = node.slots(side).map { it.tagName ?: it.displayName }.distinct()
+        fun names(side: Side) = node.slots(side).map { it.slotName }.distinct()
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
         RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "),
@@ -519,7 +519,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                     ClientSearch.Query.Later -> k.g.fill(k.text(tr("search.later"), x + 8, y + 12, Theme.MUTED) + 8, y + 16, x + w - 8, y + 17, Theme.CARD_LINE)
                     is ClientSearch.Query.Machine -> renderMachineRow(k, row, x, y, w, lit)
                     is ClientSearch.Query.ModuleRow -> renderModuleRow(k, row, row.main, row.page.name, row.card.targetTier, tr("search.module_row",
-                        row.page.graph.nodes.count { !it.isJunction }, row.card.inputs.joinToString { it.tagName ?: it.displayName }), null, x, y, w, lit)
+                        row.page.graph.nodes.count { !it.isJunction }, row.card.inputs.joinToString { it.slotName }), null, x, y, w, lit)
                     is ClientSearch.Query.TemplateRow -> renderModuleRow(k, row, row.template.icon, row.template.name, row.template.tier,
                         tr("search.template_row", row.template.recipes.size), need, x, y, w, lit)
                     is ClientSearch.Query.FamilyRow -> renderFamilyRow(k, row.family,

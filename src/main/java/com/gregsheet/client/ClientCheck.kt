@@ -1392,7 +1392,10 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Switch Recipe on a Distillery: the products it can make, then the ways to make Benzene with their rate and power per unit, and a pick. */
+    /**
+     * Switch Recipe on a Distillery: the products it can make, then the ways to make Benzene with their rate and power per unit, and a pick. Then Charcoal in a
+     * Pyrolyse Oven, whose slot takes any log.
+     */
     fun products() = onPage({ searchDialog.show("distillery") }) {
         onGame {
             val dialog = searchDialog
@@ -1420,6 +1423,18 @@ class ClientCheck(val name: String, val out: Path) {
             say("Output tile clicked: product ${dialog.openProduct?.name}, ${dialog.rows.size} ways (expected Benzene and its ways)")
             dialog.hide()
             say("Picked ${node.name}: the row said ${fmt("%.3f", told)}/s for one machine, the card makes ${fmt("%.3f", node.getOutputSlotRate(node.outputs.indexOfFirst { it.displayName == "Benzene" }, RateBasis.NOMINAL) / node.machineCount)}/s (expected the same)")
+            dialog.show("pyrolyse oven")
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
+        }
+        shot("products-logs") { dialog.pick(dialog.rows.first { it is ClientSearch.Query.ProductRow && it.name == "Charcoal" }) }
+        onGame {
+            val first = dialog.rows.first { it is Searchable } as Searchable
+            val named = dialog.rowInfo(first).inputs
+            val node = dialog.switchTargetNode!!
+            dialog.pick(first)
+            say("The row says \"${named.joinToString(" + ")}\", the card \"${CoreSolverOres.cardName(g, node)}\" (expected any log as one name)")
+            expect("One name for each slot", named.size, node.inputs.size)
+            expect("Any log starts on", node.inputs.first { it.hasAlternatives() }.displayName, "Oak Log")
         }
     }
 

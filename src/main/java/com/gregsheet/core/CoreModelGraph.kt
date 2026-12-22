@@ -492,9 +492,11 @@ class CoreModelGraph {
             return graph
         }
 
+        /** The slot with this item, else one that takes it as a choice, which is then set to it. */
         fun findMatchingPortIndex(ports: List<Stack>, target: Stack): Int {
             if (target.id == null) { return -1 }
-            return ports.indexOfFirst { target.id == it.id && it.isFluid == target.isFluid }
+            return ports.indexOfFirst { it.matches(target) }.takeIf { it >= 0 }
+                ?: ports.indexOfFirst { it.matchesOrAlternative(target) }.also { if (it >= 0) { ports[it].selectAlternative(target.id) } }
         }
     }
 }

@@ -512,7 +512,7 @@ object CoreSolverModules {
 
     /** "Raw Iron → Iron Dust": main input ("Saplings" when it takes any) and output, items first, then biggest rate. */
     fun autoName(module: CoreModelNode): String {
-        val i = main(module, Side.INPUT)?.let { it.tagName ?: it.displayName } ?: ""
+        val i = main(module, Side.INPUT)?.slotName ?: ""
         val o = main(module, Side.OUTPUT)?.displayName ?: ""
         return if (i.isEmpty() || o.isEmpty()) i + o else "$i → $o"
     }
