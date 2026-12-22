@@ -161,7 +161,7 @@ object ClientFormulas {
 
     val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f)
     /**
-     * Writes it on the 16x16 picture at x, y, as large as goes: over a fluid's plain square, or in one line in the bottom corner of an item's. Where only the top
+     * Writes it on the 16x16 picture at x, y: a little smaller than would fit over a fluid's plain square, or in one line in the bottom corner of an item's. Where only the top
      * [high] pixels are free, an amount standing under them, it stays in those. False where it can't be read there.
      */
     fun onPicture(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, high: Float = 16f): Boolean {
@@ -182,12 +182,13 @@ object ClientFormulas {
                 if (lines.isNotEmpty() && lineW(group + lines[0], size) <= 14) { lines[0] = group + lines[0] }
                 else { lines.add(0, group) }
             }
-            val lineH = 7.7f * size
-            if (lines.size * lineH > high || lines.any { lineW(it, size) > 14 }) continue
-            var base = y + high / 2 - (lines.size - 1) * lineH / 2 + 3.1f * size
+            if (lines.size * 7.7f * size > high || lines.any { lineW(it, size) > 14 }) continue
+            /** Smaller than would fit, for some room around it. */
+            val shown = Math.max(size * 0.9f, 0.54f)
+            var base = y + high / 2 - (lines.size - 1) * 7.7f * shown / 2 + 3.1f * shown
             for (line in lines) {
-                write(graphics, letters(line, formula.inkColor), x + 8 - lineW(line, size) / 2, base, size)
-                base += lineH
+                write(graphics, letters(line, formula.inkColor), x + 8 - lineW(line, shown) / 2, base, shown)
+                base += 7.7f * shown
             }
             return true
         }

@@ -823,7 +823,7 @@ function drawFormula(f, x, y, w, h, iconLeft, top, bottom) {
     return design === "BOXES" ? f.boxes.length && place("BOXES") || place("CHIP") : place(design);
 }
 
-/** Written on a fluid's plain square, as large as goes, or small in the corner of an item's picture; false where it can't be read there. Like ClientFormulas.Tile.onPicture. */
+/** Written on a fluid's plain square, a little smaller than would fit, or small in the corner of an item's picture; false where it can't be read there. Like ClientFormulas.Tile.onPicture. */
 function formulaOnPicture(f, x, y) {
     if (f.onPicture === "CORNER") {
         if (widthOf(f.text, 7.2) > 16) return false;
@@ -832,13 +832,13 @@ function formulaOnPicture(f, x, y) {
         return true;
     }
     for (const px of [7.8, 7, 6.2, 5.4]) {
-        const lines = [], high = px * 0.8;
+        const lines = [], shown = Math.max(px * 0.9, 5.4);
         for (const group of [...f.groups].reverse()) {
             if (lines.length && widthOf(group + lines[0], px) <= 15) lines[0] = group + lines[0];
             else lines.unshift(group);
         }
-        if (lines.length * high > 15.5 || lines.some(l => widthOf(l, px) > 15)) continue;
-        lines.forEach((l, i) => drawText(l, x + 8, y + 8 + (i - (lines.length - 1) / 2) * high, f.ink, px, 400, "center"));
+        if (lines.length * px * 0.8 > 15.5 || lines.some(l => widthOf(l, px) > 15)) continue;
+        lines.forEach((l, i) => drawText(l, x + 8, y + 8 + (i - (lines.length - 1) / 2) * shown * 0.8, f.ink, shown, 400, "center"));
         return true;
     }
     return false;
