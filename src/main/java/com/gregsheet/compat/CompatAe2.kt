@@ -26,6 +26,9 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 /** Applied Energistics 2: pattern pages, pattern-to-page links, and the crafting time estimate. */
 object CompatAe2 {
+    /** The fluid an ME terminal shows with this item, which only stands for it. */
+    fun fluidIn(item: ItemStack) = (GenericStack.unwrapItemStack(item)?.what() as? AEFluidKey)?.let { keyOf(it.fluid) }
+
     /** Estimates how long an AE2 crafting plan takes, using the board pages linked to its patterns. */
     object PlanEvaluator {
         /** Crafts needed of one page (or of one unlinked pattern), summed over the plan. */

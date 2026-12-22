@@ -6,7 +6,7 @@ import com.gregsheet.client.ClientTierLabels.bright
 import com.gregsheet.client.ClientTierLabels.light
 import com.gregsheet.client.ClientTierLabels.mix
 import com.gregsheet.client.ClientWeb.obj
-import com.gregsheet.compat.CompatPipes
+import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.FormulaLook.*
 import java.awt.Color
@@ -14,6 +14,9 @@ import kotlin.math.ceil
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraftforge.client.event.ContainerScreenEvent
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.eventbus.api.SubscribeEvent
 /**
  * The chemical formula on a tile, in the design picked in Settings (Formulas). The web board draws the same designs in draw.js, from what [json] tells it.
  * The letters have their colour in their style: the Dark Mode Everywhere mod makes dark text light, but not that.
@@ -153,10 +156,32 @@ object ClientFormulas {
         }
     }
 
-    /** On a 16x16 picture of another screen (EMI, a machine's window), in front of what it draws up to [z]. */
+    /** On a 16x16 picture of another screen (EMI, a chest, a machine's window), in front of what it draws up to [z]. */
     fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) {
         val stack = Stack(type, id, null, 1.0, 1.0)
         if (of(stack).text.isNotEmpty()) graphics.layer(z) { onPicture(graphics, stack, x, y, high) }
+    }
+
+    /** On the items in chests, backpacks, ME terminals and the player's inventory (Formulas Outside the Board in Settings), over the amount. */
+    object InInventories {
+        /** Signs up here, not at mod start, so that a live push can bring it: the first screen that opens makes this object. */
+        init { MinecraftForge.EVENT_BUS.register(this) }
+        fun signUp() {}
+
+        /** Behind the tooltips and the item on the mouse. Not in GregTech's windows, whose slots and tanks do it themselves (`CompatGregtechGui.Formulas`). */
+        @SubscribeEvent
+        fun draw(event: ContainerScreenEvent.Render.Foreground) {
+            val screen = event.containerScreen
+            if (CoreStorage.emiFormulas == OFF || Reflect.`is`(Reflect.cls("com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer"), screen)) return
+            event.guiGraphics.drawManaged {
+                for (slot in screen.menu.slots) {
+                    if (!slot.isActive || !slot.hasItem()) continue
+                    val fluid = if (ModCompat.isAe2Loaded()) CompatAe2.fluidIn(slot.item) else null
+                    onScreen(event.guiGraphics, if (fluid == null) StackType.ITEM else StackType.FLUID,
+                        fluid ?: keyOf(slot.item.item), slot.x, slot.y, 300f, 10.5f)
+                }
+            }
+        }
     }
 
     val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f)

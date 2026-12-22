@@ -28,15 +28,15 @@ class CompatGregtechGui : CompatGui.Handler {
     val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI")
     override fun getModId() = "gtceu"
 
-    /** Chemical formulas on the tanks and item slots of a machine's window (Formulas in EMI and Machines in Settings), over the amount. The mixins call it. */
+    /** Chemical formulas on the tanks and item slots of a machine's window (Formulas Outside the Board in Settings), over the amount. The mixins call it. */
     object Formulas {
         fun onTank(graphics: GuiGraphics, tank: TankWidget) {
             if (!tank.fluid.isEmpty) write(graphics, tank, StackType.FLUID, keyOf(tank.fluid.fluid), 1f)
         }
 
-        /** Not on the player's own items below. */
+        /** The machine's and the player's own below. */
         fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
-            if (!slot.isPlayerContainer && !slot.isPlayerHotBar && !slot.item.isEmpty) write(graphics, slot, StackType.ITEM, keyOf(slot.item.item), 200f)
+            if (!slot.item.isEmpty) write(graphics, slot, StackType.ITEM, keyOf(slot.item.item), 200f)
         }
 
         /** Only in a window: on a recipe page EMI's own slots, which lie over GregTech's, have them. */
