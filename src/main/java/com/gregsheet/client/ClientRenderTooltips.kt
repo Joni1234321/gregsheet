@@ -1,4 +1,5 @@
 package com.gregsheet.client
+import com.gregsheet.client.ClientGui.BoardFont.Formula
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
@@ -76,7 +77,14 @@ object ClientRenderTooltips {
                 graphics.fill(x, y, x + w, y + h, Theme.PANEL)
                 graphics.renderOutline(x, y, w, h, Theme.LINE)
                 for (i in shown.indices) {
-                    graphics.drawString(font, shown[i], x + 5, y + 4 + i * 10 + (if (i > 0) 2 else 0), if (i == 0) Theme.TEXT else Theme.MUTED, false)
+                    val top = y + 4 + i * 10 + (if (i > 0) 2 else 0)
+                    var left = x + 5
+                    for (part in shown[i].toFlatList()) {
+                        val partW = font.width(part)
+                        if (part.style.font == Formula.NAME) { Formula.box(graphics, left - 3, top - 2, partW + 6, 11) }
+                        left += partW
+                    }
+                    graphics.drawString(font, shown[i], x + 5, top, if (i == 0) Theme.TEXT else Theme.MUTED, false)
                 }
             }
             graphics.flush()
@@ -318,7 +326,7 @@ object ClientRenderTooltips {
             val rate = stats.requiredOrProducedRate
             val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
             val tip = Tip()
-            val formula = ClientGui.BoardFont.Formula.of(stack)
+            val formula = Formula.of(stack)
             tip.add(Component.literal(stack.displayName + "  ").append(formula).append(if (formula.string.isEmpty()) "" else "  ")
                 .append(Tip.colored(if (voided == ON) Theme.VOIDED else Theme.of(side),
                 rates.of(rate) + (ClientGuiFormat.otherSlowForm(rate, stack)?.let { " · $it" } ?: ""))))
