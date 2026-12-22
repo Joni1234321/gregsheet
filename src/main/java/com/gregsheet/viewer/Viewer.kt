@@ -55,12 +55,12 @@ object Viewer {
         if (screen != null) { screen.rebuildWidgets() }
     }
 
-    /** Search row icon for a recipe already turned into a board node: inputs (its machine when it needs none), arrow, outputs. */
+    /** Search row icon for a recipe already turned into a board node: inputs (its machine when it needs none), arrow, outputs. room: see [renderRowIcon]. */
     fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?,
-        inputs: List<Stack> = rn.inputs) = renderRowIcon(graphics, listX, rowY, inputs.ifEmpty { listOf(Stack.item(rn.machineIcon, null, 1.0)) },
+        inputs: List<Stack> = rn.inputs, room: Int = 0) = renderRowIcon(graphics, listX, rowY, inputs.ifEmpty { listOf(Stack.item(rn.machineIcon, null, 1.0)) },
         if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
         { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) },
-        { s, x -> drawStack(graphics, s, x, rowY + 8) })
+        { s, x -> drawStack(graphics, s, x, rowY + 8) }, room)
 
     /** A recipe's item or fluid with its amount, and its formula above that. */
     fun drawStack(graphics: GuiGraphics, stack: Stack, x: Int, y: Int) {
@@ -79,19 +79,18 @@ object Viewer {
 
     /**
      * Draws a search row icon and returns its width. Up to four inputs and three outputs are shown (two outputs for generators, which get a ⚡), the matched
-     * output first, with a "+n" badge for the rest.
+     * output first, with a "+n" badge for the rest. room: what is left free before the arrow, for the buttons of a row whose options are ingredients.
      */
     fun <T> renderRowIcon(graphics: GuiGraphics, listX: Int, rowY: Int, inputs: List<T>, powerFlow: PowerFlow, outputs: List<T>?, matched: (T) -> Boolean,
-        draw: (T, Int) -> Unit): Int {
+        draw: (T, Int) -> Unit, room: Int = 0): Int {
         var x = listX + 6
-        fun badge(text: String) {
-            graphics.drawString(font, text, x, rowY + 12, ClientGui.Theme.MUTED, false)
-            x += font.width(text) + 2
+        fun side(stacks: List<T>, shown: Int) {
+            stacks.take(shown).forEachIndexed { i, s -> if (s != null) draw(s, x + 18 * i) }
+            if (stacks.size > shown) { graphics.drawString(font, "+${stacks.size - shown}", x + 18 * shown, rowY + 12, ClientGui.Theme.MUTED, false) }
+            x += sideWidth(stacks.size, shown)
         }
-        val shownInputs = min(inputs.size, 4)
-        inputs.take(shownInputs).forEachIndexed { i, s -> draw(s, x + 18 * i) }
-        x += 18 * Math.max(1, shownInputs)
-        if (inputs.size > shownInputs) badge("+" + (inputs.size - shownInputs))
+        side(inputs, 4)
+        x += room
         graphics.drawString(font, "➔", x + 2, rowY + 12, ClientGui.Theme.FAINT, false)
         x += 14
         if (powerFlow == PowerFlow.GENERATOR) {
@@ -102,12 +101,12 @@ object Viewer {
         val sorted = ArrayList(outputs)
         val first = sorted.indexOfFirst { it != null && matched(it) }
         if (first >= 0) sorted.add(0, sorted.removeAt(first))
-        val max = if (powerFlow == PowerFlow.GENERATOR) 2 else 3
-        sorted.take(max).forEachIndexed { i, s -> if (s != null) draw(s, x + 18 * i) }
-        x += 18 * min(sorted.size, max)
-        if (sorted.size > max) badge("+" + (sorted.size - max))
+        side(sorted, if (powerFlow == PowerFlow.GENERATOR) 2 else 3)
         return x - listX
     }
+
+    /** How wide a search row's inputs or outputs are: the pictures shown and the "+n" for the rest. */
+    fun sideWidth(count: Int, shown: Int = 4) = 18 * count.coerceIn(1, shown) + if (count > shown) font.width("+${count - shown}") + 2 else 0
 
     fun usePreferredMultiblockIcon(node: CoreModelNode) {
         node.adapter.getPreferredMultiblockWorkstation(node, node.availableWorkstations)?.let { node.machineIcon = it }

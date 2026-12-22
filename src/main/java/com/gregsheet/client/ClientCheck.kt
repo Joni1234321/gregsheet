@@ -1307,6 +1307,20 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("Esc goes back to the search", "${table.isVisible} ${dialog.isVisible} ${dialog.searchBox.value}", "false true greenhouse")
                 cards.forEach(g::removeNode)
             }
+            /** Tin Dust or a Tin Ingot for Bronze takes the same time, so it is an ingredient: its buttons stand before the arrow. */
+            shot("search-ingredient") { dialog.show("bronze ingot") }
+            onGame {
+                val row = dialog.rows.firstNotNullOf { row -> (row as? ClientSearchDialog.OptionRow)?.takeIf { it.first.recipe.categoryId == "alloy_smelter" } }
+                expect("Bronze's buttons are about speed", row.changesSpeed(), false)
+                val before = g.nodes.toSet()
+                row.pointed = row.options[1]
+                dialog.pick(row)
+                val card = (g.nodes - before).single()
+                expect("The card takes the option picked", card.inputs.any { it.id == row.options[1].modifier })
+                g.removeNode(card)
+                say("Rows with their buttons before the arrow: " + CoreModelRecipe.Modifiers.members.values.distinct().groupBy { it[0].recipe.categoryName }
+                    .mapValues { (_, all) -> "${all.count { !dialog.OptionRow(it).changesSpeed() }} of ${all.size}" })
+            }
             step { dialog.show("benzene") }
             /** A recipe with EMI's heart comes first when what it makes is typed. */
             onGame {

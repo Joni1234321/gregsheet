@@ -95,6 +95,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         var pointed: Option? = null
         /** What the row shows and a click on it picks. */
         val shown get() = pointed ?: first
+        /** Whether the buttons differ in time (or rate). If not, like Tin Dust or a Tin Ingot for Bronze, they are ingredients and stand before the arrow. */
+        fun changesSpeed() = options.distinctBy(::optionLabel).size > 1
 
         /** The button under the mouse is the one shown, for as long as the light is on the row. */
         fun point(k: ClientDialog.Kit, x: Int, y: Int, w: Int, h: Int, lit: Toggle) {
@@ -690,8 +692,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     fun optionLabel(option: Option) = stats(option.recipe).substringBefore(" · ")
 
     /**
-     * A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. One with options has a button for each, left of the
-     * widest note any of them has, so that the buttons stand still.
+     * A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. One with options has a button for each: left of the
+     * widest note any of them has, so that the buttons stand still, or before the arrow when they are ingredients.
      */
     fun renderRow(k: ClientDialog.Kit, row: Any, need: Viewer.Need?, x: Int, y: Int, w: Int, lit: Toggle) {
         val target = wire
@@ -701,16 +703,19 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val type = recipeOf(row)!!.let { it.categoryName.ifEmpty { it.categoryId.orEmpty() } }
             .takeIf { switchTargetNode == null && tabs.none { tab -> tab.categoryId == selectedTab && tab.name == it } }.orEmpty()
         val options = row as? OptionRow
-        var optionW = 0
+        val atRight = options?.changesSpeed() == true
+        var optionW = SLIM_OPTION_W
         var optionsX = starX
-        if (options != null) {
+        if (options != null && atRight) {
             val widest = options.options.maxOf { font.width(note(k, it.recipe, need, w / 3)) }
             val noteW = minOf(w / 3, maxOf(font.width(type) + ClientGui.TierLabel.WIDTH + 6, widest))
             val wide = options.options.maxOf { font.width(optionLabel(it)) } + 28
-            optionW = if (options.options.size * wide <= (w - noteW) / 2) wide else SLIM_OPTION_W
+            if (options.options.size * wide <= (w - noteW) / 2) { optionW = wide }
             optionsX = starX - 12 - noteW - options.options.size * optionW
-            options.point(k, optionsX, y + 6, optionW, 20, lit)
         }
+        else if (options != null) { optionsX = x + 5 + Viewer.sideWidth(plainInputs(options.first).size) }
+        val textEnd = if (atRight) optionsX else starX
+        options?.point(k, optionsX, y + 6, optionW, 20, lit)
         val sr = recipeOf(row)!!
         val query = searchBox.value.trim()
         val isDefault = ModCompat.isEmiLoaded()
@@ -727,11 +732,17 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.port?.stack?.id, target?.port?.stack?.displayName)
         val names = rowInfo(sr)
         val iconW = if (options == null || names.node == null) Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
-            else Viewer.renderNodeRowIcon(k.g, names.node, x - 1, y - 1, matched?.id, matched?.name, plainInputs(options.shown))
+            else Viewer.renderNodeRowIcon(k.g, names.node, x - 1, y - 1, matched?.id, matched?.name, plainInputs(options.shown),
+                if (atRight) 0 else options.options.size * optionW)
         if (options != null) {
             renderOptions(k, options, optionsX, y + 6, optionW, 20)?.let { k.tooltip = listOf(ClientDialog.line(it.slotName, Theme.TEXT)) }
         }
-        val inputs = if (options == null) names.inputs else plainInputs(options.shown).map { it.slotName }.distinct()
+        val inputs = when {
+            options == null -> names.inputs
+            atRight -> plainInputs(options.shown).map { it.slotName }.distinct()
+            /** In the order of the pictures: the one with the buttons last. */
+            else -> names.node?.inputs.orEmpty().sortedBy { it.isModifier(options.shown) }.map { it.slotName }.distinct()
+        }
         val tier = if (makesProduct) productInfo(sr).tier else names.tier
         val textX = x - 1 + maxOf(58, iconW + 4)
         val half = if (options == null) (starX - 4 - textX) / 2 else w / 3
@@ -740,13 +751,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (tier != null) ClientGui.TierLabel.draw(k.g, tier, tierX, y + 4)
         val typeX = k.textRight(k.fit(type, half - ClientGui.TierLabel.WIDTH - 6), tierX - 6, y + 5, Theme.MUTED)
         k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + inputs.joinToString(" + ").ifEmpty { sr.displayName },
-            minOf(typeX, optionsX) - 8 - textX), textX, y + 5, Theme.TEXT)
+            minOf(typeX, textEnd) - 8 - textX), textX, y + 5, Theme.TEXT)
         /** Second line: what comes out, what was looked for first like its icon, and at the right what is missing, time and power. */
         val noteW = minOf(half, font.width(note(k, sr, need, half)))
         renderNote(k, stats(sr), need, starX - 4 - noteW, y + 17, noteW)
         if (names.outputs.isNotEmpty()) {
             k.text(k.fit("➔ " + names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + "),
-                minOf(starX - 4 - noteW, optionsX) - 8 - textX), textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
+                minOf(starX - 4 - noteW, textEnd) - 8 - textX), textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
         }
         /** Favourite star at the right edge: shown when it is a favourite or the row is lit */
         val isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe)
@@ -1186,7 +1197,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     var recipes = listOf<List<Option>>()
     /** An OptionRow for each that fits the words typed, with the Later line between them. */
     var rows = listOf<Any>()
-    /** The most options a recipe has: their buttons get a column of that width. */
+    /** The most options seen in a row whose buttons are about speed: they get a column of that width. */
     var mostOptions = 1
     var title = ""
     /** What was typed in recipe search: Esc goes back to it. */
@@ -1207,7 +1218,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val sorted = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }
             .thenBy { it.displayName }.thenBy { it.recipeId.toString() })
         recipes = CoreModelRecipe.Modifiers.rows(sorted, CoreModelRecipe.Modifiers.current(ClientSearch.Cache.GLOBAL_VERSION, ClientSearch.Cache.globalRecipes))
-        mostOptions = recipes.maxOf { it.size }
+        mostOptions = recipes.filter { it.size > 1 }.take(200).map { search.OptionRow(it) }.filter { it.changesSpeed() }.maxOfOrNull { it.all.size } ?: 1
         columns = recipes.take(200).maxOf { takes(it[0]).size }
         searchBox.value = ""
         searchBox.isFocused = false
@@ -1283,15 +1294,23 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     }
 
     /**
-     * What goes in, what comes out, a button for each modifier, and at the right time, power and tier. With the mouse on a button the row shows what
-     * that option takes and gives, and a click adds it. Returns whether the mouse is on the row.
+     * What goes in, what comes out, a button for each modifier (after what goes in when they are ingredients), and at the right time, power and tier. With
+     * the mouse on a button the row shows what that option takes and gives, and a click adds it. Returns whether the mouse is on the row.
      */
     fun renderRow(k: ClientDialog.Kit, row: ClientSearchDialog.OptionRow, x: Int, y: Int, w: Int): Boolean {
         val tierX = x + w - ClientGui.TierLabel.WIDTH - 6
         val space = tierX - 8 - STATS_W - x - 6
-        val optionW = if (mostOptions * OPTION_W <= space / 2) OPTION_W else ClientSearchDialog.SLIM_OPTION_W
-        val room = if (mostOptions == 1) space else space - mostOptions * optionW
-        val optionX = x + 6 + room
+        /** How many slots the buttons take among the ingredients: one more than there are, since a button is a little wider than a picture. */
+        val among = if (row.options.size == 1 || row.changesSpeed()) 0 else row.options.size + 1
+        if (among == 0) { mostOptions = maxOf(mostOptions, row.options.size) }
+        val columnW = if (mostOptions * OPTION_W <= space / 2) OPTION_W else ClientSearchDialog.SLIM_OPTION_W
+        val room = if (mostOptions == 1) space else space - mostOptions * columnW
+        val cells = (room - 18) / SLOT
+        val taken = takes(row.first).size
+        columns = maxOf(columns, taken + among)
+        val left = minOf(columns, cells * 2 / 3)
+        val optionW = if (among == 0) columnW else ClientSearchDialog.SLIM_OPTION_W
+        val optionX = x + 6 + if (among == 0) room else minOf(taken, left - among) * SLOT
         row.point(k, optionX, y, optionW, ROW_H, toggle(k.hover(x, y, w, ROW_H)))
         val lit = k.row(x, y, w, ROW_H, OFF) { pick(row.shown.recipe, toggle(Screen.hasShiftDown())) }
         val info = search.rowInfo(row.shown.recipe)
@@ -1300,11 +1319,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         if (row.options.size > 1) { search.renderOptions(k, row, optionX, y + 1, optionW, ROW_H - 2)?.let { hovered = it } }
         if (info.node == null) { k.text(k.fit(row.shown.recipe.displayName, room), x + 6, y + 7, Theme.TEXT) }
         else {
-            val takes = takes(row.shown)
-            columns = maxOf(columns, takes.size)
-            val cells = (room - 18) / SLOT
-            val left = minOf(columns, cells * 2 / 3)
-            renderSlots(k, takes, info.node.circuitNumber, x + 6, y + 3, left)
+            renderSlots(k, takes(row.shown), info.node.circuitNumber, x + 6, y + 3, left - among)
             k.text("➔", x + 9 + left * SLOT, y + 7, Theme.FAINT)
             renderSlots(k, info.node.outputs, -1, x + 24 + left * SLOT, y + 3, cells - left)
         }
