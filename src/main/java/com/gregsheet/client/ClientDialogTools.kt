@@ -52,6 +52,7 @@ class ClientDialogTools {
                 pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
                 pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
                 formulas()
+                molecules()
                 pick("wire_style", WireStyle.entries, settings::wireStyle, picture = { wireSample(it) })
                 pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName })
                 check("grid_snap", settings::gridSnapEnabled)
@@ -88,6 +89,12 @@ class ClientDialogTools {
                 })
                 check("emi_formulas", CoreStorage.settings::emiFormulas)
             }
+
+            /** Shown on benzene. */
+            fun molecules() = pick("molecules", MoleculeLook.entries, CoreStorage.settings::molecules, { tr("molecules." + lower(it.name)) }, { look ->
+                val shown = ClientRenderTooltips.Molecules.all["benzene"]!!.pictures[look]!!
+                ClientDialog.Menu.Picture(34, 30) { g, x, y -> (shown.width * 28 / shown.height).let { w -> g.picture(shown.texture, x + 34 - w, y + 1, w, 28) } }
+            })
 
             fun heading(key: String, count: Int? = null) {
                 k.heading(tr("settings.$key"), x, y + 12, count)

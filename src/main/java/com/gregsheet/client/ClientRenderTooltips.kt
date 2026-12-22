@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL11
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
-import java.awt.geom.Line2D
+import java.awt.geom.*
 import java.awt.image.BufferedImage
 object ClientRenderTooltips {
     fun percent(value: Double) = fmt("%.1f%%", value)
@@ -78,37 +78,79 @@ object ClientRenderTooltips {
         companion object { fun colored(color: Int, text: String): Component = Component.literal(text).withStyle { it.withColor(color) } }
     }
 
-    /** Small teal drawings of molecules. Where their lines and letters go stands in `gregsheet_notes/molecules.txt`, written by `dev/molecules.mjs`. */
+    /**
+     * Small drawings of molecules, in the way picked in Settings. Where their lines, letters and balls go stands in `gregsheet_notes/molecules.txt` and
+     * `molecule-models.txt`, written by `dev/molecules.mjs`.
+     */
     object Molecules {
         /** Picture pixels per GUI pixel. */
         const val RES = 8
         /** By material name; read when the first one is asked for, and again after a push. */
         var list: Map<String, Drawing>? = null
 
-        fun of(stack: Stack): Drawing? = (list ?: Flavours.read("molecules.txt") { parts ->
-            fun many(part: String) = part.split(", ").filter { it.isNotEmpty() }
-            Drawing(many(parts[0])[0], parts[2], parts[3], parts[4], parts[5].split(" ").map { it.toFloat() }, many(parts[6]), many(parts[7]))
-        }.also { list = it })[Flavours.name(stack)]
+        val all: Map<String, Drawing> get() = list ?: run {
+            val models = Flavours.read("molecule-models.txt") { it }
+            Flavours.read("molecules.txt") { parts ->
+                val name = parts[0].substringBefore(",")
+                Drawing(parts[2], parts[3], parts[4], pictures(name, parts, models[name]!!))
+            }
+        }.also { list = it }
 
-        /**
-         * One molecule: [also] is another name it has, or "-", [formula] its atoms added up, [mass] grams per mole, [size] its width and height;
-         * a line is "x y x y", a letter "x y letter hydrogens side".
-         */
-        class Drawing(val name: String, val also: String, val formula: String, val mass: String, val size: List<Float>, val lines: List<String>,
-            val letters: List<String>) {
-            /** Letters as tall as the tooltip's text, or smaller where a large one would not fit. */
-            val scale = minOf(1.4f, 120 / size[0], 64 / size[1])
+        fun of(stack: Stack): Drawing? = all[Flavours.name(stack)]
+
+        fun many(part: String) = part.split(", ").filter { it.isNotEmpty() }
+
+        fun pictures(name: String, parts: List<String>, model: List<String>): Map<MoleculeLook, Picture> {
+            fun flat(look: MoleculeLook, size: String, lines: List<String>, letters: String, circles: List<String>, wide: Int, high: Int) =
+                Flat("$name/${lower(look.name)}", size.split(" ").map { it.toFloat() }, lines, many(letters), circles, wide, high)
+            val lines = many(parts[6])
+            val circles = many(parts[8])
+            return buildMap {
+                put(MoleculeLook.LINES, flat(MoleculeLook.LINES, parts[5], lines, parts[7], listOf(), 120, 64))
+                if (circles.isNotEmpty()) {
+                    put(MoleculeLook.CIRCLES, flat(MoleculeLook.CIRCLES, parts[5], lines.filter { !it.endsWith("r") }, parts[7], circles, 120, 64))
+                }
+                if (model[2] != "-") { put(MoleculeLook.ATOMS, flat(MoleculeLook.ATOMS, model[2], many(model[3]), model[4], listOf(), 160, 90)) }
+                for (look in listOf(MoleculeLook.STICKS, MoleculeLook.BALLS)) put(look, solid("$name/${lower(look.name)}", many(model[5]), many(model[6]), look))
+            }
+        }
+
+        /** One molecule: [also] is another name it has, or "-", [formula] its atoms added up, [mass] grams per mole. */
+        class Drawing(val also: String, val formula: String, val mass: String, val pictures: Map<MoleculeLook, Picture>) {
+            /** Only lines where another way would look the same, without a ring for a circle, or is too crowded. */
+            val shown get() = pictures[CoreStorage.molecules] ?: pictures[MoleculeLook.LINES]!!
+        }
+
+        /** [size] is its width and height, drawn [most] times as large, or smaller where a large one would not fit. */
+        abstract class Picture(val name: String, val size: List<Float>, most: Float, wide: Int, high: Int) {
+            val scale = minOf(most, wide / size[0], high / size[1])
             val width = Math.ceil(size[0] * scale.toDouble()).toInt()
             val height = Math.ceil(size[1] * scale.toDouble()).toInt()
             val texture by lazy { id("gregsheet:molecule/$name")!!.also { ClientGui.SmoothTexture(picture(), it, 3) } }
 
-            fun picture(): BufferedImage {
-                val image = BufferedImage(width * RES, height * RES, BufferedImage.TYPE_INT_ARGB)
+            fun picture() = BufferedImage(width * RES, height * RES, BufferedImage.TYPE_INT_ARGB).also { paint(it) }
+            abstract fun paint(image: BufferedImage)
+        }
+
+        /**
+         * In teal, its letters as tall as the tooltip's text: a line is "x y x y", with a d behind it when dashed, a letter "x y letter hydrogens side",
+         * a circle "x y radius".
+         */
+        class Flat(name: String, size: List<Float>, val lines: List<String>, val letters: List<String>, val circles: List<String>, wide: Int, high: Int) :
+            Picture(name, size, 1.4f, wide, high) {
+            override fun paint(image: BufferedImage) {
                 val g = ClientTierLabels.smooth(image)
                 g.scale((RES * scale).toDouble(), (RES * scale).toDouble())
                 g.color = Color(Theme.FORMULA)
-                g.stroke = BasicStroke(0.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-                for (line in lines) { line.split(" ").map { it.toDouble() }.let { (ax, ay, bx, by) -> g.draw(Line2D.Double(ax, ay, bx, by)) } }
+                val solid = BasicStroke(0.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                val dashed = BasicStroke(0.8f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, floatArrayOf(1.5f, 1.1f), 0f)
+                for (line in lines) {
+                    val (ax, ay, bx, by) = line.split(" ").take(4).map { it.toDouble() }
+                    g.stroke = if (line.endsWith("d")) dashed else solid
+                    g.draw(Line2D.Double(ax, ay, bx, by))
+                }
+                g.stroke = solid
+                for (circle in circles) { circle.split(" ").map { it.toDouble() }.let { (x, y, r) -> g.draw(Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r)) } }
                 for (letter in letters) {
                     val (x, y, text, hydrogens, side) = letter.split(" ")
                     val name = text.trim('⁺', '⁻')
@@ -124,7 +166,6 @@ object ClientRenderTooltips {
                     }
                 }
                 g.dispose()
-                return image
             }
 
             /** Writes with low digits and high charges, or only measures. Returns how wide it is. */
@@ -139,6 +180,71 @@ object ClientRenderTooltips {
                     at += g.font.getStringBounds(shown, g.fontRenderContext).width.toFloat()
                 }
                 return at - x
+            }
+        }
+
+        /** How large an atom is, in ångström, and the colour it has in every chemistry set. */
+        enum class Element(val size: Float, val color: Int) {
+            H(1.1f, 0xF4F4F4), B(1.92f, 0xFFB5B5), C(1.7f, 0x6A6A6E), N(1.55f, 0x4468F0), O(1.52f, 0xF03030), F(1.47f, 0x8FE04F), Si(2.1f, 0xE8C49A),
+            P(1.8f, 0xFF8A1E), S(1.8f, 0xF2DC3A), Cl(1.75f, 0x33D633), Ti(2.15f, 0xBFC2C7), Ru(2.05f, 0x3C9AA0), Sb(2.06f, 0xA070BC), W(2.1f, 0x4FA3D8),
+            Os(2.0f, 0x4C7FA8), Pb(2.02f, 0x7A7F8C), U(1.86f, 0x2FA8F0)
+        }
+        class Ball(val x: Float, val y: Float, val z: Float, val r: Float, val color: Int)
+
+        /** An atom is "element x y z" in hundredths of an ångström, "-" where a plastic goes on, a stick "atom atom order". Sticks are rows of small balls. */
+        fun solid(name: String, atoms: List<String>, sticks: List<String>, look: MoleculeLook): Picture {
+            val spots = atoms.map { atom -> atom.split(" ").let { it[0] to it.drop(1).map { v -> v.toFloat() / 100 } } }
+            fun element(i: Int) = attempt { Element.valueOf(spots[i].first) }
+            val balls = ArrayList<Ball>()
+            for ((i, spot) in spots.withIndex()) {
+                val (x, y, z) = spot.second
+                element(i)?.let { balls.add(Ball(x, y, z, it.size * (if (look == MoleculeLook.BALLS) 1f else 0.26f), it.color)) }
+            }
+            for (stick in if (look == MoleculeLook.STICKS) sticks else listOf()) {
+                val (a, b, order) = stick.split(" ").map { it.toInt() }
+                val (ax, ay, az) = spots[a].second
+                val (bx, by, bz) = spots[b].second
+                val length = Math.hypot((bx - ax).toDouble(), (by - ay).toDouble()).toFloat()
+                val r = if (order == 1) 0.14f else 0.1f
+                for (n in 0 until order) {
+                    val off = if (length < 0.01f) 0f else (n - (order - 1) / 2f) * 0.3f / length
+                    for (k in 0..40) {
+                        val t = k / 40f
+                        val color = (if (t < 0.5f) element(a) ?: element(b) else element(b) ?: element(a))!!.color
+                        balls.add(Ball(ax + (bx - ax) * t - (by - ay) * off, ay + (by - ay) * t + (bx - ax) * off, az + (bz - az) * t, r, color))
+                    }
+                }
+            }
+            val left = balls.minOf { it.x - it.r }
+            val top = balls.minOf { it.y - it.r }
+            return Solid(name, listOf(balls.maxOf { it.x + it.r } - left, balls.maxOf { it.y + it.r } - top),
+                balls.map { Ball(it.x - left, it.y - top, it.z, it.r, it.color) }, if (look == MoleculeLook.STICKS) 14f else 11f)
+        }
+
+        /** Balls in the light, each pixel showing the one in front. */
+        class Solid(name: String, size: List<Float>, val balls: List<Ball>, most: Float) : Picture(name, size, most, 120, 64) {
+            override fun paint(image: BufferedImage) {
+                val front = FloatArray(image.width * image.height) { -1e9f }
+                val s = scale * RES
+                for (ball in balls) {
+                    for (py in Math.max(0, ((ball.y - ball.r) * s).toInt())..Math.min(image.height - 1, ((ball.y + ball.r) * s).toInt())) {
+                        for (px in Math.max(0, ((ball.x - ball.r) * s).toInt())..Math.min(image.width - 1, ((ball.x + ball.r) * s).toInt())) {
+                            val nx = ((px + 0.5f) / s - ball.x) / ball.r
+                            val ny = ((py + 0.5f) / s - ball.y) / ball.r
+                            val inside = 1 - nx * nx - ny * ny
+                            if (inside <= 0) continue
+                            val nz = Math.sqrt(inside.toDouble()).toFloat()
+                            val z = ball.z + nz * ball.r
+                            if (z <= front[py * image.width + px]) continue
+                            front[py * image.width + px] = z
+                            // The light comes from the upper left, over the viewer's shoulder.
+                            val light = Math.max(0f, -0.45f * nx - 0.55f * ny + 0.7f * nz)
+                            val shine = Math.pow(Math.max(0f, -0.25f * nx - 0.31f * ny + 0.92f * nz).toDouble(), 40.0).toFloat() * 0.55f
+                            fun part(shift: Int) = clamp((ball.color shr shift and 0xFF) * (0.4f + 0.62f * light) + 255 * shine, 0f, 255f).toInt() shl shift
+                            image.setRGB(px, py, 0xFF000000.toInt() or part(16) or part(8) or part(0))
+                        }
+                    }
+                }
             }
         }
     }
@@ -203,7 +309,7 @@ object ClientRenderTooltips {
             }
             var textW = 0
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
-            val molecule = (lines as? Tip)?.molecule
+            val molecule = (lines as? Tip)?.molecule?.shown
             val facts = (lines as? Tip)?.facts.orEmpty()
             val aside = molecule?.let { it.width + 10 } ?: 0
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8

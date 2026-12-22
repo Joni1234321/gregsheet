@@ -42,6 +42,7 @@ object CoreStorage {
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
     val emiFormulas get() = or(settings.emiFormulas, ON)
+    val molecules get() = or(settings.molecules, MoleculeLook.LINES)
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
@@ -241,6 +242,7 @@ object CoreStorage {
         var formulas = FormulaLook.PICTURE
         /** Written outside the board too: on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
+        var molecules = MoleculeLook.LINES
         var wireStyle = WireStyle.CURVED
         var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
@@ -260,7 +262,7 @@ object CoreStorage {
         /** Every saved setting. */
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
-            ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
+            ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::molecules, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
             ::slowRatesAsTime, ::myTier)
 
         fun serializeNBT(tag: CompoundTag) {
