@@ -83,8 +83,8 @@ class ClientDialogTools {
 
             /** In a function of its own, so that the rows after it keep their numbers and a push into the running game is not refused. */
             fun formulas() {
-                pick("formulas", FormulaDesign.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { design ->
-                    ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, design, x + 8, y) }
+                pick("formulas", FormulaLook.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { look ->
+                    ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, look, x + 8, y) }
                 })
             }
 

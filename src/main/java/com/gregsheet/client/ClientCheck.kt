@@ -857,7 +857,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Chemical formulas: the list of designs in Settings, then On the Picture and Corner Tab on fluids, items, a long formula and a source. */
+    /** Chemical formulas: the list of designs in Settings, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */
     fun formulas() {
         fun fluid(name: String) = Stack.fluid(id("gtceu:$name"), null, 1000.0)
         val card = machine("gtceu:mv_chemical_reactor", "Formulas", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:calcium_chloride_dust")
@@ -873,8 +873,8 @@ class ClientCheck(val name: String, val out: Path) {
                 click(row.x + 20.0, row.y + 5.0)
             }
             onGame { settings.close() }
-            for (design in listOf(FormulaDesign.PICTURE, FormulaDesign.TAB))
-                shot("formulas-${lower(design.name)}") { CoreStorage.settings.formulas = design }
+            for (look in listOf(FormulaLook.PICTURE, FormulaLook.NAME))
+                shot("formulas-${lower(look.name)}") { CoreStorage.settings.formulas = look }
         }
     }
 

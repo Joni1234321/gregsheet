@@ -8,10 +8,9 @@ import com.gregsheet.client.ClientTierLabels.mix
 import com.gregsheet.client.ClientWeb.obj
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
-import com.gregsheet.core.FormulaDesign.*
+import com.gregsheet.core.FormulaLook.*
 import java.awt.Color
 import kotlin.math.ceil
-import kotlin.math.max
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -31,18 +30,8 @@ object ClientFormulas {
     }
     fun letters(text: String, color: Int) = texts.getOrPut(text to color) { Component.literal(text).withStyle { it.withFont(Letters.NAME).withColor(color) } }
 
-    /** As light text on the dark board can be told apart; the colours of the letters most often seen are close to those of molecule models. */
-    val ELEMENT_COLORS = ("H E8E8EC C A2A5B0 N 7F9BFF O FF7068 F B4E07A Cl 7FDB6E Br C9705A I B07AE0 S EBD350 P FFA24D Si E0C09A B F0B0A8 Na B48CF0 K A07AE8 " +
-        "Li D09AF5 Ca 8FD9A0 Mg A8E05A Al BFC4CF Ti B7BEC9 V 9FB0C0 Cr 9FB2E0 Mn B79AD6 Fe E8935A Co F090A0 Ni 78D08A Cu E09A5A Zn 9AA0D0 As C79AE8 Ag D5D8DE " +
-        "Sn 8FAFB5 Sb B58ACB Ba 6FCB7A W 6FB2E0 Pt D5D5E8 Au FFD24D Hg C3C3DC Pb 8E94A3 U 6FB0FF Ar 6FD8E8 He CFF5F5").split(" ").chunked(2)
-        .associate { (element, color) -> element to color.toInt(16) }
-    /** Rare and made-up elements get a colour from their letters, always the same one. */
-    fun elementColor(element: String) = element.substringBefore('-').let { ELEMENT_COLORS[it] ?: Color.HSBtoRGB(it.hashCode() * 0.618f, 0.45f, 0.9f) }
-
     /** A formula as GregTech writes it, "C₆H₄(CH₃)₂", and the colour of what it stands for. */
     class Formula(val text: String, val color: Int) {
-        /** Each element with its digits, in its own colour; brackets and signs are grey. */
-        val parts = PART.findAll(text).map { it.value to if (it.value[0].isUpperCase()) elementColor(it.groupValues[1]) else Theme.MUTED }.toList()
         /** What stays together where a line breaks: C₆, H₄ and (CH₃)₂. */
         val groups = ArrayList<String>()
         /** How many of each element it holds: 8 C and 10 H. */
@@ -52,8 +41,9 @@ object ClientFormulas {
         val inkColor = if (light(Color(color)) >= 140) 0x1C1206 else 0xFFFFFF
 
         init {
+            val parts = PART.findAll(text).toList()
             var depth = 0
-            for ((part, _) in parts) {
+            for (part in parts.map { it.value }) {
                 if (depth == 0) { groups.add(part) }
                 else { groups[groups.lastIndex] += part }
                 if (part[0] in "([") { depth++ }
@@ -62,7 +52,7 @@ object ClientFormulas {
             // A bracket's number stands after it, so this goes from the end; the last of [times] is what the open brackets multiply by.
             val times = arrayListOf(1L)
             val counts = LinkedHashMap<String, Long>()
-            for (part in PART.findAll(text).toList().asReversed()) {
+            for (part in parts.asReversed()) {
                 val n = times.last() * (part.groupValues[2].takeIf { it.isNotEmpty() }?.fold(0L) { n, digit -> n * 10 + (digit - '₀') } ?: 1L)
                 when {
                     part.value[0] in ")]" -> times.add(n)
@@ -75,12 +65,7 @@ object ClientFormulas {
 
         val boxes get() = atoms.map { (element, n) -> element + if (n == 1L) "" else n.toString().map { '₀' + (it - '0') }.joinToString("") }
 
-        /** Its text in the colours of the design. */
-        fun shown(design: FormulaDesign): Component = when (design) {
-            OWN_COLOR -> letters(text, ownColor)
-            ELEMENTS, SHARES -> Component.empty().also { for ((part, color) in parts) it.append(letters(part, color)) }
-            else -> letters(text, Theme.FORMULA)
-        }
+        fun shown(look: FormulaLook) = letters(text, if (look == OWN_COLOR) ownColor else Theme.FORMULA)
 
         companion object { val PART = Regex("([)\\]]|[A-Z][a-z]*(?:-\\d+)?)([₀-₉]*)|.") }
     }
@@ -104,8 +89,8 @@ object ClientFormulas {
         write(graphics, text, x + 2.5f, y + 6.6f, BOXED)
     }
 
-    /** A tooltip's formula, in the design's colours, has a chip only where the tiles have a box too. */
-    val inChip get() = CoreStorage.formulas !in setOf(PLAIN, NAME, ELEMENTS, SHARES)
+    /** A tooltip's formula has no chip where the tiles have no box either. */
+    val inChip get() = CoreStorage.formulas != PLAIN && CoreStorage.formulas != NAME
     fun tipW(graphics: GuiGraphics, part: Component) = if (inChip) chipW(graphics, part) else ceil(width(graphics, part, PLAIN_SIZE)).toInt()
     fun drawTip(graphics: GuiGraphics, part: Component, x: Int, y: Int) {
         if (inChip) { chip(graphics, part, x, y) }
@@ -114,40 +99,38 @@ object ClientFormulas {
 
     /** The formula of one tile. [top] and [bottom] are how much of its two lines is taken, from the icon on. */
     class Tile(val graphics: GuiGraphics, val stack: Stack, val t: Box, val iconLeft: Toggle, val top: Int, val bottom: Int,
-        val design: FormulaDesign = CoreStorage.formulas) {
+        val look: FormulaLook = CoreStorage.formulas) {
         val formula = of(stack)
         /** Where its lines are counted from: a source's tile is higher than a slot's. */
         val textY = t.y + (t.height - 24) / 2
 
         fun draw() {
             if (formula.text.isEmpty()) return
-            if (design == SHARES) shares()
-            when (design) {
-                PICTURE -> if (!onPicture()) place(PLAIN)
-                BOXES -> if (formula.atoms.isEmpty() || !place(BOXES)) place(CHIP)
-                else -> place(design)
+            // No `when (look)`: after a push into the running game its table of this enum would be empty.
+            when {
+                look == PICTURE -> if (!onPicture()) place(PLAIN)
+                look == BOXES -> if (formula.atoms.isEmpty() || !place(BOXES)) place(CHIP)
+                else -> place(look)
             }
         }
 
         /** Puts it at the far end of the first line with room for it: the rate's, for Beside the Name the name's. With no room it is only in the tooltip. */
-        fun place(look: FormulaDesign): Boolean {
+        fun place(look: FormulaLook): Boolean {
             val text = formula.shown(look)
+            val chip = look == CHIP || look == OWN_COLOR
             val boxes = if (look == BOXES) formula.boxes.map { letters(it, Theme.FORMULA) } else listOf()
-            val w = when (look) {
-                CHIP, OWN_COLOR -> chipW(graphics, text)
-                TAB -> chipW(graphics, text) + 1
-                BOXES -> ceil(boxes.sumOf { width(graphics, it, BOXED) + 3.25 }).toInt()
+            val w = when {
+                chip -> chipW(graphics, text)
+                look == BOXES -> ceil(boxes.sumOf { width(graphics, it, BOXED) + 3.25 }).toInt()
                 else -> ceil(width(graphics, text, PLAIN_SIZE)).toInt()
             }
-            val margin = if (look == TAB) 0 else 3
             val lines = listOf(Side.INPUT to top, Side.OUTPUT to bottom)
-            val upper = (if (look == NAME) lines.asReversed() else lines).firstOrNull { it.second + 1 + w + margin <= t.width - 24 }?.first ?: return false
-            val x = if (iconLeft == ON) t.x + t.width - margin - w else t.x + margin
+            val upper = (if (look == NAME) lines.asReversed() else lines).firstOrNull { it.second + 1 + w <= t.width - 27 }?.first ?: return false
+            val x = if (iconLeft == ON) t.x + t.width - 3 - w else t.x + 3
             val y = textY + if (upper == Side.INPUT) 3 else 13
-            when (look) {
-                CHIP, OWN_COLOR -> chip(graphics, text, x, y)
-                TAB -> tab(text, x, w, upper)
-                BOXES -> boxes.fold(x.toFloat()) { left, box ->
+            when {
+                chip -> chip(graphics, text, x, y)
+                look == BOXES -> boxes.fold(x.toFloat()) { left, box ->
                     val wide = width(graphics, box, BOXED) + 2.5f
                     graphics.at(left, y - 0.25f, 0.25f) {
                         graphics.fill(0, 0, (wide * 4).toInt(), 38, Theme.alpha(Theme.FORMULA, 0x1C))
@@ -159,33 +142,6 @@ object ClientFormulas {
                 else -> write(graphics, text, x.toFloat(), textY + if (upper == Side.INPUT) 10f else 19.25f, PLAIN_SIZE)
             }
             return true
-        }
-
-        /** A piece of the tile's edge, grown wide enough to write on: its top corner, or the bottom one beside the name. */
-        fun tab(text: Component, x: Int, w: Int, line: Side) {
-            val y = if (line == Side.INPUT) t.y else t.y + t.height - 9
-            val outer = if (iconLeft == ON) x + w - 1 else x
-            val from = if (iconLeft == ON) x else x + 1
-            graphics.fill(from, y + 1, from + w - 1, y + 8, TAB_FILL)
-            graphics.fill(outer, y + 1, outer + 1, y + 8, TAB_FILL)
-            /** The row on the tile's edge is one pixel short at the tile's corner, the one inside at both ends. */
-            graphics.fill(from, if (line == Side.INPUT) y else y + 8, from + w - 1, if (line == Side.INPUT) y + 1 else y + 9, TAB_FILL)
-            graphics.fill(x + 1, if (line == Side.INPUT) y + 8 else y, x + w - 1, if (line == Side.INPUT) y + 9 else y + 1, TAB_FILL)
-            write(graphics, text, x + 3f, y + 6.75f, BOXED)
-        }
-
-        /** A bar along the tile's foot: how much of it each element is, by atoms. */
-        fun shares() {
-            val wide = (t.width - 2) * 4L
-            val all = formula.atoms.sumOf { it.second }
-            var before = 0L
-            graphics.at(t.x + 1f, t.y + t.height - 2.5f, 0.25f) {
-                for ((element, n) in formula.atoms) {
-                    val left = (wide * before / all).toInt()
-                    before += n
-                    graphics.fill(left, 0, max(left + 1, (wide * before / all).toInt() - if (before < all) 2 else 0), 6, Theme.alpha(elementColor(element), 0xD9))
-                }
-            }
         }
 
         /** On a fluid's plain square, or small in the corner of an item's picture; false where it can't be read there. */
@@ -222,30 +178,26 @@ object ClientFormulas {
         }
         fun lineW(line: String, size: Float) = width(graphics, letters(line, formula.inkColor), size)
 
-        companion object {
-            const val TAB_FILL = 0xFF30443F.toInt()
-            val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f)
-        }
+        companion object { val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f) }
     }
 
     /** A slot tile of sulfuric acid in this design, for the list in Settings. */
-    fun sample(graphics: GuiGraphics, design: FormulaDesign, x: Int, y: Int) {
+    fun sample(graphics: GuiGraphics, look: FormulaLook, x: Int, y: Int) {
         val acid = Stack.fluid(id("gtceu:sulfuric_acid")!!, null, 1000.0)
         graphics.fill(x, y, x + CoreModelNode.TILE_W, y + CoreModelNode.TILE_H, Theme.SLOT)
         graphics.renderOutline(x, y, CoreModelNode.TILE_W, CoreModelNode.TILE_H, Theme.SLOT_LINE)
         ClientRender.Ingredients.render(graphics, acid, x + 4, y + 4)
         graphics.drawString(font, "8 mB/t", x + 23, y + 3, Theme.TEXT, false)
         graphics.at(x + 23, y + 14, ClientGui.crisp(graphics, 0.75f)) { graphics.drawString(font, acid.displayName, 0, 0, Theme.MUTED, false) }
-        Tile(graphics, acid, Box(x, y, CoreModelNode.TILE_W, CoreModelNode.TILE_H), ON, font.width("8 mB/t"), font.width(acid.displayName) * 3 / 4, design).draw()
+        Tile(graphics, acid, Box(x, y, CoreModelNode.TILE_W, CoreModelNode.TILE_H), ON, font.width("8 mB/t"), font.width(acid.displayName) * 3 / 4, look).draw()
     }
 
     fun json(stack: Stack): JsonObject? {
         val f = of(stack)
         fun hex(color: Int) = fmt("#%06x", color and 0xFFFFFF)
-        fun <T> list(items: List<T>, json: (T) -> JsonElement) = JsonArray().apply { items.forEach { add(json(it)) } }
+        fun list(items: List<String>) = JsonArray().apply { items.forEach { add(it) } }
         return if (f.text.isEmpty()) null else obj("text" to f.text, "color" to hex(f.ownColor), "ink" to hex(f.inkColor),
             "onPicture" to when { stack.hasAlternatives() -> null; stack.isFluid -> "SQUARE"; else -> "CORNER" },
-            "groups" to list(f.groups) { JsonPrimitive(it) }, "parts" to list(f.parts) { (text, color) -> obj("text" to text, "color" to hex(color)) },
-            "atoms" to list(f.atoms.zip(f.boxes)) { (atom, box) -> obj("text" to box, "count" to atom.second, "color" to hex(elementColor(atom.first))) })
+            "groups" to list(f.groups), "boxes" to list(f.boxes))
     }
 }

@@ -781,73 +781,52 @@ function tileBox(x, y, w, h, tint) {
     ctx.stroke();
 }
 
-/** Pieces of text in their own colours, [{ text, color }], from x on. Returns their width; draw false only measures. */
-function formulaText(parts, x, yMid, px, draw = true) {
-    const start = x;
-    for (const p of parts) {
-        ctx.font = font(px);
-        const w = ctx.measureText(p.text).width;
-        if (draw) drawText(p.text, x, yMid, p.color, px, 400);
-        x += w;
-    }
-    return x - start;
+/** How wide a text of this size is. */
+function widthOf(text, px) {
+    ctx.font = font(px);
+    return ctx.measureText(text).width;
 }
 
 /**
  * A tile's chemical formula in the design picked in the game's Settings, at the far end of the first line with room for it: the rate's or, for Beside the
- * Name, the name's. top and bottom are how much of those lines is taken. Like ClientFormulas.Tile; the game sends the parts and colours (its json).
+ * Name, the name's. top and bottom are how much of those lines is taken. Like ClientFormulas.Tile; the game sends its colours (its json).
  */
 function drawFormula(f, x, y, w, h, iconLeft, top, bottom) {
-    const design = boardData.formulas || "CHIP", textY = y + (h - 24) / 2, teal = [{ text: f.text, color: C.formula }];
+    const design = boardData.formulas, textY = y + (h - 24) / 2;
     const place = look => {
-        const own = look === "OWN_COLOR", inBox = own || look === "CHIP" || look === "TAB", color = own ? f.color : C.formula;
-        const parts = look === "ELEMENTS" || look === "SHARES" ? f.parts : own ? [{ text: f.text, color }] : teal;
-        const boxes = look === "BOXES" ? f.atoms.map(a => [{ text: a.text, color: C.formula }]) : [];
-        const wide = look === "BOXES" ? boxes.reduce((sum, b) => sum + formulaText(b, 0, 0, 6.5, false) + 3.25, -0.75)
-            : formulaText(parts, 0, 0, inBox ? 6.5 : 7.2, false) + (inBox ? 5 : 0);
-        const margin = look === "TAB" ? 0 : 3, fits = used => used + 1 + wide + margin <= w - 24;
-        const upper = look === "NAME" ? !fits(bottom) && fits(top) : fits(top);
+        const own = look === "OWN_COLOR", inChip = own || look === "CHIP", color = own ? f.color : C.formula, boxes = look === "BOXES" ? f.boxes : [];
+        const wide = look === "BOXES" ? boxes.reduce((sum, b) => sum + widthOf(b, 6.5) + 3.25, -0.75) : widthOf(f.text, inChip ? 6.5 : 7.2) + (inChip ? 5 : 0);
+        const fits = used => used + 1 + wide <= w - 27, upper = look === "NAME" ? !fits(bottom) && fits(top) : fits(top);
         if (!upper && !fits(bottom)) return false;
-        let left = iconLeft ? x + w - margin - wide : x + margin;
-        const boxY = look === "TAB" ? (upper ? y : y + h - 9) : textY + (upper ? 3 : 13);
-        if (inBox) {
+        let left = iconLeft ? x + w - 3 - wide : x + 3;
+        const boxY = textY + (upper ? 3 : 13);
+        if (inChip) {
             roundRect(ctx, left, boxY, wide, 9, 1.5);
-            ctx.fillStyle = look === "TAB" ? "#30443f" : rgba(color, own ? 0.25 : 0.15);
+            ctx.fillStyle = rgba(color, own ? 0.25 : 0.15);
             ctx.fill();
-            formulaText(parts, left + 2.5, boxY + 5, 6.5);
+            drawText(f.text, left + 2.5, boxY + 5, color, 6.5);
         } else if (look === "BOXES") {
             for (const b of boxes) {
-                const boxW = formulaText(b, 0, 0, 6.5, false) + 2.5;
-                ctx.fillStyle = rgba(C.formula, 0.11);
+                const boxW = widthOf(b, 6.5) + 2.5;
+                ctx.fillStyle = rgba(color, 0.11);
                 ctx.fillRect(left, boxY, boxW, 9);
-                ctx.strokeStyle = rgba(C.formula, 0.5);
+                ctx.strokeStyle = rgba(color, 0.5);
                 ctx.lineWidth = 0.4;
                 ctx.strokeRect(left, boxY, boxW, 9);
-                formulaText(b, left + 1.25, boxY + 5, 6.5);
+                drawText(b, left + 1.25, boxY + 5, color, 6.5);
                 left += boxW + 0.75;
             }
-        } else formulaText(parts, left, textY + (upper ? 8 : 17.5), 7.2);
+        } else drawText(f.text, left, textY + (upper ? 8 : 17.5), color, 7.2);
         return true;
     };
-    if (design === "SHARES") {
-        const all = f.atoms.reduce((sum, a) => sum + a.count, 0);
-        let left = x + 1;
-        for (const a of f.atoms) {
-            const share = (w - 2) * a.count / all;
-            ctx.fillStyle = rgba(a.color, 0.85);
-            ctx.fillRect(left, y + h - 2.5, Math.max(0.25, share - 0.5), 1.5);
-            left += share;
-        }
-    }
     if (design === "PICTURE") return f.onPicture && formulaOnPicture(f, iconLeft ? x + 4 : x + w - 20, textY + 4) || place("PLAIN");
-    return design === "BOXES" ? f.atoms.length && place("BOXES") || place("CHIP") : place(design);
+    return design === "BOXES" ? f.boxes.length && place("BOXES") || place("CHIP") : place(design);
 }
 
 /** Written on a fluid's plain square, as large as goes, or small in the corner of an item's picture; false where it can't be read there. Like ClientFormulas.Tile.onPicture. */
 function formulaOnPicture(f, x, y) {
-    const measure = (line, px) => formulaText([{ text: line }], 0, 0, px, false);
     if (f.onPicture === "CORNER") {
-        if (measure(f.text, 7.2) > 16) return false;
+        if (widthOf(f.text, 7.2) > 16) return false;
         drawText(f.text, x + 16.6, y + 13.6, "#1a1a1c", 7.2, 400, "right");
         drawText(f.text, x + 16, y + 13, "#ffffff", 7.2, 400, "right");
         return true;
@@ -855,10 +834,10 @@ function formulaOnPicture(f, x, y) {
     for (const px of [7.8, 7, 6.2, 5.4]) {
         const lines = [], high = px * 0.8;
         for (const group of [...f.groups].reverse()) {
-            if (lines.length && measure(group + lines[0], px) <= 15) lines[0] = group + lines[0];
+            if (lines.length && widthOf(group + lines[0], px) <= 15) lines[0] = group + lines[0];
             else lines.unshift(group);
         }
-        if (lines.length * high > 15.5 || lines.some(l => measure(l, px) > 15)) continue;
+        if (lines.length * high > 15.5 || lines.some(l => widthOf(l, px) > 15)) continue;
         lines.forEach((l, i) => drawText(l, x + 8, y + 8 + (i - (lines.length - 1) / 2) * high, f.ink, px, 400, "center"));
         return true;
     }
