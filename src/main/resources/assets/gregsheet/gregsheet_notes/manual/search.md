@@ -5,6 +5,8 @@ position: 1
 
 # Recipe Search
 
+- Each recipe has two lines: what goes in, and under it what comes out. Time, power and the tier are at the right.
+
 ## Drop a Wire to Search
 
 - Drag a wire from any slot and let go on empty board: Recipe Search opens, showing only recipes that use (or make) that item.

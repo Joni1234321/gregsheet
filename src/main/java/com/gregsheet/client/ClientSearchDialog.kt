@@ -70,8 +70,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     var tabScroll = 0
     /** Time and power per result row, worked out once when the row is first shown. */
     val rowInfo = IdentityHashMap<Searchable, RowInfo>()
-    /** A row's "20 s · 2 EU/t" and the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power). */
-    class RowInfo(val text: String, val tier: Voltage?)
+    /**
+     * A row's "20 s · 2 EU/t", the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power), and the
+     * names of what goes in and comes out, a slot with choices by its tag ("Logs").
+     */
+    class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>)
     val filterDialog = ClientSearchFilter(parent)
     /** The list under the My tier field. */
     val menu = ClientDialog.Menu()
@@ -100,8 +103,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     }
 
     fun layout(): Layout {
-        val w = minOf(460, parent.width - 24)
-        val h = minOf(300, parent.height - 24)
+        /** Room is left beside it for the preview card. */
+        val w = minOf(parent.width - 24, clamp(parent.width * 9 / 16, 460, 720))
+        val h = minOf(parent.height - 24, clamp(parent.height * 3 / 4, 300, 520))
         return Layout((parent.width - w) / 2, (parent.height - h) / 2, w, h, toggle(tabs.size >= 2 || openFamily != null || openProduct != null), toggle(outsideRow()),
             font.width(tr("search.help_btn")) + 12, font.width(tr("filter.btn")) + 12)
     }
@@ -440,11 +444,13 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
 
     /** "20 s · 2 EU/t" and the tier for a result row; empty text when the recipe has neither. */
     fun rowInfo(sr: Searchable): RowInfo = rowInfo.computeIfAbsent(sr) { k ->
-        val node = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null }) ?: return@computeIfAbsent RowInfo("", null)
+        val node = (try { Spawner.convertRecipeToNode(k.recipe) } catch (e: RuntimeException) { null })
+            ?: return@computeIfAbsent RowInfo("", null, k.inputNames.orEmpty().distinct(), k.outputNames.orEmpty().distinct())
+        fun names(side: Side) = node.slots(side).map { it.tagName ?: it.displayName }.distinct()
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
         RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "),
-            if (power > 0) node.targetTier ?: node.recipeTier else null)
+            if (power > 0) node.targetTier ?: node.recipeTier else null, names(Side.INPUT), names(Side.OUTPUT))
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
@@ -557,17 +563,22 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.textRight("▾", x + w - 4, y + 3, Theme.MUTED)
     }
 
-    /** A row's second line; under Later it says first what is missing: "needs HV power", "needs Toluene, from HV". */
-    fun renderNote(k: ClientDialog.Kit, note: String, need: Viewer.Need?, x: Int, y: Int, w: Int) {
+    /** What a row under Later is missing: "needs HV power", "needs Toluene, from HV". */
+    fun reason(k: ClientDialog.Kit, need: Viewer.Need?, w: Int): String {
         val missing = need?.input?.let { ClientNoteText.Symbols.itemOf(it) ?: ClientNoteText.Symbols.fluidOf(it) }?.displayName
-        val reason = when {
+        return when {
             need == null -> ""
             /** A long name is cut, never the tier. */
             missing != null -> tr("search.needs_input", k.fit(missing, w - font.width(tr("search.needs_input", "", need.tier.name))), need.tier.name)
             else -> tr("search.needs_power", need.tier.name)
         }
+    }
+
+    /** A row's note; under Later it says first what is missing. */
+    fun renderNote(k: ClientDialog.Kit, note: String, need: Viewer.Need?, x: Int, y: Int, w: Int) {
+        val reason = reason(k, need, w)
         val end = k.text(k.fit(reason, w), x, y, Theme.TEXT)
-        if (x + w - end > 30) { k.text(k.fit(if (reason.isEmpty()) note else " · $note", x + w - end), end, y, Theme.MUTED) }
+        if (reason.isEmpty() || x + w - end > 30) { k.text(k.fit(if (reason.isEmpty()) note else " · $note", x + w - end), end, y, Theme.MUTED) }
     }
 
     /** The preview card stays while the mouse is near the dialog or the card. */
@@ -625,29 +636,29 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.port?.stack?.id, target?.port?.stack?.displayName)
         val iconW = Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
-        /** Name first. Second line: recipe type (unless it is the open tab's name), time and power, matched output. */
-        val made = if (openFamily == null) openProduct else null
-        /** A way to make the open product is named by what goes in, and says how much comes out and what a unit costs in power. So is a generator's fuel. */
-        val byInputs = made != null || switchTargetNode != null && sr.outputIds.isNullOrEmpty()
-        val name = if (!byInputs) sr.displayName else sr.inputNames?.distinct()?.joinToString(" + ")?.ifEmpty { null } ?: sr.displayName
-        val second = ArrayList<String>()
-        val cat = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
-        /** In Switch Recipe the machine is the card's own, so its name is left out. */
-        if (switchTargetNode == null && cat.isNotEmpty() && tabs.none { it.categoryId == selectedTab && it.name == cat }) second.add(cat)
-        val info = if (made == null) rowInfo(sr) else productInfo(sr).let { RowInfo(it.text, it.tier) }
-        if (info.text.isNotEmpty()) second.add(info.text)
-        if (made == null) matched?.name?.let { if (it.isNotEmpty() && !it.equals(name, ignoreCase = true)) second.add(it) }
+        val names = rowInfo(sr)
+        /** A way to make the open product says how much comes out and what a unit costs in power, any other its time and power. */
+        val ways = if (openFamily == null && openProduct != null) productInfo(sr) else null
+        val stats = ways?.text ?: names.text
+        val tier = if (ways != null) ways.tier else names.tier
         val starX = x + w - 20
         val starY = y + 7
         val textX = x - 1 + maxOf(58, iconW + 4)
-        /** The tier label sits right of the text, left of the star, level with the name. */
-        val tierX = if (info.tier != null) starX - 4 - ClientGui.TierLabel.WIDTH else starX
-        if (info.tier != null) ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 4)
-        val maxTextW = tierX - 4 - textX
-        if (maxTextW > 20) {
-            k.text(k.fit((if (sr.isSupported == ON) ""
-                else "[" + tr("search.badge.unsupported") + "] ") + name, maxTextW), textX, y + 5, if (isDefault) Theme.SELECTED else Theme.TEXT)
-            renderNote(k, second.joinToString(" · "), need, textX, y + 17, maxTextW)
+        /** First line: what goes in, and at the right the recipe type and the tier label. The type is left out when it is the open tab's or the card's own. */
+        val tierX = starX - 4 - ClientGui.TierLabel.WIDTH
+        if (tier != null) ClientGui.TierLabel.draw(k.g, tier, tierX, y + 4)
+        val type = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
+            .takeIf { switchTargetNode == null && tabs.none { tab -> tab.categoryId == selectedTab && tab.name == it } }.orEmpty()
+        val typeX = k.textRight(k.fit(type, (tierX - textX) / 2), tierX - 6, y + 5, Theme.MUTED)
+        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + names.inputs.joinToString(" + ").ifEmpty { sr.displayName },
+            typeX - 8 - textX), textX, y + 5, Theme.TEXT)
+        /** Second line: what comes out, what was looked for first like its icon, and at the right what is missing, time and power. */
+        val half = (starX - 4 - textX) / 2
+        val noteW = minOf(half, font.width(listOf(reason(k, need, half), stats).filter { it.isNotEmpty() }.joinToString(" · ")))
+        renderNote(k, stats, need, starX - 4 - noteW, y + 17, noteW)
+        if (names.outputs.isNotEmpty()) {
+            k.text(k.fit("➔ " + names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + "), starX - 12 - noteW - textX),
+                textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
         }
         /** Favourite star at the right edge: shown when it is a favourite or the row is lit */
         val isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe)

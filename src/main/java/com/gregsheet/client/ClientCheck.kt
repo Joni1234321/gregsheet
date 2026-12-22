@@ -1406,7 +1406,7 @@ class ClientCheck(val name: String, val out: Path) {
         shot("products-benzene") {
             dialog.pick(benzene)
             val ways = dialog.rows.filterIsInstance<Searchable>()
-            for (sr in ways.take(6)) say("${sr.inputNames?.joinToString(" + ")}: ${dialog.productInfo(sr).text}")
+            for (sr in ways.take(6)) say("${dialog.rowInfo(sr).inputs.joinToString(" + ")} -> ${dialog.rowInfo(sr).outputs.joinToString(" + ")}: ${dialog.productInfo(sr).text}")
             expect("Fastest first", ways.map { dialog.productInfo(it).rate }.let { it == it.sortedDescending() })
         }
         onGame {
