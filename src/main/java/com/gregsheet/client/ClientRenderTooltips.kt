@@ -523,7 +523,7 @@ object ClientRenderTooltips {
             val aside = if (picW == 0) 0 else picW + 10
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
             val factsH = Math.max(facts.size * 12, picH)
-            val inner = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { partW(graphics, it.second) })
+            val inner = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { (_, value) -> value.toFlatList().sumOf { partW(graphics, it) } })
             val story = font.split(Component.literal((lines as? Tip)?.story ?: ""), Math.max(inner, STORY_W))
             val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
             val textH = shown.size * 10 + (if (shown.size > 1) 9 else 7)
