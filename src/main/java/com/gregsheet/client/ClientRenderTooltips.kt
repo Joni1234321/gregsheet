@@ -12,11 +12,18 @@ import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import org.lwjgl.opengl.GL11
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.Graphics2D
+import java.awt.geom.Line2D
+import java.awt.image.BufferedImage
 object ClientRenderTooltips {
     fun percent(value: Double) = fmt("%.1f%%", value)
 
     /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
     class Tip : ArrayList<Component>() {
+        /** Drawn under the text. */
+        var molecule: Molecules.Drawing? = null
         fun line(text: String): Tip = apply { add(Component.literal(text)) }
         fun line(color: Int, text: String): Tip = apply { add(colored(color, text)) }
         /** "Label: value", with the value brighter than its label. */
@@ -45,6 +52,74 @@ object ClientRenderTooltips {
         companion object { fun colored(color: Int, text: String): Component = Component.literal(text).withStyle { it.withColor(color) } }
     }
 
+    /** Small teal drawings of molecules. Where their lines and letters go stands in `gregsheet_notes/molecules.txt`, written by `dev/molecules.mjs`. */
+    object Molecules {
+        /** Picture pixels per GUI pixel. */
+        const val RES = 8
+        /** By material name; read when the first one is asked for, and again after a push. */
+        var list: Map<String, Drawing>? = null
+
+        fun of(stack: Stack): Drawing? {
+            val file = id("gregsheet:${ClientNotebook.Shelf.OURS}/molecules.txt")!!
+            return (list ?: read(Minecraft.getInstance().resourceManager.getResource(file).orElse(null)?.open()?.use { String(it.readAllBytes()) } ?: "")
+                .also { list = it })[Reflect.call(CompatPipes.material(stack), "getName")]
+        }
+
+        fun read(text: String): Map<String, Drawing> = text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.flatMap { line ->
+            val parts = line.split("|").map { part -> part.trim().split(", ").filter { it.isNotEmpty() } }
+            val drawing = Drawing(parts[0][0], parts[2][0], parts[3][0].split(" ").map { it.toFloat() }, parts[4], parts[5])
+            parts[0].map { it to drawing }
+        }.toMap()
+
+        /** One molecule: [formula] is its atoms added up, [size] its width and height; a line is "x y x y", a letter "x y letter hydrogens side". */
+        class Drawing(val name: String, val formula: String, val size: List<Float>, val lines: List<String>, val letters: List<String>) {
+            /** Large ones are made smaller, to fit a tooltip. */
+            val scale = minOf(1f, 120 / size[0], 64 / size[1])
+            val width = Math.ceil(size[0] * scale.toDouble()).toInt()
+            val height = Math.ceil(size[1] * scale.toDouble()).toInt()
+            val texture by lazy { id("gregsheet:molecule/$name")!!.also { ClientGui.SmoothTexture(picture(), it, 3) } }
+
+            fun picture(): BufferedImage {
+                val image = BufferedImage(width * RES, height * RES, BufferedImage.TYPE_INT_ARGB)
+                val g = ClientTierLabels.smooth(image)
+                g.scale((RES * scale).toDouble(), (RES * scale).toDouble())
+                g.color = Color(Theme.FORMULA)
+                g.stroke = BasicStroke(0.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                for (line in lines) { line.split(" ").map { it.toDouble() }.let { (ax, ay, bx, by) -> g.draw(Line2D.Double(ax, ay, bx, by)) } }
+                for (letter in letters) {
+                    val (x, y, text, hydrogens, side) = letter.split(" ")
+                    val name = text.trim('⁺', '⁻')
+                    val half = write(g, name, 0f, 0f, OFF) / 2
+                    val left = x.toFloat() - half
+                    val base = y.toFloat() + 2.6f
+                    write(g, text, left - write(g, text.substringBefore(name), 0f, 0f, OFF), base)
+                    if (hydrogens == "-") continue
+                    when (side) {
+                        "L" -> write(g, hydrogens, left - write(g, hydrogens, 0f, 0f, OFF) - 0.2f, base)
+                        "R" -> write(g, hydrogens, left + 2 * half + 0.2f, base)
+                        else -> write(g, hydrogens, left, base + (if (side == "U") -6.6f else 6.6f))
+                    }
+                }
+                g.dispose()
+                return image
+            }
+
+            /** Writes with low digits and high charges, or only measures. Returns how wide it is. */
+            fun write(g: Graphics2D, text: String, x: Float, base: Float, draw: Toggle = ON): Float {
+                var at = x
+                for (c in text) {
+                    val low = c.code in Formula.LOW_DIGITS
+                    val high = c in "⁺⁻"
+                    val shown = when { low -> '0' + (c.code - Formula.LOW_DIGITS.first); c == '⁺' -> '+'; c == '⁻' -> '–'; else -> c }.toString()
+                    g.font = Formula.LETTERS.deriveFont(if (low || high) 5f else 7.4f)
+                    if (draw == ON) { g.drawString(shown, at, base + (if (low) 1.2f else if (high) -3f else 0f)) }
+                    at += g.font.getStringBounds(shown, g.fontRenderContext).width.toFloat()
+                }
+                return at - x
+            }
+        }
+    }
+
     object Board {
         /** Draws a tooltip beside the mouse, kept inside the (possibly scaled) board area. */
         fun renderComponentTooltip(graphics: GuiGraphics, lines: List<Component>, mouseX: Int, mouseY: Int, screenWidth: Int, screenHeight: Int) =
@@ -70,8 +145,9 @@ object ClientRenderTooltips {
             }
             var textW = 0
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
-            val w = textW + 10
-            val h = shown.size * 10 + (if (shown.size > 1) 9 else 7)
+            val molecule = (lines as? Tip)?.molecule
+            val w = Math.max(textW, molecule?.width ?: 0) + 10
+            val h = shown.size * 10 + (if (shown.size > 1) 9 else 7) + (molecule?.let { it.height + 6 } ?: 0)
             val (x, y) = place(w, h)
             graphics.flush()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
@@ -88,6 +164,7 @@ object ClientRenderTooltips {
                         left += partW(graphics, part)
                     }
                 }
+                molecule?.let { graphics.picture(it.texture, x + (w - it.width) / 2, y + h - it.height - 5, it.width, it.height) }
             }
             graphics.flush()
             RenderSystem.enableDepthTest()
@@ -328,6 +405,7 @@ object ClientRenderTooltips {
             val rate = stats.requiredOrProducedRate
             val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
             val tip = Tip()
+            tip.molecule = Molecules.of(stack)
             val formula = ClientFormulas.of(stack).shown(CoreStorage.formulas)
             tip.add(Component.literal(stack.displayName + "  ").append(formula).append(if (formula.string.isEmpty()) "" else "  ")
                 .append(Tip.colored(if (voided == ON) Theme.VOIDED else Theme.of(side),
@@ -481,6 +559,7 @@ object ClientRenderTooltips {
             val hasSupply = hasIncoming || rNode.isExternalSupply || rNode.isInfiniteSupply
             val isInputSource = toggle(!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS)
             val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.displayName)
+            tip.molecule = Molecules.of(rStack)
             if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.displayName) }
             if (rNode.hasTargetBatch()) { tip.line(tr(if (isInputSource == ON) "dt.tooltip.title" else "eta.tooltip.title")) }
             else if (rNode.naming == Naming.AUTO) { tip.line(tr("tooltip.reroute_junction")) }

@@ -9,14 +9,18 @@ import kotlin.math.roundToInt
 object ClientTierLabels {
     val DARK = Color(0x17181B)
 
+    /** To draw on a picture with smooth lines and letters. */
+    fun smooth(image: BufferedImage) = image.createGraphics().apply {
+        setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+        setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+    }!!
+
     fun picture(design: TierDesign, tier: Voltage?): BufferedImage {
         val u = ClientGui.TierLabel.RES
         val image = BufferedImage(design.width * u, ClientGui.TierLabel.HEIGHT * u, BufferedImage.TYPE_INT_ARGB)
-        val g = image.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+        val g = smooth(image)
         val name = tier?.name ?: "Auto"
         when (design) {
             TierDesign.WIKI -> drawWiki(g, tier, name, image.width, image.height)

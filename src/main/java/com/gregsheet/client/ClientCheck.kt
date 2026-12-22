@@ -47,7 +47,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -2017,6 +2017,25 @@ class ClientCheck(val name: String, val out: Path) {
             it.setPos(x, y)
             graph.addNode(it)
         }
+
+    /** Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. One is hovered on the board. */
+    fun molecules() {
+        val formulas = CompatPipes.registered()!!.associate { Reflect.call(it, "getName").toString() to Reflect.call(it, "getChemicalFormula").toString() }
+        fun atoms(formula: String) = ClientFormulas.Formula(formula, 0).atoms.associate { (element, n) -> element.substringBefore('-') to n }
+        val drawings = get { ClientRenderTooltips.Molecules.of(Stack.fluid(id("gtceu:benzene"), "Benzene", 1.0)).let { ClientRenderTooltips.Molecules.list!! } }
+        say("${drawings.size} materials have a drawing")
+        for ((name, drawing) in drawings) {
+            val formula = formulas[name]
+            if (formula == null || atoms(formula) != atoms(drawing.formula)) { say("DIFFERS: $name is ${drawing.formula}, the game says $formula") }
+        }
+        val mac = machine("gtceu:lv_chemical_reactor", "Phenol", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:iron_dust")
+        mac.inputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
+        onPage({ board.actionHandler.fitToView() }) {
+            val slot = get { bounds(mac).ports(Side.INPUT)[0].slotBounds }
+            pointAt(slot.x + 10.0, slot.y + 10.0)
+            shot("molecule")
+        }
+    }
 
     /** Moves the real mouse over a board position, so hover effects show in the next picture. */
     fun pointAt(canvasX: Double, canvasY: Double) = get { board.toScreenX(canvasX) to board.toScreenY(canvasY) }.let { (x, y) -> pointTo(x, y) }
