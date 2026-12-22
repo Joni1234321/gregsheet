@@ -49,15 +49,23 @@ object CompatPipes {
         return Fit(caps.size - 1, count, tr("pipes.$mod.many", count), "×$count")
     }
 
+    enum class Matter { LIQUID, GAS, PLASMA }
+    /** What GregTech says this fluid is; another mod's is a gas when it rises. */
+    fun matter(stack: Stack): Matter {
+        val fluid = if (stack.isFluid) fluid(stack.id) else null
+        return Reflect.call(fluid, "getState")?.let { Matter.valueOf(it.toString()) }
+            ?: if (fluid?.fluidType?.isLighterThanAir == true) Matter.GAS else Matter.LIQUID
+    }
+    /** In kelvin. */
+    fun temperature(stack: Stack) = (if (stack.isFluid) fluid(stack.id) else null)?.fluidType?.temperature ?: 300
+
     /**
      * The material picked in the Pipes menu, at its smallest size that carries it; else the weakest material that can, then smaller pipes of stronger
      * materials.
      */
     fun gregtech(stack: Stack, rate: Double): Fit? {
-        val gtFluid = if (stack.isFluid) fluid(stack.id) else null
-        val state = Reflect.call(gtFluid, "getState")
-        val gas = if (state != null) "LIQUID" != state.toString() else gtFluid?.fluidType?.isLighterThanAir == true
-        val temp = gtFluid?.fluidType?.temperature ?: 300
+        val gas = matter(stack) != Matter.LIQUID
+        val temp = temperature(stack)
         val usable = materials(stack.type).filter {
             !stack.isFluid || ((it.gasProof == ON || !gas) && it.maxTemp >= temp && (it.cryoProof == ON || temp >= 120))
         }

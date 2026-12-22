@@ -24,6 +24,14 @@ object ClientRenderTooltips {
     class Tip : ArrayList<Component>() {
         /** Drawn under the text. */
         var molecule: Molecules.Drawing? = null
+        /** The drawing of its molecule, and how hot a fluid is that is not at room temperature (293 K): that decides which pipes can carry it. */
+        fun about(stack: Stack): Tip = apply {
+            val temperature = CompatPipes.temperature(stack)
+            molecule = Molecules.of(stack)
+            if (stack.isFluid && Math.abs(temperature - 293) >= 20) {
+                line(tr("tooltip.temperature", tr("tooltip.matter_" + lower(CompatPipes.matter(stack).name)), fmt("%,d", temperature)))
+            }
+        }
         fun line(text: String): Tip = apply { add(Component.literal(text)) }
         fun line(color: Int, text: String): Tip = apply { add(colored(color, text)) }
         /** "Label: value", with the value brighter than its label. */
@@ -60,6 +68,7 @@ object ClientRenderTooltips {
         var list: Map<String, Drawing>? = null
 
         fun of(stack: Stack): Drawing? {
+            if (CompatPipes.matter(stack) == CompatPipes.Matter.PLASMA) return null
             val file = id("gregsheet:${ClientNotebook.Shelf.OURS}/molecules.txt")!!
             return (list ?: read(Minecraft.getInstance().resourceManager.getResource(file).orElse(null)?.open()?.use { String(it.readAllBytes()) } ?: "")
                 .also { list = it })[Reflect.call(CompatPipes.material(stack), "getName")]
@@ -73,8 +82,8 @@ object ClientRenderTooltips {
 
         /** One molecule: [formula] is its atoms added up, [size] its width and height; a line is "x y x y", a letter "x y letter hydrogens side". */
         class Drawing(val name: String, val formula: String, val size: List<Float>, val lines: List<String>, val letters: List<String>) {
-            /** Large ones are made smaller, to fit a tooltip. */
-            val scale = minOf(1f, 120 / size[0], 64 / size[1])
+            /** Letters as tall as the tooltip's text, or smaller where a large one would not fit. */
+            val scale = minOf(1.4f, 120 / size[0], 64 / size[1])
             val width = Math.ceil(size[0] * scale.toDouble()).toInt()
             val height = Math.ceil(size[1] * scale.toDouble()).toInt()
             val texture by lazy { id("gregsheet:molecule/$name")!!.also { ClientGui.SmoothTexture(picture(), it, 3) } }
@@ -164,7 +173,7 @@ object ClientRenderTooltips {
                         left += partW(graphics, part)
                     }
                 }
-                molecule?.let { graphics.picture(it.texture, x + (w - it.width) / 2, y + h - it.height - 5, it.width, it.height) }
+                molecule?.let { graphics.picture(it.texture, x + 5, y + h - it.height - 5, it.width, it.height) }
             }
             graphics.flush()
             RenderSystem.enableDepthTest()
@@ -405,11 +414,11 @@ object ClientRenderTooltips {
             val rate = stats.requiredOrProducedRate
             val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
             val tip = Tip()
-            tip.molecule = Molecules.of(stack)
             val formula = ClientFormulas.of(stack).shown(CoreStorage.formulas)
             tip.add(Component.literal(stack.displayName + "  ").append(formula).append(if (formula.string.isEmpty()) "" else "  ")
                 .append(Tip.colored(if (voided == ON) Theme.VOIDED else Theme.of(side),
                 rates.of(rate) + (ClientGuiFormat.otherSlowForm(rate, stack)?.let { " · $it" } ?: ""))))
+            tip.about(stack)
             if (node.isAuxiliaryPort(side, idx)) {
                 val part = node.projected(side).getOrNull(idx)?.sourceAddonId
                 tip.line(tr(if (side == Side.INPUT) "port.auxiliary_input" else "port.auxiliary_output") + (if (blank(part)) "" else " ($part)"))
@@ -559,8 +568,8 @@ object ClientRenderTooltips {
             val hasSupply = hasIncoming || rNode.isExternalSupply || rNode.isInfiniteSupply
             val isInputSource = toggle(!hasSupply && !rNode.isVoidSink && !rNode.isFixedDrain && downstreamDemand > EPS)
             val tip = Tip().line(if (rNode.naming == Naming.CUSTOM) rNode.name ?: "" else rStack.displayName)
-            tip.molecule = Molecules.of(rStack)
             if (rNode.naming == Naming.CUSTOM) { tip.line(rStack.displayName) }
+            tip.about(rStack)
             if (rNode.hasTargetBatch()) { tip.line(tr(if (isInputSource == ON) "dt.tooltip.title" else "eta.tooltip.title")) }
             else if (rNode.naming == Naming.AUTO) { tip.line(tr("tooltip.reroute_junction")) }
             if (rNode.isJunctionBuffer) {

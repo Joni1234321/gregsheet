@@ -2018,7 +2018,7 @@ class ClientCheck(val name: String, val out: Path) {
             graph.addNode(it)
         }
 
-    /** Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. One is hovered on the board. */
+    /** Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. A cold fluid and a ring are hovered on the board. */
     fun molecules() {
         val formulas = CompatPipes.registered()!!.associate { Reflect.call(it, "getName").toString() to Reflect.call(it, "getChemicalFormula").toString() }
         fun atoms(formula: String) = ClientFormulas.Formula(formula, 0).atoms.associate { (element, n) -> element.substringBefore('-') to n }
@@ -2029,11 +2029,15 @@ class ClientCheck(val name: String, val out: Path) {
             if (formula == null || atoms(formula) != atoms(drawing.formula)) { say("DIFFERS: $name is ${drawing.formula}, the game says $formula") }
         }
         val mac = machine("gtceu:lv_chemical_reactor", "Phenol", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:iron_dust")
-        mac.inputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
+        mac.inputs[0] = Stack.fluid(id("gtceu:liquid_oxygen"), "Liquid Oxygen", 1000.0)
+        mac.outputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
+        expect("Liquid Oxygen", "${CompatPipes.matter(mac.inputs[0])} ${CompatPipes.temperature(mac.inputs[0])}", "LIQUID 85")
         onPage({ board.actionHandler.fitToView() }) {
-            val slot = get { bounds(mac).ports(Side.INPUT)[0].slotBounds }
-            pointAt(slot.x + 10.0, slot.y + 10.0)
-            shot("molecule")
+            for (side in Side.entries) {
+                val slot = get { bounds(mac).ports(side)[0].slotBounds }
+                pointAt(slot.x + 10.0, slot.y + 10.0)
+                shot("molecule-" + lower(side.name))
+            }
         }
     }
 

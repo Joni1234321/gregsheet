@@ -2,6 +2,13 @@
 # The rest (its atoms added up, width and height, lines, letters) comes from: node dev/molecules.mjs. Run that after adding or changing a line.
 # In a plastic, * is where the piece repeats. Salts, alloys, minerals and mixtures are left out: they are not molecules.
 
+# Gases that go in twos, though the game writes only O
+hydrogen | [H][H] | H₂ | 19.4 8 | 5.9 4 13.5 4 | 2.7 4 H - L, 16.7 4 H - R
+oxygen | O=O | O₂ | 19.4 8 | 5.9 5.2 13.5 5.2, 5.9 2.9 13.5 2.9 | 2.7 4 O - L, 16.7 4 O - R
+nitrogen | N#N | N₂ | 19.4 8 | 5.9 4 13.5 4, 5.9 6.2 13.5 6.2, 5.9 1.8 13.5 1.8 | 2.7 4 N - L, 16.7 4 N - R
+fluorine | FF | F₂ | 19.4 8 | 5.9 4 13.5 4 | 2.7 4 F - L, 16.7 4 F - R
+chlorine | ClCl | Cl₂ | 20.9 8 | 7.4 4 13.5 4 | 3.4 4 Cl - L, 17.4 4 Cl - R
+
 # Small ones
 water, steam, distilled_water, ice | O | H₂O | 24.3 15.4 | 15.4 6.5 18.4 8.9, 9 6.5 5.9 8.9 | 12.2 4 O - U, 21.6 11.4 H - R, 2.7 11.4 H - L
 hydrogen_peroxide | OO | H₂O₂ | 31.4 28.8 | 11.9 14.4 19.5 14.4, 6.6 10.7 4.8 7.7, 24.8 18.1 26.6 21.1 | 8.7 14.4 O - D, 22.7 14.4 O - U, 2.7 4 H - L, 28.7 24.8 H - R
