@@ -1,4 +1,4 @@
-// Lays out the molecules of gregsheet_notes/molecules.txt and writes the result back into it: per line the atoms added up, width and height, the lines
+// Lays out the molecules of gregsheet_notes/molecules.txt and writes the result back into it: per line the atoms added up, grams per mole, width and height, the lines
 // ("x y x y") and the letters ("x y letter hydrogens side", the side is where the hydrogens go: L, R, U or D). A bond is 11 long, or 14 where nearly every atom is a letter.
 // It needs the npm package openchemlib, which stays out of this project: npm install openchemlib in an empty folder.
 // Usage, from the project folder: node dev/molecules.mjs <that folder>
@@ -8,6 +8,9 @@ import { createRequire } from "node:module";
 
 const { Molecule } = createRequire(path.resolve(process.argv[2], "package.json"))("openchemlib");
 const FILE = "src/main/resources/assets/gregsheet/gregsheet_notes/molecules.txt";
+/** Standard atomic weights; At is only the mark at the ends of a plastic's piece. */
+const WEIGHTS = { H: 1.008, B: 10.81, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Si: 28.085, P: 30.974, S: 32.06, Cl: 35.45, Ti: 47.867, Ru: 101.07, Sb: 121.76,
+  W: 183.84, Os: 190.23, Pb: 207.2, U: 238.03, At: 0 };
 const GAP = 1.1, LETTER = 2.1, TALL = 2.6;
 /** The largest a drawing may be in a tooltip before it is made smaller. */
 const WIDE = 120, HIGH = 64;
@@ -18,7 +21,10 @@ const round = v => String(Math.round(v * 10) / 10 || 0);
 function read(smiles) {
   const m = Molecule.fromSmiles(smiles.replaceAll("*", "[At]"));
   const plastic = smiles.includes("*");
-  const formula = m.getMolecularFormula().formula.replace(/At\d*/, "").replace(/\d+/g, low);
+  const written = m.getMolecularFormula().formula;
+  const formula = written.replace(/At\d*/, "").replace(/\d+/g, low);
+  /** Of a plastic it is that of one piece, "n × 28.05". */
+  const mass = (plastic ? "n × " : "") + ([...written.matchAll(/([A-Z][a-z]?)(\d*)/g)].reduce((sum, [, name, n]) => sum + WEIGHTS[name] * (n || 1), 0) + 1e-9).toFixed(2);
   const small = m.getAllAtoms() <= 2;
   m.inventCoordinates();
   const bond = small || !/C(?![lu])/.test(formula) || /^C[^\dH]*O/.test(formula) ? 14 : 11;
@@ -44,7 +50,7 @@ function read(smiles) {
       Object.assign(a, { h: 0, charge: 0, more: "O₂" });
     }
   }
-  return { atoms: atoms.filter(a => !gone.has(a)), rings, plastic, small, formula };
+  return { atoms: atoms.filter(a => !gone.has(a)), rings, plastic, small, formula, mass };
 }
 
 /** One or two atoms, with every hydrogen as a letter of its own: the atoms side by side, the hydrogens where a textbook has them. */
@@ -223,7 +229,7 @@ function draw(smiles) {
     grow(n.x, n.y, 2.6, 3);
   }
   const [w, h] = [box[2] - box[0], box[3] - box[1]];
-  return [molecule.formula, `${round(w)} ${round(h)}`, lines.map(l => l.map((v, i) => round(v - box[i % 2])).join(" ")).join(", "),
+  return [molecule.formula, molecule.mass, `${round(w)} ${round(h)}`, lines.map(l => l.map((v, i) => round(v - box[i % 2])).join(" ")).join(", "),
     letters.map(({ a, more, side }) => `${round(a.x - box[0])} ${round(a.y - box[1])} ${a.letter} ${more || "-"} ${side}`).join(", ")].join(" | ");
 }
 
@@ -232,6 +238,6 @@ const doubles = ring => ring.reduce((sum, a) => sum + a.next.filter(n => n.order
 const text = fs.readFileSync(FILE, "utf8").replaceAll("\r", "");
 fs.writeFileSync(FILE, text.split("\n").map(line => {
   if (!line || line.startsWith("#")) return line;
-  const [names, smiles] = line.split(" | ");
-  return `${names} | ${smiles} | ${draw(smiles)}`;
+  const [names, smiles, also] = line.split(" | ");
+  return `${names} | ${smiles} | ${also} | ${draw(smiles)}`;
 }).join("\n"));

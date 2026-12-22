@@ -22,16 +22,30 @@ object ClientRenderTooltips {
 
     /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
     class Tip : ArrayList<Component>() {
-        /** Drawn under the text. */
+        /** Under a divider, for flavour: the drawing of its molecule, and beside it rows of a label and a value, as chemistry sites have them. */
         var molecule: Molecules.Drawing? = null
-        /** The drawing of its molecule, and how hot a fluid is that is not at room temperature (293 K): that decides which pipes can carry it. */
+        val facts = ArrayList<Pair<String, Component>>()
+
+        /** What a chemist would want to know. How hot a fluid is also decides which pipes can carry it. */
         fun about(stack: Stack): Tip = apply {
-            val temperature = CompatPipes.temperature(stack)
+            fun fact(label: String, value: String) { facts.add(label to Component.literal(value)) }
             molecule = Molecules.of(stack)
-            if (stack.isFluid && Math.abs(temperature - 293) >= 20) {
-                line(tr("tooltip.temperature", tr("tooltip.matter_" + lower(CompatPipes.matter(stack).name)), fmt("%,d", temperature)))
+            molecule?.let {
+                val known = CompatPipes.formula(stack)
+                // The formula after the name says the same, unless it is in pieces ("C₆H₄(CH₃)₂") or only an element ("O")
+                if ("(" in known || ClientFormulas.Formula(known, 0).atoms.toSet() != ClientFormulas.Formula(it.formula, 0).atoms.toSet()) {
+                    facts.add(tr("tooltip.fact_formula") to ClientFormulas.letters(it.formula, Theme.FORMULA))
+                }
+                if (it.also != "-") { fact(tr("tooltip.fact_also_called"), it.also) }
+                fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol")
+            }
+            if (!stack.isFluid && molecule == null) return@apply
+            fact(tr("tooltip.fact_state"), tr("tooltip.matter_" + if (stack.isFluid) lower(CompatPipes.matter(stack).name) else "solid"))
+            if (stack.isFluid) {
+                CompatPipes.temperature(stack).let { fact(tr("tooltip.fact_temperature"), fmt("%,d K (%,d °C)", it, Math.round(it - 273.15))) }
             }
         }
+
         fun line(text: String): Tip = apply { add(Component.literal(text)) }
         fun line(color: Int, text: String): Tip = apply { add(colored(color, text)) }
         /** "Label: value", with the value brighter than its label. */
@@ -76,12 +90,16 @@ object ClientRenderTooltips {
 
         fun read(text: String): Map<String, Drawing> = text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.flatMap { line ->
             val parts = line.split("|").map { part -> part.trim().split(", ").filter { it.isNotEmpty() } }
-            val drawing = Drawing(parts[0][0], parts[2][0], parts[3][0].split(" ").map { it.toFloat() }, parts[4], parts[5])
+            val drawing = Drawing(parts[0][0], parts[2][0], parts[3][0], parts[4][0], parts[5][0].split(" ").map { it.toFloat() }, parts[6], parts[7])
             parts[0].map { it to drawing }
         }.toMap()
 
-        /** One molecule: [formula] is its atoms added up, [size] its width and height; a line is "x y x y", a letter "x y letter hydrogens side". */
-        class Drawing(val name: String, val formula: String, val size: List<Float>, val lines: List<String>, val letters: List<String>) {
+        /**
+         * One molecule: [also] is another name it has, or "-", [formula] its atoms added up, [mass] grams per mole, [size] its width and height;
+         * a line is "x y x y", a letter "x y letter hydrogens side".
+         */
+        class Drawing(val name: String, val also: String, val formula: String, val mass: String, val size: List<Float>, val lines: List<String>,
+            val letters: List<String>) {
             /** Letters as tall as the tooltip's text, or smaller where a large one would not fit. */
             val scale = minOf(1.4f, 120 / size[0], 64 / size[1])
             val width = Math.ceil(size[0] * scale.toDouble()).toInt()
@@ -140,6 +158,17 @@ object ClientRenderTooltips {
         /** How wide a part of a line is; a formula looks as on the tiles. */
         fun partW(graphics: GuiGraphics, part: Component) = if (part.style.font == Formula.NAME) ClientFormulas.tipW(graphics, part) else font.width(part)
 
+        /** A line of text; returns how wide it is. */
+        fun drawLine(graphics: GuiGraphics, line: Component, x: Int, y: Int, color: Int): Int {
+            var left = x
+            for (part in line.toFlatList()) {
+                if (part.style.font == Formula.NAME) { ClientFormulas.drawTip(graphics, part, left, y) }
+                else { graphics.drawString(font, part, left, y, color, false) }
+                left += partW(graphics, part)
+            }
+            return left - x
+        }
+
         /** Draws a tooltip where [place] puts a box of its width and height. */
         fun draw(graphics: GuiGraphics, lines: List<Component>, place: (Int, Int) -> Pair<Int, Int>) {
             if (lines.isEmpty()) return
@@ -155,8 +184,13 @@ object ClientRenderTooltips {
             var textW = 0
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
             val molecule = (lines as? Tip)?.molecule
-            val w = Math.max(textW, molecule?.width ?: 0) + 10
-            val h = shown.size * 10 + (if (shown.size > 1) 9 else 7) + (molecule?.let { it.height + 6 } ?: 0)
+            val facts = (lines as? Tip)?.facts.orEmpty()
+            val aside = molecule?.let { it.width + 10 } ?: 0
+            val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
+            val factsH = Math.max(facts.size * 12, molecule?.height ?: 0)
+            val w = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { partW(graphics, it.second) }) + 10
+            val textH = shown.size * 10 + (if (shown.size > 1) 9 else 7)
+            val h = textH + (if (facts.isEmpty()) 0 else factsH + 8)
             val (x, y) = place(w, h)
             graphics.flush()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
@@ -164,16 +198,17 @@ object ClientRenderTooltips {
             graphics.layer(1400.0f) {
                 graphics.fill(x, y, x + w, y + h, Theme.PANEL)
                 graphics.renderOutline(x, y, w, h, Theme.LINE)
-                for (i in shown.indices) {
-                    val top = y + 4 + i * 10 + (if (i > 0) 2 else 0)
-                    var left = x + 5
-                    for (part in shown[i].toFlatList()) {
-                        if (part.style.font == Formula.NAME) { ClientFormulas.drawTip(graphics, part, left, top) }
-                        else { graphics.drawString(font, part, left, top, if (i == 0) Theme.TEXT else Theme.MUTED, false) }
-                        left += partW(graphics, part)
-                    }
+                for (i in shown.indices) { drawLine(graphics, shown[i], x + 5, y + 4 + i * 10 + (if (i > 0) 2 else 0), if (i == 0) Theme.TEXT else Theme.MUTED) }
+                if (facts.isEmpty()) return@layer
+                val top = y + textH + 4
+                graphics.fill(x + 1, top - 5, x + w - 1, top - 4, Theme.CARD_LINE)
+                molecule?.let { graphics.picture(it.texture, x + 5, top + (factsH - it.height) / 2, it.width, it.height) }
+                facts.forEachIndexed { i, (label, value) ->
+                    val rowY = top + (factsH - facts.size * 12) / 2 + i * 12
+                    if (i > 0) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5, rowY, Theme.LINE) }
+                    graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
+                    drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
                 }
-                molecule?.let { graphics.picture(it.texture, x + 5, y + h - it.height - 5, it.width, it.height) }
             }
             graphics.flush()
             RenderSystem.enableDepthTest()
