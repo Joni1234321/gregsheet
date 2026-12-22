@@ -36,6 +36,27 @@ const SHAPES = {
     'sodium hydroxide': ['3.401 11.378 3.398', '0 0 0 2 1 2', `x+1/2,y+1/2,z; -x,-y,z+1/2; -x,y,-z+1/2; ${FLIP}`, 'A 0 .1634 .25; B 0 .3676 .25; C 0 .4522 .25', 'AB 2.5; BC 1.1', 4, 40],
     'niter': ['5.414 9.166 6.431', '', `-x+1/2,-y+1/2,z+1/2; -x+1/2,y,z; ${FLIP}`, 'A .25 .4166 .7568; B .25 .7548 -.0848; C .25 .8903 -.0893; C .4492 .6866 -.0848', 'BC! 1.4', 4, 101.1],
     'barite': ['8.884 5.457 7.157', '', `-x+1/2,-y,z+1/2; -x,y+1/2,-z; ${FLIP}`, 'A .1845 .25 .1585; B .437 .25 .691; C .587 .25 .607; C .3176 .25 .5497; C .4194 .0296 .812', 'BC! 1.6', 4, 233.39],
+    // Elements: the name of the crystal system, and whose own structure it is. A 'molecule' is shown alone, without a box.
+    'diamond cubic': ['3.567 3.567 3.567', '', F, 'A 0 0 0; A .25 .25 .25', 'AA 1.6', 8, 12.01],
+    'simple cubic': ['3.359 3.359 3.359', '', '', 'A 0 0 0', 'AA 3.4', 1, 208.98],
+    'BC cubic/Mn': ['8.913 8.913 8.913', '', `${I}; ${TURN}; -x,-y,z; y,x,z`, 'A 0 0 0; A .317 .317 .317; A .357 .357 .034; A .089 .089 .282', 'AA 2.45', 58, 54.94],
+    'hexagonal/C': ['2.461 2.461 6.708 90 90 120', '0 0 .25 2 2 1.25', `-y,x-y,z; -x,-y,z+1/2; ${FLIP}`, 'A 0 0 .25; A 1/3 2/3 .25', 'AA 1.5', 4, 12.01],
+    'hexagonal/La': ['3.774 3.774 12.171 90 90 120', '0 0 0 2 2 1', `-y,x-y,z; -x,-y,z+1/2; ${FLIP}`, 'A 0 0 0; A 1/3 2/3 .25', 'AA 3.76', 4, 138.91],
+    'hexagonal/Se': ['4.366 4.366 4.954 90 90 120', '0 0 0 2 2 2', '-y,x-y,z+1/3; y,x,-z', 'A .2254 0 1/3', 'AA 2.4', 3, 78.97],
+    'rhombohedral/As': ['3.76 3.76 10.441 90 90 120', '0 0 0 2 2 .5', `${R}; ${FLIP}`, 'A 0 0 .2271', 'AA 2.6', 6, 74.92],
+    'rhombohedral/Sm': ['3.629 3.629 26.207 90 90 120', '0 0 0 2 2 .45', `${R}; ${FLIP}`, 'A 0 0 0; A 0 0 .2222', 'AA 3.61', 9, 150.36],
+    'tetragonal/In': ['3.253 3.253 4.947', '', I, 'A 0 0 0', 'AA 3.38', 2, 114.82],
+    'tetragonal/Sn': ['5.831 5.831 3.182', '0 0 0 1 1 2', I, 'A 0 0 0; A 0 .5 .25', 'AA 3.1', 4, 118.71],
+    'tetragonal/Pa': ['3.925 3.925 3.238', '', I, 'A 0 0 0', 'AA 3.22', 2, 231.04],
+    'orthorhombic/Ga': ['4.519 7.658 4.526', '', `x+1/2,y+1/2,z; -x,-y+1/2,z+1/2; ${FLIP}; -x,y,z`, 'A 0 .1549 .081', 'AA 2.72', 8, 69.72],
+    'orthorhombic/I': ['7.136 4.686 9.784', '-.2 -.3 -.25 .8 .7 .75', `x+1/2,y+1/2,z; -x,-y+1/2,z+1/2; ${FLIP}; -x,y,z`, 'A 0 .1543 .1174', 'AA 2.8', 8, 126.9],
+    'orthorhombic/U': ['2.854 5.869 4.955', '0 -.2 0 2 .8 1', `x+1/2,y+1/2,z; -x,-y,z+1/2; ${FLIP}`, 'A 0 .1025 .25', 'AA 2.86', 4, 238.03],
+    'orthorhombic/Np': ['6.663 4.723 4.887', '', `-x+1/2,-y,z+1/2; -x,y+1/2,-z; ${FLIP}`, 'A .036 .25 .208; A .319 .25 .842', 'AA 2.7', 8, 237.05],
+    'monoclinic/Pu': ['6.183 4.822 10.963 90 101.79 90', '', `-x,y+1/2,-z; ${FLIP}`, 'A .345 .25 .162; A .767 .25 .168; A .128 .25 .34; A .657 .25 .457; ' +
+        'A .025 .25 .618; A .473 .25 .653; A .328 .25 .926; A .869 .25 .894', 'AA 2.8', 16, 244.06],
+    'icosahedra': ['10 10 10', 'molecule', `${TURN}; -x,y,z; x,-y,z`, 'A .5 .5875 .6416', 'AA 1.8', 12, 10.81],
+    'P₄ tetrahedra': ['10 10 10', 'molecule', `${TURN}; -x,-y,z`, 'A .5781 .5781 .5781', 'AA 2.3', 4, 30.97],
+    'S₈ rings': ['10 10 10', 'molecule', '-y,x,z', 'A .7345 .5 .5495; A .6658 .6658 .4505', 'AA 2.1', 8, 32.06],
 };
 
 const number = text => text.includes('/') ? text.split('/')[0] / text.split('/')[1] : +text;
@@ -60,7 +81,7 @@ for (const [name, [cell, piece, rules, sites, joined, units, weight]] of Object.
         found.forEach(f => all.push([kind, f]));
     }
     // The piece, with the atoms on all its sides
-    const [x0, y0, z0, x1, y1, z1] = piece ? piece.split(' ').map(Number) : [0, 0, 0, 1, 1, 1];
+    const [x0, y0, z0, x1, y1, z1] = piece && piece !== 'molecule' ? piece.split(' ').map(Number) : [0, 0, 0, 1, 1, 1];
     const far = (p, q) => Math.hypot(...p.map((v, i) => v - q[i]));
     const group = joined.split('; ').find(j => j.includes('!'));
     const around = [], atoms = [];
@@ -80,10 +101,10 @@ for (const [name, [cell, piece, rules, sites, joined, units, weight]] of Object.
     const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(n => real([n & 1 ? x1 : x0, n & 2 ? y1 : y0, n & 4 ? z1 : z0]));
     // Its middle at 0, and as large as a cube with its corners at -1 and 1
     const mid = [0, 1, 2].map(i => corners.reduce((s, p) => s + p[i], 0) / 8);
-    const size = Math.max(...corners.map(p => far(p, mid)));
+    const size = Math.max(...(piece === 'molecule' ? atoms.map(([, p]) => p) : corners).map(p => far(p, mid)));
     const tall = b > 1.5 * a && !piece.startsWith('0 0 0 1 2') ? 1 : 2;
     const shown = p => { const q = p.map((v, i) => Math.round((v - mid[i]) / size * 1000 * Math.sqrt(3))); return tall === 1 ? `${q[2]} ${q[1]} ${q[0]}` : `${q[0]} ${q[2]} ${q[1]}`; };
-    lines.push([name, corners.map(shown).join(', '), atoms.map(([k, p]) => k + ' ' + shown(p)).join(', '), bonds.map(p => p.join(' ')).join(', ')].join(' | '));
+    lines.push([name, piece === 'molecule' ? '-' : corners.map(shown).join(', '), atoms.map(([k, p]) => k + ' ' + shown(p)).join(', '), bonds.map(p => p.join(' ')).join(', ')].join(' | '));
     const count = {}; all.forEach(([k]) => count[k] = (count[k] ?? 0) + 1);
     console.log(name.padEnd(18), JSON.stringify(count).padEnd(24), `${atoms.length} atoms, ${bonds.length} bonds`.padEnd(22),
         `${(units * weight * 1.66054 / (a * b * sg * c * cz)).toFixed(2)} g/cm³`.padEnd(12), Object.entries(lengths).map(([k, v]) => k + ' ' + [...v].sort().join(' ')).join('; '));

@@ -1,127 +1,128 @@
 # The elements, for the atom, the small periodic table and the facts in a slot's tooltip. The numbers are PubChem's (its periodic table, December 2026), but for a few it rounds or dates oddly.
 # A line is: the formula GregTech gives it | number | atomic mass | group | electrons in each shell | where it melts, or for a gas boils, in °C, or - | year it was
 # discovered, or - for ancient times | column and row in the table (rows 8 and 9 stand apart below) | the color of its atoms in an alloy's
-# crystal. Isotopes have a line of their own. Texts are in flavour.txt.
-H | 1 | 1.008 | nonmetal | 1 | boils -253 | 1766 | 1 1 | FFFFFF
-D | 1 | 2.014 | nonmetal | 1 | boils -250 | 1931 | 1 1 | FFFFFF
-T | 1 | 3.016 | nonmetal | 1 | boils -248 | 1934 | 1 1 | FFFFFF
-He | 2 | 4.003 | noble gas | 2 | boils -269 | 1868 | 18 1 | D9FFFF
-He-3 | 2 | 3.016 | noble gas | 2 | boils -270 | 1939 | 18 1 | D9FFFF
-Li | 3 | 6.94 | alkali metal | 2 1 | melts 180 | 1817 | 1 2 | CC80FF
-Be | 4 | 9.012 | alkaline earth metal | 2 2 | melts 1287 | 1798 | 2 2 | C2FF00
-B | 5 | 10.81 | metalloid | 2 3 | melts 2075 | 1808 | 13 2 | FFB5B5
-C | 6 | 12.011 | nonmetal | 2 4 | melts 3550 | - | 14 2 | 909090
-N | 7 | 14.007 | nonmetal | 2 5 | boils -196 | 1772 | 15 2 | 3050F8
-O | 8 | 15.999 | nonmetal | 2 6 | boils -183 | 1774 | 16 2 | FF0D0D
-F | 9 | 18.998 | halogen | 2 7 | boils -188 | 1886 | 17 2 | 90E050
-Ne | 10 | 20.18 | noble gas | 2 8 | boils -246 | 1898 | 18 2 | B3E3F5
-Na | 11 | 22.99 | alkali metal | 2 8 1 | melts 98 | 1807 | 1 3 | AB5CF2
-Mg | 12 | 24.305 | alkaline earth metal | 2 8 2 | melts 650 | 1808 | 2 3 | 9CC8F0
-Al | 13 | 26.982 | post-transition metal | 2 8 3 | melts 660 | 1825 | 13 3 | BFA6A6
-Si | 14 | 28.085 | metalloid | 2 8 4 | melts 1414 | 1824 | 14 3 | F0C8A0
-P | 15 | 30.974 | nonmetal | 2 8 5 | melts 44 | 1669 | 15 3 | FF8000
-S | 16 | 32.06 | nonmetal | 2 8 6 | melts 115 | - | 16 3 | FFFF30
-Cl | 17 | 35.45 | halogen | 2 8 7 | boils -34 | 1774 | 17 3 | 1FF01F
-Ar | 18 | 39.95 | noble gas | 2 8 8 | boils -186 | 1894 | 18 3 | 80D1E3
-K | 19 | 39.098 | alkali metal | 2 8 8 1 | melts 63 | 1807 | 1 4 | 8F40D4
-Ca | 20 | 40.08 | alkaline earth metal | 2 8 8 2 | melts 842 | 1808 | 2 4 | F0E2B0
-Sc | 21 | 44.956 | transition metal | 2 8 9 2 | melts 1541 | 1879 | 3 4 | E6E6E6
-Ti | 22 | 47.867 | transition metal | 2 8 10 2 | melts 1668 | 1791 | 4 4 | BFC2C7
-V | 23 | 50.941 | transition metal | 2 8 11 2 | melts 1910 | 1801 | 5 4 | A6A6AB
-Cr | 24 | 51.996 | transition metal | 2 8 13 1 | melts 1907 | 1797 | 6 4 | 8A99C7
-Mn | 25 | 54.938 | transition metal | 2 8 13 2 | melts 1246 | 1774 | 7 4 | 9C7AC7
-Fe | 26 | 55.845 | transition metal | 2 8 14 2 | melts 1538 | - | 8 4 | E06633
-Co | 27 | 58.933 | transition metal | 2 8 15 2 | melts 1495 | 1735 | 9 4 | F090A0
-Ni | 28 | 58.693 | transition metal | 2 8 16 2 | melts 1455 | 1751 | 10 4 | 50D050
-Cu | 29 | 63.546 | transition metal | 2 8 18 1 | melts 1085 | - | 11 4 | C88033
-Zn | 30 | 65.38 | transition metal | 2 8 18 2 | melts 420 | 1746 | 12 4 | 7D80B0
-Ga | 31 | 69.723 | post-transition metal | 2 8 18 3 | melts 30 | 1875 | 13 4 | C28F8F
-Ge | 32 | 72.63 | metalloid | 2 8 18 4 | melts 938 | 1886 | 14 4 | 668F8F
-As | 33 | 74.922 | metalloid | 2 8 18 5 | melts 817 | - | 15 4 | BD80E3
-Se | 34 | 78.971 | nonmetal | 2 8 18 6 | melts 220 | 1817 | 16 4 | FFA100
-Br | 35 | 79.904 | halogen | 2 8 18 7 | melts -7 | 1826 | 17 4 | A62929
-Kr | 36 | 83.798 | noble gas | 2 8 18 8 | boils -153 | 1898 | 18 4 | 5CB8D1
-Rb | 37 | 85.468 | alkali metal | 2 8 18 8 1 | melts 39 | 1861 | 1 5 | 702EB0
-Sr | 38 | 87.62 | alkaline earth metal | 2 8 18 8 2 | melts 777 | 1790 | 2 5 | 00FF00
-Y | 39 | 88.906 | transition metal | 2 8 18 9 2 | melts 1522 | 1794 | 3 5 | 94FFFF
-Zr | 40 | 91.224 | transition metal | 2 8 18 10 2 | melts 1855 | 1789 | 4 5 | 94E0E0
-Nb | 41 | 92.906 | transition metal | 2 8 18 12 1 | melts 2477 | 1801 | 5 5 | 73C2C9
-Mo | 42 | 95.95 | transition metal | 2 8 18 13 1 | melts 2623 | 1778 | 6 5 | 54B5B5
-Tc | 43 | 96.906 | transition metal | 2 8 18 13 2 | melts 2157 | 1937 | 7 5 | 3B9E9E
-Ru | 44 | 101.07 | transition metal | 2 8 18 15 1 | melts 2334 | 1827 | 8 5 | 248F8F
-Rh | 45 | 102.91 | transition metal | 2 8 18 16 1 | melts 1964 | 1803 | 9 5 | 0A7D8C
-Pd | 46 | 106.42 | transition metal | 2 8 18 18 | melts 1555 | 1803 | 10 5 | 006985
-Ag | 47 | 107.87 | transition metal | 2 8 18 18 1 | melts 962 | - | 11 5 | C0C0C0
-Cd | 48 | 112.41 | transition metal | 2 8 18 18 2 | melts 321 | 1817 | 12 5 | FFD98F
-In | 49 | 114.82 | post-transition metal | 2 8 18 18 3 | melts 157 | 1863 | 13 5 | A67573
-Sn | 50 | 118.71 | post-transition metal | 2 8 18 18 4 | melts 232 | - | 14 5 | 668080
-Sb | 51 | 121.76 | metalloid | 2 8 18 18 5 | melts 631 | - | 15 5 | 9E63B5
-Te | 52 | 127.6 | metalloid | 2 8 18 18 6 | melts 450 | 1782 | 16 5 | D47A00
-I | 53 | 126.9 | halogen | 2 8 18 18 7 | melts 114 | 1811 | 17 5 | 940094
-Xe | 54 | 131.29 | noble gas | 2 8 18 18 8 | boils -108 | 1898 | 18 5 | 429EB0
-Cs | 55 | 132.91 | alkali metal | 2 8 18 18 8 1 | melts 28 | 1860 | 1 6 | 57178F
-Ba | 56 | 137.33 | alkaline earth metal | 2 8 18 18 8 2 | melts 727 | 1808 | 2 6 | 00C900
-La | 57 | 138.91 | lanthanide | 2 8 18 18 9 2 | melts 918 | 1839 | 3 8 | 70D4FF
-Ce | 58 | 140.12 | lanthanide | 2 8 18 19 9 2 | melts 798 | 1803 | 4 8 | FFFFC7
-Pr | 59 | 140.91 | lanthanide | 2 8 18 21 8 2 | melts 931 | 1885 | 5 8 | D9FFC7
-Nd | 60 | 144.24 | lanthanide | 2 8 18 22 8 2 | melts 1021 | 1885 | 6 8 | C7FFC7
-Pm | 61 | 144.91 | lanthanide | 2 8 18 23 8 2 | melts 1042 | 1945 | 7 8 | A3FFC7
-Sm | 62 | 150.36 | lanthanide | 2 8 18 24 8 2 | melts 1074 | 1879 | 8 8 | 8FFFC7
-Eu | 63 | 151.96 | lanthanide | 2 8 18 25 8 2 | melts 822 | 1901 | 9 8 | 61FFC7
-Gd | 64 | 157.25 | lanthanide | 2 8 18 25 9 2 | melts 1313 | 1880 | 10 8 | 45FFC7
-Tb | 65 | 158.93 | lanthanide | 2 8 18 27 8 2 | melts 1356 | 1843 | 11 8 | 30FFC7
-Dy | 66 | 162.5 | lanthanide | 2 8 18 28 8 2 | melts 1412 | 1886 | 12 8 | 1FFFC7
-Ho | 67 | 164.93 | lanthanide | 2 8 18 29 8 2 | melts 1474 | 1878 | 13 8 | 00FF9C
-Er | 68 | 167.26 | lanthanide | 2 8 18 30 8 2 | melts 1529 | 1843 | 14 8 | C8C8C8
-Tm | 69 | 168.93 | lanthanide | 2 8 18 31 8 2 | melts 1545 | 1879 | 15 8 | 00D452
-Yb | 70 | 173.05 | lanthanide | 2 8 18 32 8 2 | melts 819 | 1878 | 16 8 | 00BF38
-Lu | 71 | 174.97 | lanthanide | 2 8 18 32 9 2 | melts 1663 | 1907 | 17 8 | 00AB24
-Hf | 72 | 178.49 | transition metal | 2 8 18 32 10 2 | melts 2233 | 1923 | 4 6 | 4DC2FF
-Ta | 73 | 180.95 | transition metal | 2 8 18 32 11 2 | melts 3017 | 1802 | 5 6 | 4DA6FF
-W | 74 | 183.84 | transition metal | 2 8 18 32 12 2 | melts 3422 | 1783 | 6 6 | 2194D6
-Re | 75 | 186.21 | transition metal | 2 8 18 32 13 2 | melts 3186 | 1925 | 7 6 | 267DAB
-Os | 76 | 190.23 | transition metal | 2 8 18 32 14 2 | melts 3033 | 1803 | 8 6 | 266696
-Ir | 77 | 192.22 | transition metal | 2 8 18 32 15 2 | melts 2446 | 1803 | 9 6 | 175487
-Pt | 78 | 195.08 | transition metal | 2 8 18 32 17 1 | melts 1768 | 1735 | 10 6 | D0D0E0
-Au | 79 | 196.97 | transition metal | 2 8 18 32 18 1 | melts 1064 | - | 11 6 | FFD123
-Hg | 80 | 200.59 | transition metal | 2 8 18 32 18 2 | melts -39 | - | 12 6 | B8B8D0
-Tl | 81 | 204.38 | post-transition metal | 2 8 18 32 18 3 | melts 304 | 1861 | 13 6 | A6544D
-Pb | 82 | 207.2 | post-transition metal | 2 8 18 32 18 4 | melts 327 | - | 14 6 | 575961
-Bi | 83 | 208.98 | post-transition metal | 2 8 18 32 18 5 | melts 271 | 1753 | 15 6 | 9E4FB5
-Po | 84 | 208.98 | metalloid | 2 8 18 32 18 6 | melts 254 | 1898 | 16 6 | AB5C00
-At | 85 | 209.99 | halogen | 2 8 18 32 18 7 | melts 302 | 1940 | 17 6 | 754F45
-Rn | 86 | 222.02 | noble gas | 2 8 18 32 18 8 | boils -62 | 1900 | 18 6 | 428296
-Fr | 87 | 223.02 | alkali metal | 2 8 18 32 18 8 1 | melts 27 | 1939 | 1 7 | 420066
-Ra | 88 | 226.03 | alkaline earth metal | 2 8 18 32 18 8 2 | melts 700 | 1898 | 2 7 | 007D00
-Ac | 89 | 227.03 | actinide | 2 8 18 32 18 9 2 | melts 1051 | 1899 | 3 9 | 70ABFA
-Th | 90 | 232.04 | actinide | 2 8 18 32 18 10 2 | melts 1750 | 1828 | 4 9 | 00BAFF
-Pa | 91 | 231.04 | actinide | 2 8 18 32 20 9 2 | melts 1572 | 1913 | 5 9 | 00A1FF
-U | 92 | 238.03 | actinide | 2 8 18 32 21 9 2 | melts 1135 | 1789 | 6 9 | 008FFF
-U-235 | 92 | 235.04 | actinide | 2 8 18 32 21 9 2 | melts 1135 | 1935 | 6 9 | 008FFF
-Np | 93 | 237.05 | actinide | 2 8 18 32 22 9 2 | melts 644 | 1940 | 7 9 | 0080FF
-Pu | 94 | 244.06 | actinide | 2 8 18 32 24 8 2 | melts 640 | 1940 | 8 9 | 006BFF
-Pu-241 | 94 | 241.06 | actinide | 2 8 18 32 24 8 2 | melts 640 | 1944 | 8 9 | 006BFF
-Am | 95 | 243.06 | actinide | 2 8 18 32 25 8 2 | melts 1176 | 1944 | 9 9 | 545CF2
-Cm | 96 | 247.07 | actinide | 2 8 18 32 25 9 2 | melts 1345 | 1944 | 10 9 | 785CE3
-Bk | 97 | 247.07 | actinide | 2 8 18 32 27 8 2 | melts 1050 | 1949 | 11 9 | 8A4FE3
-Cf | 98 | 251.08 | actinide | 2 8 18 32 28 8 2 | melts 900 | 1950 | 12 9 | A136D4
-Es | 99 | 252.08 | actinide | 2 8 18 32 29 8 2 | melts 860 | 1952 | 13 9 | B31FD4
-Fm | 100 | 257.1 | actinide | 2 8 18 32 30 8 2 | melts 1527 | 1952 | 14 9 | B31FBA
-Md | 101 | 258.1 | actinide | 2 8 18 32 31 8 2 | melts 827 | 1955 | 15 9 | B30DA6
-No | 102 | 259.1 | actinide | 2 8 18 32 32 8 2 | melts 827 | 1957 | 16 9 | BD0D87
-Lr | 103 | 266.12 | actinide | 2 8 18 32 32 9 2 | melts 1627 | 1961 | 17 9 | C70066
-Rf | 104 | 267.12 | transition metal | 2 8 18 32 32 10 2 | - | 1964 | 4 7 | CC0059
-Db | 105 | 268.13 | transition metal | 2 8 18 32 32 11 2 | - | 1967 | 5 7 | D1004F
-Sg | 106 | 269.13 | transition metal | 2 8 18 32 32 12 2 | - | 1974 | 6 7 | D90045
-Bh | 107 | 270.13 | transition metal | 2 8 18 32 32 13 2 | - | 1976 | 7 7 | E00038
-Hs | 108 | 271.14 | transition metal | 2 8 18 32 32 14 2 | - | 1984 | 8 7 | E6002E
-Mt | 109 | 278.16 | transition metal | 2 8 18 32 32 15 2 | - | 1982 | 9 7 | EB0026
-Ds | 110 | 282.17 | transition metal | 2 8 18 32 32 16 2 | - | 1994 | 10 7 | C8C8C8
-Rg | 111 | 282.17 | transition metal | 2 8 18 32 32 17 2 | - | 1994 | 11 7 | C8C8C8
-Cn | 112 | 286.18 | transition metal | 2 8 18 32 32 18 2 | - | 1996 | 12 7 | C8C8C8
-Nh | 113 | 286.18 | post-transition metal | 2 8 18 32 32 18 3 | - | 2004 | 13 7 | C8C8C8
-Fl | 114 | 291.19 | post-transition metal | 2 8 18 32 32 18 4 | - | 1998 | 14 7 | C8C8C8
-Mc | 115 | 286.19 | post-transition metal | 2 8 18 32 32 18 5 | - | 2003 | 15 7 | C8C8C8
-Lv | 116 | 293.2 | post-transition metal | 2 8 18 32 32 18 6 | - | 2000 | 16 7 | C8C8C8
-Ts | 117 | 294.21 | halogen | 2 8 18 32 32 18 7 | - | 2010 | 17 7 | C8C8C8
-Og | 118 | 295.22 | noble gas | 2 8 18 32 32 18 8 | - | 2006 | 18 7 | C8C8C8
+# crystal | its name | its own crystal, or - for what is no solid or not known: one of ClientRenderTooltips.Lattices or crystal-shapes.txt, shown without what
+# follows a slash | how hard it is on the Mohs scale, or -. Phosphorus is the white one, carbon graphite. Isotopes have a line of their own. Texts are in flavour.txt.
+H | 1 | 1.008 | nonmetal | 1 | boils -253 | 1766 | 1 1 | FFFFFF | Hydrogen | - | -
+D | 1 | 2.014 | nonmetal | 1 | boils -250 | 1931 | 1 1 | FFFFFF | Deuterium | - | -
+T | 1 | 3.016 | nonmetal | 1 | boils -248 | 1934 | 1 1 | FFFFFF | Tritium | - | -
+He | 2 | 4.003 | noble gas | 2 | boils -269 | 1868 | 18 1 | D9FFFF | Helium | - | -
+He-3 | 2 | 3.016 | noble gas | 2 | boils -270 | 1939 | 18 1 | D9FFFF | Helium 3 | - | -
+Li | 3 | 6.94 | alkali metal | 2 1 | melts 180 | 1817 | 1 2 | CC80FF | Lithium | BC cubic | 0.6
+Be | 4 | 9.012 | alkaline earth metal | 2 2 | melts 1287 | 1798 | 2 2 | C2FF00 | Beryllium | hexagonal | 5.5
+B | 5 | 10.81 | metalloid | 2 3 | melts 2075 | 1808 | 13 2 | FFB5B5 | Boron | icosahedra | 9.3
+C | 6 | 12.011 | nonmetal | 2 4 | melts 3550 | - | 14 2 | 909090 | Carbon | hexagonal/C | 1.5
+N | 7 | 14.007 | nonmetal | 2 5 | boils -196 | 1772 | 15 2 | 3050F8 | Nitrogen | - | -
+O | 8 | 15.999 | nonmetal | 2 6 | boils -183 | 1774 | 16 2 | FF0D0D | Oxygen | - | -
+F | 9 | 18.998 | halogen | 2 7 | boils -188 | 1886 | 17 2 | 90E050 | Fluorine | - | -
+Ne | 10 | 20.18 | noble gas | 2 8 | boils -246 | 1898 | 18 2 | B3E3F5 | Neon | - | -
+Na | 11 | 22.99 | alkali metal | 2 8 1 | melts 98 | 1807 | 1 3 | AB5CF2 | Sodium | BC cubic | 0.5
+Mg | 12 | 24.305 | alkaline earth metal | 2 8 2 | melts 650 | 1808 | 2 3 | 9CC8F0 | Magnesium | hexagonal | 2.5
+Al | 13 | 26.982 | post-transition metal | 2 8 3 | melts 660 | 1825 | 13 3 | BFA6A6 | Aluminium | FC cubic | 2.75
+Si | 14 | 28.085 | metalloid | 2 8 4 | melts 1414 | 1824 | 14 3 | F0C8A0 | Silicon | diamond cubic | 6.5
+P | 15 | 30.974 | nonmetal | 2 8 5 | melts 44 | 1669 | 15 3 | FF8000 | Phosphorus | P₄ tetrahedra | 0.5
+S | 16 | 32.06 | nonmetal | 2 8 6 | melts 115 | - | 16 3 | FFFF30 | Sulfur | S₈ rings | 2
+Cl | 17 | 35.45 | halogen | 2 8 7 | boils -34 | 1774 | 17 3 | 1FF01F | Chlorine | - | -
+Ar | 18 | 39.95 | noble gas | 2 8 8 | boils -186 | 1894 | 18 3 | 80D1E3 | Argon | - | -
+K | 19 | 39.098 | alkali metal | 2 8 8 1 | melts 63 | 1807 | 1 4 | 8F40D4 | Potassium | BC cubic | 0.4
+Ca | 20 | 40.08 | alkaline earth metal | 2 8 8 2 | melts 842 | 1808 | 2 4 | F0E2B0 | Calcium | FC cubic | 1.75
+Sc | 21 | 44.956 | transition metal | 2 8 9 2 | melts 1541 | 1879 | 3 4 | E6E6E6 | Scandium | hexagonal | -
+Ti | 22 | 47.867 | transition metal | 2 8 10 2 | melts 1668 | 1791 | 4 4 | BFC2C7 | Titanium | hexagonal | 6
+V | 23 | 50.941 | transition metal | 2 8 11 2 | melts 1910 | 1801 | 5 4 | A6A6AB | Vanadium | BC cubic | 7
+Cr | 24 | 51.996 | transition metal | 2 8 13 1 | melts 1907 | 1797 | 6 4 | 8A99C7 | Chromium | BC cubic | 8.5
+Mn | 25 | 54.938 | transition metal | 2 8 13 2 | melts 1246 | 1774 | 7 4 | 9C7AC7 | Manganese | BC cubic/Mn | 6
+Fe | 26 | 55.845 | transition metal | 2 8 14 2 | melts 1538 | - | 8 4 | E06633 | Iron | BC cubic | 4
+Co | 27 | 58.933 | transition metal | 2 8 15 2 | melts 1495 | 1735 | 9 4 | F090A0 | Cobalt | hexagonal | 5
+Ni | 28 | 58.693 | transition metal | 2 8 16 2 | melts 1455 | 1751 | 10 4 | 50D050 | Nickel | FC cubic | 4
+Cu | 29 | 63.546 | transition metal | 2 8 18 1 | melts 1085 | - | 11 4 | C88033 | Copper | FC cubic | 3
+Zn | 30 | 65.38 | transition metal | 2 8 18 2 | melts 420 | 1746 | 12 4 | 7D80B0 | Zinc | hexagonal | 2.5
+Ga | 31 | 69.723 | post-transition metal | 2 8 18 3 | melts 30 | 1875 | 13 4 | C28F8F | Gallium | orthorhombic/Ga | 1.5
+Ge | 32 | 72.63 | metalloid | 2 8 18 4 | melts 938 | 1886 | 14 4 | 668F8F | Germanium | diamond cubic | 6
+As | 33 | 74.922 | metalloid | 2 8 18 5 | melts 817 | - | 15 4 | BD80E3 | Arsenic | rhombohedral/As | 3.5
+Se | 34 | 78.971 | nonmetal | 2 8 18 6 | melts 220 | 1817 | 16 4 | FFA100 | Selenium | hexagonal/Se | 2
+Br | 35 | 79.904 | halogen | 2 8 18 7 | melts -7 | 1826 | 17 4 | A62929 | Bromine | - | -
+Kr | 36 | 83.798 | noble gas | 2 8 18 8 | boils -153 | 1898 | 18 4 | 5CB8D1 | Krypton | - | -
+Rb | 37 | 85.468 | alkali metal | 2 8 18 8 1 | melts 39 | 1861 | 1 5 | 702EB0 | Rubidium | BC cubic | 0.3
+Sr | 38 | 87.62 | alkaline earth metal | 2 8 18 8 2 | melts 777 | 1790 | 2 5 | 00FF00 | Strontium | FC cubic | 1.5
+Y | 39 | 88.906 | transition metal | 2 8 18 9 2 | melts 1522 | 1794 | 3 5 | 94FFFF | Yttrium | hexagonal | -
+Zr | 40 | 91.224 | transition metal | 2 8 18 10 2 | melts 1855 | 1789 | 4 5 | 94E0E0 | Zirconium | hexagonal | 5
+Nb | 41 | 92.906 | transition metal | 2 8 18 12 1 | melts 2477 | 1801 | 5 5 | 73C2C9 | Niobium | BC cubic | 6
+Mo | 42 | 95.95 | transition metal | 2 8 18 13 1 | melts 2623 | 1778 | 6 5 | 54B5B5 | Molybdenum | BC cubic | 5.5
+Tc | 43 | 96.906 | transition metal | 2 8 18 13 2 | melts 2157 | 1937 | 7 5 | 3B9E9E | Technetium | hexagonal | -
+Ru | 44 | 101.07 | transition metal | 2 8 18 15 1 | melts 2334 | 1827 | 8 5 | 248F8F | Ruthenium | hexagonal | 6.5
+Rh | 45 | 102.91 | transition metal | 2 8 18 16 1 | melts 1964 | 1803 | 9 5 | 0A7D8C | Rhodium | FC cubic | 6
+Pd | 46 | 106.42 | transition metal | 2 8 18 18 | melts 1555 | 1803 | 10 5 | 006985 | Palladium | FC cubic | 4.75
+Ag | 47 | 107.87 | transition metal | 2 8 18 18 1 | melts 962 | - | 11 5 | C0C0C0 | Silver | FC cubic | 2.5
+Cd | 48 | 112.41 | transition metal | 2 8 18 18 2 | melts 321 | 1817 | 12 5 | FFD98F | Cadmium | hexagonal | 2
+In | 49 | 114.82 | post-transition metal | 2 8 18 18 3 | melts 157 | 1863 | 13 5 | A67573 | Indium | tetragonal/In | 1.2
+Sn | 50 | 118.71 | post-transition metal | 2 8 18 18 4 | melts 232 | - | 14 5 | 668080 | Tin | tetragonal/Sn | 1.5
+Sb | 51 | 121.76 | metalloid | 2 8 18 18 5 | melts 631 | - | 15 5 | 9E63B5 | Antimony | rhombohedral/As | 3
+Te | 52 | 127.6 | metalloid | 2 8 18 18 6 | melts 450 | 1782 | 16 5 | D47A00 | Tellurium | hexagonal/Se | 2.25
+I | 53 | 126.9 | halogen | 2 8 18 18 7 | melts 114 | 1811 | 17 5 | 940094 | Iodine | orthorhombic/I | -
+Xe | 54 | 131.29 | noble gas | 2 8 18 18 8 | boils -108 | 1898 | 18 5 | 429EB0 | Xenon | - | -
+Cs | 55 | 132.91 | alkali metal | 2 8 18 18 8 1 | melts 28 | 1860 | 1 6 | 57178F | Caesium | BC cubic | 0.2
+Ba | 56 | 137.33 | alkaline earth metal | 2 8 18 18 8 2 | melts 727 | 1808 | 2 6 | 00C900 | Barium | BC cubic | 1.25
+La | 57 | 138.91 | lanthanide | 2 8 18 18 9 2 | melts 918 | 1839 | 3 8 | 70D4FF | Lanthanum | hexagonal/La | 2.5
+Ce | 58 | 140.12 | lanthanide | 2 8 18 19 9 2 | melts 798 | 1803 | 4 8 | FFFFC7 | Cerium | hexagonal/La | 2.5
+Pr | 59 | 140.91 | lanthanide | 2 8 18 21 8 2 | melts 931 | 1885 | 5 8 | D9FFC7 | Praseodymium | hexagonal/La | 1.6
+Nd | 60 | 144.24 | lanthanide | 2 8 18 22 8 2 | melts 1021 | 1885 | 6 8 | C7FFC7 | Neodymium | hexagonal/La | -
+Pm | 61 | 144.91 | lanthanide | 2 8 18 23 8 2 | melts 1042 | 1945 | 7 8 | A3FFC7 | Promethium | hexagonal/La | -
+Sm | 62 | 150.36 | lanthanide | 2 8 18 24 8 2 | melts 1074 | 1879 | 8 8 | 8FFFC7 | Samarium | rhombohedral/Sm | -
+Eu | 63 | 151.96 | lanthanide | 2 8 18 25 8 2 | melts 822 | 1901 | 9 8 | 61FFC7 | Europium | BC cubic | -
+Gd | 64 | 157.25 | lanthanide | 2 8 18 25 9 2 | melts 1313 | 1880 | 10 8 | 45FFC7 | Gadolinium | hexagonal | -
+Tb | 65 | 158.93 | lanthanide | 2 8 18 27 8 2 | melts 1356 | 1843 | 11 8 | 30FFC7 | Terbium | hexagonal | -
+Dy | 66 | 162.5 | lanthanide | 2 8 18 28 8 2 | melts 1412 | 1886 | 12 8 | 1FFFC7 | Dysprosium | hexagonal | -
+Ho | 67 | 164.93 | lanthanide | 2 8 18 29 8 2 | melts 1474 | 1878 | 13 8 | 00FF9C | Holmium | hexagonal | -
+Er | 68 | 167.26 | lanthanide | 2 8 18 30 8 2 | melts 1529 | 1843 | 14 8 | C8C8C8 | Erbium | hexagonal | 2
+Tm | 69 | 168.93 | lanthanide | 2 8 18 31 8 2 | melts 1545 | 1879 | 15 8 | 00D452 | Thulium | hexagonal | -
+Yb | 70 | 173.05 | lanthanide | 2 8 18 32 8 2 | melts 819 | 1878 | 16 8 | 00BF38 | Ytterbium | FC cubic | -
+Lu | 71 | 174.97 | lanthanide | 2 8 18 32 9 2 | melts 1663 | 1907 | 17 8 | 00AB24 | Lutetium | hexagonal | -
+Hf | 72 | 178.49 | transition metal | 2 8 18 32 10 2 | melts 2233 | 1923 | 4 6 | 4DC2FF | Hafnium | hexagonal | 5.5
+Ta | 73 | 180.95 | transition metal | 2 8 18 32 11 2 | melts 3017 | 1802 | 5 6 | 4DA6FF | Tantalum | BC cubic | 6.5
+W | 74 | 183.84 | transition metal | 2 8 18 32 12 2 | melts 3422 | 1783 | 6 6 | 2194D6 | Tungsten | BC cubic | 7.5
+Re | 75 | 186.21 | transition metal | 2 8 18 32 13 2 | melts 3186 | 1925 | 7 6 | 267DAB | Rhenium | hexagonal | 7
+Os | 76 | 190.23 | transition metal | 2 8 18 32 14 2 | melts 3033 | 1803 | 8 6 | 266696 | Osmium | hexagonal | 7
+Ir | 77 | 192.22 | transition metal | 2 8 18 32 15 2 | melts 2446 | 1803 | 9 6 | 175487 | Iridium | FC cubic | 6.5
+Pt | 78 | 195.08 | transition metal | 2 8 18 32 17 1 | melts 1768 | 1735 | 10 6 | D0D0E0 | Platinum | FC cubic | 3.5
+Au | 79 | 196.97 | transition metal | 2 8 18 32 18 1 | melts 1064 | - | 11 6 | FFD123 | Gold | FC cubic | 2.5
+Hg | 80 | 200.59 | transition metal | 2 8 18 32 18 2 | melts -39 | - | 12 6 | B8B8D0 | Mercury | - | -
+Tl | 81 | 204.38 | post-transition metal | 2 8 18 32 18 3 | melts 304 | 1861 | 13 6 | A6544D | Thallium | hexagonal | 1.2
+Pb | 82 | 207.2 | post-transition metal | 2 8 18 32 18 4 | melts 327 | - | 14 6 | 575961 | Lead | FC cubic | 1.5
+Bi | 83 | 208.98 | post-transition metal | 2 8 18 32 18 5 | melts 271 | 1753 | 15 6 | 9E4FB5 | Bismuth | rhombohedral/As | 2.25
+Po | 84 | 208.98 | metalloid | 2 8 18 32 18 6 | melts 254 | 1898 | 16 6 | AB5C00 | Polonium | simple cubic | -
+At | 85 | 209.99 | halogen | 2 8 18 32 18 7 | melts 302 | 1940 | 17 6 | 754F45 | Astatine | - | -
+Rn | 86 | 222.02 | noble gas | 2 8 18 32 18 8 | boils -62 | 1900 | 18 6 | 428296 | Radon | - | -
+Fr | 87 | 223.02 | alkali metal | 2 8 18 32 18 8 1 | melts 27 | 1939 | 1 7 | 420066 | Francium | - | -
+Ra | 88 | 226.03 | alkaline earth metal | 2 8 18 32 18 8 2 | melts 700 | 1898 | 2 7 | 007D00 | Radium | BC cubic | -
+Ac | 89 | 227.03 | actinide | 2 8 18 32 18 9 2 | melts 1051 | 1899 | 3 9 | 70ABFA | Actinium | FC cubic | -
+Th | 90 | 232.04 | actinide | 2 8 18 32 18 10 2 | melts 1750 | 1828 | 4 9 | 00BAFF | Thorium | FC cubic | 3
+Pa | 91 | 231.04 | actinide | 2 8 18 32 20 9 2 | melts 1572 | 1913 | 5 9 | 00A1FF | Protactinium | tetragonal/Pa | -
+U | 92 | 238.03 | actinide | 2 8 18 32 21 9 2 | melts 1135 | 1789 | 6 9 | 008FFF | Uranium | orthorhombic/U | 6
+U-235 | 92 | 235.04 | actinide | 2 8 18 32 21 9 2 | melts 1135 | 1935 | 6 9 | 008FFF | Uranium 235 | orthorhombic/U | 6
+Np | 93 | 237.05 | actinide | 2 8 18 32 22 9 2 | melts 644 | 1940 | 7 9 | 0080FF | Neptunium | orthorhombic/Np | -
+Pu | 94 | 244.06 | actinide | 2 8 18 32 24 8 2 | melts 640 | 1940 | 8 9 | 006BFF | Plutonium | monoclinic/Pu | -
+Pu-241 | 94 | 241.06 | actinide | 2 8 18 32 24 8 2 | melts 640 | 1944 | 8 9 | 006BFF | Plutonium 241 | monoclinic/Pu | -
+Am | 95 | 243.06 | actinide | 2 8 18 32 25 8 2 | melts 1176 | 1944 | 9 9 | 545CF2 | Americium | hexagonal/La | -
+Cm | 96 | 247.07 | actinide | 2 8 18 32 25 9 2 | melts 1345 | 1944 | 10 9 | 785CE3 | Curium | hexagonal/La | -
+Bk | 97 | 247.07 | actinide | 2 8 18 32 27 8 2 | melts 1050 | 1949 | 11 9 | 8A4FE3 | Berkelium | hexagonal/La | -
+Cf | 98 | 251.08 | actinide | 2 8 18 32 28 8 2 | melts 900 | 1950 | 12 9 | A136D4 | Californium | hexagonal/La | -
+Es | 99 | 252.08 | actinide | 2 8 18 32 29 8 2 | melts 860 | 1952 | 13 9 | B31FD4 | Einsteinium | FC cubic | -
+Fm | 100 | 257.1 | actinide | 2 8 18 32 30 8 2 | melts 1527 | 1952 | 14 9 | B31FBA | Fermium | - | -
+Md | 101 | 258.1 | actinide | 2 8 18 32 31 8 2 | melts 827 | 1955 | 15 9 | B30DA6 | Mendelevium | - | -
+No | 102 | 259.1 | actinide | 2 8 18 32 32 8 2 | melts 827 | 1957 | 16 9 | BD0D87 | Nobelium | - | -
+Lr | 103 | 266.12 | actinide | 2 8 18 32 32 9 2 | melts 1627 | 1961 | 17 9 | C70066 | Lawrencium | - | -
+Rf | 104 | 267.12 | transition metal | 2 8 18 32 32 10 2 | - | 1964 | 4 7 | CC0059 | Rutherfordium | - | -
+Db | 105 | 268.13 | transition metal | 2 8 18 32 32 11 2 | - | 1967 | 5 7 | D1004F | Dubnium | - | -
+Sg | 106 | 269.13 | transition metal | 2 8 18 32 32 12 2 | - | 1974 | 6 7 | D90045 | Seaborgium | - | -
+Bh | 107 | 270.13 | transition metal | 2 8 18 32 32 13 2 | - | 1976 | 7 7 | E00038 | Bohrium | - | -
+Hs | 108 | 271.14 | transition metal | 2 8 18 32 32 14 2 | - | 1984 | 8 7 | E6002E | Hassium | - | -
+Mt | 109 | 278.16 | transition metal | 2 8 18 32 32 15 2 | - | 1982 | 9 7 | EB0026 | Meitnerium | - | -
+Ds | 110 | 282.17 | transition metal | 2 8 18 32 32 16 2 | - | 1994 | 10 7 | C8C8C8 | Darmstadtium | - | -
+Rg | 111 | 282.17 | transition metal | 2 8 18 32 32 17 2 | - | 1994 | 11 7 | C8C8C8 | Roentgenium | - | -
+Cn | 112 | 286.18 | transition metal | 2 8 18 32 32 18 2 | - | 1996 | 12 7 | C8C8C8 | Copernicium | - | -
+Nh | 113 | 286.18 | post-transition metal | 2 8 18 32 32 18 3 | - | 2004 | 13 7 | C8C8C8 | Nihonium | - | -
+Fl | 114 | 291.19 | post-transition metal | 2 8 18 32 32 18 4 | - | 1998 | 14 7 | C8C8C8 | Flerovium | - | -
+Mc | 115 | 286.19 | post-transition metal | 2 8 18 32 32 18 5 | - | 2003 | 15 7 | C8C8C8 | Moscovium | - | -
+Lv | 116 | 293.2 | post-transition metal | 2 8 18 32 32 18 6 | - | 2000 | 16 7 | C8C8C8 | Livermorium | - | -
+Ts | 117 | 294.21 | halogen | 2 8 18 32 32 18 7 | - | 2010 | 17 7 | C8C8C8 | Tennessine | - | -
+Og | 118 | 295.22 | noble gas | 2 8 18 32 32 18 8 | - | 2006 | 18 7 | C8C8C8 | Oganesson | - | -

@@ -2070,6 +2070,9 @@ class ClientCheck(val name: String, val out: Path) {
             if (formulas[name]?.let { atoms(it).keys } != crystal.lit.map { it.formula }.toSet()) { say("CRYSTAL DIFFERS: $name is ${crystal.lit.map { it.formula }}, the game says ${formulas[name]}") }
         }
         val elements = get { ClientRenderTooltips.Elements.all() }
+        for (e in elements.values) if (e.structure != "-" && attempt { ClientRenderTooltips.Crystals.one(e, null) } == null) {
+            say("NO CRYSTAL: ${e.name}, ${e.structure}")
+        }
         for ((name, formula) in formulas) if (formula in elements && name !in ClientRenderTooltips.Flavours.list!!) { say("NO TEXT: $name, $formula") }
         val mac = machine("gtceu:lv_chemical_reactor", "Phenol", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:iron_dust")
         mac.inputs[0] = Stack.fluid(id("gtceu:liquid_oxygen"), "Liquid Oxygen", 1000.0)

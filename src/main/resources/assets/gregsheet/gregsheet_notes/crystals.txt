@@ -1,4 +1,4 @@
-# Salts and minerals whose crystal has a simple structure, for the turning crystal and the facts in a slot's tooltip. Written by hand, about the real thing.
+# Salts, minerals and diamond, whose crystal has a simple structure, for the turning crystal and the facts in a slot's tooltip. Written by hand, about the real thing.
 # A line is: GregTech's names of the materials | its structure (one of those in crystal-shapes.txt, which dev/crystals.mjs makes) | the element on each kind of
 # place in it, "Fe/Ni" where two take turns | where it melts in °C, or - where it falls apart first | grams per cm³ | how hard it is on the Mohs scale, talc 1
 # and diamond 10, or -. Texts are in flavour.txt.
@@ -69,3 +69,4 @@ tungsten_trioxide | rhenium trioxide | W O | 1473 | 7.16 | -
 sodium_hydroxide | sodium hydroxide | Na O H | 323 | 2.13 | -
 saltpeter | niter | K N O | 334 | 2.11 | 2
 barite | barite | Ba S O | 1580 | 4.48 | 3.5
+diamond | diamond cubic | C | - | 3.51 | 10
