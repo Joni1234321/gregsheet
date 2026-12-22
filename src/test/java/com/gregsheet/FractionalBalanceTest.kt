@@ -1,6 +1,6 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import net.minecraft.resources.ResourceLocation
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -25,7 +25,7 @@ class FractionalBalanceTest {
         reactor.anchoring = Anchoring.ANCHOR
         reactor.machineCount = 1.0
         graph.addConnection(extractor.id, 0, reactor.id, 0)
-        CoreSolverBalance.balanceFromAnchor(graph, reactor, Counts.FRACTIONAL)
+        CoreSolverBalance.balanceFromAnchor(graph, reactor, Round.EXACT)
         assertEquals(1.0 / 12.0, extractor.machineCount, 0.005, "Extractor machine count must be ~0.0833 without integer ceil! Actual: " + extractor.machineCount)
         graph.balanceFromAnchor(reactor)
         assertEquals(1.0, extractor.machineCount, 0.001, "Whole-number Balance must round up to 1.0! Actual: " + extractor.machineCount)
@@ -53,7 +53,7 @@ class FractionalBalanceTest {
         graph.addConnection(ecrBottom.id, 0, ecrMid.id, 0)
         graph.addConnection(ecrMid.id, 0, ecrRight.id, 0)
         graph.addConnection(ecrRight.id, 0, rotaryHearth.id, 0)
-        CoreSolverBalance.balanceFromAnchor(graph, electromagnet, Counts.FRACTIONAL)
+        CoreSolverBalance.balanceFromAnchor(graph, electromagnet, Round.EXACT)
         assertEquals(0.25, centrifugal.machineCount, 0.01)
         assertEquals(0.25, electrolysis.machineCount, 0.01)
         assertEquals(0.24, ecrBottom.machineCount, 0.01)

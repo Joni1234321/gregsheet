@@ -2,7 +2,7 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Mode
+import com.gregsheet.core.CoreSolverBalance.Round
 import java.util.UUID
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.nbt.CompoundTag
@@ -191,7 +191,7 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
         steps.add(CoreHistory.ModifyProperty.count(node, count))
         if (balance == ON && node.anchoring == Anchoring.FREE) { steps.add(CoreHistory.SetAnchor(graph, listOf(node))) }
         steps.forEach { it.redo(graph) }
-        if (balance == ON) { screen.toolbarWidget.actionHandler.performDefaultBalance(steps) }
+        if (balance == ON) { screen.toolbarWidget.actionHandler.performBalance(Round.UP, steps) }
         else { screen.recordCommand(CoreHistory.Compound(steps, step)) }
         screen.rebuildWidgets()
     }
@@ -584,43 +584,31 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
             }
         }
 
-        /** Alt: exact, Shift: no waste, otherwise the Machine Counts setting. */
-        fun performBalance() {
-            if (Screen.hasAltDown()) { performBalance(Mode.FRACTIONAL) }
-            else if (Screen.hasShiftDown()) { performBalance(Mode.HARMONIZED) }
-            else { performBalance(if (CoreStorage.isBalanceFractionalDefault) Mode.FRACTIONAL else Mode.INTEGER_CEIL) }
-        }
-
-        /** Balances using the Machine Counts setting, ignoring held keys so that Alt+R can use it. */
-        fun performDefaultBalance() { performDefaultBalance(listOf()) }
-
-        fun performDefaultBalance(first: List<CoreHistory.Command>) {
-            // Tutorial steps wait for the whole-number version.
-            performBalance(if (CoreStorage.isBalanceFractionalDefault && ClientTutorial.active == OFF) Mode.FRACTIONAL else Mode.INTEGER_CEIL, first)
-        }
+        /** A click on Balance: rounded up, with Alt exact and with Shift without waste. Hotkeys say which one they want, as they hold those keys too. */
+        fun performBalance() { performBalance(when { Screen.hasAltDown() -> Round.EXACT; Screen.hasShiftDown() -> Round.NO_WASTE; else -> Round.UP }) }
 
         /**
          * What was changed just before, in [first], is undone together with it. A module kept at 1 a second is balanced exactly and then brought to that rate,
          * whatever the anchor's count: it is worked out at 100 so that four decimals are plenty. With several machines to balance around there is no count
          * to pick for no waste, so that is a plain Balance.
          */
-        fun performBalance(asked: Mode, first: List<CoreHistory.Command> = listOf()) {
+        fun performBalance(asked: Round, first: List<CoreHistory.Command> = listOf()) {
             val graph = screen.graph
             val page = CoreStorage.pageManager.activePage
             val perSecond = page.isModuleSubPage && page.perSecond == ON
-            val mode = when {
-                perSecond -> Mode.FRACTIONAL
-                asked == Mode.HARMONIZED && graph.baseNodes.size > 1 -> Mode.INTEGER_CEIL
+            val round = when {
+                perSecond -> Round.EXACT
+                asked == Round.NO_WASTE && graph.baseNodes.size > 1 -> Round.UP
                 else -> asked
             }
             val baseNode = anchorNode(graph)
             val baseName = graph.baseNodes.ifEmpty { listOfNotNull(baseNode) }.joinToString(limit = 3) { it.name ?: "" }
             val oldCounts = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
             if (perSecond && baseNode != null && !baseNode.isJunction) { CoreSolverModules.scale(graph, 100 / baseNode.machineCount) }
-            val result = if (baseNode == null) null else when (mode) {
-                Mode.HARMONIZED -> CoreSolverBalance.balanceHarmonized(graph, baseNode)
-                Mode.FRACTIONAL -> CoreSolverBalance.balanceFromAnchor(graph, baseNode, CoreSolverBalance.Counts.FRACTIONAL)
-                Mode.INTEGER_CEIL -> graph.balanceFromAnchor(baseNode)
+            val result = when {
+                baseNode == null -> null
+                round == Round.NO_WASTE -> graph.balanceHarmonized(baseNode)
+                else -> graph.balanceFromAnchor(baseNode, round)
             }
             CoreSolverModules.keepPerSecond(page)
             val subCmds = ArrayList(first)
@@ -629,26 +617,29 @@ class ClientGuiActions(val screen: ClientGuiScreen) {
                 if (Math.abs(oldC - n.machineCount) > 1e-6) subCmds.add(CoreHistory.ModifyProperty.count(n, n.machineCount, oldC))
             }
             if (subCmds.isNotEmpty()) {
-                screen.recordCommand(CoreHistory.Compound(subCmds,
-                    when (mode) { Mode.HARMONIZED -> "Balance, no waste ($baseName)"; Mode.FRACTIONAL -> "Balance, exact ($baseName)"; Mode.INTEGER_CEIL -> "Balance ($baseName)" }))
+                val kind = when { round == Round.NO_WASTE -> ", no waste"; round == Round.EXACT -> ", exact"; round == Round.DOWN -> ", rounded down"; else -> "" }
+                screen.recordCommand(CoreHistory.Compound(subCmds, "Balance$kind ($baseName)"))
             }
             refreshCounts()
-            when (mode) {
-                Mode.HARMONIZED -> ClientTutorial.onIntegerRatioTriggered()
-                Mode.FRACTIONAL -> ClientTutorial.onFractionalRatioTriggered()
-                Mode.INTEGER_CEIL -> ClientTutorial.onBalanceTriggered()
+            when {
+                round == Round.NO_WASTE -> ClientTutorial.onIntegerRatioTriggered()
+                round == Round.EXACT -> ClientTutorial.onFractionalRatioTriggered()
+                round == Round.UP -> ClientTutorial.onBalanceTriggered()
             }
             if (result != null && result.hasDivergence()) {
                 problem("message.gregsheet.auto_ratio_divergence_toast", result.divergentNodeIds.size)
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f)
             }
-            else if (mode == Mode.HARMONIZED && baseNode != null) {
+            else if (round == Round.NO_WASTE && baseNode != null) {
                 notice("message.gregsheet.auto_ratio_harmonized", baseName, baseNode.machineCount.toInt())
                 playSound(SoundEvents.PLAYER_LEVELUP, 1.2f)
             }
             else {
-                notice(if (mode == Mode.FRACTIONAL && baseNode != null) "message.gregsheet.auto_ratio_fractional"
-                    else "message.gregsheet.auto_ratio_matched", baseName)
+                notice(when {
+                    round == Round.EXACT && baseNode != null -> "message.gregsheet.auto_ratio_fractional"
+                    round == Round.DOWN && baseNode != null -> "message.gregsheet.auto_ratio_down"
+                    else -> "message.gregsheet.auto_ratio_matched"
+                }, baseName)
                 playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2f)
             }
         }

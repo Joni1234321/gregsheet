@@ -13,8 +13,9 @@ position: 3
 
 ## Top Bar and More
 
-- **Balance** (Alt+R): Sets the machine counts along the whole line. Whole or exact numbers follow **Machine Counts** in Settings.
-- **More** > **Balance (exact)**: Always uses decimals, such as 2.37 machines.
+- **Balance** (Alt+R): Sets the machine counts along the whole line, in whole machines rounded up.
+- **More** > **Balance (exact)** (Shift+Alt+R): With decimals, such as 2.37 machines.
+- **More** > **Balance (round down)** (Ctrl+Alt+R): Fewer machines, but some get less than they need.
 - **More** > **Connect** (Shift+C): Wires up matching slots. You pick the items first.
 - **More** > **Max Flow**: Sets every machine on the page to MAX tier.
 

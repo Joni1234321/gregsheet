@@ -62,9 +62,6 @@ class ClientDialogTools {
                 pick("fluids", FluidUnit.entries, ClientGuiFormat::activeFluidUnitMode, { text(it.translationKey) })
                 pick("power", PowerDisplay.entries, settings::powerDisplayMode, { it.displayName })
                 check("same_units", toggle(ClientGui.Prefs.isPreserveUnitPreferences)) { ClientGui.Prefs.setPreserveUnitPreferences(it) }
-                heading("balance")
-                pick("counts", listOf(OFF, ON), settings::balanceFractionalDefault, { tr(if (it == ON) "settings.counts_exact" else "settings.counts_whole") })
-                check("anchor_decimals", settings::preserveFractionalAnchor)
                 heading("no_waste")
                 k.textRight(tr("settings.no_waste_keys"), x + w, y - 12, Theme.FAINT)
                 pick("leftovers", listOf(0.0, 0.01, 0.02, 0.05, 0.10, 0.20), settings::harmonizeSurplusTolerance,

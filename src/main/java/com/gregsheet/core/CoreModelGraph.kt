@@ -1,5 +1,5 @@
 package com.gregsheet.core
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -291,7 +291,7 @@ class CoreModelGraph {
     }
 
     // ---------------------------------------------------------------- solver calls
-    fun balanceFromAnchor(anchor: CoreModelNode, counts: Counts = Counts.WHOLE) = CoreSolverBalance.balanceFromAnchor(this, anchor, counts)
+    fun balanceFromAnchor(anchor: CoreModelNode, round: Round = Round.UP) = CoreSolverBalance.balanceFromAnchor(this, anchor, round)
     fun balanceHarmonized(anchor: CoreModelNode) = CoreSolverBalance.balanceHarmonized(this, anchor)
     /** A wire that carries power (steam to a steam machine or turbine), drawn on the power rail. */
     /** Steam goes through the page's steam pool, like EU, so no wire may carry it into a power slot or out of a boiler. */

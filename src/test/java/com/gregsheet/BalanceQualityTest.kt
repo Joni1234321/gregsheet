@@ -1,7 +1,7 @@
 package com.gregsheet
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreSolver.Wiring
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import java.nio.file.*
 import net.minecraft.nbt.*
 import org.junit.jupiter.api.Assertions.*
@@ -32,7 +32,7 @@ class BalanceQualityTest {
         for ((name, make) in boards) {
             val g = make()
             if (g.nodes.isEmpty()) continue
-            g.balanceFromAnchor(g.findBaseNode() ?: g.nodes[0], Counts.FRACTIONAL)
+            g.balanceFromAnchor(g.findBaseNode() ?: g.nodes[0], Round.EXACT)
             g.computeSummary()
             var starved = 0
             var wasteful = 0

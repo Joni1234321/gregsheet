@@ -1,6 +1,6 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 class TwoStageLinearFlowSolverTest {
@@ -13,7 +13,7 @@ class TwoStageLinearFlowSolverTest {
         val c = graph.machine("Extruder", 20.0, listOf(item("gtceu:iron_plate", 2.0)), listOf(item("gtceu:iron_gear", 1.0)), 2.0)
         graph.addConnection(a.id, 0, b.id, 0)
         graph.addConnection(b.id, 0, c.id, 0)
-        graph.balanceFromAnchor(c, Counts.WHOLE)
+        graph.balanceFromAnchor(c, Round.UP)
         assertEquals(2.0, a.machineCount, 1e-4)
         assertEquals(4.0, b.machineCount, 1e-4)
         assertEquals(2.0, c.machineCount, 1e-4)
@@ -27,7 +27,7 @@ class TwoStageLinearFlowSolverTest {
         val b = graph.machine("Separator", 20.0, listOf(item("gtceu:inter_product", 2.0)), listOf(item("gtceu:final_product", 1.0), fluid("gtceu:recycled_fluid", 1.0)))
         graph.addConnection(a.id, 0, b.id, 0)
         graph.addConnection(b.id, 1, a.id, 1)
-        graph.balanceFromAnchor(a, Counts.WHOLE)
+        graph.balanceFromAnchor(a, Round.UP)
         assertEquals(2.0, a.machineCount, 1e-4)
         assertEquals(2.0, b.machineCount, 1e-4)
     }
@@ -55,7 +55,7 @@ class TwoStageLinearFlowSolverTest {
         graph.addConnection(comp.id, 0, drain.id, 0)
         graph.addConnection(comp.id, 0, hammer.id, 0)
         graph.addConnection(hammer.id, 0, polarizer.id, 0)
-        assertTrue(CoreSolverBalance.balanceFromAnchor(graph, drain, Counts.FRACTIONAL).hasDivergence(), "Divergence warnings should be recorded for deficit loops")
+        assertTrue(CoreSolverBalance.balanceFromAnchor(graph, drain, Round.EXACT).hasDivergence(), "Divergence warnings should be recorded for deficit loops")
         assertTrue(comp.machineCount > 1.0, "Implosion compressor count should reflect upstream scale, not minimum clamp")
     }
 }

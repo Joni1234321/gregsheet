@@ -2,7 +2,7 @@ package com.gregsheet
 import com.gregsheet.compat.CompatGregtechAddons
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreSolver.Wiring
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 class ClosedLoopRecirculationTest {
@@ -60,7 +60,7 @@ class ClosedLoopRecirculationTest {
         graph.addConnection(source.id, 0, extractor.id, 0)
         graph.addConnection(extractor.id, 0, separator.id, 0)
         graph.addConnection(separator.id, 0, extractor.id, 0)
-        val result = graph.balanceFromAnchor(source, Counts.FRACTIONAL)
+        val result = graph.balanceFromAnchor(source, Round.EXACT)
         assertFalse(result.hasDivergence(), "loop warning on " + result.divergentNodeIds)
         assertEquals(5.0, extractor.machineCount, 1e-3)
         assertEquals(5.0, separator.machineCount, 1e-3)
@@ -99,7 +99,7 @@ class ClosedLoopRecirculationTest {
                 val g = dieselLine()
                 g.nodes.forEach { it.machineCount = start }
                 g.named(name).machineCount = 100.0
-                val result = g.balanceFromAnchor(g.named(name), Counts.FRACTIONAL)
+                val result = g.balanceFromAnchor(g.named(name), Round.EXACT)
                 val light = g.named("Light Distillery").machineCount
                 assertFalse(result.hasDivergence(), "$name, from $start")
                 assertEquals(light, g.named("Heavy Distillery").machineCount, light * 0.01, "$name, from $start")
@@ -107,7 +107,7 @@ class ClosedLoopRecirculationTest {
             val g = dieselLine()
             g.nodes.forEach { it.machineCount = start }
             g.named("Light Distillery").machineCount = 1.0
-            assertFalse(g.balanceFromAnchor(g.named("Light Distillery"), Counts.WHOLE).hasDivergence(), "whole, from $start")
+            assertFalse(g.balanceFromAnchor(g.named("Light Distillery"), Round.UP).hasDivergence(), "whole, from $start")
             for (n in g.nodes) assertEquals(1.0, n.machineCount, "${n.name}, from $start")
             // Rounded up, each reactor gets the hydrogen its fuel is needed for, also when no Distillery holds it back.
             for (bought in listOf("nothing", "Distillery")) {
@@ -115,7 +115,7 @@ class ClosedLoopRecirculationTest {
                 inside.nodes.filter { it.name!!.contains(bought) }.forEach { inside.removeNode(it) }
                 inside.nodes.forEach { it.machineCount = start }
                 val electrolyzer = inside.named("Electrolyzer").also { it.machineCount = 1.0 }
-                assertFalse(inside.balanceFromAnchor(electrolyzer, Counts.WHOLE).hasDivergence(), "Electrolyzer, whole, from $start, bought: $bought")
+                assertFalse(inside.balanceFromAnchor(electrolyzer, Round.UP).hasDivergence(), "Electrolyzer, whole, from $start, bought: $bought")
                 for ((name, count, busy) in listOf(Triple("light reactor", 4.0, 3.4188), Triple("heavy reactor", 2.0, 1.0256), Triple("Electrolyzer", 1.0, 1.0), Triple("Mixer", 3.0, 2.0513))) {
                     assertEquals(count, inside.named(name).machineCount, "$name, from $start, bought: $bought")
                     assertEquals(busy, count * inside.named(name).efficiency, 1e-3, "$name, from $start, bought: $bought")

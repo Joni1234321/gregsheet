@@ -1,6 +1,6 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import net.minecraft.resources.ResourceLocation
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -26,7 +26,7 @@ class MassBalanceSolverTest {
         graph.addConnection(ConnectionEdge(nodeB.id, 1, nodeA.id, 0))
         assertTrue(CoreSolver.loops(graph).isNotEmpty())
         nodeB.machineCount = 2.0
-        CoreSolverBalance.balanceFromAnchor(graph, nodeB, Counts.FRACTIONAL)
+        CoreSolverBalance.balanceFromAnchor(graph, nodeB, Round.EXACT)
         // B (2 machines) takes 4000 SO3/s, so A runs 2 machines.
         assertEquals(2.0, nodeB.machineCount, 0.01)
         assertEquals(2.0, nodeA.machineCount, 0.01)

@@ -57,8 +57,6 @@ object CoreStorage {
     val isGridSnapEnabled get() = settings.gridSnapEnabled == ON
     val isShowDebugInfo get() = settings.showDebugInfo == ON
     fun toggleDebugInfo() { settings.showDebugInfo = settings.showDebugInfo.other() }
-    val isBalanceFractionalDefault get() = settings.balanceFractionalDefault == ON
-    val isPreserveFractionalAnchor get() = settings.preserveFractionalAnchor == ON
 
     // Saving and loading
     fun saveToFile(file: File): Boolean {
@@ -246,8 +244,6 @@ object CoreStorage {
         var myTier = ""
         var gridSnapSize = 16
         var showDebugInfo = OFF
-        var balanceFractionalDefault = OFF
-        var preserveFractionalAnchor = ON
         /** Kept as one set for good: the page list screen holds on to it. */
         val collapsedFolders = LinkedHashSet<String>()
 
@@ -256,11 +252,11 @@ object CoreStorage {
             deserializeNBT(CompoundTag().also { Settings().serializeNBT(it) })
         }
 
-        /** Every saved setting. Balance was called AutoRatio when its name was given. */
+        /** Every saved setting. */
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
-            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo, ::preserveFractionalAnchor,
-            ::slowRatesAsTime, ::myTier) + ("autoRatioFractionalDefault" to ::balanceFractionalDefault)
+            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
+            ::slowRatesAsTime, ::myTier)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

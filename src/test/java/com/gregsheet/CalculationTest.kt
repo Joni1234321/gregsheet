@@ -1,7 +1,7 @@
 package com.gregsheet
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import net.minecraft.world.item.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -205,7 +205,7 @@ class CalculationTest {
         val consumer = graph.machine("Exhaust Filter", 20.0, listOf(fluid("gtceu:exhaust", 20.0)))
         graph.addConnection(producer.id, 0, middle.id, 0)
         graph.addConnection(middle.id, 0, consumer.id, 0)
-        graph.balanceFromAnchor(middle, Counts.FRACTIONAL)
+        graph.balanceFromAnchor(middle, Round.EXACT)
         assertEquals(4.0, middle.machineCount, 0.001)
         assertEquals(2.0, producer.machineCount, 0.001)
         assertEquals(10.0, consumer.machineCount, 0.001)

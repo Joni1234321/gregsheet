@@ -107,6 +107,8 @@ object ClientGuiWidgets {
                     "Shift + T" to "gui.gregsheet.hotkey_hud.fluid_unit",
                     "G" to "gui.gregsheet.hotkey_hud.grid_snap",
                     "Alt + R" to "gui.gregsheet.auto_ratio",
+                    "Shift + Alt + R" to "gui.gregsheet.auto_ratio_fractional",
+                    "Ctrl + Alt + R" to "gui.gregsheet.auto_ratio_down",
                     "Shift + C" to "gui.gregsheet.auto_connect",
                     "J" to "gui.gregsheet.hotkey_hud.junction",
                     "Space / Dbl-Click" to "gui.gregsheet.hotkey_hud.add",

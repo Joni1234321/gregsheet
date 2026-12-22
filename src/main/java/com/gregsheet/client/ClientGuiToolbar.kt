@@ -4,6 +4,7 @@ import com.gregsheet.client.ClientGui.Safety.clickSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
+import com.gregsheet.core.CoreSolverBalance.Round
 import com.gregsheet.viewer.Viewer
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
@@ -77,7 +78,7 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     /** Gives where the next button would start. */
     fun addPageButtons(hide: Int): Int {
         var x = add(tbX, tr("arrange"), "gui.gregsheet.tooltip.btn_arrange", Theme.TEXT, screen.actionHandler::arrangeBoard)
-        x = add(x, tr("auto_ratio"), "gui.gregsheet.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performDefaultBalance)
+        x = add(x, tr("auto_ratio"), "gui.gregsheet.tooltip.btn_auto_ratio", Theme.TEXT, actionHandler::performBalance)
         x = lineAfter(addPerSecond(x, hide))
         x = addMenu(x, Menu.RATE, ClientGuiFormat.activeTimeUnit.suffix + " ▼", "gui.gregsheet.tooltip.btn_time_unit")
         val pipes = CoreStorage.settings.pipeMod
@@ -264,7 +265,8 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
     fun buildMoreMenu() {
         menuItems.add(MenuItem(tr("auto_connect"), "Shift+C", "gui.gregsheet.tooltip.btn_auto_connect", actionHandler::performAutoConnect, OFF))
         menuItems.add(MenuItem(tr("auto_ratio_fractional"), "Shift+Alt+R", "gui.gregsheet.tooltip.btn_auto_ratio_exact",
-            { actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL) }, OFF))
+            { actionHandler.performBalance(Round.EXACT) }, OFF))
+        addBalanceDown()
         menuItems.add(MenuItem(tr("max_flow"), null, "gui.gregsheet.tooltip.btn_max_flow", actionHandler::performMaxThroughputOptimization, OFF))
         menuItems.add(divider())
         addOreRoutes()
@@ -306,7 +308,12 @@ class ClientGuiToolbar(val screen: ClientGuiScreen) {
         if (buttons.none { it.label == tr("toolbar.settings") }) { addSettingsRow() }
     }
 
-    /** Apart from [buildMoreMenu] for the same reason as [addPerSecond]. */
+    /** Apart from [buildMoreMenu] for the same reason as [addPerSecond], and so is [addOreRoutes]. */
+    fun addBalanceDown() {
+        menuItems.add(MenuItem(tr("auto_ratio_down"), "Ctrl+Alt+R", "gui.gregsheet.tooltip.btn_auto_ratio_down",
+            { actionHandler.performBalance(Round.DOWN) }, OFF))
+    }
+
     fun addOreRoutes() {
         menuItems.add(MenuItem(tr("ore_routes.menu"), null, "gui.gregsheet.tooltip.btn_ore_routes", { screen.dialogManager.openOreRoutes() }, OFF))
         menuItems.add(MenuItem(tr("power_options.menu"), null, "gui.gregsheet.tooltip.btn_power_options", { screen.dialogManager.openPowerOptions() }, OFF))
@@ -479,7 +486,7 @@ object ClientGuiHotkeys {
         val noMods = !isControl && !isAlt && !isShift
         // The checks further down read only the event's own modifier bits, not the live key state.
         if (isControl && controlKey(screen, key.code, toggle(isShift))) return true
-        if (isAlt && !isControl && altKey(screen, key.code, toggle(isShift))) return true
+        if (isAlt && altKey(screen, key.code, toggle(isControl), toggle(isShift))) return true
         val mx = screen.toCanvasX(screen.lastMouseX)
         val my = screen.toCanvasY(screen.lastMouseY)
         val search = screen.dialogManager.searchDialog
@@ -614,12 +621,11 @@ object ClientGuiHotkeys {
         return true
     }
 
-    fun altKey(screen: ClientGuiScreen, keyCode: Int, shift: Toggle): Boolean {
+    fun altKey(screen: ClientGuiScreen, keyCode: Int, control: Toggle, shift: Toggle): Boolean {
         when (keyCode) {
             GLFW.GLFW_KEY_R -> {
                 closePopups(screen)
-                if (shift == ON) screen.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Mode.FRACTIONAL)
-                else screen.toolbarWidget.actionHandler.performDefaultBalance()
+                screen.toolbarWidget.actionHandler.performBalance(when { control == ON -> Round.DOWN; shift == ON -> Round.EXACT; else -> Round.UP })
             }
             GLFW.GLFW_KEY_P -> {
                 closePopups(screen)

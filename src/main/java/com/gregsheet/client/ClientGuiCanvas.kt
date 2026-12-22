@@ -65,7 +65,7 @@ object ClientGuiCanvas {
             addFluidVeins()
             addSeparator()
             add("gui.gregsheet.menu.auto_connect", "Shift+C") { screen.toolbarWidget.actionHandler.performAutoConnect() }
-            add("gui.gregsheet.menu.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performDefaultBalance() }
+            add("gui.gregsheet.menu.auto_ratio", "Alt+R") { screen.toolbarWidget.actionHandler.performBalance() }
             addSeparator()
             add("gui.gregsheet.arrange", null) { screen.actionHandler.arrangeBoard() }
             add("gui.gregsheet.menu.fit_view", "Home") { screen.actionHandler.fitToView() }

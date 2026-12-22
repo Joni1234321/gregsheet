@@ -1,6 +1,6 @@
 package com.gregsheet
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import java.nio.file.*
 import java.util.Locale
 import java.util.Random
@@ -84,8 +84,8 @@ class SolverSnapshotTest {
                 if (nodes.isEmpty()) continue
                 val anchor = b.findBaseNode() ?: nodes[0]
                 val r = when (mode) {
-                    "whole" -> b.balanceFromAnchor(anchor, Counts.WHOLE)
-                    "exact" -> b.balanceFromAnchor(anchor, Counts.FRACTIONAL)
+                    "whole" -> b.balanceFromAnchor(anchor, Round.UP)
+                    "exact" -> b.balanceFromAnchor(anchor, Round.EXACT)
                     else -> b.balanceHarmonized(anchor)
                 }
                 out.append("balance ").append(mode).append(" anchor n").append(nodes.indexOf(anchor)).append(" divergent ").append(r.hasDivergence()).append('\n')

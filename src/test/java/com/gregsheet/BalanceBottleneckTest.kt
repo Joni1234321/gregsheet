@@ -1,7 +1,7 @@
 package com.gregsheet
 import com.gregsheet.compat.CompatGregtechAddons
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolverBalance.Counts
+import com.gregsheet.core.CoreSolverBalance.Round
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 /** Whole-number Balance gives every machine enough: chanced outputs, the scarcest of several slots, long chains and loops that must not blow up. */
@@ -28,7 +28,7 @@ class BalanceBottleneckTest {
         val press = g.node("forming_press", "Forming Press", Voltage.LV, listOf(item("gtceu:lightning_shard", 1.0)), count = 1.0, anchor = Anchoring.ANCHOR)
         g.wire(extractor, 0, autoclave, 0)
         g.wire(autoclave, 0, press, 0)
-        CoreSolverBalance.balanceFromAnchor(g, press, Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(g, press, Round.UP)
         assertTrue(autoclave.machineCount >= 2.0, "Autoclave must be at least 2 machines to fulfill 50% chance shard demand without bottleneck! Actual: " + autoclave.machineCount)
         assertTrue(extractor.machineCount >= 2.0, "Extractor must be at least 2 machines to supply 2 Autoclaves! Actual: " + extractor.machineCount)
         val eff = CoreSolver.solve(g)
@@ -44,7 +44,7 @@ class BalanceBottleneckTest {
         turbine.recipeCategoryId = rl("gtceu:gas_turbine")
         turbine.setGenerator(PowerFlow.GENERATOR)
         g.wire(well, 0, turbine, 0)
-        CoreSolverBalance.balanceFromAnchor(g, well, Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(g, well, Round.UP)
         CoreSolver.solve(g)
         assertTrue(turbine.isTurbine && turbine.role.isOperational(g))
         assertEquals(3.0, turbine.machineCount)
@@ -57,7 +57,7 @@ class BalanceBottleneckTest {
      */
     @Test
     fun sideBranchIsFittedToItself() {
-        for (mode in Counts.entries) {
+        for (mode in listOf(Round.UP, Round.DOWN, Round.EXACT)) {
             val g = CoreModelGraph()
             val greenhouse = g.node("greenhouse", "Greenhouse", Voltage.MV, outs = listOf(item("minecraft:oak_log", 2.0), item("minecraft:oak_sapling", 0.125)))
             val compressor = g.node("compressor", "Compressor", Voltage.LV, listOf(item("minecraft:oak_sapling", 0.5)), count = 15.0, anchor = Anchoring.ANCHOR)
@@ -68,7 +68,11 @@ class BalanceBottleneckTest {
             g.wire(greenhouse, 1, compressor, 0)
             g.wire(oven, 0, still, 0)
             g.wire(still, 0, turbine, 0)
-            val want = if (mode == Counts.WHOLE) listOf(60.0, 15.0, 8.0, 1.0, 13.0) else listOf(60.0, 15.0, 7.1111, 1.0, 12.0313)
+            val want = when (mode) {
+                Round.UP -> listOf(60.0, 15.0, 8.0, 1.0, 13.0)
+                Round.DOWN -> listOf(60.0, 15.0, 7.0, 1.0, 12.0)
+                else -> listOf(60.0, 15.0, 7.1111, 1.0, 12.0313)
+            }
             for (press in 1..2) {
                 CoreSolverBalance.balanceFromAnchor(g, compressor, mode)
                 g.nodes.forEachIndexed { i, n -> assertEquals(want[i], n.machineCount, 2e-4, "$mode, press $press: ${n.name}") }
@@ -84,7 +88,7 @@ class BalanceBottleneckTest {
         val consumer = g.node("forming_press", "Forming Press", Voltage.LV, listOf(item("gtceu:item_a", 1.0), item("gtceu:item_b", 1.0)), count = 1.0, anchor = Anchoring.ANCHOR)
         g.wire(producer, 0, consumer, 0)
         g.wire(producer, 1, consumer, 1)
-        CoreSolverBalance.balanceFromAnchor(g, consumer, Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(g, consumer, Round.UP)
         assertTrue(producer.machineCount >= 3.0, "Producer must scale up to bottleneck (45% slot) needing 3 machines! Actual: " + producer.machineCount)
         assertEquals(1.0, CoreSolver.solve(g)[consumer.id] ?: 0.0, 1e-3, "Consumer must operate at 100% efficiency without bottleneck")
     }
@@ -109,7 +113,7 @@ class BalanceBottleneckTest {
         g.wire(lap2, 0, lap3, 1)
         g.wire(lap3, 0, lap4, 1)
         g.wire(lap4, 0, turbine, 0)
-        CoreSolverBalance.balanceFromAnchor(g, lap1, Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(g, lap1, Round.UP)
         assertEquals(listOf(1.0, 4.0, 32.0, 263.0), listOf(lap1, lap2, lap3, lap4).map { it.machineCount }, "each stage burns all the steam of the one before")
         assertTrue(turbine.machineCount in 1586.0..1592.0, "Turbine must scale to ~1586 machines! Actual: " + turbine.machineCount)
         assertEquals(179.0, sieve.machineCount, 1.0, "Sieve machine count should be ~179! Actual: " + sieve.machineCount)
@@ -142,7 +146,7 @@ class BalanceBottleneckTest {
         g.wire(lcrHeavy, 0, crackers[0], 0)
         g.wire(lcrNaphtha, 0, crackers[2], 0)
         crackers.forEachIndexed { i, c -> g.wire(c, 0, ends[i], 0) }
-        CoreSolverBalance.balanceFromAnchor(g, ends[0], Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(g, ends[0], Round.UP)
         assertEquals(0.3, ends[0].machineCount, 1e-4)
         for (n in listOf(lcrHeavy, lcrLight, dtHeavy, pyro)) assertTrue(n.machineCount <= 5.0, n.name + " must not explode in count! Actual: " + n.machineCount)
     }

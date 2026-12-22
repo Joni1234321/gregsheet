@@ -453,7 +453,7 @@ class ClientCheck(val name: String, val out: Path) {
                 board.actionHandler.togglePerSecond(page)
                 expect("At 1 per second: at ×1, and the cards as before", atOne() to rates(), wanted)
                 page.graph.nodes[0].machineCount = 7.0
-                board.toolbarWidget.actionHandler.performDefaultBalance()
+                board.toolbarWidget.actionHandler.performBalance(CoreSolverBalance.Round.UP)
                 CoreSolverModules.syncParentModule(page)
                 expect("The same after a wrong count and Balance", atOne() to rates(), wanted)
                 board.rebuildWidgets()

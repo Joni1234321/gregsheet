@@ -90,7 +90,7 @@ class ModuleSlotsTest {
         line.graph.addConnection(module.id, module.outputs.indexOfFirst { it.id!!.path == "iron_plate" }, buyer.id, 0)
         buyer.machineCount = 5.0
         module.machineCount = 1 / 11.0
-        CoreSolverBalance.balanceFromAnchor(line.graph, module, CoreSolverBalance.Counts.WHOLE)
+        CoreSolverBalance.balanceFromAnchor(line.graph, module, CoreSolverBalance.Round.UP)
         assertEquals(1 / 11.0, module.machineCount)
         assertEquals(1.0, buyer.machineCount)
     }

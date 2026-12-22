@@ -11,16 +11,14 @@ import net.minecraft.resources.ResourceLocation
 /**
  * Balance: machine counts that make every wire carry what its consumer needs, starting from one anchor machine.
  * Machines that feed the anchor (upstream) grow to what is asked of them; machines it feeds (downstream) grow to use what
- * reaches them. The counts are spread without rounding until they stop changing, then rounded up once. A side branch, fed by a machine before the
+ * reaches them. The counts are spread without rounding until they stop changing, then rounded once. A side branch, fed by a machine before the
  * anchor but not leading to it, keeps its size: its machines are fitted to each other first ([fitSideBranches]).
  * Several machines can keep their count ([sizeAround]): those that do not feed each other are all anchors, and of a chain the one that is used up first.
  */
 object CoreSolverBalance {
     const val MAX_BALANCE_COUNT = 100_000.0
-    enum class Mode { FRACTIONAL, INTEGER_CEIL, HARMONIZED }
-    /** Machine counts as whole machines, or with four decimals. */
-    enum class Counts { WHOLE, FRACTIONAL }
-    enum class Rounding { UP, DOWN }
+    /** Whole machines rounded up or down, four decimals, or the size of the line at which whole machines leave nothing over ([balanceHarmonized]). */
+    enum class Round { UP, DOWN, EXACT, NO_WASTE }
     /** What a loop asks of its own machines: all it uses; nothing of those with users outside it ([Spread.exits]); nothing at all. */
     enum class LoopDemand { ALL, FEEDS_ITSELF, NONE }
 
@@ -30,13 +28,15 @@ object CoreSolverBalance {
         companion object { val EMPTY = Result(0, setOf(), OFF) }
     }
 
-    /** Whole machines are rounded up (or down), shared machines, modules whose count is a rate and the exact mode keep four decimals. */
-    fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, countMode: Counts, rounding: Rounding) =
-        if (countMode == Counts.FRACTIONAL || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == ON) round4(raw)
-        else max(1.0, if (rounding == Rounding.DOWN) floor(raw + 1e-6) else ceil(raw - 1e-6))
+    /** Shared machines and modules whose count is a rate keep four decimals, however the others are rounded. */
+    fun quantize(graph: CoreModelGraph, node: CoreModelNode, raw: Double, round: Round) = when {
+        round == Round.EXACT || graph.isShared(node) || node.isModule && node.dedicatedSubPage?.perSecond == ON -> round4(raw)
+        round == Round.DOWN -> max(1.0, floor(raw + 1e-6))
+        else -> max(1.0, ceil(raw - 1e-6))
+    }
 
-    /** Balances around the anchor and every other machine marked for it. */
-    fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, countMode: Counts): Result {
+    /** Balances around the anchor and every other machine marked for it, which keep their counts, decimals too. */
+    fun balanceFromAnchor(graph: CoreModelGraph, anchor: CoreModelNode, round: Round): Result {
         if (graph.nodes.isEmpty()) { return Result.EMPTY }
         graph.cleanupInvalidConnections()
         for (n in graph.nodes) {
@@ -49,17 +49,14 @@ object CoreSolverBalance {
         val marked = (listOf(anchor) + graph.baseNodes).distinct()
         val held = marked.flatMapTo(HashSet()) { groupOf(graph, it) }
         for (m in marked) {
-            val count = m.machineCount
-            val keepFraction = countMode == Counts.FRACTIONAL || abs(count - Math.round(count)) > EPS && CoreStorage.isPreserveFractionalAnchor
             setCount(graph, m, when {
                 m.isJunction -> 1.0
-                m.isModule -> count // a part of a module, exact: 1/11 of it so that it holds 1 Greenhouse
-                keepFraction -> round4(count)
-                else -> quantize(graph, m, count, Counts.WHOLE, Rounding.UP)
+                m.isModule -> m.machineCount // a part of a module, exact: 1/11 of it so that it holds 1 Greenhouse
+                else -> round4(m.machineCount)
             })
         }
         val targets = marked.associateWith { it.machineCount }
-        val needed = sizeAround(graph, marked, held, countMode, warnings, clamped)
+        val needed = sizeAround(graph, marked, held, round, warnings, clamped)
         // A loop that cannot run at full speed gets a warning on its machines. That shows before rounding, as a rounded-up machine is slow without harm.
         CoreSolver.solve(graph)
         for (loop in CoreSolver.loops(graph)) {
@@ -69,7 +66,7 @@ object CoreSolverBalance {
         }
         for ((id, c) in needed) {
             val n = graph.findNodeById(id)!!
-            if (!n.isJunction && !held.contains(id)) { setCount(graph, n, quantize(graph, n, c, countMode, Rounding.UP)) }
+            if (!n.isJunction && !held.contains(id)) { setCount(graph, n, quantize(graph, n, c, round)) }
         }
         targets.forEach { (m, count) -> setCount(graph, m, count) }
         CoreSolver.solve(graph)
@@ -165,7 +162,7 @@ object CoreSolverBalance {
      * then need more than it has, it is used up first, so it takes the place of the anchors it is linked to and they have room to spare: one Distillation
      * Tower and one Cracker both stay at one, whichever is the bigger. What feeds a marked machine before an anchor is sized for all of it.
      */
-    fun sizeAround(graph: CoreModelGraph, marked: List<CoreModelNode>, held: Set<String>, countMode: Counts, warnings: MutableMap<String, Divergence>,
+    fun sizeAround(graph: CoreModelGraph, marked: List<CoreModelNode>, held: Set<String>, round: Round, warnings: MutableMap<String, Divergence>,
         clamped: BooleanArray): Map<String, Double> {
         val start = graph.nodes.associate { it.id to it.machineCount }
         val order = ArrayDeque(marked)
@@ -174,7 +171,7 @@ object CoreSolverBalance {
             start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
             warnings.clear()
             clamped[0] = false
-            fitSideBranches(graph, anchors, null, countMode, warnings, clamped)
+            fitSideBranches(graph, anchors, null, round, warnings, clamped)
             return spread(graph, anchors, warnings, clamped, null, fixed)
         }
         while (true) {
@@ -204,21 +201,21 @@ object CoreSolverBalance {
      * Fits the machines of each side branch to each other: the machine that lets the most of the others keep their count is the branch's own anchor (the
      * bigger branch on a tie), so a second Balance changes nothing. Branches of a branch go first, as their demand counts for the machine feeding them.
      */
-    fun fitSideBranches(graph: CoreModelGraph, around: List<CoreModelNode>, part: Set<String>?, countMode: Counts, warnings: MutableMap<String, Divergence>,
+    fun fitSideBranches(graph: CoreModelGraph, around: List<CoreModelNode>, part: Set<String>?, round: Round, warnings: MutableMap<String, Divergence>,
         clamped: BooleanArray) {
         for (branch in Spread(graph, around, LoopDemand.ALL, warnings, clamped, part).sideBranches()) {
             val machines = branch.map { graph.findNodeById(it)!! }.filter { !it.isJunction }
             val start = machines.associate { it.id to it.machineCount }
             fun sized(from: CoreModelNode, warnings: MutableMap<String, Divergence>, clamped: BooleanArray): Map<String, Double> {
                 val counts = spread(graph, listOf(from), warnings, clamped, branch).filterKeys { start.containsKey(it) }
-                return counts.mapValues { (id, c) -> quantize(graph, graph.findNodeById(id)!!, c, countMode, Rounding.UP) }
+                return counts.mapValues { (id, c) -> quantize(graph, graph.findNodeById(id)!!, c, round) }
             }
             val own = machines.map { m ->
                 val counts = sized(m, HashMap(), booleanArrayOf(false))
                 start.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
                 Triple(m, counts.count { (id, c) -> abs(c - start.getValue(id)) > 1e-3 }, start.entries.sumOf { (id, c) -> counts[id] ?: c })
             }.minWithOrNull(compareBy({ it.second }, { -it.third }))?.first ?: continue
-            fitSideBranches(graph, listOf(own), branch, countMode, warnings, clamped)
+            fitSideBranches(graph, listOf(own), branch, round, warnings, clamped)
             sized(own, warnings, clamped).forEach { (id, c) -> setCount(graph, graph.findNodeById(id)!!, c) }
         }
     }
@@ -509,7 +506,7 @@ object CoreSolverBalance {
     fun balanceHarmonized(graph: CoreModelGraph, anchor: CoreModelNode): Result {
         val before = graph.nodes.associateTo(HashMap()) { it.id to it.machineCount }
         anchor.machineCount = 1.0
-        balanceFromAnchor(graph, anchor, Counts.FRACTIONAL)
+        balanceFromAnchor(graph, anchor, Round.EXACT)
         val ratios = graph.nodes.filter { !it.isJunction && it.machineCount > EPS }.map { it.machineCount }
         before.forEach { (id, c) -> graph.findNodeById(id)!!.machineCount = c }
         val maxScale = max(1, CoreStorage.settings.maxHarmonizeScale)
@@ -542,7 +539,7 @@ object CoreSolverBalance {
             }
         }
         anchor.machineCount = best.toDouble()
-        return balanceFromAnchor(graph, anchor, Counts.WHOLE)
+        return balanceFromAnchor(graph, anchor, Round.UP)
     }
 
     /** How many consumers a new wire from this slot keeps busy, counting existing feeds. Rounded down. */
@@ -553,8 +550,7 @@ object CoreSolverBalance {
             else producer.calculateSingleMachineOutputRate(producer.outputs[out]) * producer.machineCount * speed
         val single = consumer.calculateSingleMachineInputRate(consumer.inputs[input])
         if (single <= EPS) { return 1.0 }
-        return quantize(graph, consumer, (made + otherSupply(graph, consumer, input, producer.id)) / single,
-            if (graph.isShared(consumer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.DOWN)
+        return quantize(graph, consumer, (made + otherSupply(graph, consumer, input, producer.id)) / single, Round.DOWN)
     }
 
     /** How many producers a new wire into this consumer slot needs, after what already feeds it. Rounded up. */
@@ -565,8 +561,7 @@ object CoreSolverBalance {
         val speed = if (producer.efficiency > 0.00001) producer.efficiency else 1.0
         val single = producer.calculateSingleMachineOutputRate(producer.outputs[out]) * speed
         if (single <= EPS) { return 1.0 }
-        return quantize(graph, producer, max(0.0, need - otherSupply(graph, consumer, input, producer.id)) / single,
-            if (graph.isShared(producer)) Counts.FRACTIONAL else Counts.WHOLE, Rounding.UP)
+        return quantize(graph, producer, max(0.0, need - otherSupply(graph, consumer, input, producer.id)) / single, Round.UP)
     }
 
     fun otherSupply(graph: CoreModelGraph, consumer: CoreModelNode, input: Int, except: String): Double {
