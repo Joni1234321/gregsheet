@@ -335,10 +335,11 @@ class ViewerEmi : EmiPlugin {
                 val backing = unwrapBackingRecipe(recipe)
                 val adapter = CoreMods.getAdapterForCategory(catId)
                 if (!adapter.adaptRecipeDetails(recipe, backing, details) && backing != null) {
-                    if (CompatGregtechRecipes.Handler.isGTRecipe(backing)) { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details) }
-                    else if (CoreMods.allLoadedAdapters.none { it !== adapter && it.adaptRecipeDetails(recipe, backing,
-                        details) } && backing is AbstractCookingRecipe) {
-                        details.durationTicks = backing.cookingTime.toDouble()
+                    when {
+                        CompatGregtechRecipes.Handler.isGTRecipe(backing) -> { CompatGregtechRecipes.Details.extractGTRecipeDetails(backing, details) }
+                        // Before the other mods are asked: GregTech says yes to any recipe, without reading its time.
+                        backing is AbstractCookingRecipe -> { details.durationTicks = backing.cookingTime.toDouble() }
+                        else -> { CoreMods.allLoadedAdapters.any { it !== adapter && it.adaptRecipeDetails(recipe, backing, details) } }
                     }
                 }
             }
