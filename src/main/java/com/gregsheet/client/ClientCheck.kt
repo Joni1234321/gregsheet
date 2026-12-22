@@ -1308,6 +1308,7 @@ class ClientCheck(val name: String, val out: Path) {
             waitFor(60) { ClientSearch.Cache.GLOBAL_CACHED == ON }
             shot("water-search") {
                 searchDialog.openForWire(OpenWire(Port(user, Side.INPUT, 0), user.posX - 80, user.posY + 60, ON))
+                searchDialog.searchBox.value = "water collect"
                 searchDialog.updateSearchResultsSynchronously("water collect")
                 val makers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == Compat.WaterMakers.CATEGORY.toString() }
                 expect("Water made in a second", makers.associate { it.displayName to (it.recipe as CoreModelNode).outputs[0].amount },
