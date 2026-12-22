@@ -213,7 +213,7 @@ class ViewerEmi : EmiPlugin {
             (out.name?.let { lower(it.string) } ?: "").contains(text) || (out.id?.let { lower(it.toString()) } ?: "").contains(text)
     }
 
-    /** Chemical formulas on EMI's own pictures (Formulas in EMI in Settings), as On the Picture writes them on the board. The mixins call it. */
+    /** Chemical formulas on EMI's own pictures (Formulas in EMI and Machines in Settings), as On the Picture writes them on the board. The mixins call it. */
     object Formulas {
         class Spot(val graphics: GuiGraphics, val shown: EmiIngredient, val x: Int, val y: Int)
         val waiting = ArrayList<Spot>()
@@ -236,8 +236,7 @@ class ViewerEmi : EmiPlugin {
         /** Not where several things take turns in one picture. */
         fun write(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int, high: Float) {
             val one = shown.emiStacks.singleOrNull()?.takeIf { !it.isEmpty } ?: return
-            val stack = Stack(if (one.key is Fluid) StackType.FLUID else StackType.ITEM, one.id, null, 1.0, 1.0)
-            if (ClientFormulas.of(stack).text.isNotEmpty()) graphics.layer(300f) { ClientFormulas.onPicture(graphics, stack, x, y, high) }
+            ClientFormulas.onScreen(graphics, if (one.key is Fluid) StackType.FLUID else StackType.ITEM, one.id, x, y, 300f, high)
         }
     }
 

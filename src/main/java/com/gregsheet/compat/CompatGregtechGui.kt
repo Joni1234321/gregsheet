@@ -3,6 +3,7 @@ import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogAddons
 import com.gregsheet.client.ClientDialogMachine.ChipRow.Chip
 import com.gregsheet.client.ClientDialogMachine.Companion.line
+import com.gregsheet.client.ClientFormulas
 import com.gregsheet.client.ClientGui
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.font
@@ -10,8 +11,13 @@ import com.gregsheet.compat.CompatGui.Header
 import com.gregsheet.compat.CompatStarTech.HellForge
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
+import com.gregtechceu.gtceu.api.gui.widget.TankWidget
+import com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer
+import com.lowdragmc.lowdraglib.gui.widget.*
 import java.util.function.DoubleConsumer
 import java.util.regex.Pattern
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Items
@@ -21,6 +27,24 @@ import net.minecraftforge.api.distmarker.*
 class CompatGregtechGui : CompatGui.Handler {
     val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI")
     override fun getModId() = "gtceu"
+
+    /** Chemical formulas on the tanks and item slots of a machine's window (Formulas in EMI and Machines in Settings), over the amount. The mixins call it. */
+    object Formulas {
+        fun onTank(graphics: GuiGraphics, tank: TankWidget) {
+            if (!tank.fluid.isEmpty) write(graphics, tank, StackType.FLUID, keyOf(tank.fluid.fluid), 1f)
+        }
+
+        /** Not on the player's own items below. */
+        fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
+            if (!slot.isPlayerContainer && !slot.isPlayerHotBar && !slot.item.isEmpty) write(graphics, slot, StackType.ITEM, keyOf(slot.item.item), 200f)
+        }
+
+        /** Only in a window: on a recipe page EMI's own slots, which lie over GregTech's, have them. */
+        fun write(graphics: GuiGraphics, slot: Widget, type: StackType, id: ResourceLocation?, z: Float) {
+            if (CoreStorage.emiFormulas == OFF || Minecraft.getInstance().screen !is ModularUIGuiContainer || slot.size.width != 18 || slot.size.height != 18) return
+            ClientFormulas.onScreen(graphics, type, id, slot.position.x + 1, slot.position.y + 1, z, 10.5f)
+        }
+    }
 
     override fun Header.draw() {
         when {

@@ -239,7 +239,7 @@ object CoreStorage {
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var formulas = FormulaLook.PICTURE
-        /** Written on EMI's pictures too. */
+        /** Written on EMI's pictures and in machine windows too. */
         var emiFormulas = ON
         var wireStyle = WireStyle.CURVED
         var pipeMod = PipeMod.OFF

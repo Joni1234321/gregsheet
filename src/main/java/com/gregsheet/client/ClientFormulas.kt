@@ -153,6 +153,12 @@ object ClientFormulas {
         }
     }
 
+    /** On a 16x16 picture of another screen (EMI, a machine's window), in front of what it draws up to [z]. */
+    fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) {
+        val stack = Stack(type, id, null, 1.0, 1.0)
+        if (of(stack).text.isNotEmpty()) graphics.layer(z) { onPicture(graphics, stack, x, y, high) }
+    }
+
     val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f)
     /**
      * Writes it on the 16x16 picture at x, y, as large as goes: over a fluid's plain square, or in one line in the bottom corner of an item's. Where only the top
