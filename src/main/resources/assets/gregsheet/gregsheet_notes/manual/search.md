@@ -34,6 +34,10 @@ position: 1
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.
 
+## Water Makers
+
+- The Water Collector (80 mB/s on average), Aqueous Accumulator (5,000 mB/s) and Infinite Water Cover (16,000 mB/s) are listed too, by name or when you drop a wire that needs Water.
+
 ## One Row per Material Family
 
 - A recipe that repeats for every material, like Crushed Ore + Water → Purified Ore, shows as one row with an orange edge: "Crushed Ore → Purified Ore".

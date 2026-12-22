@@ -20,6 +20,7 @@ fun energyLine(node: CoreModelNode, power: Double, unit: String): Component =
 /** Registers the built-in mod adapters. Loaded by name at run time. */
 object Compat {
     @JvmStatic fun registerBuiltinAdapters() {
+        CoreMods.register(WaterMakers())     // Priority 120
         CoreMods.register(CompatSteam())     // Priority 110
         CoreMods.register(CompatStarTech())  // Priority 105
         CoreMods.register(CompatNewAge())    // Priority 105
@@ -109,6 +110,53 @@ object Compat {
             val VANILLA_CATEGORIES = setOf("crafting", "smelting", "blasting", "smoking", "campfire_cooking", "stonecutting", "smithing", "brewing",
                 "composting", "anvil")
         }
+    }
+
+    /**
+     * Blocks that make water out of nothing. Their mods have no recipe for that, so recipe search lists these cards, each with what it makes in a second.
+     * Before the adapters of GregTech and Thermal, which would take the card for a machine of theirs with power and tiers.
+     */
+    class WaterMakers : CoreMods.Adapter {
+        override val modId get() = "gregsheet_water"
+        override val priority get() = 120
+        override val isLoaded get() = true
+        override fun handlesCategory(categoryId: ResourceLocation?) = categoryId == CATEGORY
+        override fun handlesNode(node: CoreModelNode) = node.recipeCategoryId == CATEGORY
+        override fun getEnergyType(node: CoreModelNode) = Energy.NONE
+        override fun computeSingleMachinePower(node: CoreModelNode) = 0.0
+        override fun buildEnergyTooltip(node: CoreModelNode): List<Component> = listOf(craftTime(node))
+
+        override fun collectNativeCatalogRecipes(collector: MutableList<Searchable>) {
+            add(collector, "watercollector:watercollector", collected)
+            add(collector, "thermal:device_water_gen", accumulated)
+            add(collector, "gtceu:infinite_water_cover", 16000.0)
+        }
+
+        fun add(collector: MutableList<Searchable>, machine: String, perSecond: Double) {
+            val stack = stackOf(id(machine))
+            if (CoreCatalog.Crawler.isItemDisabledOrHidden(stack.item, null)) return
+            val node = CoreModelNode.create(id(machine), stack.hoverName.string, TICKS_PER_SECOND, 0.0, Voltage.ULV)
+            node.recipeCategoryId = CATEGORY
+            node.addOutput(Stack.fluid(id("minecraft:water"), null, perSecond))
+            collector.add(CoreCatalog.NativeSearch.createRecipe(node, id(machine)!!, CATEGORY.toString(),
+                text("category.gregsheet.water_maker")))
+        }
+
+        /** The Water Collector's mB per cycle, times a random number between two multipliers unless the lowest is 1 or more: 4 mB/t in Monifactory. */
+        val collected: Double get() {
+            val least = setting("MB_MULTI_MIN", 0.0)
+            val average = if (least < 1) (least + setting("MB_MULTI_MAX", 1.0)) / 2 else 1.0
+            return setting("MB_PER_CYCLE", 8.0) * average * TICKS_PER_SECOND / setting("TICKS_PER_CYCLE", 1.0)
+        }
+
+        fun setting(name: String, usual: Double) = (Reflect.call(Reflect.getStatic(Reflect.cls("com.leclowndu93150.watercollector.config.ModConfigCommon"),
+            "COLLECTOR_$name"), "get") as? Number)?.toDouble() ?: usual
+
+        /** Thermal's Aqueous Accumulator, beside two water sources. */
+        val accumulated get() = ((Reflect.getStatic(Reflect.cls("cofh.thermal.core.common.block.entity.device.DeviceWaterGenBlockEntity"),
+            "GENERATION_RATE") as? Number)?.toDouble() ?: 250.0) * TICKS_PER_SECOND
+
+        companion object { val CATEGORY = id("gregsheet:water_maker") }
     }
 
     /** Base adapter for Create-style kinetic (SU) machines: RPM-based speed, SU formatting and tooltips. */

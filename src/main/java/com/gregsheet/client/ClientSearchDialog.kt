@@ -6,7 +6,6 @@ import com.gregsheet.core.*
 import com.gregsheet.viewer.*
 import dev.emi.emi.api.recipe.EmiRecipe
 import java.util.IdentityHashMap
-import java.util.function.Supplier
 import kotlin.math.abs
 import kotlin.math.sign
 import net.minecraft.ChatFormatting
@@ -815,7 +814,6 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
 
         fun convertRecipeToNode(recipe: Any?): CoreModelNode? {
-            if (recipe is Supplier<*>) { return recipe.get() as? CoreModelNode }
             if (recipe is CoreModelNode) { return recipe.copy() }
             return Viewer.activeAdapter.convertToNode(recipe) ?: (recipe as? ViewerJei.Wrapper<*>)?.let { ViewerJei.Converter.convert(it) }
         }

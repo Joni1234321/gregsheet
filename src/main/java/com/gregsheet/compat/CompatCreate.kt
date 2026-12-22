@@ -470,7 +470,7 @@ class CompatCreate : Compat.KineticAdapter() {
             }
             val templateNode = factory(itemId, name) ?: return
             collector.add(CoreCatalog.NativeSearch.createRecipe(templateNode, itemId, category.categoryId.toString(),
-                text(category.langKey)) { factory(itemId, name)!! })
+                text(category.langKey)))
         }
     }
 

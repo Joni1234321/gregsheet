@@ -22,8 +22,8 @@ object CoreCatalog {
     }
 
     object NativeSearch {
-        fun createRecipe(templateNode: CoreModelNode, itemId: ResourceLocation, categoryId: String, categoryName: String,
-            nodeSupplier: Supplier<CoreModelNode>): Searchable {
+        /** The search entry of a card made by us, for a machine its mod has no recipe for. */
+        fun createRecipe(templateNode: CoreModelNode, itemId: ResourceLocation, categoryId: String, categoryName: String): Searchable {
             val displayName = templateNode.name!!
             val inputNames = ArrayList<String>()
             val inputIds = ArrayList<ResourceLocation>()
@@ -31,12 +31,10 @@ object CoreCatalog {
             val outputNames = ArrayList<String>()
             val outputIds = ArrayList<ResourceLocation>()
             populateStackMetadata(templateNode.outputs, outputNames, outputIds)
-            outputIds.add(itemId)
-            outputNames.add(displayName.lowercase())
             val ws = StringBuilder()
             templateNode.machineIcon?.let { appendId(ws, it) }
             for (wsId in templateNode.availableWorkstations) { appendId(ws, wsId) }
-            return Searchable(nodeSupplier, id("gregsheet:native/" + itemId.namespace + "/" + itemId.path), displayName,
+            return Searchable(templateNode, id("gregsheet:native/" + itemId.namespace + "/" + itemId.path), displayName,
                 itemId.namespace.intern(), categoryId.intern(), categoryName.intern(), buildSearchIndex(inputNames, inputIds, displayName, templateNode),
                 buildSearchIndex(outputNames, outputIds, displayName, templateNode), inputIds.toTypedArray(), outputIds.toTypedArray(),
                 inputNames.toTypedArray(), outputNames.toTypedArray(), ON, ws.toString().trim())
@@ -48,14 +46,14 @@ object CoreCatalog {
             for (stack in stacks) {
                 if (stack == null) continue
                 stack.id?.let { ids.add(it) }
-                if (!stack.displayName.isEmpty()) { names.add(stack.displayName.lowercase()) }
+                if (!stack.displayName.isEmpty()) { names.add(stack.displayName) }
                 if (stack.isStressUnit) names.addAll(listOf("su", "stress", "units", "kinetic"))
             }
         }
 
         fun buildSearchIndex(names: List<String>, ids: List<ResourceLocation>, displayName: String, node: CoreModelNode): String {
             val sb = StringBuilder()
-            for (name in names) sb.append(name).append(' ')
+            for (name in names) sb.append(name.lowercase()).append(' ')
             for (rl in ids) appendId(sb, rl)
             sb.append(displayName.lowercase()).append(' ')
             if (node.isGenerator) sb.append("generator generator_node ")

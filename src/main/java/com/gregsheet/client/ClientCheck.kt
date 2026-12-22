@@ -47,7 +47,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash)
+        ::templates, ::pins, ::push, ::crash, ::water)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -1288,6 +1288,41 @@ class ClientCheck(val name: String, val out: Path) {
                 }
             }
             say("Expected: a template first, its module second and balanced to the wire; ${takers.size} wires, search OFF")
+        }
+    }
+
+    /** The blocks that make Water without a recipe (Compat.WaterMakers): "water collect" typed for a wire that wants Water, and the Water Collector picked. */
+    fun water() {
+        val user = machine("gtceu:lv_ore_washer", "Water user", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore").apply {
+            clearInputs()
+            addInput(Stack.fluid(id("minecraft:water"), "Water", 1000.0))
+        }
+        onPage({
+            /** A game that got the makers by a live push has neither the adapter nor its cards in recipe search. */
+            if (CoreMods.getAdapterForModId("gregsheet_water") !is Compat.WaterMakers) {
+                CoreMods.register(Compat.WaterMakers())
+                ClientSearch.Cache.clearGlobalCache()
+                ClientSearch.Cache.ensureGlobalRecipesCachedAsync(null)
+            }
+        }) {
+            waitFor(60) { ClientSearch.Cache.GLOBAL_CACHED == ON }
+            shot("water-search") {
+                searchDialog.openForWire(OpenWire(Port(user, Side.INPUT, 0), user.posX - 80, user.posY + 60, ON))
+                searchDialog.updateSearchResultsSynchronously("water collect")
+                val makers = ClientSearch.Cache.globalRecipes.filter { it.categoryId == Compat.WaterMakers.CATEGORY.toString() }
+                expect("Water made in a second", makers.associate { it.displayName to (it.recipe as CoreModelNode).outputs[0].amount },
+                    "{Water Collector=80.0, Aqueous Accumulator=5000.0, Infinite Water Cover=16000.0}")
+                expect("First row", (searchDialog.rows.firstOrNull() as? Searchable)?.displayName, "Water Collector")
+            }
+            shot("water-card") {
+                searchDialog.rows.firstOrNull()?.let { searchDialog.pick(it) }
+                board.actionHandler.fitToView()
+                val card = g.nodes.last()
+                expect("The card, wired to the slot", card.machineIcon to g.connections.map { it.fromNodeId == card.id && it.toNodeId == user.id },
+                    "(watercollector:watercollector, [true])")
+                expect("Its adapter and energy", card.adapter.modId to card.energyType, "(gregsheet_water, NONE)")
+                say("x${card.machineCount} for 200 mB/s (2.5 make that much)")
+            }
         }
     }
 

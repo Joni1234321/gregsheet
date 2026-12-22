@@ -469,7 +469,10 @@ object ClientSearch {
         fun later(row: Any): Viewer.Need? {
             val mine = CoreStorage.myTier ?: return null
             return when (row) {
-                is Searchable -> Viewer.activeAdapter.need(row.recipeId)
+                /** A card of our own (a machine without a recipe) waits for its machine. */
+                is Searchable -> Viewer.activeAdapter.need(row.recipeId) ?: (row.recipe as? CoreModelNode)?.machineIcon?.let { machine ->
+                    Viewer.activeAdapter.earliestTier(machine)?.let { Viewer.Need(it, machine) }
+                }
                 is TemplateRow -> row.template.recipes.mapNotNull { Viewer.activeAdapter.need(it) }.maxByOrNull { it.tier }
                 is FamilyRow -> row.need
                 else -> null
