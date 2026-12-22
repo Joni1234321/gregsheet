@@ -56,8 +56,8 @@ object Viewer {
     }
 
     /** Search row icon for a recipe already turned into a board node: inputs (its machine when it needs none), arrow, outputs. */
-    fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?) = renderRowIcon(graphics,
-        listX, rowY, rn.inputs.ifEmpty { listOf(Stack.item(rn.machineIcon, null, 1.0)) },
+    fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?,
+        inputs: List<Stack> = rn.inputs) = renderRowIcon(graphics, listX, rowY, inputs.ifEmpty { listOf(Stack.item(rn.machineIcon, null, 1.0)) },
         if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
         { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) }, { s, x ->
             ClientRender.Ingredients.render(graphics, s, x, rowY + 8)

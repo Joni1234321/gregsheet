@@ -178,9 +178,23 @@ object CoreModelRecipe {
         const val MIN_USES = 5
         /** One way to run a recipe: with this modifier, or as it is. */
         class Option(val recipe: Searchable, val modifier: ResourceLocation?)
+        var members: Map<Searchable, List<Option>> = mapOf()
+        var builtFor = -1L
 
-        /** Each recipe once, in the order of the list: a row of its own, or all options of one at the first of them. */
-        fun group(recipes: List<Searchable>): List<List<Option>> {
+        /** The options each recipe of this list is one of, worked out once per list version. Crafting has no modifiers, and its long tags take a second. */
+        @Synchronized fun current(version: Long, recipes: List<Searchable>): Map<Searchable, List<Option>> {
+            if (version != builtFor) {
+                members = build(recipes.filter { it.isSupported == ON && it.categoryId != "crafting" })
+                builtFor = version
+            }
+            return members
+        }
+
+        /** The recipes in rows, in the order of the list: those that are options of one together, any other alone. */
+        fun rows(recipes: List<Searchable>, members: Map<Searchable, List<Option>>) = recipes.groupBy { members[it] ?: it }.values
+            .map { row -> row.map { sr -> members[sr]?.first { it.recipe === sr } ?: Option(sr, null) } }
+
+        fun build(recipes: List<Searchable>): Map<Searchable, List<Option>> {
             val byRest = LinkedHashMap<Any, ArrayList<Option>>()
             for ((made, same) in recipes.groupBy { listOf(it.categoryId, it.displayName, it.outputIds?.toSet()) }) {
                 if (same.size < 2) continue
@@ -193,15 +207,16 @@ object CoreModelRecipe {
                 }
             }
             val shared = byRest.values.filter { it.size > 1 }
-            val uses = shared.flatten().groupingBy { it.modifier }.eachCount() + (null to Int.MAX_VALUE)
+            val counts = shared.flatten().groupingBy { it.recipe.categoryId to it.modifier }.eachCount()
+            fun uses(option: Option) = if (option.modifier == null) Int.MAX_VALUE else counts[option.recipe.categoryId to option.modifier]!!
             val found = IdentityHashMap<Searchable, List<Option>>()
             /** The most used modifiers first: a bolt cut from a rod or a screw is grouped by its coolant. */
-            for (options in shared.map { all -> all.filter { uses[it.modifier]!! >= MIN_USES } }.filter { it.size > 1 }
-                .sortedWith(compareByDescending<List<Option>> { all -> all.minOf { uses[it.modifier]!! } }.thenByDescending { it.size })) {
+            for (options in shared.map { all -> all.filter { uses(it) >= MIN_USES } }.filter { it.size > 1 }
+                .sortedWith(compareByDescending<List<Option>> { all -> all.minOf(::uses) }.thenByDescending { it.size })) {
                 val free = options.filter { it.recipe !in found }
                 if (free.size > 1 && free.distinctBy { it.modifier }.size == free.size) { free.forEach { found[it.recipe] = free } }
             }
-            return recipes.mapNotNull { sr -> (found[sr] ?: listOf(Option(sr, null))).takeIf { it[0].recipe === sr } }
+            return found
         }
     }
 

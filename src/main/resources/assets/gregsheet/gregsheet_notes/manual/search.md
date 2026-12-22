@@ -36,10 +36,13 @@ position: 1
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.
 
+## One Row per Choice
+
+- Recipes that differ only in something added, like Fertilizer in the Greenhouse, the coolant in a Cutter or the gas in a blast furnace, are one row. Each choice is a button with its time: put the mouse on one to see what it takes and gives, click it to add it. It is the same in Switch Recipe and Show All.
+
 ## All Recipes of a Machine
 
 - Type a machine's name, like `greenhouse`, and press **Show All** on its row: every recipe it has, over the whole board, with pictures of what goes in and what comes out. Things it needs but does not use up, like a sapling or a circuit, are there too.
-- Recipes that differ only in something added, like Fertilizer in the Greenhouse, the coolant in a Cutter or the gas in a blast furnace, are one row. Each choice is a button with its time: put the mouse on one to see what it takes and gives, click it to add it.
 - A click adds that recipe. **Shift+click** adds it and stays, to pick more; their cards go under each other.
 - The box at the top right narrows the list with the same words as recipe search. **R** / **U** look up the item under the mouse, and **Esc** goes back to the search.
 

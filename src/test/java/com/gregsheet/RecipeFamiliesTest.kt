@@ -41,7 +41,8 @@ class RecipeFamiliesTest {
             .flatMap { (from, to) -> coolants.map { recipe("cutter", listOf(from, it), listOf(to)) } }
         val bends = listOf("ingot", "plate").map { recipe("bender", listOf(it), listOf("foil")) }
         /** The dump's names are the outputs', so what makes the same has the same name. */
-        val groups = CoreModelRecipe.Modifiers.group((cuts + bends).map { it.copy(displayName = it.outputIds!![0].path) })
+        val recipes = (cuts + bends).map { it.copy(displayName = it.outputIds!![0].path) }
+        val groups = CoreModelRecipe.Modifiers.rows(recipes, CoreModelRecipe.Modifiers.build(recipes))
         assertEquals(List(6) { 3 } + listOf(1, 1), groups.map { it.size }, "a cut is one row whatever cools it, and an ingot instead of a plate is another recipe")
         assertTrue(groups.take(6).all { row -> row.map { it.modifier!!.path } == coolants }, "a bolt is grouped by its coolant, not by what it is cut from")
     }

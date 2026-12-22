@@ -451,6 +451,8 @@ object ClientSearch {
         data class AnyMaterial(val family: Family)
         /** One row for a recipe that repeats per material: a click lists its members. materials: how many of them match the search. */
         data class FamilyRow(val family: Family, val materials: Int, val score: Int, val need: Viewer.Need?)
+        /** Recipes that differ only in a modifier, on one row. */
+        class ModifierRow(val options: List<CoreModelRecipe.Modifiers.Option>)
         /** One row for something the listed recipes make, in Switch Recipe: a click lists the recipes that give it. */
         data class ProductRow(val id: ResourceLocation, val name: String, val recipes: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
@@ -478,6 +480,8 @@ object ClientSearch {
                 }
                 is TemplateRow -> row.template.recipes.mapNotNull { Viewer.activeAdapter.need(it) }.maxByOrNull { it.tier }
                 is FamilyRow -> row.need
+                /** It waits only when all its options do. */
+                is ClientSearchDialog.OptionRow -> row.fitting.map { later(it.recipe) }.let { needs -> if (null in needs) null else needs.minBy { it!!.tier } }
                 else -> null
             }?.takeIf { it.tier > mine }
         }
@@ -557,7 +561,16 @@ object ClientSearch {
             val foldedFamilies = folded.mapTo(HashSet()) { it.family }
             /** A hearted recipe also gets a row of its own, above the family it is in. */
             val plain = listed.filter { it.isHearted == ON || members[it.recipe]?.family !in foldedFamilies }
-            val resolved = plain.sortedByDescending { it.score }.take(200).map {
+            /** Recipes that differ only in a modifier are one row, in the place of the best of them; the others get null here. */
+            val together = IdentityHashMap<Searchable, ModifierRow?>()
+            if (fold == ON && showFavoritesOnly == OFF && ClientTutorial.active == OFF) {
+                val modifiers = CoreModelRecipe.Modifiers.current(Cache.GLOBAL_VERSION, sourceList)
+                val best = plain.filter { it.recipe in modifiers }.sortedByDescending { it.score }.map { it.recipe }
+                for (options in CoreModelRecipe.Modifiers.rows(best, modifiers).filter { it.size > 1 }) {
+                    options.forEachIndexed { i, option -> together[option.recipe] = if (i == 0) ModifierRow(options) else null }
+                }
+            }
+            val resolved = plain.filter { it.recipe !in together || together[it.recipe] != null }.sortedByDescending { it.score }.take(200).map {
                 it.copy(isDefault = toggle(ModCompat.isEmiLoaded() && ViewerEmi.Search.isDefaultRecipe(it.recipe.recipe, toggle(target != null),
                     contextualDefaultId, hasQuery, parsedQuery)))
             }
@@ -576,7 +589,7 @@ object ClientSearch {
                 return Results((folded.sortedBy { it.family.title }.map { it.score to it } + made.values.sortedBy { it.name }.map { it.score to it } + fuels).sortedByDescending { it.first }.take(150).map { it.second }, tabs, single.size, listOf())
             }
             /** Families go first, so on equal scores they stay ahead of the plain rows and are not cut off. */
-            return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to it.recipe }).sortedByDescending { it.first }.take(150).map { it.second },
+            return Results((folded.sortedBy { it.family.title }.map { it.score to it } + resolved.sortedWith(compareByDescending<ScoredRecipe> { it.score }.thenByDescending { it.isDefault }.thenByDescending { it.isFavorite }.thenBy { it.recipe.displayName }).map { it.score to (together[it.recipe] ?: it.recipe) }).sortedByDescending { it.first }.take(150).map { it.second },
                 tabs, single.size,
                 if (target == null && only == null && family == null && showFavoritesOnly == OFF) findMachines(query.orEmpty(), sourceList) else listOf())
         }

@@ -1229,7 +1229,7 @@ class ClientCheck(val name: String, val out: Path) {
         onPage({ searchDialog.show("benzene") }) {
             val dialog = searchDialog
             onGame {
-                for (sr in dialog.rows.filterIsInstance<Searchable>().take(6)) {
+                for (sr in dialog.rows.mapNotNull { dialog.recipeOf(it) }.take(6)) {
                     say("${sr.displayName}: ${dialog.rowInfo(sr).text} [${dialog.rowInfo(sr).tier ?: "no tier"}]")
                 }
                 say("Expected: a tier on every row with EU/t (64 EU/t is MV, 1.92k EU/t is EV)")
@@ -1249,7 +1249,7 @@ class ClientCheck(val name: String, val out: Path) {
             shot("search-table") { dialogs.openRecipeTable(greenhouse) }
             onGame {
                 val table = dialogs.recipeTable!!
-                val rows = table.rows.filterIsInstance<ClientSearchTable.Row>()
+                val rows = table.rows.filterIsInstance<ClientSearchDialog.OptionRow>()
                 val recipes = rows.flatMap { row -> row.options.map { it.recipe } }
                 val before = g.nodes.toList()
                 expect("${table.title}: listed", recipes.distinct().size, greenhouse.recipes.size)
@@ -1278,7 +1278,7 @@ class ClientCheck(val name: String, val out: Path) {
                 if (one == null) { say("No hearted recipe to look for") }
                 else {
                     dialog.updateSearchResultsSynchronously(one.displayName)
-                    expect("\"${one.displayName}\" starts with a hearted recipe", dialog.rows.firstNotNullOf { it as? Searchable }.recipeId in hearted)
+                    expect("\"${one.displayName}\" starts with a hearted recipe", dialog.rows.firstNotNullOf { dialog.recipeOf(it) }.recipeId in hearted)
                 }
             }
             /** With My tier on MV: what can be built first, the rest under Later with its reason. */
@@ -1289,10 +1289,10 @@ class ClientCheck(val name: String, val out: Path) {
                 dialog.updateSearchResultsSynchronously("benzene")
                 val split = dialog.rows.indexOf(ClientSearch.Query.Later)
                 say("My tier MV: $split rows, then Later with ${dialog.rows.size - split - 1} (expected some under Later)")
-                for (row in dialog.rows.drop(split + 1).filterIsInstance<Searchable>().take(4)) {
+                for (row in dialog.rows.drop(split + 1).mapNotNull { dialog.recipeOf(it) }.take(4)) {
                     say("  ${row.recipeId}: ${dialog.queryEngine.later(row)?.let { "${it.tier} ${it.input ?: "power"}" }}")
                 }
-                expect("Above the line but over MV", dialog.rows.take(maxOf(split, 0)).filterIsInstance<Searchable>().count { Voltage.MV < (dialog.rowInfo(it).tier ?: Voltage.LV) }, 0)
+                expect("Above the line but over MV", dialog.rows.take(maxOf(split, 0)).mapNotNull { dialog.recipeOf(it) }.count { Voltage.MV < (dialog.rowInfo(it).tier ?: Voltage.LV) }, 0)
                 dialog.scroll.show(minOf(split + 2, dialog.rows.size - 1))
             }
             step { dialog.mouseClicked(Mouse(dialog.layout().x + dialog.layout().w - 40.0, dialog.layout().y + 8.0, 0)) }
@@ -1304,7 +1304,7 @@ class ClientCheck(val name: String, val out: Path) {
             for ((i, taker) in takers.withIndex()) {
                 step {
                     dialog.openForWire(OpenWire(Port(taker, Side.INPUT, 0), taker.posX - 80, taker.posY + 60, toggle(i == 1)))
-                    val lines = dialog.rows.takeWhile { it !is Searchable }.map {
+                    val lines = dialog.rows.takeWhile { dialog.recipeOf(it) == null }.map {
                         when (it) {
                             is ClientSearch.Query.ModuleRow -> "Module ${it.page.name}"
                             is ClientSearch.Query.TemplateRow -> "Template ${it.template.name} ${it.template.tier}"
@@ -1373,11 +1373,11 @@ class ClientCheck(val name: String, val out: Path) {
         onGame {
             val dialog = searchDialog
             for (row in dialog.rows.take(8)) {
-                say(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials" else "Row: ${(row as? Searchable)?.displayName ?: row}")
+                say(if (row is ClientSearch.Query.FamilyRow) "Family: ${row.family.title} [${row.family.members[0].categoryName}], ${row.materials} of ${row.family.materialCount} materials" else "Row: ${dialog.recipeOf(row)?.displayName ?: row}")
             }
             say("Families in all: ${CoreModelRecipe.Families.members.values.distinctBy { it.family }.size} over ${CoreModelRecipe.Families.members.size} recipes, from ${CoreModelRecipe.Families.materials.size} material names")
             say("Expected: family rows such as Crushed Ore → Purified Ore [Ore Washer]")
-            (dialog.rows.firstOrNull { it is Searchable } as? Searchable)?.let { sr ->
+            dialog.rows.firstNotNullOfOrNull { dialog.recipeOf(it) }?.let { sr ->
                 say("First plain row: in ${sr.inputIds?.joinToString()}, out ${sr.outputIds?.joinToString()}, material ${CoreModelRecipe.Families.material(sr) { CoreModelRecipe.Families.materialsIn(it) }}")
             }
         }
@@ -1390,10 +1390,10 @@ class ClientCheck(val name: String, val out: Path) {
             say("Opened: ${dialog.openFamily?.title}, ${dialog.rows.size} rows listed")
             dialog.searchBox.value = "iron"
             dialog.updateSearchResultsSynchronously("iron")
-            say("After typing iron: ${dialog.rows.filterIsInstance<Searchable>().take(4).joinToString { it.displayName }}")
+            say("After typing iron: ${dialog.rows.mapNotNull { dialog.recipeOf(it) }.take(4).joinToString { it.displayName }}")
         }
         onGame {
-            dialog.pick(dialog.rows.first { it is Searchable })
+            dialog.pick(dialog.rows.firstNotNullOf { dialog.recipeOf(it) })
             say("Placed: ${g.nodes.joinToString { it.name + ": " + it.inputs.joinToString { s -> s.displayName } }} (expected one card taking Crushed Iron Ore)")
         }
     }
@@ -1442,12 +1442,12 @@ class ClientCheck(val name: String, val out: Path) {
         val benzene = dialog.rows.first { it is ClientSearch.Query.ProductRow && it.name == "Benzene" }
         shot("products-benzene") {
             dialog.pick(benzene)
-            val ways = dialog.rows.filterIsInstance<Searchable>()
+            val ways = dialog.rows.mapNotNull { dialog.recipeOf(it) }
             for (sr in ways.take(6)) say("${dialog.rowInfo(sr).inputs.joinToString(" + ")} -> ${dialog.rowInfo(sr).outputs.joinToString(" + ")}: ${dialog.productInfo(sr).text}")
             expect("Fastest first", ways.map { dialog.productInfo(it).rate }.let { it == it.sortedDescending() })
         }
         onGame {
-            val first = dialog.rows.first { it is Searchable } as Searchable
+            val first = dialog.rows.firstNotNullOf { dialog.recipeOf(it) }
             val told = dialog.productInfo(first).rate
             val node = dialog.switchTargetNode!!
             dialog.pick(first)
@@ -1462,14 +1462,30 @@ class ClientCheck(val name: String, val out: Path) {
         }
         shot("products-logs") { dialog.pick(dialog.rows.first { it is ClientSearch.Query.ProductRow && it.name == "Charcoal" }) }
         onGame {
-            val first = dialog.rows.first { it is Searchable } as Searchable
+            val first = dialog.rows.firstNotNullOf { dialog.recipeOf(it) }
             val named = dialog.rowInfo(first).inputs
             val node = dialog.switchTargetNode!!
             dialog.pick(first)
             say("The row says \"${named.joinToString(" + ")}\", the card \"${CoreSolverOres.cardName(g, node)}\" (expected any log as one name)")
             expect("One name for each slot", named.size, node.inputs.size)
             expect("Any log starts on", node.inputs.first { it.hasAlternatives() }.displayName, "Oak Log")
+            /** A Greenhouse, which has no hatches yet: a log plain, with Fertilizer or with Phyto-Gro is one row. */
+            dialog.show("greenhouse")
+            dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
         }
+        shot("products-options") { dialog.pick(dialog.rows.first { it is ClientSearch.Query.ProductRow && it.name == "Acacia Log" }) }
+        onGame {
+            val row = dialog.rows.single() as ClientSearchDialog.OptionRow
+            val rates = row.options.map { dialog.productInfo(it.recipe).rate }
+            say("Acacia Log: ${row.options.map { "${it.modifier?.path ?: "plain"} ${dialog.stats(it.recipe)}" }}")
+            expect("Three options, each faster than the one before", rates.size == 3 && rates[0] > 0 && rates == rates.sorted())
+            expect("The row starts on the fastest", row.first === row.options.last())
+            val node = dialog.switchTargetNode!!
+            row.pointed = row.options[1]
+            dialog.pick(row)
+            expect("The card takes the option picked", node.inputs.any { it.id == row.options[1].modifier })
+        }
+        shot("search-options") { dialog.show("acacia log") }
     }
 
     /** The note pages with something to click: a GTNH map's tooltip, picks on the veins page, and the production lines, whose buttons must all lead somewhere. */
@@ -1679,13 +1695,13 @@ class ClientCheck(val name: String, val out: Path) {
         onGame {
             val dialog = searchDialog
             dialog.pick(dialog.rows.first { it is ClientSearch.Query.Machine })
-            say("Search \"${dialog.searchBox.value}\": ${dialog.rows.size} rows: ${dialog.rows.take(12).joinToString { (it as? Searchable)?.inputNames?.joinToString("+") ?: it.javaClass.simpleName }} (expected the fuels)")
+            say("Search \"${dialog.searchBox.value}\": ${dialog.rows.size} rows: ${dialog.rows.take(12).joinToString { row -> dialog.recipeOf(row)?.inputNames?.joinToString("+") ?: row.javaClass.simpleName }} (expected the fuels)")
         }
         val dialog = searchDialog
         shot("fuels")
         onGame {
             val node = dialog.switchTargetNode!!
-            dialog.pick(dialog.rows.last { it is Searchable })
+            dialog.pick(dialog.rows.last { dialog.recipeOf(it) != null })
             say("Picked the last one: ${node.name}, burns ${node.inputs.map { it.displayName }}")
             dialog.openForSwitch(node, Port(node, Side.INPUT, 0))
             say("Input tile clicked: \"${dialog.searchBox.value}\" gives ${dialog.rows.size} rows (expected 1 or more)")

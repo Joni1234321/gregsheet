@@ -79,6 +79,40 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
      */
     class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>, val node: CoreModelNode? = null,
         val kept: List<Stack> = listOf())
+    /** Recipes that differ only in a modifier (Fertilizer, a coolant), as one row, here and in Show All. fitting: the options that fit the words typed. */
+    inner class OptionRow(val all: List<Option>, val fitting: List<Option> = all) {
+        /** Slowest first, so mostly from the plain recipe up. */
+        val options by lazy {
+            all.sortedWith(compareByDescending<Option> { rowInfo(it.recipe).node?.baseDurationTicks ?: 0.0 }.thenBy { it.modifier?.path.orEmpty() })
+        }
+        /** Of the options that can be built: the hearted one, else a favourite, else the fastest way to make the open product, else the slowest. */
+        val first by lazy {
+            val hearted = ClientSearch.Cache.heartedRecipeIds
+            val fit = options.filter { it in fitting }.let { fit -> fit.filter { !isLater(it) }.ifEmpty { fit } }
+            fit.firstOrNull { it.recipe.recipeId in hearted } ?: fit.firstOrNull { ClientSearch.Cache.isRecipeFavorite(it.recipe.recipe) }
+                ?: if (makesProduct) fit.maxBy { productInfo(it.recipe).rate } else fit[0]
+        }
+        var pointed: Option? = null
+        /** What the row shows and a click on it picks. */
+        val shown get() = pointed ?: first
+
+        /** The button under the mouse is the one shown, for as long as the light is on the row. */
+        fun point(k: ClientDialog.Kit, x: Int, y: Int, w: Int, h: Int, lit: Toggle) {
+            val i = if (k.hover(x, y, w * options.size, h)) (k.mouseX - x) / w else -1
+            pointed = options.getOrNull(i) ?: pointed.takeIf { lit == ON }
+        }
+    }
+
+    fun isLater(option: Option) = queryEngine.later(option.recipe) != null
+    fun Stack.isModifier(option: Option) = option.modifier != null && option.modifier in alternatives
+    /** What an option uses up besides its modifier, which has a button of its own. */
+    fun plainInputs(option: Option) = rowInfo(option.recipe).node?.inputs.orEmpty().filter { !it.isModifier(option) }
+    /** The recipe a row stands for, null for a row that is no recipe. */
+    fun recipeOf(row: Any) = if (row is OptionRow) row.shown.recipe else row as? Searchable
+    /** Whether the recipes listed are ways to make the open product, for the card being switched. */
+    val makesProduct get() = openProduct != null && openFamily == null && switchTargetNode != null
+    /** How fast a way makes the open product and what a unit costs in power; for any other recipe its time and power. */
+    fun stats(sr: Searchable) = if (makesProduct) productInfo(sr).text else rowInfo(sr).text
     val filterDialog = ClientSearchFilter(parent)
     /** The list under the My tier field. */
     val menu = ClientDialog.Menu()
@@ -194,9 +228,11 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         productInfo.clear()
         rows.clear()
         /** The ways to make the open product: hearted ones first, then the fastest. */
-        val found = if (openProduct == null || openFamily != null) results.rows
+        val listed = results.rows.map { if (it is ClientSearch.Query.ModifierRow) OptionRow(it.options) else it }
+        val found = if (!makesProduct) listed
             else ClientSearch.Cache.heartedRecipeIds.let { hearted ->
-                results.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenByDescending { productInfo(it).rate })
+                listed.filter { recipeOf(it) != null }
+                    .sortedWith(compareByDescending<Any> { recipeOf(it)!!.recipeId in hearted }.thenByDescending { productInfo(recipeOf(it)!!).rate })
             }
         val all = results.machines + findModules() + listOfNotNull(openFamily?.let { ClientSearch.Query.AnyMaterial(it) }) + found
         /** What can't be built yet goes to the bottom, in the same order. */
@@ -251,7 +287,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         if (cursor < 0) { stickyHoverRecipe = null }
         else {
             scroll.show(cursor)
-            stickyHoverRecipe = rows[cursor] as? Searchable
+            stickyHoverRecipe = recipeOf(rows[cursor])
         }
     }
 
@@ -347,7 +383,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             parent.rebuildWidgets()
             return
         }
-        val sr = row as Searchable
+        val sr = recipeOf(row)!!
         val switchTarget = switchTargetNode
         if (switchTarget != null) {
             Viewer.activeAdapter.convertToNode(sr.recipe)?.let { parent.actionHandler.switchNodeRecipe(switchTarget, it) }
@@ -505,18 +541,16 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                 val backW = font.width(tr("search.family_back")) + 12
                 k.tab(tr("search.family_back"), l.listX, l.tabY, backW, TAB_H, OFF) { closeFamily() }
                 val info = if (family != null) tr("search.family_info", family.materialCount)
-                    else tr("search.product_info", rows.count { it !== ClientSearch.Query.Later }, product!!.name)
+                    else tr("search.product_info", rows.sumOf { if (it is OptionRow) it.fitting.size else if (it === ClientSearch.Query.Later) 0 else 1 },
+                        product!!.name)
                 k.text(k.fit(info, l.listW - backW - 6), l.listX + backW + 6, l.tabY + 3, Theme.MUTED)
             }
             else if (l.hasTabs == ON) { renderTabs(k, l) }
             if (l.hasOutside == ON) renderOutsideRow(k, l)
             k.list(scroll, rows, l.listX, l.listY, l.listW, l.listH, ROW_HEIGHT) { row, i, x, y, w ->
                 /** Once the mouse moves, the row under it takes the light and shows its preview */
-                if (mouseCursor == ON && row !== ClientSearch.Query.Later && k.hover(x, y, w, ROW_HEIGHT)) {
-                    cursor = i
-                    stickyHoverRecipe = row as? Searchable
-                }
-                if (row === stickyHoverRecipe) stickyHoverRowY = y
+                val pointed = mouseCursor == ON && row !== ClientSearch.Query.Later && k.hover(x, y, w, ROW_HEIGHT)
+                if (pointed) { cursor = i }
                 val lit = toggle(i == cursorIndex())
                 val need = queryEngine.later(row)
                 when (row) {
@@ -531,8 +565,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
                         need, x, y, w, lit) { pick(row) }
                     is ClientSearch.Query.ProductRow -> renderProductRow(k, row, x, y, w, lit)
                     is ClientSearch.Query.AnyMaterial -> renderFamilyRow(k, row.family, tr("search.family_any"), null, x, y, w, lit) { pick(row) }
-                    else -> renderRow(k, row as Searchable, need, x, y, w, lit)
+                    else -> renderRow(k, row, need, x, y, w, lit)
                 }
+                if (pointed) { stickyHoverRecipe = recipeOf(row) }
+                if (stickyHoverRecipe != null && recipeOf(row) === stickyHoverRecipe) { stickyHoverRowY = y }
                 /** Greyed over its pictures too, until the light is on it. */
                 if (need != null && lit == OFF) { k.g.layer(250f) { k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.alpha(Theme.SLOT, 0x78)) } }
             }
@@ -623,14 +659,65 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         k.text(k.fit(stack.displayName + " · " + what, l.listX + l.listW - end - 12), end + 8, l.outsideY + 8, Theme.MUTED)
     }
 
-    /** A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. */
-    fun renderRow(k: ClientDialog.Kit, sr: Searchable, need: Viewer.Need?, x: Int, y: Int, w: Int, lit: Toggle) {
+    /** What a row says at the right of its second line. */
+    fun note(k: ClientDialog.Kit, sr: Searchable, need: Viewer.Need?, w: Int) = listOf(reason(k, need, w), stats(sr)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    /**
+     * A button for each option of a row: the modifier's picture, none for the plain recipe, and in a wide one the time it takes (or how fast it makes the
+     * open product). Returns the modifier under the mouse.
+     */
+    fun renderOptions(k: ClientDialog.Kit, row: OptionRow, x: Int, y: Int, w: Int, h: Int): Stack? {
+        var over: Stack? = null
+        row.options.forEachIndexed { i, option ->
+            val left = x + i * w
+            val hover = k.hover(left, y, w, h)
+            val shown = toggle(option === row.shown)
+            k.pickBox(left, y, w - 2, h, shown, toggle(hover))
+            val stack = rowInfo(option.recipe).node?.inputs?.firstOrNull { it.isModifier(option) }
+            if (stack != null) {
+                val top = y + (h - 18) / 2
+                ClientRender.Ingredients.render(k.g, stack, left + 1, top)
+                if (stack.isFluid || stack.amount > 1) { Viewer.drawAmount(k.g, stack.amount, stack.type, left + 1, top) }
+                if (hover) { over = stack }
+            }
+            else if (hover) { k.tooltip = listOf(ClientDialog.line(tr("search.no_modifier"), Theme.TEXT)) }
+            if (w > SLIM_OPTION_W) { k.textRight(optionLabel(option), left + w - 6, y + (h - 8) / 2, if (shown == ON) Theme.TEXT else Theme.MUTED) }
+            else if (stack == null) { k.textCenter("–", left + w / 2 - 1, y + (h - 8) / 2, Theme.MUTED) }
+            if (!hover && isLater(option)) { k.g.layer(250f) { k.g.fill(left, y, left + w - 2, y + h, Theme.alpha(Theme.SLOT, 0x78)) } }
+        }
+        return over
+    }
+
+    fun optionLabel(option: Option) = stats(option.recipe).substringBefore(" · ")
+
+    /**
+     * A result row: the whole row adds the recipe, the star or a right-click makes it a favourite. One with options has a button for each, left of the
+     * widest note any of them has, so that the buttons stand still.
+     */
+    fun renderRow(k: ClientDialog.Kit, row: Any, need: Viewer.Need?, x: Int, y: Int, w: Int, lit: Toggle) {
         val target = wire
+        val starX = x + w - 20
+        val starY = y + 7
+        /** The recipe type is left out when it is the open tab's or the card's own. */
+        val type = recipeOf(row)!!.let { it.categoryName.ifEmpty { it.categoryId.orEmpty() } }
+            .takeIf { switchTargetNode == null && tabs.none { tab -> tab.categoryId == selectedTab && tab.name == it } }.orEmpty()
+        val options = row as? OptionRow
+        var optionW = 0
+        var optionsX = starX
+        if (options != null) {
+            val widest = options.options.maxOf { font.width(note(k, it.recipe, need, w / 3)) }
+            val noteW = minOf(w / 3, maxOf(font.width(type) + ClientGui.TierLabel.WIDTH + 6, widest))
+            val wide = options.options.maxOf { font.width(optionLabel(it)) } + 28
+            optionW = if (options.options.size * wide <= (w - noteW) / 2) wide else SLIM_OPTION_W
+            optionsX = starX - 12 - noteW - options.options.size * optionW
+            options.point(k, optionsX, y + 6, optionW, 20, lit)
+        }
+        val sr = recipeOf(row)!!
         val query = searchBox.value.trim()
         val isDefault = ModCompat.isEmiLoaded()
             && ViewerEmi.Search.isDefaultRecipe(sr.recipe, toggle(target != null), queryEngine.currentContextualDefaultRecipeId, toggle(!query.isEmpty()),
                 query)
-        k.hit(x, y, w, ROW_HEIGHT) { pick(sr) }
+        k.hit(x, y, w, ROW_HEIGHT) { pick(row) }
         k.rightHit(x, y, w, ROW_HEIGHT) { toggleFavorite(sr) }
         if (lit == ON) {
             k.g.fill(x, y, x + w, y + ROW_HEIGHT, Theme.ROW_HOVER)
@@ -639,30 +726,28 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         /** The recipe EMI would pick gets an amber bar on its left edge. */
         if (isDefault) k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.SELECTED)
         val matched = ClientSearch.findMatchedOutput(sr, queryEngine.currentParsedQuery, target?.port?.stack?.id, target?.port?.stack?.displayName)
-        val iconW = Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
         val names = rowInfo(sr)
-        /** A way to make the open product says how much comes out and what a unit costs in power, any other its time and power. */
-        val ways = if (openFamily == null && openProduct != null) productInfo(sr) else null
-        val stats = ways?.text ?: names.text
-        val tier = if (ways != null) ways.tier else names.tier
-        val starX = x + w - 20
-        val starY = y + 7
+        val iconW = if (options == null || names.node == null) Viewer.activeAdapter.renderRowIcon(k.g, sr.recipe, x - 1, y - 1, matched?.id, matched?.name)
+            else Viewer.renderNodeRowIcon(k.g, names.node, x - 1, y - 1, matched?.id, matched?.name, plainInputs(options.shown))
+        if (options != null) {
+            renderOptions(k, options, optionsX, y + 6, optionW, 20)?.let { k.tooltip = listOf(ClientDialog.line(it.slotName, Theme.TEXT)) }
+        }
+        val inputs = if (options == null) names.inputs else plainInputs(options.shown).map { it.slotName }.distinct()
+        val tier = if (makesProduct) productInfo(sr).tier else names.tier
         val textX = x - 1 + maxOf(58, iconW + 4)
-        /** First line: what goes in, and at the right the recipe type and the tier label. The type is left out when it is the open tab's or the card's own. */
+        val half = if (options == null) (starX - 4 - textX) / 2 else w / 3
+        /** First line: what goes in, and at the right the recipe type and the tier label. */
         val tierX = starX - 4 - ClientGui.TierLabel.WIDTH
         if (tier != null) ClientGui.TierLabel.draw(k.g, tier, tierX, y + 4)
-        val type = sr.categoryName.ifEmpty { sr.categoryId.orEmpty() }
-            .takeIf { switchTargetNode == null && tabs.none { tab -> tab.categoryId == selectedTab && tab.name == it } }.orEmpty()
-        val typeX = k.textRight(k.fit(type, (tierX - textX) / 2), tierX - 6, y + 5, Theme.MUTED)
-        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + names.inputs.joinToString(" + ").ifEmpty { sr.displayName },
-            typeX - 8 - textX), textX, y + 5, Theme.TEXT)
+        val typeX = k.textRight(k.fit(type, half - ClientGui.TierLabel.WIDTH - 6), tierX - 6, y + 5, Theme.MUTED)
+        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + inputs.joinToString(" + ").ifEmpty { sr.displayName },
+            minOf(typeX, optionsX) - 8 - textX), textX, y + 5, Theme.TEXT)
         /** Second line: what comes out, what was looked for first like its icon, and at the right what is missing, time and power. */
-        val half = (starX - 4 - textX) / 2
-        val noteW = minOf(half, font.width(listOf(reason(k, need, half), stats).filter { it.isNotEmpty() }.joinToString(" · ")))
-        renderNote(k, stats, need, starX - 4 - noteW, y + 17, noteW)
+        val noteW = minOf(half, font.width(note(k, sr, need, half)))
+        renderNote(k, stats(sr), need, starX - 4 - noteW, y + 17, noteW)
         if (names.outputs.isNotEmpty()) {
-            k.text(k.fit("➔ " + names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + "), starX - 12 - noteW - textX),
-                textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
+            k.text(k.fit("➔ " + names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + "),
+                minOf(starX - 4 - noteW, optionsX) - 8 - textX), textX, y + 17, if (isDefault) Theme.SELECTED else Theme.TEXT)
         }
         /** Favourite star at the right edge: shown when it is a favourite or the row is lit */
         val isFav = ClientSearch.Cache.isRecipeFavorite(sr.recipe)
@@ -741,7 +826,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         scratch.addNode(copy)
         scratch.switchNodeRecipe(copy, recipe)
         val index = copy.outputs.indexOfFirst { it.id == openProduct!!.id }
-        val rate = copy.getOutputSlotRate(index, RateBasis.NOMINAL)
+        /** As if it could run: a multiblock's card may not have its hatches yet. */
+        val rate = if (index < 0) 0.0 else CoreModelNodeLogic.Rates.slotRate(copy, index, Side.OUTPUT, copy.nominalCyclesPerSecond, RateBasis.NOMINAL, ON)
         if (rate <= EPS) return@computeIfAbsent ProductInfo(0.0, "", null)
         val power = abs(copy.role.singleMachinePower.takeIf { it != 0.0 } ?: (copy.overclockResult.eut * com.gregsheet.compat.CompatGregtechPower.computePowerEffectiveParallel(copy)))
         ProductInfo(rate, listOfNotNull(ClientGuiFormat.formatRate(rate, copy.outputs[index]), if (power > 0) tr(if (copy.outputs[index].isFluid) "search.product_power_fluid" else "search.product_power_item", Numbers.formatCompactNumber(power * TICKS_PER_SECOND / rate)) else null).joinToString(" · "), if (power > 0) copy.recipeTier else null)
@@ -866,6 +952,8 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         const val TOP_BTN_H = 16
         const val TAB_H = 14
         const val TAB_ARROW_W = 12
+        /** An option's button with only its picture. */
+        const val SLIM_OPTION_W = 20
         /** The Take from Outside / Send Out row above the results when the search came from a wire. */
         const val OUTSIDE_H = 24
 
@@ -1097,7 +1185,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     lateinit var machine: ClientSearch.Query.Machine
     /** All of them, in the order they are listed, those that differ only in a modifier (Fertilizer, a coolant) together. */
     var recipes = listOf<List<Option>>()
-    /** A Row for each that fits the words typed, with the Later line between them. */
+    /** An OptionRow for each that fits the words typed, with the Later line between them. */
     var rows = listOf<Any>()
     /** The most options a recipe has: their buttons get a column of that width. */
     var mostOptions = 1
@@ -1119,8 +1207,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         val hearted = ClientSearch.Cache.heartedRecipeIds
         val sorted = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }
             .thenBy { it.displayName }.thenBy { it.recipeId.toString() })
-        /** Crafting has no modifiers, and its long tags would take a second or two. */
-        recipes = if (machine.categoryId == "crafting") sorted.map { listOf(Option(it, null)) } else CoreModelRecipe.Modifiers.group(sorted)
+        recipes = CoreModelRecipe.Modifiers.rows(sorted, CoreModelRecipe.Modifiers.current(ClientSearch.Cache.GLOBAL_VERSION, ClientSearch.Cache.globalRecipes))
         mostOptions = recipes.maxOf { it.size }
         columns = recipes.take(200).maxOf { takes(it[0]).size }
         searchBox.value = ""
@@ -1130,28 +1217,16 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
 
     fun narrow() {
         val query = ClientSearch.parseQuery(searchBox.value)
-        val found = recipes.map { options -> Row(options, options.filter { ClientSearch.matches(it.recipe, query) }) }.filter { it.fitting.isNotEmpty() }
-        val (later, now) = found.partition { row -> row.fitting.all(::isLater) }
+        val found = recipes.map { options -> search.OptionRow(options, options.filter { ClientSearch.matches(it.recipe, query) }) }
+            .filter { it.fitting.isNotEmpty() }
+        val (later, now) = found.partition { search.queryEngine.later(it) != null }
         rows = if (later.isEmpty()) now else now + ClientSearch.Query.Later + later
         title = tr("search.table_title", machine.name, found.sumOf { it.fitting.size })
         scroll.toTop()
     }
 
-    fun isLater(option: Option) = search.queryEngine.later(option.recipe) != null
-
-    /** A recipe with its options, slowest first, so mostly from the plain one up. fitting: the options that fit the words typed. */
-    inner class Row(val all: List<Option>, val fitting: List<Option>) {
-        val options by lazy { all.sortedByDescending { search.rowInfo(it.recipe).node?.baseDurationTicks ?: 0.0 } }
-        /** What the row shows and a click on it adds: the hearted option, else the first that can be built. */
-        val first by lazy {
-            val hearted = ClientSearch.Cache.heartedRecipeIds
-            options.filter { it in fitting }.let { fit -> fit.firstOrNull { it.recipe.recipeId in hearted } ?: fit.firstOrNull { !isLater(it) } ?: fit[0] }
-        }
-    }
-
     /** What goes in, without the modifier, which has a button of its own. */
-    fun takes(option: Option) = search.rowInfo(option.recipe).let { info -> info.kept + info.node?.inputs.orEmpty().filter { !it.isModifier(option) } }
-    fun Stack.isModifier(option: Option) = option.modifier != null && option.modifier in alternatives
+    fun takes(option: Option) = search.rowInfo(option.recipe).kept + search.plainInputs(option)
 
     /** stay: the table stays open for the next one, whose card goes under this one's. */
     fun pick(sr: Searchable, stay: Toggle) {
@@ -1197,7 +1272,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         k.closeBox(x + w - 18, y + 3, ::close)
         val laterAt = rows.indexOf(ClientSearch.Query.Later)
         k.list(scroll, rows, x + 6, y + 25, w - 12, h - 43, ROW_H) { row, i, rx, ry, rw ->
-            if (row is Row) {
+            if (row is ClientSearchDialog.OptionRow) {
                 val lit = renderRow(k, row, rx, ry, rw)
                 if (laterAt in 0 until i && !lit) { k.g.layer(250f) { k.g.fill(rx, ry, rx + rw, ry + ROW_H, Theme.alpha(Theme.SLOT, 0x78)) } }
             }
@@ -1212,24 +1287,21 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
      * What goes in, what comes out, a button for each modifier, and at the right time, power and tier. With the mouse on a button the row shows what
      * that option takes and gives, and a click adds it. Returns whether the mouse is on the row.
      */
-    fun renderRow(k: ClientDialog.Kit, row: Row, x: Int, y: Int, w: Int): Boolean {
+    fun renderRow(k: ClientDialog.Kit, row: ClientSearchDialog.OptionRow, x: Int, y: Int, w: Int): Boolean {
         val tierX = x + w - ClientGui.TierLabel.WIDTH - 6
         val space = tierX - 8 - STATS_W - x - 6
-        val optionW = if (mostOptions * OPTION_W <= space / 2) OPTION_W else SLOT + 2
+        val optionW = if (mostOptions * OPTION_W <= space / 2) OPTION_W else ClientSearchDialog.SLIM_OPTION_W
         val room = if (mostOptions == 1) space else space - mostOptions * optionW
         val optionX = x + 6 + room
-        val onOptions = row.options.size > 1 && k.hover(optionX, y, row.options.size * optionW, ROW_H)
-        val shown = (if (onOptions) row.options.getOrNull((k.mouseX - optionX) / optionW) else null) ?: row.first
-        val lit = k.row(x, y, w, ROW_H, OFF) { pick(shown.recipe, toggle(Screen.hasShiftDown())) }
-        val info = search.rowInfo(shown.recipe)
+        row.point(k, optionX, y, optionW, ROW_H, toggle(k.hover(x, y, w, ROW_H)))
+        val lit = k.row(x, y, w, ROW_H, OFF) { pick(row.shown.recipe, toggle(Screen.hasShiftDown())) }
+        val info = search.rowInfo(row.shown.recipe)
         if (info.tier != null) { ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 6) }
         k.textRight(info.text, tierX - 8, y + 7, Theme.MUTED)
-        if (row.options.size > 1) {
-            row.options.forEachIndexed { i, option -> renderOption(k, option, optionX + i * optionW, y, optionW, toggle(option === shown)) }
-        }
-        if (info.node == null) { k.text(k.fit(shown.recipe.displayName, room), x + 6, y + 7, Theme.TEXT) }
+        if (row.options.size > 1) { search.renderOptions(k, row, optionX, y + 1, optionW, ROW_H - 2)?.let { hovered = it } }
+        if (info.node == null) { k.text(k.fit(row.shown.recipe.displayName, room), x + 6, y + 7, Theme.TEXT) }
         else {
-            val takes = takes(shown)
+            val takes = takes(row.shown)
             columns = maxOf(columns, takes.size)
             val cells = (room - 18) / SLOT
             val left = minOf(columns, cells * 2 / 3)
@@ -1238,22 +1310,6 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             renderSlots(k, info.node.outputs, -1, x + 24 + left * SLOT, y + 3, cells - left)
         }
         return lit
-    }
-
-    /** The modifier's picture, nothing for the plain recipe, and the time it takes with it where there is room. */
-    fun renderOption(k: ClientDialog.Kit, option: Option, x: Int, y: Int, w: Int, shown: Toggle) {
-        val info = search.rowInfo(option.recipe)
-        val hover = k.hover(x, y, w, ROW_H)
-        k.pickBox(x, y + 1, w - 2, ROW_H - 2, shown, toggle(hover))
-        val stack = info.node?.inputs?.firstOrNull { it.isModifier(option) }
-        if (stack != null) {
-            renderSlots(k, listOf(stack), -1, x + 1, y + 2, 1)
-            if (hover) { hovered = stack }
-        }
-        else if (hover) { k.tooltip = listOf(ClientDialog.line(tr("search.no_modifier"), Theme.TEXT)) }
-        if (w == OPTION_W) { k.textRight(info.text.substringBefore(" · "), x + w - 6, y + 7, if (shown == ON) Theme.TEXT else Theme.MUTED) }
-        else if (stack == null) { k.textCenter("–", x + w / 2 - 1, y + 7, Theme.MUTED) }
-        if (isLater(option) && !hover) { k.g.layer(250f) { k.g.fill(x, y + 1, x + w - 2, y + ROW_H - 1, Theme.alpha(Theme.SLOT, 0x78)) } }
     }
 
     /** As many pictures as fit, then "+3", with the names of those in its tooltip. circuit: the number on a programmed circuit among them. */
