@@ -25,11 +25,13 @@ object CoreSolver {
         @get:JvmName("getRatio") val ratio: Double get() = if (requiredOrProducedRate <= EPS) 1.0 else connectedRate / requiredOrProducedRate
         @get:JvmName("getPercent") val percent: Double get() = ratio * 100.0
         fun surplusRate() = max(0.0, requiredOrProducedRate - connectedRate)
-        val isBalanced: Boolean get() = wiring == Wiring.WIRED && abs(connectedRate - requiredOrProducedRate) <= 0.001
-        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != ON && connectedRate < requiredOrProducedRate - 0.001
-            && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + 0.001
-        val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - 0.001
-        val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + 0.001
+        /** A difference this small is not worth a word: half a percent, as for the reason on a card ([FULL_SPEED]). */
+        val slack get() = max(0.001, min(requiredOrProducedRate, connectedRate) * (1 - FULL_SPEED))
+        val isBalanced: Boolean get() = wiring == Wiring.WIRED && abs(connectedRate - requiredOrProducedRate) <= slack
+        val isInputDeficit: Boolean get() = wiring != Wiring.UNWIRED && recirculating != ON && connectedRate < requiredOrProducedRate - slack
+            && connectedRate <= (if (effectiveRate > EPS) effectiveRate else requiredOrProducedRate) + slack
+        val isOutputSurplus: Boolean get() = wiring == Wiring.WIRED && connectedRate < requiredOrProducedRate - slack
+        val isOutputDeficit: Boolean get() = wiring == Wiring.WIRED && connectedRate > requiredOrProducedRate + slack
         companion object { val NONE = PortFlowStats(0.0, 0.0, 0, Wiring.UNWIRED) }
     }
 

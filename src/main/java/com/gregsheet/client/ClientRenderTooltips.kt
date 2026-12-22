@@ -267,8 +267,8 @@ object ClientRenderTooltips {
             val demand = if (!toNode.isVoidSink) CoreSolver.demand(graph, toNode, edge.inputIndex) else 0.0
             // Not red when short: other wires may feed the rest of the slot.
             tip.add(Component.literal(stack?.let { it.displayName + "  " } ?: "")
-                .append(Tip.colored(if (demand > EPS && flow >= demand - EPS) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack)))
-                .append(if (demand > flow + EPS) " " + tr("tooltip.wire_of", ClientGuiFormat.formatRate(demand, stack)) else "")
+                .append(Tip.colored(if (demand > EPS && flow >= demand * CoreSolver.FULL_SPEED) Theme.POWER else Theme.TEXT, ClientGuiFormat.formatRate(flow, stack)))
+                .append(if (flow < demand * CoreSolver.FULL_SPEED) " " + tr("tooltip.wire_of", ClientGuiFormat.formatRate(demand, stack)) else "")
                 .append(stack?.let { ClientGuiFormat.otherSlowForm(flow, it) }?.let { " · $it" } ?: ""))
             // Priority only means something where one output feeds several wires.
             if (edge.priority > 0 || graph.connections.count { it.fromNodeId == edge.fromNodeId && it.outputIndex == edge.outputIndex } > 1) {
@@ -387,17 +387,17 @@ object ClientRenderTooltips {
             if (!stats.isInputDeficit) {
                 val needs = if (stats.upstreamThrottled == ON) stats.effectiveRate else stats.requiredOrProducedRate
                 if (stats.upstreamThrottled == ON) { tip.line(tr("tooltip.upstream_throttled", rates.of(needs))) }
-                if (stats.connectedRate > needs + EPS) { tip.line(tr("tooltip.slot_extra", got, rates.of(stats.connectedRate - needs))) }
+                if (stats.connectedRate > needs + stats.slack) { tip.line(tr("tooltip.slot_extra", got, rates.of(stats.connectedRate - needs))) }
                 return
             }
             if (stats.unfedDampedLoop == ON) { tip.line(Theme.PROBLEM, "⚠ " + tr("tooltip.loop_dry")).line(Theme.TEXT, tr("tooltip.loop_dry_fix")) }
             val bufferNode = CoreSolver.findConnectedBufferNode(graph, node, inIdx)
             if (bufferNode == null) {
-                tip.line(Theme.PROBLEM, tr("tooltip.slot_short", got, rates.of(stats.requiredOrProducedRate - stats.connectedRate), percent(stats.percent)))
+                tip.line(Theme.PROBLEM, tr("tooltip.slot_short", got, rates.of(stats.requiredOrProducedRate - stats.connectedRate), "${Math.round(stats.percent)}%"))
                 return
             }
             // A buffer junction feeds in bursts, so the machine runs part of the time.
-            tip.line(Theme.CAUTION, tr("tooltip.intermittent_duty_cycle", got, percent(stats.percent)))
+            tip.line(Theme.CAUTION, tr("tooltip.intermittent_duty_cycle", got, "${Math.round(stats.percent)}%"))
             tip.line(tr("tooltip.buffer_charge_info", fmt("%.2fs", bufferNode.getJunctionChargeDuration(graph)),
                 formatCompactNumber(bufferNode.junctionBufferSize)))
         }
