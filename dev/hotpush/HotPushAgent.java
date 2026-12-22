@@ -31,7 +31,7 @@ public final class HotPushAgent {
         }
         String report;
         try {
-            report = apply(Path.of(parts[0]), instrumentation, Boolean.parseBoolean(parts[2]));
+            report = apply(Path.of(parts[0]), instrumentation, Boolean.parseBoolean(parts[2]), parts.length > 3 ? parts[3].split(",") : new String[0]);
         } catch (UnsupportedOperationException e) {
             report = "RESTART NEEDED: this change adds or removes methods or fields, which this Java cannot swap live ("
                     + e.getMessage() + "). Nothing was changed.\n";
@@ -58,12 +58,21 @@ public final class HotPushAgent {
         }
     }
 
-    private static String apply(Path patch, Instrumentation instrumentation, boolean textChanged) throws Exception {
+    private static String apply(Path patch, Instrumentation instrumentation, boolean textChanged, String[] leftEmpty) throws Exception {
         Map<String, Class<?>> loaded = new HashMap<>();
         for (Class<?> type : instrumentation.getAllLoadedClasses()) {
             if (type.getName().startsWith(OUR_CLASSES)) loaded.put(type.getName(), type);
         }
         if (loaded.isEmpty()) return "FAILED: the calculator mod is not loaded in this game.\n";
+
+        List<String> empty = new ArrayList<>();
+        for (String field : leftEmpty) {
+            if (loaded.containsKey(field.split(":")[0])) empty.add(field.substring(field.lastIndexOf('.') + 1).replace(':', '.'));
+        }
+        if (!empty.isEmpty()) {
+            return "RESTART NEEDED: the game already uses these classes, so their new fields would stay empty and crash it: " + String.join(", ", empty)
+                    + ". Nothing was changed. Put them in a new nested class, or install with the game closed (dev/LIVE_UPDATES.md, Limits to expect).\n";
+        }
 
         Class<?> neighbour = loaded.values().iterator().next();
         List<ClassDefinition> replacements = new ArrayList<>();

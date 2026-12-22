@@ -21,9 +21,10 @@ if (-not (Test-Path $running)) {
 
 $agent, $classes = Get-PushAgent
 
-# Text and web pages go into the pack first, so the game finds the new text when the push reloads it.
-Write-LiveText
-& "$Java\bin\java.exe" -cp $classes HotPush $process.ProcessId $agent $running $jar
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Text and web pages go into the pack first, so the game finds the new text when the push reloads it. After a refused push the old ones go back.
+Write-LiveText $jar
+& "$Java\bin\java.exe" $ReadClasses -cp $classes HotPush $process.ProcessId $agent $running $jar
+$result = $LASTEXITCODE
+if ($result -ne 0) { Write-LiveText $running; exit $result }
 if (-not (Test-LiveTextOn)) { Write-Host "For button text and web pages: switch on '$TextPackName' once in the game, under Options > Resource Packs, then restart." }
 Write-Host 'This version is put into the mods folder by itself when the game closes.'

@@ -1,4 +1,8 @@
 import com.sun.tools.attach.VirtualMachine;
+import jdk.internal.org.objectweb.asm.ClassReader;
+import jdk.internal.org.objectweb.asm.Opcodes;
+import jdk.internal.org.objectweb.asm.tree.ClassNode;
+import jdk.internal.org.objectweb.asm.tree.FieldInsnNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -6,8 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
@@ -46,6 +53,7 @@ public final class HotPush {
         Map<String, byte[]> before = readEntries(runningJar);
         Map<String, byte[]> after = readEntries(newJar);
         Map<String, byte[]> changed = new LinkedHashMap<>();
+        Set<String> leftEmpty = new LinkedHashSet<>();
         boolean textChanged = false;
         boolean webChanged = false;
         boolean imagesChanged = false;
@@ -57,6 +65,7 @@ public final class HotPush {
             }
             if (entry.getKey().startsWith(OUR_CLASSES) && entry.getKey().endsWith(".class")) {
                 changed.put(entry.getKey(), entry.getValue());
+                if (before.containsKey(entry.getKey())) leftEmpty.addAll(leftEmpty(before.get(entry.getKey()), entry.getValue()));
             } else if (entry.getKey().startsWith("assets/gregsheet/lang/") || entry.getKey().startsWith("assets/gregsheet/gregsheet_notes/")) {
                 textChanged = true;
             } else if (entry.getKey().startsWith("assets/gregsheet/web/")) {
@@ -83,7 +92,7 @@ public final class HotPush {
             writeJar(patch, changed);
             VirtualMachine game = VirtualMachine.attach(pid);
             try {
-                game.loadAgent(agentJar.toString(), patch + "|" + report + "|" + textChanged);
+                game.loadAgent(agentJar.toString(), patch + "|" + report + "|" + textChanged + "|" + String.join(",", leftEmpty));
             } finally {
                 game.detach();
             }
@@ -95,6 +104,36 @@ public final class HotPush {
             Files.deleteIfExists(report);
             patch.toFile().deleteOnExit();
         }
+    }
+
+    /**
+     * The fields a loaded class would find empty after the swap, as "class:field": its setup does not run again, so nothing fills the new static fields
+     * that are set there (a new enum value is one too), or a new field of an enum's values.
+     */
+    private static Set<String> leftEmpty(byte[] before, byte[] after) {
+        Set<String> known = new HashSet<>();
+        read(before).fields.forEach(field -> known.add(field.name + field.desc));
+        Set<String> empty = new LinkedHashSet<>();
+        ClassNode now = read(after);
+        String type = now.name.replace('/', '.') + ":";
+        for (var field : now.fields) {
+            if ((now.access & Opcodes.ACC_ENUM) != 0 && (field.access & Opcodes.ACC_STATIC) == 0 && !known.contains(field.name + field.desc)) empty.add(type + field.name);
+        }
+        for (var method : now.methods) {
+            if (!method.name.equals("<clinit>")) continue;
+            for (var step : method.instructions) {
+                if (step.getOpcode() == Opcodes.PUTSTATIC && step instanceof FieldInsnNode set && set.owner.equals(now.name) && !known.contains(set.name + set.desc)) {
+                    empty.add(type + set.name);
+                }
+            }
+        }
+        return empty;
+    }
+
+    private static ClassNode read(byte[] code) {
+        ClassNode node = new ClassNode();
+        new ClassReader(code).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return node;
     }
 
     private static Map<String, byte[]> readEntries(Path jar) throws IOException {

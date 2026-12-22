@@ -26,6 +26,9 @@ function Build-Mod {
     $jar
 }
 
+# HotPush reads class files with the copy of ASM inside Java.
+$ReadClasses = 'asm', 'asm.tree' | ForEach-Object { "--add-exports=java.base/jdk.internal.org.objectweb.$_=ALL-UNNAMED" }
+
 # Builds the tool that goes into the running game (dev/hotpush). Returns the agent jar and the folder of the starter class.
 # The agent jar is named after its sources: a game that loaded one keeps it open, and a changed agent needs a new file.
 function Get-PushAgent {
@@ -35,7 +38,7 @@ function Get-PushAgent {
     $hash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes($hashes)))).Hash.Substring(0, 12)
     $classes = Join-Path $state 'classes'
     $agent = Join-Path $state "agent-$hash.jar"
-    & "$Java\bin\javac.exe" -d $classes (Join-Path $PSScriptRoot 'hotpush\HotPush.java') (Join-Path $PSScriptRoot 'hotpush\HotPushAgent.java')
+    & "$Java\bin\javac.exe" $ReadClasses -d $classes (Join-Path $PSScriptRoot 'hotpush\HotPush.java') (Join-Path $PSScriptRoot 'hotpush\HotPushAgent.java')
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the push tool.' }
     if (-not (Test-Path $agent)) {
         & "$Java\bin\jar.exe" cfm $agent (Join-Path $PSScriptRoot 'hotpush\manifest.txt') -C $classes .
@@ -69,16 +72,16 @@ $TextPackLang = Join-Path $TextPack 'assets\gregsheet\lang'
 $TextPackWeb = Join-Path $TextPack 'assets\gregsheet\web'
 $TextPackNotes = Join-Path $TextPack 'assets\gregsheet\gregsheet_notes'
 
-function Write-LiveText {
+# Puts the button text, web pages and notes of this mod jar into the pack.
+function Write-LiveText($Jar) {
     New-Item -ItemType Directory -Force $TextPackLang | Out-Null
     # 15 is the pack format of Minecraft 1.20.1.
     $about = '{"pack":{"pack_format":15,"description":"Button text and web pages sent by dev/push.ps1. Safe to leave on."}}'
     [IO.File]::WriteAllText((Join-Path $TextPack 'pack.mcmeta'), $about)
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\lang\*.json') $TextPackLang -Force
-    if (Test-Path $TextPackWeb) { Remove-Item $TextPackWeb -Recurse -Force }
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\web') $TextPackWeb -Recurse
-    if (Test-Path $TextPackNotes) { Remove-Item $TextPackNotes -Recurse -Force }
-    Copy-Item (Join-Path $Root 'src\main\resources\assets\gregsheet\gregsheet_notes') $TextPackNotes -Recurse
+    foreach ($old in $TextPackWeb, $TextPackNotes) { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
+    Push-Location $TextPack
+    & "$Java\bin\jar.exe" xf $Jar assets/gregsheet/lang assets/gregsheet/web assets/gregsheet/gregsheet_notes
+    Pop-Location
 }
 
 # The pack wins over the mod's own files, so its copies must go when a new mod file is installed.
