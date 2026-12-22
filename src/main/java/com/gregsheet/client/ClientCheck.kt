@@ -45,7 +45,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
-        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
+        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
         ::templates, ::pins, ::push, ::crash, ::water)
 
@@ -854,6 +854,27 @@ class ClientCheck(val name: String, val out: Path) {
                 task?.let(CoreTasks::delete)
                 ClientPinned.changed()
             }
+        }
+    }
+
+    /** Chemical formulas: the list of designs in Settings, then On the Picture and Corner Tab on fluids, items, a long formula and a source. */
+    fun formulas() {
+        fun fluid(name: String) = Stack.fluid(id("gtceu:$name"), null, 1000.0)
+        val card = machine("gtceu:mv_chemical_reactor", "Formulas", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:calcium_chloride_dust")
+        for (name in listOf("air", "dimethylbenzene")) card.addInput(fluid(name))
+        for (name in listOf("sulfuric_acid", "benzene")) card.addOutput(fluid(name))
+        g.addConnection(supplyTile(fluid("air"), Supply.INFINITE, -200.0, 43.0).id, 0, card.id, 1)
+        onPage {
+            step { board.dialogManager.openSettingsDialog() }
+            val settings = board.dialogManager.settingsDialog!!
+            shot("formulas-list") {
+                // The fourth setting's row, as wide as the page of them.
+                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[3]
+                click(row.x + 20.0, row.y + 5.0)
+            }
+            onGame { settings.close() }
+            for (design in listOf(FormulaDesign.PICTURE, FormulaDesign.TAB))
+                shot("formulas-${lower(design.name)}") { CoreStorage.settings.formulas = design }
         }
     }
 

@@ -178,30 +178,12 @@ object ClientGui {
         fun smooth(name: String, letters: java.awt.Font) = smooth.getOrPut(name) { SmoothFont(name, letters) }
         fun minecrafts(name: ResourceLocation) = getFontSet.invoke(Minecraft.getInstance().font, name) as FontSet
 
-        /** Chemical formulas have a narrow font of their own beside a PC font: in Consolas every small digit is as wide as a letter. */
+        /** Chemical formulas ([ClientFormulas]) have a narrow font of their own beside a PC font: in Consolas every small digit is as wide as a letter. */
         object Formula {
             val NAME = id("gregsheet:formula")!!
             val LETTERS = java.awt.Font("Bahnschrift", java.awt.Font.PLAIN, (9.5 * RES).toInt()).deriveFont(AffineTransform.getScaleInstance(0.85, 1.0))!!
             /** ₀ to ₉. */
             val LOW_DIGITS = 0x2080..0x2089
-            val texts = HashMap<String, Component>()
-            /** The formula of this item or fluid in that font, in teal; empty when it has none. */
-            fun of(stack: Stack) = CompatPipes.formula(stack).let { text ->
-                texts.getOrPut(text) { Component.literal(text).withStyle { it.withFont(NAME).withColor(Theme.FORMULA) } }
-            }
-            fun scale(graphics: GuiGraphics) = crisp(graphics, 0.62f)
-            /** How wide its chip is; 0 without a formula. */
-            fun chipW(graphics: GuiGraphics, formula: Component) =
-                font.width(formula).let { if (it == 0) 0 else ceil(it * scale(graphics)).toInt() + 5 }
-            /** Draws it as a small teal chip, 9 high, with its corner pixels cut like a tile's. */
-            fun chip(graphics: GuiGraphics, formula: Component, x: Int, y: Int) {
-                val right = x + chipW(graphics, formula)
-                val fill = Theme.alpha(Theme.FORMULA, 0x26)
-                graphics.fill(x + 1, y, right - 1, y + 9, fill)
-                graphics.fill(x, y + 1, x + 1, y + 8, fill)
-                graphics.fill(right - 1, y + 1, right, y + 8, fill)
-                graphics.at(x + 2.5f, y + 2.25f, scale(graphics)) { graphics.drawString(font, formula, 0, 0, Theme.FORMULA, false) }
-            }
         }
 
         class Letter(val sheetX: Int, val sheetY: Int, val width: Int, val wide: Float) : GlyphInfo {

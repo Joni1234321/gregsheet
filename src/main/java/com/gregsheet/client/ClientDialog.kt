@@ -713,8 +713,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     class Menu {
         /** The one that is [current], in a list of values, has an amber line. */
         data class Item(val label: String, val danger: Toggle, val action: Runnable, val picture: Picture? = null, val current: Toggle = OFF)
-        /** Drawn in a row in place of a label, 10 high with its top left at x, y. */
-        class Picture(val width: Int, val draw: (GuiGraphics, Int, Int) -> Unit)
+        /** Drawn at the end of a row, after its label if it has one, with its top left at x, y. */
+        class Picture(val width: Int, val height: Int = 10, val draw: (GuiGraphics, Int, Int) -> Unit)
         val items = ArrayList<Item>()
         var x = 0
         var y = 0
@@ -732,17 +732,18 @@ class ClientDialog(val screen: ClientGuiScreen) {
         fun addDanger(label: String, action: Runnable) = apply { items.add(Item(label, ON, action)) }
 
         fun openAt(mouseX: Double, mouseY: Double, left: Int, right: Int, bottom: Int) {
-            w = Math.max(100, items.maxOfOrNull { (it.picture?.width ?: font.width(it.label)) + 16 } ?: 0)
+            w = Math.max(100, (items.maxOfOrNull { font.width(it.label) } ?: 0) + (items.maxOfOrNull { it.picture?.width ?: 0 } ?: 0) + 16)
             x = clamp(right - w, left, mouseX.toInt())
             y = Math.min(mouseY.toInt(), bottom - height())
             open = toggle(!items.isEmpty())
         }
 
-        fun height() = items.size * ROW_H + 4
+        val rowH get() = (items.maxOfOrNull { it.picture?.height ?: 10 } ?: 10) + 4
+        fun height() = items.size * rowH + 4
 
         fun rowAt(mouseX: Double, mouseY: Double): Int {
             if (mouseX < x || mouseX > x + w || mouseY < y + 2) return -1
-            val row = (mouseY - y - 2).toInt() / ROW_H
+            val row = (mouseY - y - 2).toInt() / rowH
             return if (row < items.size) row else -1
         }
 
@@ -753,14 +754,12 @@ class ClientDialog(val screen: ClientGuiScreen) {
                 graphics.renderOutline(x, y, w, height(), Theme.CARD_LINE)
                 val hovered = rowAt(mouseX.toDouble(), mouseY.toDouble())
                 for ((i, item) in items.withIndex()) {
-                    val ry = y + 2 + i * ROW_H
-                    if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, ROW_H)
-                    if (item.current == ON) graphics.fill(x + 2, ry, x + 4, ry + ROW_H, Theme.SELECTED)
-                    if (item.picture != null) { item.picture.draw(graphics, x + 6, ry + 2) }
-                    else {
-                        graphics.drawString(font, item.label, x + 6, ry + 3, if (item.danger == ON) Theme.PROBLEM
-                            else if (i == hovered || item.current == ON) Theme.TEXT else Theme.MUTED, false)
-                    }
+                    val ry = y + 2 + i * rowH
+                    if (i == hovered) Theme.hoverBox(graphics, x + 2, ry, w - 4, rowH)
+                    if (item.current == ON) graphics.fill(x + 2, ry, x + 4, ry + rowH, Theme.SELECTED)
+                    graphics.drawString(font, item.label, x + 6, ry + (rowH - 8) / 2, if (item.danger == ON) Theme.PROBLEM
+                        else if (i == hovered || item.current == ON) Theme.TEXT else Theme.MUTED, false)
+                    item.picture?.let { it.draw(graphics, if (item.label.isEmpty()) x + 6 else x + w - 10 - it.width, ry + 2) }
                 }
             }
         }
@@ -776,8 +775,6 @@ class ClientDialog(val screen: ClientGuiScreen) {
             }
             return true
         }
-
-        companion object { const val ROW_H = 14 }
     }
 
     /** Standard contract for all interactive modal dialogs on the board canvas. */

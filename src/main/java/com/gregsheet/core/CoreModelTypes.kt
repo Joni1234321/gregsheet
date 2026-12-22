@@ -288,6 +288,10 @@ enum class TierDesign(val width: Int) {
     WIKI(24), CHINESE(22), CHIP(23), PILL(24), NEON(24), PLATE(25), TAG(25), HEX(26), BAR(23), PLAIN(21);
 }
 
+/** How a tile shows its chemical formula ([ClientFormulas] draws them): in a small box, without one, beside the name, as a corner of the tile, a box for each
+ * element, in the item's own colour, in a colour for each element, the same over a bar of their shares, or on the picture. */
+enum class FormulaDesign { CHIP, PLAIN, NAME, TAB, BOXES, OWN_COLOR, ELEMENTS, SHARES, PICTURE }
+
 /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
 enum class WireStyle { CURVED, RIGHT_ANGLES, CIRCUIT }
 

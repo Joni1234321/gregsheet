@@ -1,5 +1,4 @@
 package com.gregsheet.client
-import com.gregsheet.client.ClientGui.BoardFont.Formula
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.client.ClientGuiLayout.Bounds.*
 import com.gregsheet.compat.CompatPipes
@@ -10,7 +9,6 @@ import com.gregsheet.core.Numbers.formatCompactNumber
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 /** Draws recipe cards, junctions and module pins on the board. */
@@ -75,8 +73,8 @@ object ClientRenderCard {
         return !hasIncoming && hasOutgoing
     }
 
-    /** The two lines of a slot tile: big on top, small under it. */
-    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formula: Component = Component.empty())
+    /** The two lines of a slot tile: big on top, small under it, and what its chemical formula is of. */
+    data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formulaOf: Stack? = null)
 
     /** Draws one card. mouseX and mouseY are in board units; (mx, my) is the same mouse, far away while it is not over this card or a wire dot on its edge. */
     class Painter(val widget: ClientGuiCard, val graphics: GuiGraphics, val mouseX: Int, val mouseY: Int) {
@@ -374,7 +372,7 @@ object ClientRenderCard {
                 val iy = t.y + 4
                 ClientRender.Ingredients.render(graphics, stack, ix, iy)
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
-                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, Formula.of(stack))) }
+                if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, stack)) }
             }
             if (reason != null && reason.spare == 0.0 && side == Side.INPUT && reason.port == idx) {
                 val color = reasonColor(reason)
@@ -415,22 +413,20 @@ object ClientRenderCard {
         }
 
         /**
-         * The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side. The chemical formula is a chip at the
-         * far end of the big line, where there is room for it.
+         * The big line and the small line (drawn at 3/4 size) beside the icon, cut to fit, set against the icon's side, and the chemical formula where they
+         * leave room for it. [markW] is what a mark at the far end of the big line takes, which has no formula beside it.
          */
-        fun tileText(t: Box, iconLeft: Toggle, lines: Lines, tierW: Int = 0) {
+        fun tileText(t: Box, iconLeft: Toggle, lines: Lines, markW: Int = 0) {
             val room = t.width - 27
             val textX = if (iconLeft == ON) t.x + 23 else t.x + t.width - 23
-            val line = fit(lines.big, room - tierW)
-            graphics.drawString(font, line, if (iconLeft == ON) textX else textX - font.width(line), t.y + 3, lines.bigColor, false)
+            val textY = t.y + (t.height - 24) / 2
+            val line = fit(lines.big, room - markW)
+            graphics.drawString(font, line, if (iconLeft == ON) textX else textX - font.width(line), textY + 3, lines.bigColor, false)
             val scale = ClientGui.crisp(graphics, 0.75f)
-            val chipW = Formula.chipW(graphics, lines.formula)
-            if (chipW > 0 && font.width(line) + 1 + chipW <= room) {
-                Formula.chip(graphics, lines.formula, if (iconLeft == ON) t.x + t.width - 3 - chipW else t.x + 3, t.y + 3)
-            }
-            graphics.at(textX, t.y + 14, scale) {
-                val under = fit(lines.small, (room / scale).toInt())
-                graphics.drawString(font, under, if (iconLeft == ON) 0 else -font.width(under), 0, lines.smallColor, false)
+            val under = fit(lines.small, (room / scale).toInt())
+            graphics.at(textX, textY + 14, scale) { graphics.drawString(font, under, if (iconLeft == ON) 0 else -font.width(under), 0, lines.smallColor, false) }
+            lines.formulaOf?.let {
+                ClientFormulas.Tile(graphics, it, t, iconLeft, if (markW > 0) t.width else font.width(line), Math.round(font.width(under) * scale)).draw()
             }
         }
 
@@ -619,12 +615,7 @@ object ClientRenderCard {
                 else -> flow
             }
             val under = if (set == flow) stack.displayName else tr("junction.tile_of", set)
-            tileText(Box(x, iy, t.width, 24), iconLeft, Lines(flow, Theme.TEXT, under, if (set == flow) Theme.MUTED else tint), markW + 2)
-            val formula = Formula.of(stack)
-            val chipW = Formula.chipW(graphics, formula)
-            if (chipW > 0 && font.width(under) * 3 / 4 + 2 + chipW <= t.width - 27) {
-                Formula.chip(graphics, formula, if (iconLeft == ON) x + t.width - 3 - chipW else x + 3, iy + 13)
-            }
+            tileText(t, iconLeft, Lines(flow, Theme.TEXT, under, if (set == flow) Theme.MUTED else tint, stack), markW + 2)
             val ax = Math.round(port.anchorX)
             val ay = Math.round(port.anchorY)
             graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS)

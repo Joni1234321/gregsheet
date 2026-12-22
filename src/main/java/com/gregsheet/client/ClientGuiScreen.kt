@@ -600,7 +600,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 CoreStorage.settings.fillMissing()
                 ClientGui.TierLabel.Textures.names.clear()
                 ClientGui.BoardFont.smooth.clear()
-                ClientGui.BoardFont.Formula.texts.clear()
+                ClientFormulas.known.clear()
+                ClientFormulas.texts.clear()
                 // Pages loaded before the push still hold wires the new code refuses, and double outputs.
                 for (page in CoreStorage.pageManager.pages) {
                     page.graph.dropPowerWires()

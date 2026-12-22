@@ -585,7 +585,7 @@ object ClientWebJson {
         val graph = page.graph
         val root = obj("version" to 1, "pageId" to page.id, "pageTitle" to page.name,
             "timestamp" to System.currentTimeMillis(), "wireStyle" to CoreStorage.settings.wireStyle.name, "tierLabels" to CoreStorage.tierLabels.name,
-            "tierLabelWidth" to CoreStorage.tierLabels.width, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH,
+            "tierLabelWidth" to CoreStorage.tierLabels.width, "formulas" to CoreStorage.formulas.name, "cardWidth" to CoreModelNode.DEFAULT_CARD_WIDTH,
             "viewport" to obj("panX" to page.panX, "panY" to page.panY, "zoom" to page.zoom))
         val wired = HashSet<String>()
         graph.connections.forEach { wired += "${it.fromNodeId}|out|${it.outputIndex}"; wired += "${it.toNodeId}|in|${it.inputIndex}" }
@@ -718,7 +718,7 @@ object ClientWebJson {
     }
 
     fun stack(stack: Stack, rate: Double) = obj("type" to when { stack.isFluid -> "FLUID"; stack.isStressUnit -> "STRESS"; else -> "ITEM" },
-        "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "formula" to CompatPipes.formula(stack), "amount" to stack.amount,
+        "id" to (stack.id?.toString() ?: ""), "displayName" to stack.displayName, "formula" to ClientFormulas.json(stack), "amount" to stack.amount,
         "ratePerSec" to round3(rate))
 
     fun connection(edge: ConnectionEdge, graph: CoreModelGraph): JsonObject {

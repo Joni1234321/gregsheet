@@ -40,6 +40,7 @@ object CoreStorage {
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == ON
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
+    val formulas get() = or(settings.formulas, FormulaDesign.CHIP)
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
@@ -236,6 +237,7 @@ object CoreStorage {
         var gridSnapEnabled = OFF
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
+        var formulas = FormulaDesign.CHIP
         var wireStyle = WireStyle.CURVED
         var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
@@ -255,7 +257,7 @@ object CoreStorage {
         /** Every saved setting. */
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
-            ::typeface, ::tierLabels, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
+            ::typeface, ::tierLabels, ::formulas, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
             ::slowRatesAsTime, ::myTier)
 
         fun serializeNBT(tag: CompoundTag) {

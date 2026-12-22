@@ -51,6 +51,7 @@ class ClientDialogTools {
                 pick("board_size", GuiScale.entries, settings::boardGuiScale, { it.displayName }) { parent.onGuiScaleChanged() }
                 pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
                 pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
+                formulas()
                 pick("wire_style", WireStyle.entries, settings::wireStyle, picture = { wireSample(it) })
                 pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName })
                 check("grid_snap", settings::gridSnapEnabled)
@@ -80,6 +81,13 @@ class ClientDialogTools {
                 }
             }
 
+            /** In a function of its own, so that the rows after it keep their numbers and a push into the running game is not refused. */
+            fun formulas() {
+                pick("formulas", FormulaDesign.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { design ->
+                    ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, design, x + 8, y) }
+                })
+            }
+
             fun heading(key: String, count: Int? = null) {
                 k.heading(tr("settings.$key"), x, y + 12, count)
                 y += 24
@@ -97,7 +105,7 @@ class ClientDialogTools {
                 return over
             }
 
-            /** A setting with several values: the one in use on the right, which opens the list of them under the row. */
+            /** A setting with several values, which opens the list of them. The one in use is on the right, by name where its picture is too high for the row. */
             fun <T> pick(key: String, values: List<T>, setting: KMutableProperty0<T>, name: (T) -> String = { "" },
                 picture: ((T) -> ClientDialog.Menu.Picture)? = null, after: () -> Unit = {}) {
                 val top = y
@@ -110,7 +118,7 @@ class ClientDialogTools {
                     menu.openAt(x + w + 6.0, top + ROW_H + 0.0, 4, x + w + 6, parent.height - 4)
                 }
                 k.textRight("▾", x + w, top + 5, Theme.MUTED)
-                val shown = picture?.invoke(setting.get())
+                val shown = picture?.invoke(setting.get())?.takeIf { it.height < ROW_H }
                 if (shown != null) { shown.draw(k.g, x + w - VALUE_END - shown.width, top + 4) }
                 else k.textRight(name(setting.get()), x + w - VALUE_END, top + 5, Theme.TEXT)
             }

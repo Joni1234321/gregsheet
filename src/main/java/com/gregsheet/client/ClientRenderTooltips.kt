@@ -53,8 +53,8 @@ object ClientRenderTooltips {
         fun byMouse(mouseX: Int, mouseY: Int, w: Int, h: Int, screenWidth: Int, screenHeight: Int) =
             (if (mouseX + 10 + w > screenWidth) Math.max(4, mouseX - 10 - w) else mouseX + 10) to clamp(mouseY - 14, 4, screenHeight - h)
 
-        /** How wide a part of a line is; a formula is a chip, as on the tiles. */
-        fun partW(graphics: GuiGraphics, part: Component) = if (part.style.font == Formula.NAME) Formula.chipW(graphics, part) else font.width(part)
+        /** How wide a part of a line is; a formula looks as on the tiles. */
+        fun partW(graphics: GuiGraphics, part: Component) = if (part.style.font == Formula.NAME) ClientFormulas.tipW(graphics, part) else font.width(part)
 
         /** Draws a tooltip where [place] puts a box of its width and height. */
         fun draw(graphics: GuiGraphics, lines: List<Component>, place: (Int, Int) -> Pair<Int, Int>) {
@@ -83,7 +83,7 @@ object ClientRenderTooltips {
                     val top = y + 4 + i * 10 + (if (i > 0) 2 else 0)
                     var left = x + 5
                     for (part in shown[i].toFlatList()) {
-                        if (part.style.font == Formula.NAME) { Formula.chip(graphics, part, left, top) }
+                        if (part.style.font == Formula.NAME) { ClientFormulas.drawTip(graphics, part, left, top) }
                         else { graphics.drawString(font, part, left, top, if (i == 0) Theme.TEXT else Theme.MUTED, false) }
                         left += partW(graphics, part)
                     }
@@ -328,7 +328,7 @@ object ClientRenderTooltips {
             val rate = stats.requiredOrProducedRate
             val voided = toggle(side == Side.OUTPUT && idx in node.voidedOutputs)
             val tip = Tip()
-            val formula = Formula.of(stack)
+            val formula = ClientFormulas.of(stack).shown(CoreStorage.formulas)
             tip.add(Component.literal(stack.displayName + "  ").append(formula).append(if (formula.string.isEmpty()) "" else "  ")
                 .append(Tip.colored(if (voided == ON) Theme.VOIDED else Theme.of(side),
                 rates.of(rate) + (ClientGuiFormat.otherSlowForm(rate, stack)?.let { " · $it" } ?: ""))))

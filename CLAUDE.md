@@ -82,7 +82,7 @@ What each part of the mod does, and why it is that way, is in `dev/features/`. B
 
 - `modules.md`: cards that stand for a page, their slots, names, tiers, and ×1 = 1 per Second.
 - `rates.md`: the rate math, Balance, Set and Balance, Share One Machine, the Overview, All Pages totals and parts, slow rates.
-- `cards.md`: how a machine card looks and is clicked, tiles, tier labels, power and steam, why a machine is slow, wires, pipes, dragging, sources and drains.
+- `cards.md`: how a machine card looks and is clicked, tiles, tier labels, chemical formulas, power and steam, why a machine is slow, wires, pipes, dragging, sources and drains.
 - `screen.md`: the top bar, the left dock, page tabs, Archive, Settings, font, hotkeys, Arrange, PNG export, backups.
 - `search.md`: rows, machine tabs, hidden recipes, folded materials, Any material, Switch Recipe.
 - `planners.md`: Swap Ore, Ore Routes, Power Options.

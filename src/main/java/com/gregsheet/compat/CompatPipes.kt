@@ -1,6 +1,5 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
-import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -115,16 +114,15 @@ object CompatPipes {
     /** Every GregTech material's name as item names spell it ("iron", "nether_quartz"); empty without GregTech. */
     fun materialNames(): Set<String> = registered().orEmpty().mapTo(HashSet()) { Reflect.call(it, "getName").toString() }
 
-    object Formulas { val found = ConcurrentHashMap<Pair<StackType, ResourceLocation>, String>() }
-    /** The chemical formula GregTech's own tooltip shows for this item or fluid ("CaCl₂", "Fe"); empty when it has none. */
-    fun formula(stack: Stack): String {
-        return Formulas.found.computeIfAbsent(stack.type to (stack.id ?: return "")) { (type, id) ->
-            val chemical = Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper")
-            val material = if (type == StackType.FLUID) Reflect.callStatic(chemical, "getMaterial", fluid(id))
-                else Reflect.call(Reflect.callStatic(chemical, "getMaterialEntry", item(id)), "material")
-            Reflect.call(material, "getChemicalFormula")?.toString() ?: ""
-        }
+    /** The GregTech material this item or fluid is made of. */
+    fun material(stack: Stack): Any? {
+        val chemical = Reflect.cls("com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper")
+        return if (stack.isFluid) Reflect.callStatic(chemical, "getMaterial", stack.id?.let { fluid(it) })
+            else Reflect.call(Reflect.callStatic(chemical, "getMaterialEntry", stack.id?.let { item(it) }), "material")
     }
+    /** The chemical formula GregTech's own tooltip shows for this item or fluid ("CaCl₂", "Fe"); empty when it has none. */
+    fun formula(stack: Stack) = Reflect.call(material(stack), "getChemicalFormula")?.toString() ?: ""
+    fun materialColor(stack: Stack) = Reflect.call(material(stack), "getMaterialRGB") as? Int
 
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     fun loadGregtech() {
