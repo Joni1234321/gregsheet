@@ -621,11 +621,18 @@ object ClientGuiFormat {
         return (if (rate < 0) "-1" else "1") + unit + between + formatWithTrimmedZeros(time, if (time < 10.0) 2 else 1, name, "")
     }
 
-    /** For a tooltip: a slow rate written the other way than the board shows it, "1 every 15s" or "0.067/s"; null when it is not slow. */
+    /**
+     * For a tooltip: a slow rate written the other way than the board shows it, "1 every 15s" or "0.067/s"; null when it is not slow. How long one mB takes,
+     * or an item that comes more than once a second, says nothing.
+     */
     fun otherSlowForm(rate: Double, stack: Stack): String? {
         if (stack.isStressUnit) return null
-        return formatSlowRate(rate, stack.type, " " + tr("tooltip.every") + " ")
-            ?.let { if (CoreStorage.settings.slowRatesAsTime == ON) formatPlainRate(rate, stack.type) else it }
+        val slow = formatSlowRate(rate, stack.type, " " + tr("tooltip.every") + " ") ?: return null
+        return when {
+            CoreStorage.settings.slowRatesAsTime == ON -> formatPlainRate(rate, stack.type)
+            stack.isFluid || Math.abs(rate) > 1.0 -> null
+            else -> slow
+        }
     }
 
     /** "0.067/s", however slow. */
@@ -644,16 +651,14 @@ object ClientGuiFormat {
             abs >= 1000.0 -> formatCompactNumber(scaled / 1000.0) + " B" + suffix
             abs >= 10.0 -> fmt("%.0f mB%s", scaled, suffix)
             abs >= 1.0 -> formatWithTrimmedZeros(scaled, 1, " mB", suffix)
-            abs >= 0.01 -> formatWithTrimmedZeros(scaled, 3, " mB", suffix)
-            abs >= 0.0001 -> formatWithTrimmedZeros(scaled, 4, " mB", suffix)
-            else -> formatCompactNumber(scaled) + " mB" + suffix
+            else -> formatScaled(scaled, " mB", suffix, ON)
         }
     }
 
-    /** Compact above 10k (and below 0.0001 when tinyCompact), otherwise fewer decimals the bigger the value. */
-    fun formatScaled(value: Double, unit: String, suffix: String, tinyCompact: Toggle): String {
+    /** Compact above 10k, otherwise fewer decimals the bigger the value. A rate is also compact below 1, two digits: 0.8, not 0.801; an amount keeps its 0.125. */
+    fun formatScaled(value: Double, unit: String, suffix: String, isRate: Toggle): String {
         val abs = Math.abs(value)
-        if (abs >= 10_000.0 || (tinyCompact == ON && !(abs >= 0.0001))) { return formatCompactNumber(value) + unit + suffix }
+        if (abs >= 10_000.0 || (isRate == ON && abs < 1.0)) { return formatCompactNumber(value) + unit + suffix }
         return formatWithTrimmedZeros(value, selectBatchDecimals(abs), unit, suffix)
     }
 

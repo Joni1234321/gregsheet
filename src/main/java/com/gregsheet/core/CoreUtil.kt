@@ -194,7 +194,7 @@ object Numbers {
         val exponent = Math.floor(Math.log10(abs) / 3.0).toInt()
         if (abs < 1e-4 || exponent >= SI_PREFIXES.size) { return eNotation(fmt("%.2e", v)).replace(Regex("\\.?0+E"), "E") }
         if (exponent <= 0) {
-            return fmt("%." + (when { abs >= 100.0 -> 1; abs >= 1.0 -> 2; abs >= 0.01 -> 3; else -> 4 }) + "f", v).replace(Regex("\\.?0+$"), "")
+            return fmt("%." + (when { abs >= 100.0 -> 1; abs >= 0.1 -> 2; abs >= 0.01 -> 3; else -> 4 }) + "f", v).replace(Regex("\\.?0+$"), "")
         }
         val scaled = v / Math.pow(10.0, (exponent * 3).toDouble())
         val prefix = SI_PREFIXES[exponent]

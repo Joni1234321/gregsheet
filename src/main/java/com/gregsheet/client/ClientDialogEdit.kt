@@ -188,6 +188,9 @@ object ClientDialogEdit {
         var side = Side.OUTPUT
         /** What one machine makes or takes at full speed, or what the page makes or takes now. */
         var baseRate = 0.0
+        /** What the box starts with, and the rate it stands for: left as it is, the rate keeps the decimals not shown. */
+        var startText = ""
+        var startRate = 0.0
         lateinit var rateEditBox: EditBox
 
         fun open(port: Port) {
@@ -202,18 +205,20 @@ object ClientDialogEdit {
             this.stack = stack
             this.baseRate = baseRate
             visible = ON
-            rateEditBox = input(w - 32, 16, 32, "")
-            rateEditBox.value = when {
+            startRate = if (currentRate <= EPS) 1.0 else currentRate
+            startText = when {
                 currentRate <= EPS -> "1.0/s"
                 stack.isStressUnit -> ClientGuiFormat.formatRate(currentRate, stack)
                 else -> ClientGuiFormat.formatPlainRate(currentRate, stack.type)
             }
+            rateEditBox = input(w - 32, 16, 32, startText)
         }
 
         /** Machine count that gives the typed rate (for a page, what every count is multiplied by), exact; null when the text is not a rate. */
         fun requiredCount(): Double? {
-            val parsed = ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit)
-            return if (parsed.isEmpty || baseRate <= 0.00001) null else (parsed.asDouble / baseRate).takeIf { it > 0 }
+            val rate = if (rateEditBox.value == startText) startRate
+                else ClientGui.RateParser.parseRate(rateEditBox.value, ClientGuiFormat.activeTimeUnit).orElse(0.0)
+            return if (baseRate <= 0.00001) null else (rate / baseRate).takeIf { it > 0 }
         }
 
         override fun draw(k: Kit, x: Int, y: Int) {

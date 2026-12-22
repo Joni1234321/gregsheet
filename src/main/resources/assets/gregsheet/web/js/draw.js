@@ -943,14 +943,14 @@ function trimZeros(valStr) {
     return valStr.replace(/(\.\d*?[1-9])0+$/g, "$1").replace(/\.0+$/g, "");
 }
 
-/** 1234 → 1.23k, 0.25 → 0.25. */
+/** 12345 → 12.35k, 0.801 → 0.8, 0.0672 → 0.067. */
 function compactNumber(abs) {
     if (abs >= 1e9) return trimZeros((abs / 1e9).toFixed(2)) + "G";
     if (abs >= 1e6) return trimZeros((abs / 1e6).toFixed(2)) + "M";
     if (abs >= 1e4) return trimZeros((abs / 1e3).toFixed(2)) + "k";
     if (abs >= 100) return trimZeros(abs.toFixed(1));
-    if (abs >= 1) return trimZeros(abs.toFixed(2));
-    return trimZeros(abs.toFixed(3));
+    if (abs >= 0.1) return trimZeros(abs.toFixed(2));
+    return trimZeros(abs.toFixed(abs >= 0.01 ? 3 : 4));
 }
 
 /** A fluid amount in mB, in the chosen fluid unit, without a time unit. */
