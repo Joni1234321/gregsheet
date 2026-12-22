@@ -6,6 +6,7 @@ import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelRecipe.Families.Family
+import com.gregsheet.core.CoreModelRecipe.Makings
 import com.gregsheet.viewer.*
 import java.io.*
 import java.nio.file.Path
@@ -506,13 +507,15 @@ object ClientSearch {
             val favoriteIds = Cache.favoriteRecipeIds
             val heartedIds = Cache.heartedRecipeIds
             /** The words that name something made, or a machine; none when only a machine, a mod or an input is asked for. */
-            val words = parsedQuery.orGroups.flatMap { it.terms }
-                .filter { it.type == MatchType.GENERAL && it.negated == OFF && it.scope != Scope.INPUT }
+            val named = parsedQuery.orGroups.map { group -> group.terms.filter { it.type == MatchType.GENERAL && it.negated == OFF && it.scope != Scope.INPUT } }
+            val words = named.flatten()
+            val typed = named.map { terms -> Makings.spelled(terms.joinToString("") { it.text }) }
             val hasQuery = toggle(!query.isNullOrBlank())
             val contextualDefaultId = if (target != null && ModCompat.isEmiLoaded()) ViewerEmi.Search.resolveContextualDefaultRecipeId(target) else null
             currentContextualDefaultRecipeId = contextualDefaultId
             val members = if (ClientTutorial.active == ON) mapOf()
                 else CoreModelRecipe.Families.current(Cache.GLOBAL_VERSION, sourceList) { CompatPipes.materialNames() }
+            val makings = if (ClientTutorial.active == ON) mapOf() else Makings.current(Cache.GLOBAL_VERSION, sourceList)
             val candidates = sourceList.parallelStream().filter { sr ->
                     (family == null || members[sr]?.family === family) && (product == null || sr.hasExactOutput(product)) && (!excludeCategories || !ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId))
                         && (ClientSearchFilter.Config.includeUnsupported == ON || sr.isSupported == ON)
@@ -521,11 +524,18 @@ object ClientSearch {
                 }.map { sr ->
                 val contextualScore = if (target != null) contextualScore(sr, target, wantProducers, targetIdPath, targetName) else 0
                 val cat = sr.categoryId
-                /**
-                 * Vanilla crafting and furnace recipes come after a machine that does the same job; GregTech's recycling (parts ground or melted back into
-                 * their material) comes last.
-                 */
-                var totalScore = contextualScore + when { cat?.contains("recycling") == true -> -100; cat in VANILLA_CATEGORIES -> 0; else -> 100 }
+                val making = makings[sr]
+                /** With nothing named (Switch Recipe's list) only recycling goes last; what a wire gets only on the side is no way to make it. */
+                val step = when {
+                    making == null || making.step != Makings.Step.RECYCLES && target == null && words.isEmpty() -> Makings.Step.OTHER
+                    making.step == Makings.Step.MAKES && wantProducers == ON && sr.outputIds!![0].path != targetIdPath
+                        && Makings.spelled(targetIdPath.orEmpty()) !in making.materials -> Makings.Step.OTHER
+                    else -> making.step
+                }
+                /** Vanilla crafting and furnace recipes come after a machine that does the same job. */
+                var totalScore = contextualScore + step.ordinal * 100 - (if (cat in VANILLA_CATEGORIES) 50 else 0)
+                /** The name of a material alone asks how it is made, also when that comes out as Liquid Polyethylene or a Hot Titanium Ingot. */
+                if (making != null && typed.any { it in making.materials }) { totalScore += TYPED_MATERIAL }
                 if (hasQuery == ON) { totalScore += calculateRelevanceScore(sr, parsedQuery) }
                 else if (has(cat!!, "turbine", "generator", "boiler")) { totalScore += 50 }
                 if (later(sr) != null) { totalScore += LATER }
@@ -645,6 +655,8 @@ object ClientSearch {
             const val LATER = -10_000_000
             /** Added to the score of a hearted recipe: more than any words or wire give, and less than LATER takes. */
             const val HEARTED = 1_000_000
+            /** Added to the score of a recipe that makes the material typed: more than a machine's name with the word in it gives. */
+            const val TYPED_MATERIAL = 20_000
 
             val SEARCH_SCHEDULER: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
                 Thread(r, "Gregsheet-SearchScheduler").apply { isDaemon = true }

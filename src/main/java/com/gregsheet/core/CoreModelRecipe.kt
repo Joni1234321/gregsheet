@@ -171,6 +171,72 @@ object CoreModelRecipe {
     }
 
     /**
+     * What a recipe does with the material it gives, told by item names like [Families], so search lists the Mixer that makes Bronze before what is cut from
+     * Bronze, and what only turns Bronze back into Bronze after that.
+     */
+    object Makings {
+        enum class Step {
+            /** GregTech's recycling: parts ground or melted back into their material. */
+            RECYCLES,
+            /** The same material in a plainer or packed shape (an ingot ground to dust, small dusts put together), or an alloy taken apart. */
+            RESHAPES,
+            /** Parts, machines and all the rest. */
+            OTHER,
+            /** A material out of others, or out of its ore. */
+            MAKES
+        }
+        /** materials: what it makes, as [spelled], for a search of just that name. */
+        class Making(val step: Step, val materials: Set<String>)
+        /** How a material looks when it was just made; `*` stands for its name. */
+        val PLAIN = setOf("*", "*_dust", "*_ingot", "*_gem", "hot_*_ingot", "liquid_*", "molten_*")
+        val PACKED = setOf("small_*_dust", "tiny_*_dust", "*_nugget", "*_block")
+        val ORE = setOf("*_ore", "crushed_*_ore", "purified_*_ore", "refined_*_ore", "raw_*", "raw_*_block", "impure_*_dust", "pure_*_dust")
+        var makings: Map<Searchable, Making> = mapOf()
+        var builtFor = -1L
+
+        /** The recipes of this list, looked at once per list version, after [Families.current] has read the material names. */
+        @Synchronized fun current(version: Long, recipes: List<Searchable>): Map<Searchable, Making> {
+            if (version != builtFor) {
+                makings = build(recipes.filter { it.isSupported == ON })
+                builtFor = version
+            }
+            return makings
+        }
+
+        /** Tungstensteel and Tungsten Steel are the same words. */
+        fun spelled(name: String) = name.filter { it != '_' && it != ' ' }
+
+        fun build(recipes: List<Searchable>): Map<Searchable, Making> {
+            /** The material of an item and its shape; Magnetic Steel counts as Steel. */
+            val found = HashMap<String, Pair<String, String>?>()
+            fun look(id: ResourceLocation) = found.getOrPut(id.path) {
+                val path = id.path.replace("magnetic_", "")
+                Families.materialsIn(path).firstOrNull()?.let { it to Families.blanked(path, it, "*") }
+            }
+            val alloys = recipes.filter { it.categoryId == "mixer" }.flatMapTo(HashSet()) { sr -> sr.outputIds.orEmpty().filter { it.path.endsWith("_dust") } }
+            return recipes.associateWithTo(IdentityHashMap()) { sr ->
+                val inputs = sr.inputIds.orEmpty().mapNotNull(::look).groupBy({ it.first }, { it.second })
+                val steps = sr.outputIds.orEmpty().map { id ->
+                    val (material, shape) = look(id) ?: return@map Step.OTHER
+                    val same = inputs[material].orEmpty()
+                    /** Damascus Steel, which no Mixer makes, is told by its name. */
+                    val apart = sr.categoryId == "centrifuge"
+                        && (sr.inputIds!!.any { it in alloys } || inputs.keys.any { it != material && "_${material}_" in "_${it}_" })
+                    when {
+                        shape in PLAIN && (same.isEmpty() || same.any { it in ORE }) -> if (apart) Step.RESHAPES else Step.MAKES
+                        same.isNotEmpty() && (shape in PACKED || shape == "*_dust" || shape in PLAIN && same.any { it in PACKED }) -> Step.RESHAPES
+                        else -> Step.OTHER
+                    }
+                }
+                if (sr.categoryId?.contains("recycling") == true) Making(Step.RECYCLES, setOf())
+                /** A dust that comes out second is left over; a fluid always comes after the items, so it counts. */
+                else Making(steps.firstOrNull() ?: Step.OTHER, steps.indices.filter { steps[it] == Step.MAKES }.map { it to look(sr.outputIds!![it])!! }
+                    .filter { (i, made) -> i == 0 || made.second == "*" }.mapTo(HashSet()) { (_, made) -> spelled(made.first) })
+            }
+        }
+    }
+
+    /**
      * Recipes of one machine that make the same and differ in one thing that many of its recipes take: the Greenhouse's Fertilizer, the Cutter's Water,
      * Distilled Water or Lubricant, a blast furnace's gas. What only a few recipes take, like an ingot instead of a plate, is an ingredient, not a modifier.
      */
