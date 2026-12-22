@@ -170,6 +170,41 @@ object CoreModelRecipe {
         }
     }
 
+    /**
+     * Recipes of one machine that make the same and differ in one thing that many of its recipes take: the Greenhouse's Fertilizer, the Cutter's Water,
+     * Distilled Water or Lubricant, a blast furnace's gas. What only a few recipes take, like an ingot instead of a plate, is an ingredient, not a modifier.
+     */
+    object Modifiers {
+        const val MIN_USES = 5
+        /** One way to run a recipe: with this modifier, or as it is. */
+        class Option(val recipe: Searchable, val modifier: ResourceLocation?)
+
+        /** Each recipe once, in the order of the list: a row of its own, or all options of one at the first of them. */
+        fun group(recipes: List<Searchable>): List<List<Option>> {
+            val byRest = LinkedHashMap<Any, ArrayList<Option>>()
+            for ((made, same) in recipes.groupBy { listOf(it.categoryId, it.displayName, it.outputIds?.toSet()) }) {
+                if (same.size < 2) continue
+                for (sr in same) {
+                    val inputs: Set<ResourceLocation?> = sr.inputIds.orEmpty().toSet()
+                    for (modifier in inputs + null) {
+                        val rest = inputs - modifier
+                        if (rest.isNotEmpty()) { byRest.getOrPut(made to rest) { ArrayList() }.add(Option(sr, modifier)) }
+                    }
+                }
+            }
+            val shared = byRest.values.filter { it.size > 1 }
+            val uses = shared.flatten().groupingBy { it.modifier }.eachCount() + (null to Int.MAX_VALUE)
+            val found = IdentityHashMap<Searchable, List<Option>>()
+            /** The most used modifiers first: a bolt cut from a rod or a screw is grouped by its coolant. */
+            for (options in shared.map { all -> all.filter { uses[it.modifier]!! >= MIN_USES } }.filter { it.size > 1 }
+                .sortedWith(compareByDescending<List<Option>> { all -> all.minOf { uses[it.modifier]!! } }.thenByDescending { it.size })) {
+                val free = options.filter { it.recipe !in found }
+                if (free.size > 1 && free.distinctBy { it.modifier }.size == free.size) { free.forEach { found[it.recipe] = free } }
+            }
+            return recipes.mapNotNull { sr -> (found[sr] ?: listOf(Option(sr, null))).takeIf { it[0].recipe === sr } }
+        }
+    }
+
     /** `savedName` is the name stored with the stack; [displayName] prefers the registry's. */
     class Stack(val type: Type, var id: ResourceLocation?, val savedName: String?, val amount: Double, chance: Double) {
         enum class Type { ITEM, FLUID }

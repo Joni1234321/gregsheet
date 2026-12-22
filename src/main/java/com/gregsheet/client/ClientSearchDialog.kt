@@ -3,6 +3,7 @@ import com.gregsheet.GregsheetMod
 import com.gregsheet.client.ClientGui.Safety.playSound
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
+import com.gregsheet.core.CoreModelRecipe.Modifiers.Option
 import com.gregsheet.viewer.*
 import dev.emi.emi.api.recipe.EmiRecipe
 import java.util.IdentityHashMap
@@ -1094,10 +1095,12 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
     val searchBox = ClientGuiDock.newField(label("search.placeholder"), 256)
     val scroll = ClientDialog.Scroll()
     lateinit var machine: ClientSearch.Query.Machine
-    /** All of them, in the order they are listed. */
-    var recipes = listOf<Searchable>()
-    /** The ones that fit the words typed, with the Later line between them. */
+    /** All of them, in the order they are listed, those that differ only in a modifier (Fertilizer, a coolant) together. */
+    var recipes = listOf<List<Option>>()
+    /** A Row for each that fits the words typed, with the Later line between them. */
     var rows = listOf<Any>()
+    /** The most options a recipe has: their buttons get a column of that width. */
+    var mostOptions = 1
     var title = ""
     /** What was typed in recipe search: Esc goes back to it. */
     var typed = ""
@@ -1114,9 +1117,12 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         typed = search.searchBox.value
         search.hide()
         val hearted = ClientSearch.Cache.heartedRecipeIds
-        recipes = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }
+        val sorted = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }
             .thenBy { it.displayName }.thenBy { it.recipeId.toString() })
-        columns = recipes.take(200).maxOf { sr -> search.rowInfo(sr).let { it.kept.size + (it.node?.inputs?.size ?: 1) } }
+        /** Crafting has no modifiers, and its long tags would take a second or two. */
+        recipes = if (machine.categoryId == "crafting") sorted.map { listOf(Option(it, null)) } else CoreModelRecipe.Modifiers.group(sorted)
+        mostOptions = recipes.maxOf { it.size }
+        columns = recipes.take(200).maxOf { takes(it[0]).size }
         searchBox.value = ""
         searchBox.isFocused = false
         visible = ON
@@ -1124,11 +1130,28 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
 
     fun narrow() {
         val query = ClientSearch.parseQuery(searchBox.value)
-        val (later, now) = recipes.filter { ClientSearch.matches(it, query) }.partition { search.queryEngine.later(it) != null }
+        val found = recipes.map { options -> Row(options, options.filter { ClientSearch.matches(it.recipe, query) }) }.filter { it.fitting.isNotEmpty() }
+        val (later, now) = found.partition { row -> row.fitting.all(::isLater) }
         rows = if (later.isEmpty()) now else now + ClientSearch.Query.Later + later
-        title = tr("search.table_title", machine.name, now.size + later.size)
+        title = tr("search.table_title", machine.name, found.sumOf { it.fitting.size })
         scroll.toTop()
     }
+
+    fun isLater(option: Option) = search.queryEngine.later(option.recipe) != null
+
+    /** A recipe with its options, slowest first, so mostly from the plain one up. fitting: the options that fit the words typed. */
+    inner class Row(val all: List<Option>, val fitting: List<Option>) {
+        val options by lazy { all.sortedByDescending { search.rowInfo(it.recipe).node?.baseDurationTicks ?: 0.0 } }
+        /** What the row shows and a click on it adds: the hearted option, else the first that can be built. */
+        val first by lazy {
+            val hearted = ClientSearch.Cache.heartedRecipeIds
+            options.filter { it in fitting }.let { fit -> fit.firstOrNull { it.recipe.recipeId in hearted } ?: fit.firstOrNull { !isLater(it) } ?: fit[0] }
+        }
+    }
+
+    /** What goes in, without the modifier, which has a button of its own. */
+    fun takes(option: Option) = search.rowInfo(option.recipe).let { info -> info.kept + info.node?.inputs.orEmpty().filter { !it.isModifier(option) } }
+    fun Stack.isModifier(option: Option) = option.modifier != null && option.modifier in alternatives
 
     /** stay: the table stays open for the next one, whose card goes under this one's. */
     fun pick(sr: Searchable, stay: Toggle) {
@@ -1174,7 +1197,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         k.closeBox(x + w - 18, y + 3, ::close)
         val laterAt = rows.indexOf(ClientSearch.Query.Later)
         k.list(scroll, rows, x + 6, y + 25, w - 12, h - 43, ROW_H) { row, i, rx, ry, rw ->
-            if (row is Searchable) {
+            if (row is Row) {
                 val lit = renderRow(k, row, rx, ry, rw)
                 if (laterAt in 0 until i && !lit) { k.g.layer(250f) { k.g.fill(rx, ry, rx + rw, ry + ROW_H, Theme.alpha(Theme.SLOT, 0x78)) } }
             }
@@ -1185,17 +1208,28 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         hovered?.let { ClientSearchPreview.renderIngredientTooltip(k.g, it, k.mouseX, k.mouseY, parent.width, parent.height) }
     }
 
-    /** What goes in, what comes out, and at the right time, power and tier. Returns whether the mouse is on it. */
-    fun renderRow(k: ClientDialog.Kit, sr: Searchable, x: Int, y: Int, w: Int): Boolean {
-        val lit = k.row(x, y, w, ROW_H, OFF) { pick(sr, toggle(Screen.hasShiftDown())) }
-        val info = search.rowInfo(sr)
+    /**
+     * What goes in, what comes out, a button for each modifier, and at the right time, power and tier. With the mouse on a button the row shows what
+     * that option takes and gives, and a click adds it. Returns whether the mouse is on the row.
+     */
+    fun renderRow(k: ClientDialog.Kit, row: Row, x: Int, y: Int, w: Int): Boolean {
         val tierX = x + w - ClientGui.TierLabel.WIDTH - 6
+        val space = tierX - 8 - STATS_W - x - 6
+        val optionW = if (mostOptions * OPTION_W <= space / 2) OPTION_W else SLOT + 2
+        val room = if (mostOptions == 1) space else space - mostOptions * optionW
+        val optionX = x + 6 + room
+        val onOptions = row.options.size > 1 && k.hover(optionX, y, row.options.size * optionW, ROW_H)
+        val shown = (if (onOptions) row.options.getOrNull((k.mouseX - optionX) / optionW) else null) ?: row.first
+        val lit = k.row(x, y, w, ROW_H, OFF) { pick(shown.recipe, toggle(Screen.hasShiftDown())) }
+        val info = search.rowInfo(shown.recipe)
         if (info.tier != null) { ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 6) }
         k.textRight(info.text, tierX - 8, y + 7, Theme.MUTED)
-        val room = tierX - 8 - STATS_W - x - 6
-        if (info.node == null) { k.text(k.fit(sr.displayName, room), x + 6, y + 7, Theme.TEXT) }
+        if (row.options.size > 1) {
+            row.options.forEachIndexed { i, option -> renderOption(k, option, optionX + i * optionW, y, optionW, toggle(option === shown)) }
+        }
+        if (info.node == null) { k.text(k.fit(shown.recipe.displayName, room), x + 6, y + 7, Theme.TEXT) }
         else {
-            val takes = info.kept + info.node.inputs
+            val takes = takes(shown)
             columns = maxOf(columns, takes.size)
             val cells = (room - 18) / SLOT
             val left = minOf(columns, cells * 2 / 3)
@@ -1204,6 +1238,22 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             renderSlots(k, info.node.outputs, -1, x + 24 + left * SLOT, y + 3, cells - left)
         }
         return lit
+    }
+
+    /** The modifier's picture, nothing for the plain recipe, and the time it takes with it where there is room. */
+    fun renderOption(k: ClientDialog.Kit, option: Option, x: Int, y: Int, w: Int, shown: Toggle) {
+        val info = search.rowInfo(option.recipe)
+        val hover = k.hover(x, y, w, ROW_H)
+        k.pickBox(x, y + 1, w - 2, ROW_H - 2, shown, toggle(hover))
+        val stack = info.node?.inputs?.firstOrNull { it.isModifier(option) }
+        if (stack != null) {
+            renderSlots(k, listOf(stack), -1, x + 1, y + 2, 1)
+            if (hover) { hovered = stack }
+        }
+        else if (hover) { k.tooltip = listOf(ClientDialog.line(tr("search.no_modifier"), Theme.TEXT)) }
+        if (w == OPTION_W) { k.textRight(info.text.substringBefore(" · "), x + w - 6, y + 7, if (shown == ON) Theme.TEXT else Theme.MUTED) }
+        else if (stack == null) { k.textCenter("–", x + w / 2 - 1, y + 7, Theme.MUTED) }
+        if (isLater(option) && !hover) { k.g.layer(250f) { k.g.fill(x, y + 1, x + w - 2, y + ROW_H - 1, Theme.alpha(Theme.SLOT, 0x78)) } }
     }
 
     /** As many pictures as fit, then "+3", with the names of those in its tooltip. circuit: the number on a programmed circuit among them. */
@@ -1226,6 +1276,8 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
         const val ROW_H = 22
         /** A picture and the gap to the next. */
         const val SLOT = 18
+        /** A modifier's button: its picture and "102.4 s". */
+        const val OPTION_W = 64
         /** Room for "102.4 s · 1.92k EU/t". */
         const val STATS_W = 124
     }

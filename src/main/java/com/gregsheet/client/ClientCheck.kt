@@ -1249,9 +1249,12 @@ class ClientCheck(val name: String, val out: Path) {
             shot("search-table") { dialogs.openRecipeTable(greenhouse) }
             onGame {
                 val table = dialogs.recipeTable!!
-                val recipes = table.rows.filterIsInstance<Searchable>()
+                val rows = table.rows.filterIsInstance<ClientSearchTable.Row>()
+                val recipes = rows.flatMap { row -> row.options.map { it.recipe } }
                 val before = g.nodes.toList()
-                expect("${table.title}: rows", recipes.size, greenhouse.recipes.size)
+                expect("${table.title}: listed", recipes.distinct().size, greenhouse.recipes.size)
+                expect("${rows.size} rows, the most options in one", rows.maxOf { it.options.size }, 3)
+                expect("Rows of three that don't start with the plain recipe", rows.count { it.options.size == 3 && it.options[0].modifier != null }, 0)
                 expect("Recipes with a kept item, like the sapling", recipes.count { dialog.rowInfo(it).kept.isNotEmpty() }, recipes.size)
                 table.pick(recipes.first(), ON)
                 expect("Open after Shift+click", table.isVisible)

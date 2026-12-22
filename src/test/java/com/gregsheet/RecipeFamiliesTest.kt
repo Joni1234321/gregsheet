@@ -34,6 +34,19 @@ class RecipeFamiliesTest {
     }
 
     @Test
+    fun groupsByModifier() {
+        val coolants = listOf("water", "distilled_water", "lubricant")
+        /** Both the rod and the screw make the bolt. */
+        val cuts = listOf("iron_rod" to "bolt", "iron_screw" to "bolt", "block" to "plate", "plank" to "slab", "glass" to "pane", "gem" to "small_gem")
+            .flatMap { (from, to) -> coolants.map { recipe("cutter", listOf(from, it), listOf(to)) } }
+        val bends = listOf("ingot", "plate").map { recipe("bender", listOf(it), listOf("foil")) }
+        /** The dump's names are the outputs', so what makes the same has the same name. */
+        val groups = CoreModelRecipe.Modifiers.group((cuts + bends).map { it.copy(displayName = it.outputIds!![0].path) })
+        assertEquals(List(6) { 3 } + listOf(1, 1), groups.map { it.size }, "a cut is one row whatever cools it, and an ingot instead of a plate is another recipe")
+        assertTrue(groups.take(6).all { row -> row.map { it.modifier!!.path } == coolants }, "a bolt is grouped by its coolant, not by what it is cut from")
+    }
+
+    @Test
     fun genericCardTakesTheSameKindOfItem() {
         val washer = CoreModelGraph().machine("Ore Washer", 20.0, listOf(item("gtceu:crushed_iron_ore", 1.0), fluid("minecraft:water", 100.0)))
         val slot = washer.inputs[0]
