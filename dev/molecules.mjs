@@ -14,7 +14,7 @@ const FILE = "src/main/resources/assets/gregsheet/gregsheet_notes/molecules.txt"
 const MODELS = FILE.replace("molecules", "molecule-models");
 Resources.registerFromNodejs();
 /** Standard atomic weights; At is only the mark at the ends of a plastic's piece. */
-const WEIGHTS = { H: 1.008, B: 10.81, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Si: 28.085, P: 30.974, S: 32.06, Cl: 35.45, Ti: 47.867, Ru: 101.07, Sb: 121.76,
+const WEIGHTS = { H: 1.008, B: 10.81, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Si: 28.085, P: 30.974, S: 32.06, Cl: 35.45, Br: 79.904, Ti: 47.867, Ru: 101.07, Sb: 121.76,
   W: 183.84, Os: 190.23, Pb: 207.2, U: 238.03, At: 0 };
 const GAP = 1.1, LETTER = 2.1, TALL = 2.6;
 /** The largest a drawing may be in a tooltip before it is made smaller. */

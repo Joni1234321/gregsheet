@@ -510,6 +510,8 @@
   "gui.gregsheet.tooltip.fact_electrons": "Electrons",
   "gui.gregsheet.tooltip.fact_crystal": "Crystal",
   "gui.gregsheet.tooltip.fact_density": "Density",
+  "gui.gregsheet.tooltip.fact_hardness": "Hardness",
+  "gui.gregsheet.tooltip.hardness_of_10": "%s of 10",
   "gui.gregsheet.tooltip.fact_first_made": "First made",
   "gui.gregsheet.tooltip.fact_melts": "Melts at",
   "gui.gregsheet.tooltip.fact_boils": "Boils at",

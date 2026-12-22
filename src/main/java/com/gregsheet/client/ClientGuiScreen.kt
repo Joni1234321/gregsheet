@@ -598,6 +598,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 ClientRenderTooltips.Flavours.list = null
                 ClientRenderTooltips.Elements.list = null
                 ClientRenderTooltips.Alloys.list = null
+                ClientRenderTooltips.Crystals.list = null
                 // Pages loaded before the push still hold wires the new code refuses, and double outputs.
                 for (page in CoreStorage.pageManager.pages) {
                     page.graph.dropPowerWires()

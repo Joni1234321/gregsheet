@@ -2052,7 +2052,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /**
      * Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. The names in `flavour.txt` are materials too.
-     * A cold gas, an element, a ring, a fluid without a drawing and two alloys are hovered on the board.
+     * A cold gas, an element, a ring, a fluid without a drawing, an alloy, a salt and a mineral without a crystal are hovered on the board.
      */
     fun molecules() {
         val formulas = CompatPipes.registered()!!.associate { Reflect.call(it, "getName").toString() to Reflect.call(it, "getChemicalFormula").toString() }
@@ -2065,6 +2065,10 @@ class ClientCheck(val name: String, val out: Path) {
         }
         say("${ClientRenderTooltips.Flavours.list!!.size} materials have a flavour text")
         for (name in ClientRenderTooltips.Flavours.list!!.keys - formulas.keys) { say("NOT IN THE GAME: $name") }
+        val crystals = get { ClientRenderTooltips.Crystals.of(Stack.fluid(id("gtceu:benzene"), "Benzene", 1.0)).let { ClientRenderTooltips.Crystals.list!! } }
+        for ((name, crystal) in crystals) {
+            if (formulas[name]?.let { atoms(it).keys } != crystal.lit.map { it.formula }.toSet()) { say("CRYSTAL DIFFERS: $name is ${crystal.lit.map { it.formula }}, the game says ${formulas[name]}") }
+        }
         val elements = get { ClientRenderTooltips.Elements.all() }
         for ((name, formula) in formulas) if (formula in elements && name !in ClientRenderTooltips.Flavours.list!!) { say("NO TEXT: $name, $formula") }
         val mac = machine("gtceu:lv_chemical_reactor", "Phenol", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:iron_dust")
@@ -2072,7 +2076,7 @@ class ClientCheck(val name: String, val out: Path) {
         mac.addInput(Stack.item(id("gtceu:nickel_dust"), "gtceu:nickel_dust", 1.0))
         mac.outputs[0] = Stack.fluid(id("gtceu:dimethylbenzene"), "Dimethylbenzene", 1000.0)
         mac.addOutput(Stack.fluid(id("gtceu:sulfuric_light_fuel"), "Sulfuric Light Fuel", 1000.0))
-        for (name in listOf("steel_ingot", "stainless_steel_ingot")) mac.addOutput(Stack.item(id("gtceu:$name"), "gtceu:$name", 1.0))
+        for (name in listOf("stainless_steel_ingot", "calcium_chloride_dust", "malachite_dust")) mac.addOutput(Stack.item(id("gtceu:$name"), "gtceu:$name", 1.0))
         expect("Liquid Oxygen", "${CompatPipes.matter(mac.inputs[0])} ${CompatPipes.temperature(mac.inputs[0])}", "LIQUID 85")
         onPage({ board.actionHandler.fitToView() }) {
             for (port in get { bounds(mac).ports(Side.INPUT) + bounds(mac).ports(Side.OUTPUT) }) {

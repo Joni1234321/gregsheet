@@ -1,0 +1,71 @@
+# Salts and minerals whose crystal has a simple structure, for the turning crystal and the facts in a slot's tooltip. Written by hand, about the real thing.
+# A line is: GregTech's names of the materials | its structure (one of those in crystal-shapes.txt, which dev/crystals.mjs makes) | the element on each kind of
+# place in it, "Fe/Ni" where two take turns | where it melts in °C, or - where it falls apart first | grams per cm³ | how hard it is on the Mohs scale, talc 1
+# and diamond 10, or -. Texts are in flavour.txt.
+
+salt | rock salt | Na Cl | 801 | 2.17 | 2.5
+rock_salt | rock salt | K Cl | 770 | 1.98 | 2
+lithium_chloride | rock salt | Li Cl | 605 | 2.07 | -
+sodium_fluoride | rock salt | Na F | 993 | 2.56 | 2.5
+potassium_iodide | rock salt | K I | 681 | 3.12 | -
+magnesia | rock salt | Mg O | 2850 | 3.58 | 6
+quicklime | rock salt | Ca O | 2610 | 3.34 | 3.5
+ferrous_oxide | rock salt | Fe O | 1377 | 5.7 | 5.5
+cobalt_oxide | rock salt | Co O | 1930 | 6.4 | -
+europium_ii_oxide | rock salt | Eu O | - | 8.2 | -
+barium_sulfide | rock salt | Ba S | - | 4.25 | -
+galena | rock salt | Pb S | 1118 | 7.6 | 2.5
+fluorite | fluorite | Ca F | 1418 | 3.18 | 4
+uraninite | fluorite | U O | 2865 | 10.97 | 5.5
+lithium_oxide | fluorite | O Li | 1438 | 2.01 | -
+sodium_sulfide | fluorite | S Na | 1176 | 1.86 | -
+sphalerite, zinc_sulfide | zinc blende | Zn S | - | 4.1 | 4
+gallium_arsenide | zinc blende | Ga As | 1238 | 5.32 | 4.5
+indium_phosphide | zinc blende | In P | 1062 | 4.81 | -
+indium_gallium_phosphide | zinc blende | P In/Ga | - | 4.47 | -
+cuprous_chloride | zinc blende | Cu Cl | 426 | 4.14 | 2.5
+copper_iodide | zinc blende | Cu I | 606 | 5.67 | 2.5
+zincite | wurtzite | Zn O | 1975 | 5.6 | 4
+beryllium_oxide | wurtzite | Be O | 2530 | 3.01 | 9
+rutile | rutile | Ti O | 1843 | 4.25 | 6
+cassiterite, cassiterite_sand | rutile | Sn O | 1630 | 7.0 | 6.5
+pyrolusite | rutile | Mn O | - | 5.1 | 6.5
+manganese_difluoride | rutile | Mn F | 856 | 3.98 | -
+iron_ii_fluoride | rutile | Fe F | 970 | 4.09 | -
+calcium_chloride | calcium chloride | Ca Cl | 772 | 2.15 | -
+ruby, sapphire, green_sapphire | corundum | Al O | 2050 | 4.0 | 9
+hematite | corundum | Fe O | 1565 | 5.26 | 6
+ilmenite | ilmenite | Fe Ti O | 1370 | 4.7 | 5.5
+pyrite | pyrite | Fe S | - | 5.0 | 6.5
+laurite | pyrite | Ru S | - | 6.2 | 7.5
+sperrylite | pyrite | Pt As | - | 10.6 | 6.5
+cobaltite | pyrite | Co As/S | - | 6.3 | 5.5
+calcite, calcium_carbonate, marble | calcite | Ca C O | - | 2.71 | 3
+magnesite | calcite | Mg C O | - | 3.0 | 4
+sodium_nitrate | calcite | Na N O | 308 | 2.26 | 2
+magnetite, vanadium_magnetite | spinel | Fe Fe O | 1597 | 5.2 | 6
+chromite | spinel | Fe Cr O | - | 4.7 | 5.5
+nickel_zinc_ferrite | spinel | Zn/Fe Ni/Fe O | - | - | -
+chalcopyrite | chalcopyrite | Cu Fe S | 950 | 4.2 | 3.5
+gallite | chalcopyrite | Cu Ga S | - | 4.4 | 3.5
+cuprous_oxide | cuprite | Cu O | 1232 | 6.1 | 4
+cupric_oxide | tenorite | Cu O | 1326 | 6.3 | 3.5
+cinnabar | cinnabar | Hg S | - | 8.1 | 2.5
+silicon_dioxide, nether_quartz, certus_quartz, charged_certus_quartz, quartzite, quartz_sand, amethyst, flint | quartz | Si O | 1710 | 2.65 | 7
+molybdenite | molybdenite | Mo S | - | 5.0 | 1.5
+magnesium_chloride | cadmium chloride | Mg Cl | 714 | 2.32 | -
+manganese_ii_chloride | cadmium chloride | Mn Cl | 654 | 2.98 | -
+iron_ii_chloride | cadmium chloride | Fe Cl | 677 | 3.16 | -
+iron_iii_chloride | bismuth iodide | Fe Cl | 306 | 2.9 | -
+calcium_hydroxide | brucite | Ca O H | - | 2.21 | 2.5
+cooperite | cooperite | Pt S | - | 9.8 | 4.5
+scheelite | scheelite | Ca W O | 1620 | 6.1 | 5
+powellite | scheelite | Ca Mo O | - | 4.26 | 4
+wulfenite | scheelite | Pb Mo O | 1065 | 6.8 | 3
+stolzite | scheelite | Pb W O | 1123 | 8.3 | 3
+xenotime | zircon | Y P O | - | 4.5 | 4.5
+ammonium_chloride | ammonium chloride | Cl N H | - | 1.53 | 2
+tungsten_trioxide | rhenium trioxide | W O | 1473 | 7.16 | -
+sodium_hydroxide | sodium hydroxide | Na O H | 323 | 2.13 | -
+saltpeter | niter | K N O | 334 | 2.11 | 2
+barite | barite | Ba S O | 1580 | 4.48 | 3.5

@@ -338,3 +338,308 @@ naquadria | - | - | In Stargate a wild, unstable kind of naquadah. The planet Ke
 trinium | - | - | Another metal from Stargate: far lighter than steel, and a hundred times as strong.
 duranium | - | - | The hull of the starship Enterprise, in Star Trek. No real lab has got this far down the table.
 tritanium | - | - | Star Trek's other hull metal. GregTech gives it number 119, the very next one real labs are trying to make.
+
+# Salts and other plain compounds. The crystals of the simple ones are in crystals.txt.
+calcium_chloride | road salt, E509 | - | Melts ice down to -50 °C, and pulls so much water out of the air that it turns into a puddle. It also gives pickles their salty bite.
+salt | table salt, halite | - | Venice grew rich on it, and in 1930 Gandhi walked 390 km to the sea to make some without paying the tax.
+rock_salt | sylvite, muriate of potash | - | Potassium chloride: salty, but bitter too. Nearly all of it is dug up to feed plants.
+magnesium_chloride | bischofite, nigari | - | Part of what is left of sea water when the salt is out. Tofu makers call it nigari: it makes soy milk set.
+iron_iii_chloride | ferric chloride | - | Eats copper, so hobbyists etch circuit boards in it. It also clumps the dirt in drinking water together, to be taken out.
+iron_ii_chloride | ferrous chloride | - | Pale green, and left over when steel is cleaned in hydrochloric acid. Sewage works use it up against the smell.
+manganese_ii_chloride | - | - | Pink. It was left over by the ton when chlorine was still made from hydrochloric acid and black manganese ore.
+lithium_chloride | - | - | Drinks water from the air, so it is used to dry it. In the 1940s it was sold as a salt for heart patients, until some died.
+cuprous_chloride | nantokite | - | White, and goes green in damp air. Dissolved, it catches carbon monoxide out of other gases.
+lead_chloride | cotunnite | - | Found in the crater of Vesuvius after an eruption. It dissolves well in hot water, and hardly in cold.
+ammonium_chloride | sal ammoniac | - | Once scraped from the chimneys of Egypt, where camel dung was burned. It gives salty licorice its sting.
+sodium_fluoride | villiaumite | - | A trace of it in toothpaste hardens teeth. It was sold as rat and roach poison too.
+manganese_difluoride | - | - | A favorite of physicists: at -206 °C its atoms line up as tiny magnets that point up and down in turn.
+iron_ii_fluoride | - | - | Nearly white. It leaves the steel of a tank that holds hydrofluoric acid with a skin that keeps the acid out.
+titanium_trifluoride | - | - | Violet. A pinch of it helps metals to soak up hydrogen, and to let it go again.
+potassium_iodide | - | - | Fills the thyroid with good iodine, so that it takes up none after a reactor accident. A trace of it is in iodized salt.
+copper_iodide | marshite | - | A pinch of it in nylon keeps parts under the hood of a car from going brittle in the heat.
+sodium_hydroxide | lye, caustic soda | - | Turns fat into soap, and opens blocked drains by the same trick. Pretzels are dipped in it before they are baked.
+potassium_hydroxide | caustic potash | - | Makes soft soap where lye makes hard soap. It is the liquid inside every alkaline battery.
+calcium_hydroxide | slaked lime | - | Quicklime after a drink of water. Painted on a wall, it takes carbon dioxide from the air and turns to stone again.
+caesium_hydroxide | - | - | One of the strongest bases there are. It slowly eats the glass it is kept in.
+quicklime | burnt lime | - | Limestone after the kiln. With water it gets boiling hot. Theaters lit their stars by heating it white: the limelight.
+magnesia | periclase | - | Melts at 2,850 °C, so steel furnaces are lined with it. With water added it is milk of magnesia, for the stomach.
+calcium_carbonate | chalk, E170 | - | Shells, chalk and pearls. The white cliffs of Dover are the skeletons of algae too small to see.
+sodium_bicarbonate | baking soda | - | Gives off carbon dioxide when it meets something sour or hot, and that lifts the cake. It also puts out kitchen fires.
+soda_ash | washing soda | - | Lets sand melt into glass hundreds of degrees cooler. It was made by burning seaweed; now much of it is dug up in Wyoming.
+potassium_carbonate | pearl ash | - | Washed out of wood ash. It lifted American gingerbread before there was baking powder.
+potash | - | - | Plant ash, soaked in pots, hence the name. Potassium is named after it.
+saltpeter | niter | - | Three quarters of gunpowder. It grew on cellar walls and dung heaps, and kings sent men to dig up stable floors for it.
+sodium_nitrate | Chile saltpeter | - | Dug from the driest desert on Earth, for fields and gunpowder. Chile, Peru and Bolivia went to war over it in 1879.
+sodium_nitrite | E250 | - | Keeps ham pink, and safe from botulism.
+sodium_cyanide | - | - | Washes gold out of rock that looks like it holds none. It is also as deadly as the stories say.
+potassium_cyanide | - | - | The spy's pill. It smells of bitter almonds, though many people can't smell that at all.
+potassium_ferrocyanide | yellow prussiate, E536 | - | A trace of it keeps table salt from caking. For all its name it is hardly poisonous: the iron holds the cyanide tight.
+calcium_ferrocyanide | E538 | - | Keeps salt from caking, like its potassium cousin. Winemakers know the family too: it takes iron out of white wine.
+prussian_blue | Berlin blue | - | The first modern paint color, found by mistake in Berlin in about 1706. It is also the cure for thallium poisoning.
+sodium_sulfide | - | - | Takes the hair off hides at the tannery, and helps to cook wood into pulp for paper. Smells of rotten eggs.
+barium_sulfide | - | - | Glows in the dark after a day in the sun: a shoemaker in Bologna baked the first in about 1603.
+zinc_sulfide | - | - | Flashes when radiation hits it. Rutherford's students counted the flashes in the dark, and found the nucleus of the atom.
+zinc_sulfate | white vitriol | - | A cheap medicine: with salt, sugar and water it saves children with diarrhea.
+potassium_sulfate | arcanite | - | Fertilizer for plants that can't stand chloride, like tobacco and grapes.
+potassium_bisulfate, potassium_pyrosulfate | - | - | Melted, it eats into minerals that no liquid acid will touch.
+sodium_bisulfate | dry acid | - | Acid as a powder. It keeps swimming pools at the right pH, and is in toilet cleaner.
+sodium_persulfate | - | - | Etches circuit boards like ferric chloride does, but stays clear, so you can see how far it has got. Also bleaches hair.
+calcium_carbide | - | - | Drip water on it and it gives off acetylene. Miners, cyclists and lighthouses burned that in their lamps.
+calcium_phosphide | - | - | Gives off a gas with water that catches fire by itself. Ships threw it overboard as a flare to mark a man in the sea.
+manganese_phosphide | - | - | In 2015 it became the first superconductor with manganese in it, under 80,000 times the pressure of the air.
+tricalcium_phosphate | bone ash | - | Close to what bones are made of. It keeps powdered food from clumping.
+phosphate | - | - | The backbone of DNA is a chain of it. Fields need it so much that islands of bird droppings were fought over.
+calcium_perchlorate | - | - | Keeps water liquid far below freezing. Salts like it lie in the soil of Mars, where a lander found them in 2008.
+potassium_dichromate | - | - | Bright orange. The first breath tests for drivers held it: alcohol turns it green.
+ammonium_metavanadate | - | - | How vanadium leaves the ore. Bake it and the pure oxide is left.
+sodium_methoxide | - | - | Turns cooking oil into biodiesel.
+piranha_solution | - | sulfuric acid, hydrogen peroxide | Eats anything that was ever alive off a silicon wafer. It is mixed fresh, and never kept in a closed bottle.
+diluted_hydrochloric_acid | - | hydrochloric acid, water | Your stomach makes one or two liters of it a day.
+diluted_sulfuric_acid | battery acid | sulfuric acid, water | What sloshes in a car battery. Always pour the acid into the water: the other way round, it boils and spits.
+fluoroboric_acid | - | - | Baths of it plate tin and lead onto metal, and it cleans the metal first.
+hexafluorosilicic_acid | - | - | Caught in the chimneys of fertilizer plants. Much of the fluoride in America's tap water is this.
+hydrobromic_acid | - | - | A stronger acid than hydrochloric. Factories make plastics slow to burn with its bromine.
+phosphorus_trichloride | - | - | Smokes in damp air. Much of the world's goes into weed killer.
+phosphoryl_chloride | - | - | On the way to fire retardants and insecticides, but also to nerve gas, so its trade is watched.
+butanol | - | - | In paint and perfume. Engines can burn it nearly like gasoline, and bacteria can brew it.
+tributyl_phosphate | - | - | Pulls uranium and plutonium out of used reactor fuel. Every reprocessing plant runs on it.
+chloroplatinic_acid | - | - | Platinum after a bath in aqua regia. Painted on and baked, it leaves a skin of the metal.
+ammonium_hexachloroplatinate | - | - | The yellow powder that falls out when platinum is refined. Heat it, and a sponge of pure metal is left.
+ammonium_hexachloroiridiate | - | - | Nearly black. Refiners get iridium out of the other platinum metals this way.
+
+# Oxides
+silicon_dioxide | silica | - | Sand, glass, opal, and the little bags that say DO NOT EAT.
+beryllium_oxide | bromellite | - | Carries heat better than most metals, but no electricity. Its dust ruins the lungs, so parts made of it carry a warning.
+lithium_oxide | - | - | In the glass of stove tops, which can go from red hot to wet without cracking.
+zincite | zinc oxide | - | The white of sunscreen, and what makes rubber tires cure. As a mineral it is red, and nearly all of it came from one place in New Jersey.
+rutile | titanium dioxide | - | The white in paint, paper and toothpaste. Fine needles of it inside a sapphire make a star.
+cobalt_oxide | - | - | A pinch of it turns a whole pot of glass deep blue.
+cuprous_oxide | cuprite | - | Red. Ships are painted with it to keep barnacles off. The first solid diodes, in the 1920s, were copper with a skin of it.
+cupric_oxide | tenorite | - | The black skin copper gets in a fire. Potters get blue and green out of it, and the ancient Egyptians did too.
+ferrous_oxide | wüstite | - | The innermost layer of the scale on red-hot steel. Rock deep inside the Earth holds about 8 percent of it.
+chromium_trioxide | - | - | Dark red flakes that chrome plating starts from. Alcohol catches fire when it touches them.
+vanadium_pentoxide | - | - | Orange, and poisonous. Nearly all the world's sulfuric acid is made with its help.
+molybdenum_trioxide | - | - | Roast molybdenite and this is left. Nearly all molybdenum passes through it.
+tungsten_trioxide | - | - | Yellow. A thin coat of it makes windows that turn dark at the flick of a switch.
+niobium_pentoxide | - | - | Makes glass bend light more, so camera lenses can be thin.
+tantalum_pentoxide | - | - | A skin of it, far thinner than a hair, is what holds the charge in the tiny capacitors of a phone.
+antimony_trioxide | - | - | Mixed into plastics and curtains, it helps other chemicals to put out a fire.
+arsenic_trioxide | white arsenic | - | It has no taste or smell, so poisoners loved it. Today it cures a kind of leukemia.
+yttria | yttrium oxide | - | With a little europium in it, it glows red: the red of old color TVs.
+europium_oxide | - | - | The red glow in a euro note under a UV lamp comes from its metal.
+europium_ii_oxide | - | - | A rare thing: a magnet that isn't a metal. It works only below -204 °C.
+massicot | litharge | - | Yellow lead oxide, left over when silver was refined out of lead. Potters glazed with it, and it got into the food.
+graphene_oxide | - | - | Graphite taken apart by acid into sheets one atom thick. They float in water and dry into a kind of paper.
+lithium_niobate | - | - | Bends light when a voltage is put on it. Chips of it write the internet's data onto laser beams.
+
+# For electronics
+gallium_arsenide | - | - | Moves electrons faster than silicon, and turns them into light: laser pointers, phone radios, the solar panels of the Mars rovers.
+indium_phosphide | - | - | Makes the laser light that runs through the glass fibers under the sea.
+indium_gallium_phosphide | - | - | The top layer of the best solar cells: it takes the blue light and lets the red through to the next one.
+nickel_zinc_ferrite | - | - | A magnet that carries no electricity. The lump in the cord of an old monitor is one: it keeps radio noise out.
+borosilicate_glass | - | sand, boron oxide, soda | Hardly grows when it gets hot, so it doesn't crack. Lab glass, and the first Pyrex dishes.
+glass | - | sand, soda, lime | Sand that cooled too fast to become a crystal. That old windows flow downwards over the centuries is a myth.
+
+# Ores
+hematite | bloodstone | - | Ground up it is red: its name is Greek for blood, and Mars is colored by it. Most of the world's iron comes from it.
+magnetite | lodestone | - | The first magnet anybody knew. Some bacteria grow a chain of its crystals, to tell up from down.
+vanadium_magnetite | - | magnetite with some vanadium | Most of the world's vanadium comes out of the slag when steel is made from it.
+yellow_limonite | bog iron, ocher | - | Rust as an ore. The Vikings dug it from bogs for their swords, and cave painters used it for yellow.
+goethite | - | - | Named after the poet Goethe, who collected stones. The teeth of limpets are full of it: the strongest stuff known in any animal.
+pyrite | fool's gold | - | Strikes sparks off steel: its name is Greek for fire. It grows as cubes that look machine made.
+chalcopyrite | copper pyrite | - | Most of the world's copper comes out of it. It fools gold diggers too, but a knife scratches it.
+chalcocite | copper glance | - | Four fifths copper, so the best veins were dug out long ago.
+bornite | peacock ore | - | A fresh break is brown. In days it turns purple, blue and green.
+malachite | - | - | Ground up it was Egypt's green eye shadow. The tsars of Russia covered a whole room of the Winter Palace with it.
+azurite | - | - | The blue of painters who could not pay for lapis. Over the centuries some of their skies have turned green.
+tetrahedrite | - | - | Named after its four-sided crystals. It often holds enough silver to be mined for that alone.
+galena | lead glance | - | Early radios picked up stations with a thin wire on a crystal of it: the first semiconductor in people's homes.
+cassiterite | tinstone | - | Nearly all tin comes from it. Without it no Bronze Age, and it was carried across half of Europe.
+cassiterite_sand | stream tin | - | Tinstone washed out of the hills by rivers. It is heavy, so it is panned like gold.
+sphalerite | zinc blende | - | Its name is Greek for treacherous: miners took it for lead ore, and got no lead out of it.
+stibnite | antimony glance | - | Grows in bundles of silver swords. Rubbed to powder, it was the eye paint of the ancient world.
+cinnabar | vermilion | - | The red of Chinese lacquer and of the walls of Pompeii. Roast it, and mercury drips out.
+realgar | ruby sulfur | - | Light turns the red crystals into yellow powder. It made the first white fireworks, and rat poison.
+arsenopyrite | mispickel | - | Smells of garlic when you hit it. Where it is found, gold is often near.
+cobaltite | - | - | Silver-white, with a third of cobalt in it. Persian potters got their blue out of it.
+molybdenite | - | - | Looks and feels like graphite. Greases machines where oil would boil away, even in space.
+pentlandite | - | iron, nickel, sulfur | The main ore of nickel. At Sudbury in Canada it settled out of rock that a giant meteorite had melted.
+garnierite | - | nickel and magnesium silicates | Green nickel ore from New Caledonia, left behind where rain washed the rest of the rock away.
+bauxite | - | aluminium hydroxides, iron oxides | Named after the village of Les Baux in France. Four or five tons of it make one ton of aluminium.
+ilmenite | - | - | Black beach sand. Most titanium comes from it, and there is a lot of it on the Moon.
+chromite | - | - | The only ore of chromium worth digging. All stainless steel begins with it.
+pyrolusite | - | - | The black in the cave paintings of Lascaux, and in old flashlight batteries. Glassmakers took the green out of glass with it.
+wolframite | - | - | Tin smelters said it ate their tin as a wolf eats sheep. That is where tungsten got the name wolfram, and its W.
+tungstate | - | - | Tungsten leaves its ores in this form. Some microbes in boiling springs can't live without it.
+scheelite | - | - | Glows sky blue under a UV lamp, so miners look for it at night.
+powellite | - | - | Named after John Wesley Powell, who went down the Grand Canyon by boat in 1869, with one arm.
+wulfenite | - | - | Thin orange windows of crystal, more often sold to collectors than smelted.
+stolzite | - | - | Heavy and clear. At CERN 75,000 crystals grown like it caught the light that gave away the Higgs particle.
+tantalite | coltan | - | The tantalum in phones comes from it, much of it dug by hand in Congo.
+columbite | - | - | Named after Columbia, an old name for America, where it was found. Its metal was called columbium there until 1950.
+pyrochlore | - | - | Greek for green fire, which it turns in a flame. One mine in Brazil gives most of the world's niobium out of it.
+monazite | - | - | Heavy yellow beach sand with rare earths in it, and thorium, so it is a little radioactive.
+bastnasite | - | - | The main ore of the rare earths, from one mountain in California and a bigger one in China.
+xenotime | - | - | Greek for empty honor: Berzelius thought he had found a new element in it, and had to take that back.
+uraninite | - | - | Two billion years ago a vein of it in Gabon ran as a nuclear reactor, all by itself.
+pitchblende | - | uranium oxides, lead, some thorium | Marie Curie boiled down tons of it by hand, for a tenth of a gram of radium.
+carnotite | - | - | Bright yellow powder in the sandstone of Utah. It was dug first for radium, then for vanadium, and last for uranium.
+lepidolite | - | - | Lilac mica with lithium in it. Rubidium was found in it in 1861.
+spodumene | - | - | The lithium of most batteries starts here. One crystal in South Dakota was 14 meters long.
+pollucite | - | - | The ore of caesium. Most of the world's known supply lay in one mine, under a lake in Canada.
+cooperite | - | platinum sulfide, some palladium and nickel | Named after Richard Cooper, who described it in South Africa in 1928. Most platinum still comes from there.
+sperrylite | - | - | The commonest mineral of platinum, first found by the chemist Francis Sperry in 1889.
+laurite | - | - | Friedrich Wöhler named it after Laura Joy, the wife of a friend. It is ruthenium's own ore.
+iridosmine | - | osmium, iridium | Dug up as an alloy, ready made. It is so hard that the tips of fountain pens were made of it.
+argentite | silver glance | - | Silver ore that a knife can cut. The black on an old silver spoon is the same thing.
+pyromorphite | - | - | Greek for fire form: a melted drop of it grows crystal faces while it cools.
+purpurite | - | - | Named after its color, one of the few minerals that are really purple.
+gallite | - | - | One of the few minerals of gallium. The metal itself is won from bauxite instead.
+briartite | - | - | One of the few minerals of germanium, first found in Congo.
+barite | heavy spar | - | So heavy that oil drillers pump it down the well to hold the pressure back.
+
+# Minerals and stones from the ground
+calcite | Iceland spar | - | Look through a clear piece and you see everything twice. Limestone, marble and eggshells are made of it.
+marble | - | calcium carbonate | Limestone baked and pressed under a mountain. Michelangelo went to Carrara to pick his blocks himself.
+magnesite | - | - | Magnesium carbonate, the white powder on the hands of climbers and gymnasts.
+fluorite | fluorspar | - | Glows under a UV lamp, and the word fluorescent comes from it. The best lenses have clear crystals of it inside.
+gypsum | - | - | Plaster, drywall, plaster casts. In a hot cave in Mexico its crystals grew 11 meters long.
+borax | - | - | Came from Tibet by caravan, later out of Death Valley behind twenty mules. It washes clothes and makes slime.
+alunite | alumstone | potassium aluminium sulfate | Alum fixes dye in cloth. The popes had a hill of it near Rome, and forbade Christians to buy any other.
+trona | - | - | Baking soda and washing soda in one, from dried-up lakes. Egypt's mummies were dried with something close to it.
+mirabilite | Glauber's salt | - | Johann Glauber found it in a spring in about 1625 and called it the wonderful salt. It is a strong laxative.
+apatite | - | - | Teeth and bones are made of it. Its name is Greek for to deceive, as it is so easily taken for other stones.
+talc | - | - | The softest mineral there is, 1 on the hardness scale: a fingernail scratches it. Baby powder used to be made of it.
+soapstone | steatite | - | Soft enough to carve with a knife, and keeps warm for hours. The Christ statue over Rio is covered with it.
+mica | - | - | Splits into clear sheets thinner than paper. They were the windows of old stoves, and are the glitter in make-up.
+biotite | black mica | - | A little of its potassium turns to argon every year, which tells how old the rock is.
+asbestos | - | - | Can be spun and woven, and doesn't burn. Its needles stay in the lungs for life, so most countries have banned it.
+kyanite | - | - | Blue blades that a knife scratches one way and not the other.
+wollastonite | - | - | White needles for tiles and paint. Named after William Wollaston, who found palladium and rhodium.
+zeolite | - | - | Full of holes the size of molecules. Refineries crack oil in it, and it softens the water in washing powder.
+sodalite | - | sodium, aluminium, silicon, chlorine, oxygen | Royal blue, and part of lapis lazuli. A kind of it glows orange under a UV lamp, and people hunt it on beaches at night.
+lazurite | - | sodium, calcium, aluminium, silicon, sulfur, oxygen | The blue in lapis lazuli. No metal makes the color: it is sulfur.
+lapis | lapis lazuli | lazurite, sodalite, calcite, pyrite | Dug in the same Afghan valley for 6,000 years. Ground up, it was ultramarine, and cost painters more than gold.
+glauconite_sand | greensand | - | Green sand from the sea floor. It lets go of its potassium slowly, so farmers spread it on fields.
+diatomite | - | silica, some rust | The shells of tiny algae. Nobel soaked nitroglycerin into it, so that it could be dropped: that is dynamite.
+bentonite | - | - | Clay that swells up when wet. It is in cat litter, and seals the walls of oil wells.
+fullers_earth | - | - | Clay that took the grease out of wool. Everybody called Fuller has it from that job.
+clay | - | aluminium silicates, water | People wrote their first letters on it. The oldest known pots, from a cave in China, are 20,000 years old.
+fireclay | - | clay with a lot of alumina | Stands 1,500 °C and more. Fireplaces and furnaces are lined with bricks of it.
+brick | - | baked clay | Has hardly changed size in 5,000 years: it is what one hand can hold.
+potassium_feldspar | orthoclase | - | The pink in granite. Ground up, it makes the glaze on plates and toilets.
+perlite | - | - | Volcanic glass that pops like popcorn in the heat. Gardeners mix it into soil to keep it loose.
+sulfuric_copper_solution | - | - | Every pure copper wire has been through a bath like this: electricity takes the copper out again, atom by atom.
+
+# Gems
+ruby | red corundum | aluminium oxide, up to 1% chromium | The first laser, in 1960, was a rod of it. A big fine ruby costs more than a diamond of the same size.
+sapphire | blue corundum | aluminium oxide, a trace of iron and titanium | Watch glasses and the covers of phone cameras are sapphire, grown clear in a furnace.
+green_sapphire | green corundum | aluminium oxide, a trace of iron | Sapphires come in every color but red. A red one is called a ruby.
+emerald | green beryl | - | Colored by a trace of chromium or vanadium. The mines of Colombia were worked long before the Spanish came.
+topaz | - | - | Scratches quartz. Crystals heavier than a person have been found in Brazil.
+blue_topaz | - | - | Nearly all blue topaz in shops was colorless, and got its blue from radiation and heat.
+amethyst | purple quartz | silicon dioxide, a trace of iron | Greek for not drunk: who drank out of a cup of it was supposed to stay sober.
+opal | - | - | Tiny balls of silica, stacked like oranges, split the light into colors. Up to a tenth of it is water.
+almandine | - | - | The common dark red garnet. Good sandpaper is coated with it.
+pyrope | - | - | Greek for fire eye. Where these red garnets lie on the ground, there may be diamonds below.
+spessartine | - | - | Orange garnet, named after the Spessart hills in Germany.
+grossular | - | - | Green garnet. Its name comes from the gooseberry.
+andradite | - | - | Its green kind, demantoid, splits light into colors even more than a diamond does.
+uvarovite | - | - | The rarest garnet, always green, and mostly too small to cut.
+red_garnet | - | pyrope, almandine, spessartine | Named after the pomegranate, for its seeds. Saxon warriors had it set in their swords.
+yellow_garnet | - | andradite, grossular, uvarovite | Garnets come in nearly every color. A blue one was only found in the 1990s.
+garnet_sand | - | - | Heavy sand from beaches and rivers. Mixed into a jet of water, it cuts through steel.
+olivine | peridot | - | The green sand of a beach in Hawaii. Most of the rock below your feet, 40 to 400 km down, is this.
+anorthite | - | - | The white parts of the Moon are nearly all this.
+titanite | sphene | - | Cut as a gem, it splits light into more colors than a diamond, but it scratches easily.
+emerald_slurry, ruby_slurry, sapphire_slurry, green_sapphire_slurry, malachite_slurry, almandine_slurry, pyrope_slurry, spessartine_slurry, grossular_slurry, red_garnet_slurry, yellow_garnet_slurry, olivine_slurry, titanite_slurry, anorthite_slurry | - | crushed gems, water | Heavy grains sink first when it spins. Gem and diamond miners sort their gravel the same way.
+
+# Rocks
+stone | - | many minerals | The game doesn't say which kind. It is what cobblestone turns back into in a furnace.
+granite | - | quartz, feldspar, mica | Magma that took a million years to cool, deep down. The continents rest on it.
+granite_red | - | feldspar, quartz, mica | Red from its feldspar. Aswan in Egypt sent obelisks of it down the Nile, up to 450 tons in one piece.
+diorite | - | feldspar, hornblende | Between granite and basalt. So hard to carve that few tried, but Egypt and Babylon did.
+andesite | - | feldspar, pyroxene | Named after the Andes: volcanoes along the edge of a continent pour it out.
+basalt | - | pyroxene, feldspar | The floor of every ocean, and the dark patches on the Moon.
+deepslate | - | - | Slate is mud, pressed until it splits into sheets. It roofed half of Europe, and schoolchildren wrote on it.
+blackstone | - | - | The Nether's own rock. Piglins hide their gold in it.
+tuff | - | volcanic ash | Ash that settled and turned to stone. The heads of Easter Island are carved out of it.
+obsidian | - | - | Volcanic glass. Its edge is sharper than a steel scalpel, and the Aztecs set it in their swords.
+quartzite | - | - | Sandstone baked and pressed until its grains grew into one. Stone Age people made hand axes of it.
+quartz_sand | - | - | The quartz is what is left of a mountain when everything else has washed away.
+flint | - | - | Struck with steel it makes sparks. Early farmers dug mines ten meters deep for it.
+concrete | - | cement, sand, gravel, water | The dome of the Pantheon in Rome is concrete, without any steel, and has stood for 1,900 years.
+coal_fly_ash | - | - | The dust caught in the chimney of a coal plant. Much of it goes into cement, and rare earths can be won from it.
+redrock | - | - | Red from a little iron oxide: rust.
+nether_quartz | - | - | Quartz rings like a bell when electricity shakes it, 32,768 times a second in nearly every watch.
+certus_quartz | - | - | Applied Energistics' own quartz. It grew in meteorites, if you ask that mod.
+charged_certus_quartz | - | - | Real quartz makes a spark when it is squeezed too: that is how a gas lighter clicks.
+
+# From plants, animals and the kitchen
+wood | - | cellulose, lignin | A tree is built out of air: nearly all its carbon was carbon dioxide once.
+treated_wood | - | wood, creosote | Railway ties are soaked in creosote, and lie in the rain for thirty years.
+paper | - | cellulose | Invented in China about 2,000 years ago. Until the 1840s it was made of old rags.
+sucrose | - | - | Sugar was a rarity until cane plantations. Since Napoleon it also comes from beets.
+wheat | - | starch, protein, fiber | Grown for 10,000 years. It gives people a fifth of all the calories they eat.
+cocoa | - | - | The Aztecs paid with the beans: a turkey cost about a hundred.
+milk | - | water, sugar, fat, protein | Most adults in the world can't digest its sugar well. Those who can have a mutation younger than 10,000 years.
+wax | - | - | A bee has to eat about eight grams of honey to make one of wax.
+bone | - | calcium phosphate, collagen | Weight for weight stronger than steel. All of yours is replaced about every ten years.
+collagen | - | - | A third of all the protein in you. Boil it, and it becomes gelatin.
+gelatin | - | - | Boiled skin and bones. It is in gummy bears, and holds the silver in photo film.
+agar | - | - | A jelly from seaweed. Bacteria are grown on it since a doctor's wife, Fanny Hesse, thought of her puddings in 1881.
+glue | - | - | A birch tar glue held stone tips on spears 200,000 years ago. Neanderthals made it.
+compost_mix | - | dead plants | Bacteria eat it, and get a compost heap up to 60 °C and more by doing so.
+bacteria | - | - | There are about as many of them in you as there are cells of your own.
+cholestrol | - | - | Every cell in your body has it in its skin, and the liver makes most of it. The game leaves an e out of the name.
+pregnenolone | - | - | The first thing the body makes from cholesterol on the way to every steroid hormone.
+androstenedione | - | - | One step before testosterone. It was sold in shops until 2004, after baseball players took it.
+testosterone | - | - | First made in a lab in 1935, by two teams within weeks. Both got a Nobel Prize.
+black_dye | - | - | Ink was soot and glue for some 4,000 years.
+white_dye | - | - | Painters used white lead until it was found out to be poison. Now white is nearly always titanium dioxide.
+red_dye | - | - | Some of the best red still comes from cochineal, an insect that lives on cactuses. Look for E120 on sweets.
+blue_dye | - | - | The indigo of blue jeans came from a plant until 1897. Now a factory makes it.
+purple_dye | - | - | It took 10,000 sea snails to dye the hem of one robe, so in Rome it was for emperors.
+yellow_dye | - | - | The dearest yellow is saffron: the threads of 150 flowers for one gram.
+magenta_dye | - | - | Named after a battle in Italy in 1859, the year the dye was made. Rainbows don't have it: the eye makes it up.
+orange_dye | - | - | The color is named after the fruit. Before that, English called it yellow-red.
+green_dye | - | - | A green with arsenic in it colored wallpaper in the 1800s, and made people sick.
+brown_dye | - | - | One old brown, mummy brown, was made of ground mummies. Painters used it until about 1900.
+
+# Air, and what burns
+air | - | nitrogen 78%, oxygen 21%, argon 1% | Weighs ten tons on every square meter. You don't notice, as you push back just as hard.
+gunpowder | black powder | saltpeter, charcoal, sulfur | Found in China about the year 850, by alchemists who were looking for a way to live forever.
+lava | - | molten rock | Comes out at 700 to 1,200 °C. Being as heavy as rock, it would hold you up: you would burn on top of it.
+
+# Only in games
+redstone | - | pyrite, ruby, silicon, mercury | The mix is GregTech's own idea. People have built working computers of it inside Minecraft.
+glowstone | - | - | Grows from the ceiling of the Nether. Break it and it falls apart into dust, which makes potions stronger.
+electrotine | nikolite | redstone, electrum | Redstone's blue cousin, from the mod Project Red. In RedPower, long ago, it was called nikolite.
+ender_pearl | - | beryllium, potassium, nitrogen | Throw it and you are where it lands. The mix is GregTech's own idea.
+ender_eye | - | ender pearl, blaze powder | Points the way to a stronghold. One in five breaks when you throw it.
+blaze | - | ash, sulfur | Powder of the rods that spin round a Blaze, in the Nether.
+netherrack | - | - | Set it on fire and it burns forever.
+endstone | - | - | What the islands of the End are made of. The dragon can't break it.
+netherite | - | netherite scrap, gold | Doesn't burn in lava, but floats on it.
+netherite_scrap | - | - | Smelted out of ancient debris, which hides deep in the Nether and stands any explosion.
+nether_star | - | - | Dropped by the Wither, for those who live. It powers a beacon.
+echo_shard | - | - | From chests in the Ancient Cities, where it is better to be quiet.
+sculk | - | - | Grows where something dies, and listens.
+dragon_breath | - | - | Catch it in a bottle while the dragon breathes at you.
+fluix | - | certus quartz, nether quartz, redstone | From Applied Energistics. The cables of an ME network are made with it.
+energium | - | redstone, diamond | From IndustrialCraft: dust pressed into a crystal that holds charge.
+lapotron | - | - | From IndustrialCraft: an energy crystal with lapis in it, to hold ten times as much.
+uu_matter | - | - | From IndustrialCraft: matter made out of nothing but a great deal of electricity.
+ardite | - | - | From Tinkers' Construct: orange, and found only in the Nether.
+knightslime | - | - | From Tinkers' Construct. Purple, light, and a little unpredictable.
+mithril, mythril | - | - | Tolkien's metal: light as a feather and hard as dragon scales. Bilbo's shirt of it was worth more than the whole Shire.
+dilithium | - | - | The crystal at the heart of the warp drive, in Star Trek. The real thing is only two atoms of lithium.
+restonia, restonia_empowered | - | - | Redstone under the laser of the mod Actually Additions.
+palis, palis_empowered | - | - | Lapis under the laser of the mod Actually Additions.
+diamatine, diamatine_empowered | - | - | Diamond under the laser of the mod Actually Additions.
+void, void_empowered | - | - | Coal under the laser of the mod Actually Additions.
+emeradic, emeradic_empowered | - | - | Emerald under the laser of the mod Actually Additions.
+enori, enori_empowered | - | - | Iron under the laser of the mod Actually Additions.
+crystal_matrix | - | - | First seen in the mod Avaritia, which is full of recipes nobody should ever finish.
+infinity | - | - | First seen in the mod Avaritia, where a sword of it kills anything, players in creative mode too.
+mc_guffium_239 | - | - | A MacGuffin is Hitchcock's word for the thing everyone in a film is after, whatever it is.
