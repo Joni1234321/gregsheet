@@ -146,12 +146,6 @@ class ViewerEmiAdapter : Viewer.Adapter {
 
     override fun showPinned(left: Map<Item, Int>) { ViewerEmi.Pins.left = left }
 
-    override val isSearchFieldFocused: Boolean get() {
-        attempt { if (EmiApi.isSearchFocused()) return true }
-        return attempt {
-            val search = EmiScreenManager.search
-            search != null
-                && (search.isFocused || search.canConsumeInput() || Reflect.get(search, "isFocused") == true || Reflect.get(search, "highlight") == true)
-        } ?: false
-    }
+    /** Not the search box's `highlight`: a double-click on it turns that on, to light up matching items, and it stays on while nobody types. */
+    override val isSearchFieldFocused: Boolean get() = EmiApi.isSearchFocused()
 }

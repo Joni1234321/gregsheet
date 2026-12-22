@@ -446,7 +446,6 @@ object ClientGuiHotkeys {
         val tabs = screen.pageTabBar
         if (tabs.isEditing) return tabs.keyPressed(key)
         if (screen.dock.keyPressed(key) || tabs.keyPressed(key)) return true
-        if (Viewer.isAnySearchFocused()) return false
         if (ClientTutorial.active == ON && ClientTutorial.stepActionCompleted == ON && (key.code == GLFW.GLFW_KEY_SPACE || key.isEnter)) {
             ClientTutorial.nextStep()
             return true
@@ -459,7 +458,7 @@ object ClientGuiHotkeys {
         val tabs = screen.pageTabBar
         if (tabs.isEditing) return tabs.charTyped(char)
         if (screen.dock.charTyped(char) || tabs.charTyped(char)) return true
-        return !Viewer.isAnySearchFocused() && screen.nodeWidgets.any { it.charTyped(char) }
+        return screen.nodeWidgets.any { it.charTyped(char) }
     }
 
     /** The board shortcuts, once no pop-up, tab or dock took the key. */

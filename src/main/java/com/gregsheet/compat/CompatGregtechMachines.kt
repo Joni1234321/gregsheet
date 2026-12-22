@@ -387,11 +387,18 @@ object CompatGregtechMachines {
                     node.baseDurationTicks = 128.0
                     node.energyType = Energy.ELECTRIC_EU
                 }
-                else if (newNs == "minecraft") {
+                else if (newNs == "minecraft" || newNs == Compat.IronFurnaces.MOD_ID) {
+                    // Only back from an electric one: until then the card still has the recipe's own time.
+                    if (node.baseEUt > 0.0) {
+                        node.baseDurationTicks = when (node.recipeCategoryId!!.path) {
+                            "blasting", "smoking" -> 100.0
+                            "campfire_cooking" -> 600.0
+                            else -> 200.0
+                        }
+                    }
                     node.baseEUt = 0.0
                     node.recipeTier = Voltage.ULV
                     node.targetTier = Voltage.ULV
-                    node.baseDurationTicks = 200.0
                     node.energyType = Energy.NONE
                 }
             }

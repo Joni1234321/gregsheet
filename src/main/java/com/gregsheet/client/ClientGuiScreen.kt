@@ -74,7 +74,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
     val activeFocusedWidget: GuiEventListener? get() =
         dialogManager.activeFocusedWidget ?: pageTabBar.renameBox?.takeIf { pageTabBar.isEditing && it.isFocused } ?: dock.focusedEditBox
     val isSmoothPanBlocked get() = Screen.hasControlDown() || Screen.hasAltDown() || dialogManager.isAnyModalOpen || pageTabBar.isEditing
-        || dialogManager.searchDialog?.isVisible == true || Viewer.isAnySearchFocused() || (getFocused() as? EditBox)?.canConsumeInput() == true
+        || dialogManager.searchDialog?.isVisible == true || (getFocused() as? EditBox)?.canConsumeInput() == true
         || nodeWidgets.any { it.isAnyEditorActive }
 
     init {

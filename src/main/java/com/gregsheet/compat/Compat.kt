@@ -59,6 +59,20 @@ object Compat {
         }
     }
 
+    /** Iron Furnaces: the speed in its config is the ticks a furnace takes for a 200-tick recipe, and other recipes go in proportion. */
+    object IronFurnaces {
+        const val MOD_ID = "ironfurnaces"
+
+        /** How long the card's recipe takes in its furnace: the recipe's own time in one that is not from this mod. */
+        fun cookTicks(node: CoreModelNode): Double {
+            val icon = node.machineIcon
+            if (icon?.namespace != MOD_ID) return node.baseDurationTicks
+            val config = Reflect.getStatic(Reflect.cls("ironfurnaces.Config"), icon.path.removeSuffix("_furnace") + "FurnaceSpeed")
+            val speed = Reflect.call(config, "get") as? Int ?: return node.baseDurationTicks
+            return Math.floor(speed * node.baseDurationTicks / 200.0)
+        }
+    }
+
     object Categories {
         /** Generator categories whose path does not end in _generator, _turbine or _dynamo. */
         val OTHER_GENERATOR_CATEGORIES = setOf(id("thermal:stirling_fuel"), id("thermal:compression_fuel"), id("thermal:magmatic_fuel"),

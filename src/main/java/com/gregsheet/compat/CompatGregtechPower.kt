@@ -53,7 +53,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
         // A coil that is not GregTech's keeps its own numbers
         if (coil is CompatGregtechAddons.Coil) { CompatGregtechHardware.CoilModifiers.applyCoilModifiers(node, coil) }
         if (node.energyType == Energy.NONE) {
-            return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
+            return OverclockResult(Math.max(1.0, (Compat.IronFurnaces.cookTicks(node) * node.combinedDurationMultiplier).toInt().toDouble()), 0.0, 1.0, 0)
         }
         if (isSteam(node)) {
             return OverclockResult(Math.max(1.0, (node.baseDurationTicks * node.steamMode.durationMultiplier * node.combinedDurationMultiplier).toInt().toDouble()),
