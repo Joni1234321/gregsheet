@@ -47,7 +47,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::overlap)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -110,6 +110,13 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     fun screenshot() { shot("screen", 0) }
+
+    /** Two cards on top of each other: no picture or formula of the Ore Washer shows through the Assembler over it. */
+    fun overlap() {
+        machine("gtceu:lv_ore_washer", "Purified Iron", 1.0, 0.0, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
+        machine("gtceu:lv_assembler", "Circuit Board", 1.0, W * 0.45, 24.0, "gtceu:copper_plate", "gtceu:resistor")
+        onPage { shot("overlap") }
+    }
 
     /** What a live push does around its swap: the open board makes way for a stand-in screen, and comes back afterwards. */
     fun push() = onPage {
