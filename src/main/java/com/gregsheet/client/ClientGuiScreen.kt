@@ -23,7 +23,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import org.lwjgl.glfw.GLFW
-import org.lwjgl.opengl.GL11
 /** The calculator screen: holds the board, pop-ups and actions. */
 class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<ViewerEmiMenu>(ViewerEmiMenu(0, Minecraft.getInstance().player?.inventory),
     Minecraft.getInstance().player?.inventory ?: Inventory(null), label("title")) {
@@ -231,7 +230,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         selectionToolbarWidget.render(graphics, mouseX, mouseY)
         ClientRender.Hud.renderCentralLoadingCard(graphics, width, height, toggle(dialogManager.isAnyModalOpen))
         if (dialogManager.isAnyModalOpen) return
-        clearDepth(graphics)
+        graphics.clearDepth()
         if (mouseY >= headerBottomY && toolbarWidget.menuOpen == OFF && canvasHandler.ctx.contextMenu.open == OFF
             && !dock.renderTooltips(graphics, mouseX, mouseY) && !detailsPanel.isMouseOver(Mouse(mouseX.toDouble(), mouseY.toDouble()))) {
             ClientRenderTooltips.Hover(graphics, this, mouseX, mouseY).renderTooltips()
@@ -242,16 +241,9 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         detailsPanel.renderTooltips(graphics, mouseX, mouseY)
     }
 
-    /** Draws what follows on top of everything already drawn this frame. */
-    fun clearDepth(graphics: GuiGraphics) {
-        graphics.flush()
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
-        RenderSystem.disableDepthTest()
-    }
-
     fun renderTopOverlays(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
         if (dialogManager.isAnyModalOpen) {
-            clearDepth(graphics)
+            graphics.clearDepth()
             dialogManager.renderModals(graphics, width, height, mouseX, mouseY, partialTicks)
         }
         canvasHandler.ctx.contextMenu.render(graphics, mouseX, mouseY)

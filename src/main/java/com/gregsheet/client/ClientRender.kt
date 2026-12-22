@@ -58,6 +58,26 @@ object ClientRender {
         buffer.vertex(pose, x0, y1, 0.0f).color(r, g, b, a).endVertex()
     }
 
+    /**
+     * Draws the cards, each over the ones before it. A picture and its formula stand up to 200 in front of their card, so before a card that lies on one
+     * already drawn the depth is cleared, or they would show through it. 12: the shared tag and a junction's time hang that far under a card.
+     */
+    fun renderCards(graphics: GuiGraphics, cards: List<ClientGuiCard>, mouseX: Int, mouseY: Int) {
+        val drawn = ArrayList<Box>()
+        for (card in cards) {
+            val box = card.layoutBounds.cardBounds
+            val reach = box.grow(12)
+            if (drawn.any(reach::overlaps)) {
+                graphics.clearDepth()
+                drawn.clear()
+            }
+            drawn.add(box)
+            RenderSystem.enableDepthTest()
+            RenderSystem.depthFunc(GL11.GL_LEQUAL)
+            graphics.layer(1f) { card.render(graphics, mouseX, mouseY) }
+        }
+    }
+
     /** Draws the board: wires, then cards with selected cards on top. */
     class Canvas {
         fun renderCanvasScene(f: BoardFrame) {
@@ -73,20 +93,19 @@ object ClientRender {
             if (showDebug) { ClientGui.Profiler.startSection("Wires") }
             screen.wireRenderer.renderWires(f)
             if (showDebug) { ClientGui.Profiler.startSection("Nodes") }
-            val topZ = renderNodeWidgets(f)
+            val (selected, others) = screen.nodeWidgets.filter { f.shows(it) }.partition { screen.selectionModel.isSelected(it.node.id) }
+            renderCards(graphics, others + selected, f.cx.toInt(), f.cy.toInt())
             graphics.flush()
             RenderSystem.disableDepthTest()
             val quickAdd = screen.canvasHandler.ctx.quickAdd
             quickAdd.checkMarkerCursorDistance(f.cx, f.cy)
             if (quickAdd.hasQuickAddMarker()) { Hud.renderQuickAddMarker(f, quickAdd) }
-            graphics.layer(topZ + 20.0f) {
+            graphics.layer(20f) {
                 renderTakers(f)
                 screen.canvasHandler.renderMarquee(graphics)
             }
             graphics.pose().popPose()
-            graphics.flush()
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
-            RenderSystem.disableDepthTest()
+            graphics.clearDepth()
         }
 
         /**
@@ -115,31 +134,6 @@ object ClientRender {
             if (fillAlpha > 0) { graphics.fill(b, Theme.alpha(Theme.POWER, (fillAlpha * strength).toInt())) }
             graphics.outline(b, Theme.alpha(Theme.POWER, (230 * strength).toInt()))
             for (i in 1..3) { graphics.outline(b.grow(i), Theme.alpha(Theme.POWER, (90 * strength * (4 - i) / 4).toInt())) }
-        }
-
-        /** Draws the cards, the selected ones last and on top. Returns the depth above them all. */
-        fun renderNodeWidgets(f: BoardFrame): Float {
-            val nodeWidgets = f.screen.nodeWidgets
-            if (nodeWidgets.isEmpty()) return 1.0f
-            val deferredSelected = ArrayList<ClientGuiCard>()
-            for (i in nodeWidgets.indices) {
-                val widget = nodeWidgets[i]
-                if (f.screen.selectionModel.isSelected(widget.node.id)) { deferredSelected.add(widget) }
-                else if (f.shows(widget)) { renderSingleNode(f, widget, i * 0.5f + 1.0f) }
-            }
-            var topZ = nodeWidgets.size * 0.5f + 1.0f
-            if (deferredSelected.isNotEmpty()) {
-                val selectedBaseZ = topZ + 50.0f
-                for (i in deferredSelected.indices) { if (f.shows(deferredSelected[i])) { renderSingleNode(f, deferredSelected[i], selectedBaseZ + i * 0.5f) } }
-                topZ = selectedBaseZ + deferredSelected.size * 0.5f
-            }
-            return topZ
-        }
-
-        fun renderSingleNode(f: BoardFrame, widget: ClientGuiCard, z: Float) {
-            RenderSystem.enableDepthTest()
-            RenderSystem.depthFunc(GL11.GL_LEQUAL)
-            f.graphics.layer(z) { widget.render(f.graphics, f.cx.toInt(), f.cy.toInt()) }
         }
     }
 

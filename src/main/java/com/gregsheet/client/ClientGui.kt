@@ -80,6 +80,7 @@ data class Box(val x: Int, val y: Int, val width: Int, val height: Int) {
     fun contains(px: Int, py: Int) = contains(px.toDouble(), py.toDouble())
     fun contains(mouse: Mouse) = contains(mouse.x, mouse.y)
     fun grow(by: Int) = Box(x - by, y - by, width + 2 * by, height + 2 * by)
+    fun overlaps(b: Box) = x < b.x + b.width && b.x < x + width && y < b.y + b.height && b.y < y + height
 
     /** The smallest box that holds both. */
     fun around(b: Box): Box {
@@ -115,6 +116,13 @@ inline fun GuiGraphics.at(x: Float, y: Float, scale: Float, z: Float = 0f, draw:
     pose().scale(scale, scale, 1f)
     draw()
     pose().popPose()
+}
+
+/** Draws what follows on top of everything already drawn this frame. */
+fun GuiGraphics.clearDepth() {
+    flush()
+    RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+    RenderSystem.disableDepthTest()
 }
 
 object ClientGui {
@@ -759,7 +767,7 @@ object ClientGui {
                 // A mouse outside the content avoids hover effects, including negative-position boards.
                 ClientRender.Wires().renderWires(BoardFrame(g, screen, Int.MIN_VALUE, Int.MIN_VALUE, ImageBounds.SCALE.toDouble(), plan.left, plan.top, right, bottom)
                     { widgets[it.id] })
-                for (i in nodes.indices) { g.layer(1 + i * min(0.5f, 1000.0f / nodes.size)) { nodes[i].render(g, Int.MIN_VALUE, Int.MIN_VALUE) } }
+                ClientRender.renderCards(g, nodes, Int.MIN_VALUE, Int.MIN_VALUE)
                 g.flush()
                 Screenshot.takeScreenshot(target)
             }
