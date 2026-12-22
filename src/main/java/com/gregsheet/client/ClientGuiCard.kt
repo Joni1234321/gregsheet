@@ -263,14 +263,7 @@ class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
 
     fun adjustMachineCount(sign: Int, shift: Toggle): Boolean {
         commitCountEdit()
-        val oldVal = node.machineCount
-        val step = when {
-            shift == ON -> 0.1
-            sign > 0 -> if (oldVal < 1.0) 0.05 else 1.0
-            oldVal <= 1.0 -> 0.05
-            else -> 1.0
-        }
-        applyNewCount(if (sign > 0) Math.round((oldVal + step) * 1000.0) / 1000.0 else Math.max(0.01, Math.round((oldVal - step) * 1000.0) / 1000.0))
+        Numbers.nextCount(node.machineCount, sign, shift)?.let { applyNewCount(it) }
         return true
     }
 

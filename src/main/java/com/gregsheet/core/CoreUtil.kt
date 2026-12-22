@@ -203,6 +203,16 @@ object Numbers {
 
     /** A machine count: 2 decimals, and all 4 it is kept in below 0.1, so that a small one never reads 0. */
     fun formatCount(count: Double) = fmt(if (count < 0.1) "%.4f" else "%.2f", count).replace(Regex("\\.?0+$"), "")
+    /**
+     * Where the - and + beside a count go: to the next whole number, with Shift to the next tenth, or null when there is none above 0. A count that reads as
+     * a whole one (2.998 as ×3) counts as that.
+     */
+    fun nextCount(count: Double, sign: Int, shift: Toggle): Double? {
+        val parts = if (shift == ON) 10.0 else 1.0
+        val next = if (sign > 0) Math.floor((count + 0.005) * parts) + 1 else Math.ceil((count - 0.005) * parts) - 1
+        return if (next >= 1) next / parts else null
+    }
+
     fun formatEUt(eut: Double) = if (Math.abs(eut) >= 10_000.0) formatCompactNumber(eut) + " EU/t" else fmt("%.1f EU/t", eut)
 
     fun formatAmps(amps: Double, tier: Voltage?): String {

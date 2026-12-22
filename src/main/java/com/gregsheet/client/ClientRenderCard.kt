@@ -214,13 +214,14 @@ object ClientRenderCard {
             graphics.drawString(font, editor.text, textX, top + 1, Theme.TEXT, false)
         }
 
-        /** A 12px square button with one symbol. */
-        fun smallButton(b: Box, symbol: String) {
+        /** A 12px square button with one symbol, faint and dead when it is off. */
+        fun smallButton(b: Box, symbol: String, enabled: Toggle) {
             if (b.isEmpty) return
-            val hover = b.contains(mx, my)
+            val hover = enabled == ON && b.contains(mx, my)
             graphics.fill(b, if (hover) Theme.ROW_HOVER else Theme.BAR)
             graphics.outline(b, if (hover) Theme.TEXT else Theme.SLOT_LINE)
-            graphics.drawString(font, symbol, b.x + (b.width - font.width(symbol) + 1) / 2, b.y + 2, if (hover) Theme.TEXT else Theme.MUTED, false)
+            graphics.drawString(font, symbol, b.x + (b.width - font.width(symbol) + 1) / 2, b.y + 2,
+                when { hover -> Theme.TEXT; enabled == OFF -> Theme.FAINT; else -> Theme.MUTED }, false)
         }
 
         /** The machine, drawn twice the size of an item. A module shows its main output, or its symbol when it makes nothing. */
@@ -267,8 +268,8 @@ object ClientRenderCard {
                 graphics.drawString(font, text, -font.width(text) / 2, -4, if (isOperational == ON) Theme.TEXT else Theme.PROBLEM, false)
             }
             if (hovered == ON) {
-                smallButton(bounds.countMinusBtnBounds, "-")
-                smallButton(bounds.countPlusBtnBounds, "+")
+                smallButton(bounds.countMinusBtnBounds, "-", toggle(Numbers.nextCount(node.machineCount, -1, ClientGuiCard.shiftToggle()) != null))
+                smallButton(bounds.countPlusBtnBounds, "+", ON)
             }
         }
 
