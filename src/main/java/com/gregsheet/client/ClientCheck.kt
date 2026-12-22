@@ -1242,13 +1242,11 @@ class ClientCheck(val name: String, val out: Path) {
             /** Show All on the Greenhouse: its table, two picks that stay and close, and Esc back to the search. */
             step {
                 dialog.openAt(0.0, 0.0)
+                dialog.searchBox.value = "greenhouse"
                 dialog.updateSearchResultsSynchronously("greenhouse")
             }
             val greenhouse = get { dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine } }
-            shot("search-table") {
-                dialog.searchBox.value = "greenhouse"
-                dialogs.openRecipeTable(greenhouse)
-            }
+            shot("search-table") { dialogs.openRecipeTable(greenhouse) }
             onGame {
                 val table = dialogs.recipeTable!!
                 val recipes = table.rows.filterIsInstance<Searchable>()
