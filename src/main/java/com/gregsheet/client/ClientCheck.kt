@@ -1239,6 +1239,31 @@ class ClientCheck(val name: String, val out: Path) {
                 say("Decoration hides ${all.count { ClientSearchFilter.Decoration.hides(it) }} of ${all.size} recipes (expected about 25,000)")
             }
             shot("search")
+            /** Show All on the Greenhouse: its table, two picks that stay and close, and Esc back to the search. */
+            step { dialog.updateSearchResultsSynchronously("greenhouse") }
+            val greenhouse = get { dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine } }
+            shot("search-table") {
+                dialog.searchBox.value = "greenhouse"
+                dialogs.openRecipeTable(greenhouse)
+            }
+            onGame {
+                val table = dialogs.recipeTable!!
+                val recipes = table.rows.filterIsInstance<Searchable>()
+                val before = g.nodes.toList()
+                expect("${table.title}: rows", recipes.size, greenhouse.recipes.size)
+                table.pick(recipes.first(), ON)
+                expect("Open after Shift+click", table.isVisible)
+                table.pick(recipes.last(), OFF)
+                expect("Open after a click", table.isVisible, false)
+                val cards = g.nodes - before.toSet()
+                expect("Cards added", cards.size, 2)
+                expect("The second one is under the first", cards.last().posY >= cards.first().posY + cards.first().displayHeight)
+                dialogs.openRecipeTable(greenhouse)
+                table.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE))
+                expect("Esc goes back to the search", "${table.isVisible} ${dialog.isVisible} ${dialog.searchBox.value}", "false true greenhouse")
+                cards.forEach(g::removeNode)
+            }
+            step { dialog.show("benzene") }
             /** A recipe with EMI's heart comes first when what it makes is typed. */
             onGame {
                 val hearted = ClientSearch.Cache.heartedRecipeIds

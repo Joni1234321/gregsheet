@@ -12,6 +12,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.components.events.GuiEventListener
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
@@ -72,9 +73,9 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
     val rowInfo = IdentityHashMap<Searchable, RowInfo>()
     /**
      * A row's "20 s · 2 EU/t", the lowest tier of machine that can run it, LV for a 4 EU/t recipe since there are no ULV machines (null without power), and the
-     * names of what goes in and comes out, a slot with choices by its tag ("Logs").
+     * names of what goes in and comes out, a slot with choices by its tag ("Logs"). node: the recipe as a board machine.
      */
-    class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>)
+    class RowInfo(val text: String, val tier: Voltage?, val inputs: List<String>, val outputs: List<String>, val node: CoreModelNode? = null)
     val filterDialog = ClientSearchFilter(parent)
     /** The list under the My tier field. */
     val menu = ClientDialog.Menu()
@@ -450,7 +451,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val seconds = node.baseDurationTicks / TICKS_PER_SECOND
         val power = abs(node.baseEUt)
         RowInfo(listOfNotNull(if (seconds > 0) (if (seconds == Math.rint(seconds)) seconds.toLong().toString() else fmt("%.2f", seconds)) + " s" else null, if (power > 0) (if (node.isGenerator) "+" else "") + Numbers.formatCompactNumber(power) + " " + node.energyType.unitLabel else null).joinToString(" · "),
-            if (power > 0) node.targetTier ?: node.recipeTier else null, names(Side.INPUT), names(Side.OUTPUT))
+            if (power > 0) node.targetTier ?: node.recipeTier else null, names(Side.INPUT), names(Side.OUTPUT), node)
     }
 
     override fun renderModal(context: ClientDialog.ModalContext) {
@@ -669,7 +670,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         }
     }
 
-    /** A machine above the recipes: its icon, name and how many recipes it has; a click places it and lists its recipes. */
+    fun machineIcon(m: ClientSearch.Query.Machine): ItemStack =
+        machineIcons.getOrPut(m.categoryId) { stackOf(Spawner.convertRecipeToNode(m.first.recipe)?.machineIcon) }
+
+    /** A machine above the recipes: its icon, name and how many recipes it has; a click places it and lists its recipes, Show All lists them over the board. */
     fun renderMachineRow(k: ClientDialog.Kit, m: ClientSearch.Query.Machine, x: Int, y: Int, w: Int, lit: Toggle) {
         k.hit(x, y, w, ROW_HEIGHT) { pick(m) }
         if (lit == ON) {
@@ -677,12 +681,15 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             k.g.renderOutline(x, y, w, ROW_HEIGHT, Theme.HOVER_LINE)
         }
         k.g.fill(x, y, x + 2, y + ROW_HEIGHT, Theme.INPUT)
-        val icon = machineIcons.getOrPut(m.categoryId) { stackOf(Spawner.convertRecipeToNode(m.first.recipe)?.machineIcon) }
+        val icon = machineIcon(m)
         k.g.renderItem(icon, x + 6, y + 8)
-        keyOf(icon.item)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) }?.let { Viewer.activeAdapter.buildTier(it) }
-            ?.let { ClientGui.TierLabel.draw(k.g, it, x + w - ClientGui.TierLabel.WIDTH - 24, y + 4) }
-        k.text(k.fit(m.name, w - 40), x + 28, y + 5, Theme.TEXT)
-        k.text(k.fit(tr("search.machine_row", m.count), w - 40), x + 28, y + 17, Theme.MUTED)
+        val allW = font.width(tr("search.show_all")) + 12
+        val allX = x + w - allW - 8
+        val tierX = allX - ClientGui.TierLabel.WIDTH - 8
+        keyOf(icon.item)?.takeIf { CoreCatalogMultiblocks.isMultiblock(it) }?.let { Viewer.activeAdapter.buildTier(it) }?.let { ClientGui.TierLabel.draw(k.g, it, tierX, y + 4) }
+        k.text(k.fit(m.name, tierX - x - 36), x + 28, y + 5, Theme.TEXT)
+        k.text(k.fit(tr("search.machine_row", m.recipes.size), allX - x - 36), x + 28, y + 17, Theme.MUTED)
+        k.button(tr("search.show_all"), allX, y + 8, allW, 16) { parent.dialogManager.openRecipeTable(m) }
     }
 
     /** A module or a template above the recipes: what it mainly makes, its name, the tier it needs and what it is; a click places it, wired. */
@@ -1077,5 +1084,142 @@ object ClientSearchPreview {
             }
             holder.renderTooltips(graphics, c.contentX, c.contentY, mouseX, mouseY, c.screenW, c.screenH)
         }
+    }
+}
+
+/** Every recipe of a machine over the whole board, a row of pictures each: Show All on the machine's row in recipe search. */
+class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 0) {
+    val searchBox = ClientGuiDock.newField(label("search.search_help"), 256)
+    val scroll = ClientDialog.Scroll()
+    lateinit var machine: ClientSearch.Query.Machine
+    /** All of them, in the order they are listed. */
+    var recipes = listOf<Searchable>()
+    /** The ones that fit the words typed, with the Later line between them. */
+    var rows = listOf<Any>()
+    var title = ""
+    /** What was typed in recipe search: Esc goes back to it. */
+    var typed = ""
+    /** The most inputs a recipe was seen to have, so that all arrows stand in one column. */
+    var columns = 1
+    /** The picture under the mouse. */
+    var hovered: Stack? = null
+    val search get() = parent.dialogManager.searchDialog!!
+    init { searchBox.setResponder { narrow() } }
+
+    /** Hearted recipes first, and grinding or melting parts back into their material last, as in recipe search. */
+    fun open(machine: ClientSearch.Query.Machine) {
+        this.machine = machine
+        typed = search.searchBox.value
+        search.hide()
+        val hearted = ClientSearch.Cache.heartedRecipeIds
+        recipes = machine.recipes.sortedWith(compareByDescending<Searchable> { it.recipeId in hearted }.thenBy { "recycling" in it.categoryId!! }.thenBy { it.displayName })
+        columns = recipes.take(200).maxOf { search.rowInfo(it).node?.inputs?.size ?: 1 }
+        searchBox.value = ""
+        searchBox.isFocused = false
+        visible = ON
+    }
+
+    fun narrow() {
+        val query = ClientSearch.parseQuery(searchBox.value)
+        val (later, now) = recipes.filter { ClientSearch.matches(it, query) }.partition { search.queryEngine.later(it) != null }
+        rows = if (later.isEmpty()) now else now + ClientSearch.Query.Later + later
+        title = tr("search.table_title", machine.name, now.size + later.size)
+        scroll.toTop()
+    }
+
+    /** stay: the table stays open for the next one, whose card goes under this one's. */
+    fun pick(sr: Searchable, stay: Toggle) {
+        val cards = search.addRecipeAt(sr, parent.width, parent.height)
+        if (stay == OFF || cards.isEmpty()) return close()
+        Viewer.announceRecipeAdded(cards[0].name, parent)
+        search.targetSpawnCanvasY = cards.maxOf { it.posY + it.displayHeight } + 60
+    }
+
+    override fun x() = parent.canvasLeft
+    override fun y() = parent.headerBottomY
+    override fun closesOnOutsideClick() = true
+
+    override fun keyPressed(key: Key): Boolean {
+        val stack = hovered.takeIf { !searchBox.isFocused }
+        return when {
+            key.isEscape -> {
+                close()
+                parent.dialogManager.show(search) { it.show(typed) }
+                true
+            }
+            stack != null && key.code == GLFW.GLFW_KEY_R -> Viewer.activeAdapter.displayRecipes(stack)
+            stack != null && key.code == GLFW.GLFW_KEY_U -> Viewer.activeAdapter.displayUses(stack)
+            else -> super.keyPressed(key)
+        }
+    }
+
+    override fun mouseScrolled(mouse: Mouse): Boolean {
+        kit.scroll(mouse, 3.0)
+        return true
+    }
+
+    override fun draw(k: ClientDialog.Kit, x: Int, y: Int) {
+        w = parent.width - x
+        h = parent.height - y
+        hovered = null
+        k.panel(x, y, w, h)
+        k.box(x, y, w, 20, Theme.BAR, Theme.LINE)
+        k.g.renderItem(search.machineIcon(machine), x + 5, y + 2)
+        val boxW = minOf(260, w / 2)
+        k.text(k.fit(title, w - boxW - 62), x + 26, y + 6, Theme.TEXT)
+        k.input(searchBox, x + w - 24 - boxW, y + 2, boxW, 16)
+        k.closeBox(x + w - 18, y + 3, ::close)
+        val laterAt = rows.indexOf(ClientSearch.Query.Later)
+        k.list(scroll, rows, x + 6, y + 25, w - 12, h - 43, ROW_H) { row, i, rx, ry, rw ->
+            if (row is Searchable) {
+                val lit = renderRow(k, row, rx, ry, rw)
+                if (laterAt in 0 until i && !lit) { k.g.layer(250f) { k.g.fill(rx, ry, rx + rw, ry + ROW_H, Theme.alpha(Theme.SLOT, 0x78)) } }
+            }
+            else { k.g.fill(k.text(tr("search.later"), rx + 8, ry + 7, Theme.MUTED) + 8, ry + 11, rx + rw - 8, ry + 12, Theme.CARD_LINE) }
+        }
+        if (rows.isEmpty()) { k.textCenter(tr("no_matching_recipes"), x + w / 2, y + h / 2, Theme.MUTED) }
+        hint(k, tr("search.table_hint"))
+        hovered?.let { ClientSearchPreview.renderIngredientTooltip(k.g, it, k.mouseX, k.mouseY, parent.width, parent.height) }
+    }
+
+    /** What goes in, what comes out, and at the right time, power and tier. Returns whether the mouse is on it. */
+    fun renderRow(k: ClientDialog.Kit, sr: Searchable, x: Int, y: Int, w: Int): Boolean {
+        val lit = k.row(x, y, w, ROW_H, OFF) { pick(sr, toggle(Screen.hasShiftDown())) }
+        val info = search.rowInfo(sr)
+        val tierX = x + w - ClientGui.TierLabel.WIDTH - 6
+        if (info.tier != null) { ClientGui.TierLabel.draw(k.g, info.tier, tierX, y + 6) }
+        k.textRight(info.text, tierX - 8, y + 7, Theme.MUTED)
+        val room = tierX - 8 - STATS_W - x - 6
+        if (info.node == null) { k.text(k.fit(sr.displayName, room), x + 6, y + 7, Theme.TEXT) }
+        else {
+            columns = maxOf(columns, info.node.inputs.size)
+            val cells = (room - 18) / SLOT
+            val left = minOf(columns, cells * 2 / 3)
+            renderSlots(k, info.node.inputs, x + 6, y + 3, left)
+            k.text("➔", x + 9 + left * SLOT, y + 7, Theme.FAINT)
+            renderSlots(k, info.node.outputs, x + 24 + left * SLOT, y + 3, cells - left)
+        }
+        return lit
+    }
+
+    /** As many pictures as fit, then "+3", with the names of those in its tooltip. */
+    fun renderSlots(k: ClientDialog.Kit, stacks: List<Stack>, x: Int, y: Int, room: Int) {
+        val shown = if (stacks.size > room) room - 1 else stacks.size
+        for ((i, stack) in stacks.take(shown).withIndex()) {
+            ClientRender.Ingredients.render(k.g, stack, x + i * SLOT, y)
+            if (stack.isFluid || stack.amount > 1) { Viewer.drawAmount(k.g, stack.amount, stack.type, x + i * SLOT, y) }
+            if (k.hover(x + i * SLOT, y, 16, 16)) { hovered = stack }
+        }
+        if (shown == stacks.size) return
+        k.text("+${stacks.size - shown}", x + shown * SLOT + 2, y + 4, Theme.MUTED)
+        if (k.hover(x + shown * SLOT, y, 16, 16)) { k.tooltip = stacks.drop(shown).map { ClientDialog.line(it.slotName, Theme.TEXT) } }
+    }
+
+    companion object {
+        const val ROW_H = 22
+        /** A picture and the gap to the next. */
+        const val SLOT = 18
+        /** Room for "102.4 s · 1.92k EU/t". */
+        const val STATS_W = 124
     }
 }

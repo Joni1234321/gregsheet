@@ -42,6 +42,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var veinsDialog: ClientDialogVeins? = null
     var templatesDialog: ClientDialogTemplates? = null
     var moduleNoteDialog: ClientDialogModuleNote? = null
+    var recipeTable: ClientSearchTable? = null
 
     fun init() {
         quickPageSwitcherDialog = quickPageSwitcherDialog ?: ClientDialogPages.QuickSwitcher(screen)
@@ -182,6 +183,8 @@ class ClientDialog(val screen: ClientGuiScreen) {
     fun openTemplateCloneDialog(page: Page) { templateCloneDialog = show(templateCloneDialog, { ClientDialogEdit.TemplateClone(screen) }) { it.open(page) } }
     fun openAutoConnectDialog() { autoConnectDialog = show(autoConnectDialog, { ClientDialogTools.AutoConnect(screen) }) { it.open() } }
     fun openRecipeSwitchDialog(node: CoreModelNode, clicked: Port? = null) { show(searchDialog) { it.openForSwitch(node, clicked) } }
+    /** Every recipe of a machine, over the board. */
+    fun openRecipeTable(machine: ClientSearch.Query.Machine) { recipeTable = show(recipeTable, { ClientSearchTable(screen) }) { it.open(machine) } }
     /** `module` is the module card whose page holds the slot, or null for a slot on this page. */
     fun openSwapOreDialog(slot: CoreSolverOres.OreSlot, module: CoreModelNode?) { show(swapOreDialog) { it.open(slot, module) } }
 

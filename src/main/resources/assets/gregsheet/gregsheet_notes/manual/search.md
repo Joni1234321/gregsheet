@@ -36,6 +36,12 @@ position: 1
 
 - The tabs under the search box show one recipe type each, with how many recipes matched.
 
+## All Recipes of a Machine
+
+- Type a machine's name, like `greenhouse`, and press **Show All** on its row: every recipe it has, over the whole board, with pictures of what goes in and what comes out.
+- A click adds that recipe. **Shift+click** adds it and stays, to pick more; their cards go under each other.
+- The box at the top right narrows the list with the same words as recipe search. **R** / **U** look up the item under the mouse, and **Esc** goes back to the search.
+
 ## Water Makers
 
 - The Water Collector (80 mB/s on average), Aqueous Accumulator (5,000 mB/s) and Infinite Water Cover (16,000 mB/s) are listed too, by name or when you drop a wire that needs Water.

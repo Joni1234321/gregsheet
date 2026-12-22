@@ -454,7 +454,10 @@ object ClientSearch {
         /** One row for something the listed recipes make, in Switch Recipe: a click lists the recipes that give it. */
         data class ProductRow(val id: ResourceLocation, val name: String, val recipes: Int, val score: Int)
         /** A machine whose name matches the search, shown above the recipes: a click places it with its first recipe, then lists the rest. */
-        data class Machine(val categoryId: String, val name: String, val count: Int, val first: Searchable)
+        class Machine(val categoryId: String, val name: String, val recipes: List<Searchable>) {
+            /** One of its own type: the Macerator's recipes hold Ore Grinding too. */
+            val first get() = recipes.firstOrNull { it.categoryId == categoryId } ?: recipes[0]
+        }
         /** One of the player's modules that makes (or takes) what is looked for, shown above the recipes. card: how it would look on the page. */
         class ModuleRow(val page: Page, val card: CoreModelNode) {
             val main = CoreSolverModules.main(card, Side.OUTPUT)
@@ -612,15 +615,15 @@ object ClientSearch {
                 if (score > 0 && !ClientSearchFilter.Config.isCategoryExcluded(id)) fit[id] = score
             }
             if (fit.isEmpty()) return listOf()
-            val first = HashMap<String, Searchable>()
-            val counts = HashMap<String, Int>()
+            val machineOf = if (ModCompat.isGTLoaded()) CompatGregtechRecipes.Handler.machineOfCategory else mapOf()
+            val found = HashMap<String, ArrayList<Searchable>>()
             for (sr in sourceList) {
-                if (sr.isSupported == OFF || sr.categoryId !in fit || ClientSearchFilter.Decoration.hides(sr)) continue
-                first.putIfAbsent(sr.categoryId!!, sr)
-                counts.merge(sr.categoryId, 1) { a, b -> a + b }
+                val ids = setOfNotNull(sr.categoryId, machineOf[sr.categoryId]?.first).filter { it in fit }
+                if (ids.isEmpty() || sr.isSupported == OFF || ClientSearchFilter.Config.isCategoryExcluded(sr.categoryId) || ClientSearchFilter.Decoration.hides(sr)) continue
+                for (id in ids) { found.getOrPut(id) { ArrayList() }.add(sr) }
             }
-            return first.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { counts[it]!! }).take(3).map {
-                Machine(it, cats[it]!!.displayName, counts[it]!!, first[it]!!)
+            return found.keys.sortedWith(compareByDescending<String> { fit[it] }.thenByDescending { found[it]!!.size }).take(3).map {
+                Machine(it, cats[it]!!.displayName, found[it]!!)
             }
         }
 
