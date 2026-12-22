@@ -797,10 +797,10 @@ function drawFormula(formula, x, y) {
 }
 
 /** The big line and the small line beside a tile's icon, set against the icon's side, and the formula at the far end of the big line if it fits. */
-function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor, formula = "") {
+function tileText(x, y, w, iconLeft, big, bigColor, small, smallColor, formula = "", markW = 0) {
     const room = w - 27, textX = iconLeft ? x + 23 : x + w - 23, align = iconLeft ? "left" : "right";
     ctx.font = font(10, 600);
-    const line = truncateText(ctx, big, room), lineW = ctx.measureText(line).width;
+    const line = truncateText(ctx, big, room - markW), lineW = ctx.measureText(line).width;
     drawText(line, textX, y + 8, bigColor, 10, 600, align);
     const chip = formulaW(formula);
     if (chip && lineW + 1 + chip <= room) drawFormula(formula, iconLeft ? x + w - 3 - chip : x + 3, y + 3);
@@ -852,7 +852,7 @@ function drawSharedTag(n, x, y) {
 
 /**
  * A source or sink junction as one slot tile, like ClientRenderCard.renderSupplyTile: the item at its wire's edge, the rate over it, its mark
- * at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") over its chemical formula, and the item's name. Sources are blue like unwired inputs, drains amber, voids purple.
+ * at the far end (∞, "Fixed", "Void", "Drain"), and under them the item's name ("of 1/s" when less flows than is set) and its chemical formula. Sources are blue like unwired inputs, drains amber, voids purple.
  */
 function drawSupplyTile(n) {
     const x = n.posX, y = n.posY, w = n.width, h = n.height, isInput = !(n.outputs && n.outputs.length);
@@ -867,12 +867,14 @@ function drawSupplyTile(n) {
         ctx.fillStyle = isFluid ? C.wireFluid : C.faint;
         ctx.fillRect(ix + 5, iy + 9, 6, 6);
     }
-    const mark = { INFINITE: "∞", FIXED_RATE: "= " + formatRate(n.setRate, port.type), VOID_SINK: "Void" }[n.supplyMode] || "Drain " + formatRate(n.setRate, port.type);
+    const mark = { INFINITE: "∞", FIXED_RATE: "Fixed", VOID_SINK: "Void" }[n.supplyMode] || "Drain";
+    const flow = formatRate(n.tileRate || 0, port.type), set = mark === "Fixed" || mark === "Drain" ? formatRate(n.setRate, port.type) : flow;
+    const under = set === flow ? stripFormatting(port.displayName || port.id || "") : "of " + set;
     ctx.font = font(8);
-    const markW = ctx.measureText(mark).width, chip = formulaW(port.formula), chipW = chip <= Math.max(markW, 28) ? chip : 0, farW = Math.max(markW, chipW) + 4;
+    const markW = ctx.measureText(mark).width, underW = ctx.measureText(under).width, chipW = formulaW(port.formula);
     drawText(mark, iconLeft ? x + w - 4 : x + 4, iy + 8, tint, 8, 400, iconLeft ? "right" : "left");
-    if (chipW) drawFormula(port.formula, iconLeft ? x + w - 3 - chipW : x + 3, iy + 13);
-    tileText(iconLeft ? x : x + farW, iy, w - farW, iconLeft, formatRate(n.tileRate || 0, port.type), C.text, stripFormatting(port.displayName || port.id || ""), C.muted);
+    if (chipW && underW + 2 + chipW <= w - 27) drawFormula(port.formula, iconLeft ? x + w - 3 - chipW : x + 3, iy + 13);
+    tileText(x, iy, w, iconLeft, flow, C.text, under, set === flow ? C.muted : tint, "", markW + 2);
     drawPortPin(pin.x, pin.y, tint);
 }
 

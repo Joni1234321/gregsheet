@@ -25,7 +25,7 @@ position: 2
 
 ## Sources and Drains
 
-- A junction set to a supply, drain or void shows as one tile with its item, the rate over its wire and a mark: ∞ for endless, = 0.5/s for a fixed supply, Drain for a fixed drain, Void for a void. Sources are blue, drains amber, voids purple.
+- A junction set to a supply, drain or void shows as one tile with its item, the rate over its wire and a mark: ∞ for endless, Fixed for a fixed supply, Drain for a fixed drain, Void for a void. When less flows than you set, it says so: "of 0.5/s". Sources are blue, drains amber, voids purple.
 - Right-click a slot and choose **Take from Outside** or **Send Out** to add one, set to what the slot still lacks or has left over.
 - In the **Overview**, what a source gives counts as an Input and what a drain takes as an Output.
 

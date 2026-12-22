@@ -576,8 +576,8 @@ object ClientRenderCard {
 
         /**
          * A source or sink junction as one slot tile, like GTNH Planner's non-recipe nodes: the item at its wire's edge, the rate that flows over it,
-         * its mark at the far end (∞, "= 0.5/s", "Void", "Drain 1/s") over its chemical formula, and the item's name. Sources are tinted
-         * blue like unwired inputs, drains amber, voids purple.
+         * its mark at the far end (∞, "Fixed", "Void", "Drain"), and under them the item's name and its chemical formula where that leaves room. When
+         * less flows than a fixed one is set to, the name makes way for "of 1/s". Sources are tinted blue like unwired inputs, drains amber, voids purple.
          */
         fun renderSupplyTile() {
             val t = bounds.cardBounds
@@ -603,18 +603,25 @@ object ClientRenderCard {
             ClientRender.Ingredients.render(graphics, stack, if (iconLeft == ON) x + 4 else x + t.width - 20, iy + 4)
             val mark = when (node.supplyMode) {
                 Supply.INFINITE -> "∞"
-                Supply.FIXED_RATE -> "= " + ClientGuiFormat.formatRate(node.externalSupplyRate, stack)
+                Supply.FIXED_RATE -> tr("junction.tile_fixed")
                 Supply.VOID_SINK -> tr("junction.tile_void")
-                else -> tr("junction.tile_drain", ClientGuiFormat.formatRate(node.externalDrainRate, stack))
+                else -> tr("junction.tile_drain")
             }
             val markW = font.width(mark) * 3 / 4
             graphics.at(if (iconLeft == ON) x + t.width - 4 - markW else x + 4, iy + 4, 0.75f) { graphics.drawString(font, mark, 0, 0, tint, false) }
+            val flow = ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack)
+            val set = when {
+                node.isFixedDrain -> ClientGuiFormat.formatRate(node.externalDrainRate, stack)
+                node.supplyMode == Supply.FIXED_RATE -> ClientGuiFormat.formatRate(node.externalSupplyRate, stack)
+                else -> flow
+            }
+            val under = if (set == flow) stack.displayName else tr("junction.tile_of", set)
+            tileText(Box(x, iy, t.width, 24), iconLeft, Lines(flow, Theme.TEXT, under, if (set == flow) Theme.MUTED else tint), markW + 2)
             val formula = Formula.of(stack)
-            val chipW = Formula.chipW(graphics, formula).let { if (it <= Math.max(markW, 28)) it else 0 }
-            if (chipW > 0) { Formula.chip(graphics, formula, if (iconLeft == ON) x + t.width - 3 - chipW else x + 3, iy + 13) }
-            val farW = Math.max(markW, chipW) + 4
-            tileText(Box(if (iconLeft == ON) x else x + farW, iy, t.width - farW, 24), iconLeft,
-                Lines(ClientGuiFormat.formatRate(if (graph == null) 0.0 else CoreSolver.tileFlow(graph, node), stack), Theme.TEXT, stack.displayName))
+            val chipW = Formula.chipW(graphics, formula)
+            if (chipW > 0 && font.width(under) * 3 / 4 + 2 + chipW <= t.width - 27) {
+                Formula.chip(graphics, formula, if (iconLeft == ON) x + t.width - 3 - chipW else x + 3, iy + 13)
+            }
             val ax = Math.round(port.anchorX)
             val ay = Math.round(port.anchorY)
             graphics.fill(ax - 3, ay - 3, ax + 3, ay + 3, Theme.CANVAS)

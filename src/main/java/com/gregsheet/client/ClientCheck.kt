@@ -956,7 +956,8 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("Outputs", rows(summary.netOutputs), "[Crushed Iron Ore 0.40/s]")
                 expect("Used inside", rows(summary.usedInside()), "[]")
             }
-            shot("nonrecipe")
+            /** The source shows only its rate; the drain, set to more than it gets, "of 1/s" too. */
+            shot("nonrecipe") { drain.externalDrainRate = 1.0 }
         }
     }
 
