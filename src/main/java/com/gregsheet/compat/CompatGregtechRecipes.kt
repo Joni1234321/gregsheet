@@ -175,9 +175,10 @@ object CompatGregtechRecipes {
             return member(target, arrayOf(fieldName, "get$cap", "get${cap}Contents", fieldName + "Contents"), fieldName) as? Map<*, *>
         }
 
-        /** Per-tick contents (EU, fluids) scaled to one whole recipe run. */
-        fun extractTickIngredients(backing: Any?, fieldName: String, durationTicks: Double) =
-            extractGTRecipeContents(backing, fieldName).map { it.withAmount(it.amount * maxOf(1.0, durationTicks)) }
+        /** Per-tick contents (fluids) added up over a run at the recipe's own speed. */
+        fun extractTickIngredients(backing: Any?, fieldName: String, durationTicks: Double) = maxOf(1.0, durationTicks).let { ticks ->
+            extractGTRecipeContents(backing, fieldName).map { it.withAmount(it.amount * ticks).apply { perTicks = ticks } }
+        }
 
         fun parseGTContent(contentObj: Any?): Stack? {
             if (contentObj == null) return null
@@ -298,8 +299,9 @@ object CompatGregtechRecipes {
                 val stepDuration = if (stepDetails.durationTicks > 0.0) stepDetails.durationTicks else fallbackDurationPerStep
                 accumulatedDuration += stepDuration
                 layers.add(CompoundBuilder.LayerSpec("Layer " + CompoundBuilder.formatRoman(layers.size + 1), stepDuration,
-                    if (stepDetails.eut > 0.0) stepDetails.eut else baseEUt, Ingredients.extractGTRecipeContents(stepObj, "inputs"),
-                    Ingredients.extractGTRecipeContents(stepObj, "outputs")))
+                    if (stepDetails.eut > 0.0) stepDetails.eut else baseEUt,
+                    Ingredients.extractGTRecipeContents(stepObj, "inputs") + Ingredients.extractTickIngredients(stepObj, "tickInputs", stepDuration),
+                    Ingredients.extractGTRecipeContents(stepObj, "outputs") + Ingredients.extractTickIngredients(stepObj, "tickOutputs", stepDuration)))
                 validSteps.add(stepObj)
             }
             if (layers.size < 2) return null

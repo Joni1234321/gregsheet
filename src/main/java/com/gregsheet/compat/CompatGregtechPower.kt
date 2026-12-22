@@ -1,5 +1,6 @@
 package com.gregsheet.compat
 import com.gregsheet.compat.CompatGregtechHatches.EnergyCalculator
+import com.gregsheet.compat.CompatStarTech.CompoundGenerator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import com.gregsheet.core.Overclock.OverclockResult
@@ -276,6 +277,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
     }
 
     fun computeGeneratorMultiblockParallel(node: CoreModelNode): Int {
+        if (CompoundGenerator.tierOf(node) != null) return fit(CompoundGenerator.capacity(node), Math.abs(node.baseEUt))
         val rawPar = Math.max(1, node.parallel * node.combinedParallelMultiplier)
         if (!EnergyCalculator.hasEnergyHatch(node)) return rawPar
         val singleRecipeEUt = Math.abs(node.baseEUt) * node.combinedEutMultiplier
@@ -287,6 +289,7 @@ object CompatGregtechPower : CoreMods.EnergySimulation {
 
     override fun getMaxParallelCapacity(node: CoreModelNode): Int {
         if (CompatGregtechCombustion.isCombustionEngine(node)) return 1
+        if (CompoundGenerator.tierOf(node) != null) return computeGeneratorMultiblockParallel(node)
         if (node.isGenerator || CompatGregtechTurbines.isTurbine(node)) {
             if (node.isMultiblock && !CompatGregtechTurbines.isTurbine(node) && EnergyCalculator.hasEnergyHatch(node)) {
                 val singleRecipeEUt = Math.abs(node.baseEUt) * node.combinedEutMultiplier

@@ -1,6 +1,7 @@
 package com.gregsheet.compat
 import com.gregsheet.compat.CompatGregtechMultiblocks.Mcf
 import com.gregsheet.compat.CompatGregtechMultiblocks.Mcf.ModuleType
+import com.gregsheet.compat.CompatStarTech.CompoundGenerator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import com.gregsheet.core.Voltage.*
@@ -22,7 +23,7 @@ object CompatGregtechTurbines {
 
     /** A GregTech turbine, single block or multiblock. */
     fun isTurbine(node: CoreModelNode): Boolean {
-        if (node.energyType == Energy.KINETIC_SU) return false
+        if (node.energyType == Energy.KINETIC_SU || CompoundGenerator.tierOf(node) != null) return false
         val override = node.energyTypeOverride
         if (override != null && override != Energy.ELECTRIC_EU && override != Energy.NONE) return false
         val hasRotor = rotor(node) != null
@@ -441,14 +442,14 @@ object CompatGregtechCombustion {
     val COMBUSTION_CATEGORY_ID = id("gtceu:combustion_generator")
     val ROCKET_CATEGORY_ID = id("start_core:modular_rocket_module")
     fun isStarTRocketMachine(icon: ResourceLocation?) = icon in START_ROCKET_MODULES
-    fun isCombustionFamily(node: CoreModelNode) =
-        isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId
+    fun isCombustionFamily(node: CoreModelNode) = CompoundGenerator.tierOf(node) == null
+        && (isCombustionEngine(node) || isSingleblockCombustionGenerator(node.machineIcon) || COMBUSTION_CATEGORY_ID == node.recipeCategoryId)
     fun isSingleblockCombustionGenerator(icon: ResourceLocation?) = icon in SINGLEBLOCK_COMBUSTION_GENERATORS
     fun isCombustionMachine(icon: ResourceLocation?) = isCombustionEngine(icon) || isSingleblockCombustionGenerator(icon)
     fun isCombustionEngine(icon: ResourceLocation?) = icon in COMBUSTION_ENGINES
 
     fun isCombustionEngine(node: CoreModelNode): Boolean {
-        if (isSingleblockCombustionGenerator(node.machineIcon)) return false
+        if (isSingleblockCombustionGenerator(node.machineIcon) || CompoundGenerator.tierOf(node) != null) return false
         if (isCombustionEngine(node.machineIcon)) return true
         if (node.isMultiblock && isCombustionEngine(node.multiblockWorkstation)) return true
         return isLargeCombustionEngine(node) || isExtremeCombustionEngine(node) || isStarTModule(node)
@@ -460,7 +461,7 @@ object CompatGregtechCombustion {
     /** By icon, else by workstation, else a generic multiblock running combustion recipes at the engine's tier. */
     fun isGtEngine(node: CoreModelNode, engine: ResourceLocation?, tier: Voltage): Boolean {
         val icon = node.machineIcon
-        if (isSingleblockCombustionGenerator(icon)) return false
+        if (isSingleblockCombustionGenerator(icon) || CompoundGenerator.tierOf(node) != null) return false
         if (engine == icon) return true
         if (isCombustionEngine(icon) || !node.isMultiblock || isStarTModule(node) || isModularCombustionFrame(node)) return false
         return engine == node.multiblockWorkstation || COMBUSTION_CATEGORY_ID == node.recipeCategoryId && node.targetTier == tier

@@ -580,7 +580,7 @@ object CoreSolverModules {
     /** Items already on the card first, then new ones in the order the page's machines list them. */
     fun slotOrder(current: List<Stack>, rates: Map<Stack, Double>, subGraph: CoreModelGraph, side: Side) =
         ((current + subGraph.nodes.flatMap { it.slots(side) }).filter { it in rates } + rates.keys).distinct()
-    fun slot(stack: Stack, ratePerSecond: Double) = stack.withAmount(ratePerSecond).apply { chance = 1.0; tierChanceBoost = 0.0 }
+    fun slot(stack: Stack, ratePerSecond: Double) = stack.withAmount(ratePerSecond).apply { chance = 1.0; tierChanceBoost = 0.0; perTicks = 0.0 }
 
     /** The machine slots behind a module slot, so Unpack can rewire them. */
     fun origins(subGraph: CoreModelGraph, stack: Stack, side: Side) = subGraph.nodes.filter { !it.isJunction }.flatMapTo(ArrayList()) { n ->

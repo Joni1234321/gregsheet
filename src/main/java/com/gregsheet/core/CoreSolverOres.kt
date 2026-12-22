@@ -548,7 +548,7 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
 
         fun createStack(id: ResourceLocation, like: Stack): Stack {
             val name = id.path.replace('_', ' ')
-            return if (like.isFluid) Stack.fluid(id, name, like.amount, like.chance) else Stack.item(id, name, like.amount, like.chance)
+            return Stack(like.type, id, name, like.amount, like.chance).apply { perTicks = like.perTicks }
         }
 
         fun copyOf(stacks: List<Stack>) = stacks.map { it.copy() }

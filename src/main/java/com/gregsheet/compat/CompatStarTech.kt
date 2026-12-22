@@ -234,6 +234,23 @@ class CompatStarTech : CompatGregtech() {
             STAR_T_MAINTENANCE_IDS.contains(id) || lower(id.path).split(Regex("[._/-]")).any { it == "parallel" || it == "reflector" || it == "hatch" }
     }
 
+    /**
+     * The Compound Generator (LV to HV) burns steam, gas or combustion fuel. It is built longer slice by slice, each with one dynamo hatch of its own tier,
+     * and runs as many recipes at once as fit into them; a fuel too strong for them does not run. Not a turbine and not an engine: no rotor, no boosts.
+     */
+    object CompoundGenerator {
+        const val SLICES = 8
+        const val AMPS = 2
+        val TIERS = mapOf(id("gtceu:lv_compound_generator") to Voltage.LV, id("gtceu:mv_compound_generator") to Voltage.MV,
+            id("gtceu:hv_compound_generator") to Voltage.HV)
+        fun tierOf(node: CoreModelNode) = TIERS[node.machineIcon]
+        /** One for each dynamo hatch picked; with none picked it has its full length. */
+        fun slices(node: CoreModelNode) = CompatGregtechHatches.EnergyCalculator.energyHatches(node).size.let { if (it == 0) SLICES else it }
+        fun capacity(node: CoreModelNode) = tierOf(node)!!.voltage.toDouble() * AMPS * slices(node)
+        fun isItsDynamo(addon: CoreCatalogAddon, tier: Voltage) = addon is CompatGregtechAddons.EnergyHatch && addon.tier == tier && addon.amperage == AMPS
+            && addon.kind == CompatGregtechAddons.EnergyHatch.Kind.NORMAL && addon.direction == CompatGregtechAddons.EnergyHatch.Direction.OUTPUT
+    }
+
     /** Colony stats (1 to 5) of the Bacterial Hydrocarbon Harvester. */
     object Bacteria {
         const val DEFAULT_STAT = 5

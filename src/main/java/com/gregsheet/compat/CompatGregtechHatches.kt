@@ -9,6 +9,7 @@ import com.gregtechceu.gtceu.common.machine.multiblock.part.LaserHatchPartMachin
 import com.gregsheet.compat.CompatGregtechAddons.EnergyHatch.Direction
 import com.gregsheet.compat.CompatGregtechAddons.EnergyHatch.Kind
 import com.gregsheet.compat.CompatGregtechAddons.Hatch.HatchType
+import com.gregsheet.compat.CompatStarTech.CompoundGenerator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogParts.Category
 import com.gregsheet.core.CoreCatalogParts.HatchTierMode
@@ -169,6 +170,7 @@ object CompatGregtechHatches {
         fun getMaxAllowedEnergyHatches(node: CoreModelNode): Int {
             if (!node.isMultiblock) return 1
             if (node.isGenerator && (node.isTurbine || CompatGregtechCombustion.isCombustionFamily(node))) return 1
+            if (CompoundGenerator.tierOf(node) != null) return CompoundGenerator.SLICES
             var mbId = node.machineIcon
             var def = mbId?.let { CoreCatalogParts.Structures.getStructure(it) }
             if (def == null) {
@@ -183,6 +185,7 @@ object CompatGregtechHatches {
 
         /** Two hatches of one tier run the machine a tier higher, as in GregTech; else the best hatch. */
         fun getPrimaryEnergyHatchTier(node: CoreModelNode): Voltage? {
+            CompoundGenerator.tierOf(node)?.let { return it }
             val hatches = energyHatches(node)
             if (hatches.isEmpty()) return null
             if (hatches.size == 2 && getMaxAllowedEnergyHatches(node) >= 2 && hatches[0].tier == hatches[1].tier) {
@@ -197,7 +200,7 @@ object CompatGregtechHatches {
             else (getPrimaryEnergyHatchTier(node) ?: node.recipeTier) >= node.recipeTier
 
         fun requiresEnergyHatch(node: CoreModelNode): Boolean {
-            if (!node.isMultiblock || node.isModule) return false
+            if (!node.isMultiblock || node.isModule || CompoundGenerator.tierOf(node) != null) return false
             if (node.isTurbine || CompatGregtechTurbines.isTurbine(node) || node.isFusion || CompatGregtechHardware.Fusion.isFusion(node)) return false
             if (node.energyType != Energy.ELECTRIC_EU) return false
             if (CompatGregtechPower.Boilers.isBoilerRecipe(node) || CompatGregtechCombustion.isCombustionFamily(node)) return false
@@ -444,7 +447,7 @@ object CompatGregtechParts {
         }
         val def = (listOf(machineId) + node.availableWorkstations).firstNotNullOfOrNull {
             CoreCatalogParts.Structures.getMatchingStructure(it, req.getValue(IoKind.FLUID_OUT), req.getValue(IoKind.ITEM_OUT), req.getValue(IoKind.FLUID_IN),
-                req.getValue(IoKind.ITEM_IN))
+                req.getValue(IoKind.ITEM_IN), if (CompoundGenerator.tierOf(node) == null) 0 else CompoundGenerator.slices(node))
         }
         val tier = node.targetTier ?: Voltage.LV
         val isSteam = toggle(isSteamMachine(node, def))
@@ -578,8 +581,9 @@ object CompatGregtechParts {
                 "laser_source")) {
                 handledEnergyHatch = ON
                 if (!placeSteamOrEquippedEnergy()) {
-                    list.add(named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches),
-                        if (dualLowerTierEnergyHatches == ON) Math.max(2, part.amount * 2) else part.amount))
+                    list.add(if (CompoundGenerator.tierOf(node) != null) named(tieredId(tier, "_energy_output_hatch"), CompoundGenerator.SLICES)
+                        else named(resolveEnergyHatchId(tier, dualLowerTierEnergyHatches),
+                            if (dualLowerTierEnergyHatches == ON) Math.max(2, part.amount * 2) else part.amount))
                 }
             }
             else if (has(path, "input_bus", "import_bus", "item_import")) { addIoPart(IoKind.ITEM_IN, part) }
@@ -608,7 +612,7 @@ object CompatGregtechParts {
         /** The lowest tier (LV to HV) whose bus has that many slots, or whose tank holds a whole batch of the recipe's biggest fluid. */
         fun lowestTier(kind: IoKind, slots: Int): Voltage {
             if (kind.isBus) return when { slots <= 4 -> Voltage.LV; slots <= 9 -> Voltage.MV; else -> Voltage.HV }
-            val batch = (if (kind == IoKind.FLUID_IN) node.inputs else node.outputs).filter { it.isFluid }.maxOfOrNull { it.amount * node.totalParallel } ?: 0.0
+            val batch = (if (kind == IoKind.FLUID_IN) node.inputs else node.outputs).filter { it.isFluid }.maxOfOrNull { it.atOnce * node.totalParallel } ?: 0.0
             return Voltage.entries.firstOrNull { it >= Voltage.LV && CompatGregtechHatches.Hatches.tankPerSlotMB(it, 1) >= batch } ?: Voltage.UHV
         }
 

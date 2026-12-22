@@ -326,7 +326,7 @@ object CoreModelNodeLogic {
         /** Rate of one slot at the given cycles per second, after the mod adapter's adjustments. */
         fun slotRate(node: CoreModelNode, index: Int, side: Side, cps: Double, basis: RateBasis, nominal: Toggle): Double {
             val s = node.slots(side)[index]
-            val r = if (s.isStressUnit) computeStressRate(node, s, basis, nominal) else s.amount * chance(node, index, side) * cps
+            val r = if (s.isStressUnit) computeStressRate(node, s, basis, nominal) else node.perRun(s) * chance(node, index, side) * cps
             return node.adapter.computeEffectiveIngredientRate(node, s, side, r)
         }
 
@@ -386,7 +386,7 @@ object CoreModelNodeLogic {
             else {
                 val singleCps = Performance.computeSingleMachineCyclesPerSecond(node) * node.totalParallel
                 val idx = findSlot(node.slots(side), s)
-                s.amount * (if (idx >= 0) chance(node, idx, side) else s.getEffectiveChance(node.tierDelta)) * singleCps
+                node.perRun(s) * (if (idx >= 0) chance(node, idx, side) else s.getEffectiveChance(node.tierDelta)) * singleCps
             }
             return node.adapter.computeSingleMachineIngredientRate(node, s, side, baseRate)
         }

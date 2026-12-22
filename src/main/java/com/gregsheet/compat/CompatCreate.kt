@@ -494,10 +494,6 @@ class CompatCreate : Compat.KineticAdapter() {
                 val rawSteps = call(backingRecipe, "getSequence") as? List<*>
                 if (rawSteps == null || rawSteps.isEmpty()) return null
                 val baseIngredient = Reflect.call(backingRecipe, "getIngredient") as? Ingredient
-                val finalOutputs = ArrayList<Stack>()
-                (Reflect.call(backingRecipe, "getResultItem") as? ItemStack)?.takeIf { !it.isEmpty }?.let {
-                    finalOutputs.add(Stack.item(keyOf(it.item), it.hoverName.string, it.count.toDouble()))
-                }
                 val layers = ArrayList<CoreModelRecipe.CompoundBuilder.LayerSpec>()
                 var totalDurationTicks = 0.0
                 val baseSU = 128.0
@@ -514,7 +510,7 @@ class CompatCreate : Compat.KineticAdapter() {
                         val stepTitle = "Step $stepNumber" + if (loops > 1) " (Loop ${loop + 1}/$loops)" else ""
                         val isLastStep = loop == loops - 1 && stepObj === rawSteps[rawSteps.size - 1]
                         layers.add(CoreModelRecipe.CompoundBuilder.LayerSpec(stepTitle, extractStepMachineIcon(subRecipe), stepDuration.toDouble(), baseSU,
-                            stepInputs, if (isLastStep) ArrayList(finalOutputs) else ArrayList()))
+                            stepInputs, if (isLastStep) results(backingRecipe) else listOf()))
                         stepNumber++
                     }
                 }
@@ -524,12 +520,16 @@ class CompatCreate : Compat.KineticAdapter() {
             } catch (ignored: Throwable) { return null }
         }
 
+        /** One item of the recipe's pool comes out of a run, each as often as its share of the weights: the product, or now and then a leftover. */
+        fun results(recipe: Any): List<Stack> {
+            val pool = (Reflect.get(recipe, "resultPool") as List<*>).map { call(it!!, "getStack") as ItemStack to (call(it, "getChance") as Float).toDouble() }
+            return pool.filter { !it.first.isEmpty }.map { (stack, weight) -> itemStack(stack).apply { chance = weight / pool.sumOf { it.second } } }
+        }
+
         /** Adds the step's extra items (the first ingredient is the item being assembled) and its fluids. */
         fun extractSubRecipeInputs(subRecipe: Any, collector: MutableList<Stack>) {
-            (Reflect.call(subRecipe, "getIngredients") as? List<*>)?.let { ingList ->
-                for (i in 1 until ingList.size) {
-                    (ingList[i] as? Ingredient)?.items?.firstOrNull()?.takeIf { !it.isEmpty }?.let { collector.add(itemStack(it)) }
-                }
+            (subRecipe as? Recipe<*>)?.ingredients?.drop(1)?.forEach { part ->
+                part.items.firstOrNull()?.takeIf { !it.isEmpty }?.let { collector.add(itemStack(it)) }
             }
             (Reflect.call(subRecipe, "getFluidIngredients") as? List<*>)?.let { fluidList ->
                 for (fIng in fluidList) {
@@ -546,7 +546,7 @@ class CompatCreate : Compat.KineticAdapter() {
         @Suppress("DEPRECATION")
         fun extractStepMachineIcon(subRecipe: Any): ResourceLocation? {
             STEP_CLASS_SIMPLE_NAME_MACHINES[subRecipe.javaClass.simpleName]?.let { return it }
-            (Reflect.call(subRecipe, "getSerializer") as? RecipeSerializer<*>)?.let { serializer ->
+            (subRecipe as? Recipe<*>)?.serializer?.let { serializer ->
                 (ForgeRegistries.RECIPE_SERIALIZERS.getKey(serializer) ?: BuiltInRegistries.RECIPE_SERIALIZER.getKey(serializer))
                     ?.let { SEQUENCED_STEP_MACHINES[it] }?.let { return it }
             }

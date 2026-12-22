@@ -406,7 +406,9 @@ class CoreModelNode {
         val spec = baseSpec
         val merged = ArrayList<Stack>()
         val moved = spec.baseOutputs.map { out ->
-            val same = merged.indexOfFirst { it.matches(out) && it.chance == out.chance && it.tierChanceBoost == out.tierChanceBoost }
+            val same = merged.indexOfFirst {
+                it.matches(out) && it.chance == out.chance && it.tierChanceBoost == out.tierChanceBoost && it.perTicks == out.perTicks
+            }
             if (same < 0) { merged.add(out) }
             else { merged[same] = merged[same].withAmount(merged[same].amount + out.amount) }
             if (same < 0) merged.lastIndex else same
@@ -672,6 +674,8 @@ class CoreModelNode {
     val overclockResult: Overclock.OverclockResult
         get() = machine?.overclockResult ?: Overclock.OverclockResult(if (isModule) baseDurationTicks else 20.0, baseEUt, 1.0, 0)
 
+    /** What one run takes or makes of it. An overclocked run is shorter, so what goes through every tick adds up to less. */
+    fun perRun(s: Stack) = if (s.perTicks > 0.0) s.atOnce * overclockResult.durationTicks else s.amount
     val totalParallel: Int get() = role.totalParallel
     val effectiveTotalEUt: Double get() = role.totalPower * efficiency
     val nominalCyclesPerSecond: Double get() = role.nominalCyclesPerSecond

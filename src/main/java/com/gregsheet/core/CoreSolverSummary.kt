@@ -243,12 +243,12 @@ object CoreSolverSummary {
     /** Per-cycle slot amounts: the rate numbers scaled to what one run of the recipe needs or makes. A junction has no cycle and keeps its rates. */
     fun getBatchInputPortStats(graph: CoreModelGraph, node: CoreModelNode, input: Int): CoreSolver.PortFlowStats {
         val s = getInputPortStats(graph, node, input)
-        return if (node.isJunction || s === CoreSolver.PortFlowStats.NONE) s else perCycle(node, s, node.inputs[input].amount)
+        return if (node.isJunction || s === CoreSolver.PortFlowStats.NONE) s else perCycle(node, s, node.perRun(node.inputs[input]))
     }
 
     fun getBatchOutputPortStats(graph: CoreModelGraph, node: CoreModelNode, out: Int): CoreSolver.PortFlowStats {
         val s = getOutputPortStats(graph, node, out)
-        return if (node.isJunction || s === CoreSolver.PortFlowStats.NONE) s else perCycle(node, s, node.outputs[out].amount * node.outputs[out].chance)
+        return if (node.isJunction || s === CoreSolver.PortFlowStats.NONE) s else perCycle(node, s, node.perRun(node.outputs[out]) * node.outputs[out].chance)
     }
 
     fun perCycle(node: CoreModelNode, s: CoreSolver.PortFlowStats, amount: Double): CoreSolver.PortFlowStats {

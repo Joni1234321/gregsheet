@@ -177,6 +177,10 @@ object CoreModelRecipe {
         var chance = 0.0
             set(value) { field = value.coerceIn(0.0, 1.0) }
         var tierChanceBoost = 0.0
+        /** For what a GregTech recipe takes or makes every tick: the ticks [amount] adds up over, the recipe's own time. 0 for an amount per run. */
+        var perTicks = 0.0
+        /** What a tank must hold: one run's worth, or one tick's. */
+        val atOnce get() = if (perTicks > 0.0) amount / perTicks else amount
         val alternatives: MutableList<ResourceLocation> = ArrayList()
         var selectedAltIndex = 0
 
@@ -207,6 +211,7 @@ object CoreModelRecipe {
             c.setAlternatives(alternatives)
             c.selectedAltIndex = selectedAltIndex
             c.tierChanceBoost = tierChanceBoost
+            c.perTicks = perTicks
             return c
         }
 
@@ -294,6 +299,7 @@ object CoreModelRecipe {
             tag.putDouble("amount", amount)
             if (abs(chance - 1.0) > EPS) tag.putDouble("chance", chance)
             if (abs(tierChanceBoost) > 0.00001) tag.putDouble("tierChanceBoost", tierChanceBoost)
+            if (perTicks > 0.0) tag.putDouble("perTicks", perTicks)
             if (alternatives.isNotEmpty()) { tag.put("alternatives", listTag(alternatives) { StringTag.valueOf(it.toString()) }) }
             return tag
         }
@@ -314,6 +320,7 @@ object CoreModelRecipe {
                 val chance = if (tag.contains("chance")) tag.getDouble("chance") else 1.0
                 val stack = Stack(type, id, name, tag.getDouble("amount"), chance)
                 stack.tierChanceBoost = tag.getDouble("tierChanceBoost")
+                stack.perTicks = tag.getDouble("perTicks")
                 if (tag.contains("alternatives", Tag.TAG_LIST.toInt())) {
                     val altList = tag.getList("alternatives", Tag.TAG_STRING.toInt())
                     val alts = ArrayList<ResourceLocation>()

@@ -634,14 +634,14 @@ object CoreCatalogParts {
             return null
         }
 
-        /** The first shape variant with enough hatch and bus slots, else the last (largest) one. */
+        /** The first shape variant with enough hatch, bus and energy hatch slots, else the last (largest) one. */
         fun getMatchingStructure(machineId: ResourceLocation, requiredFluidOut: Int, requiredItemOut: Int, requiredFluidIn: Int,
-            requiredItemIn: Int): StructureDef? {
+            requiredItemIn: Int, requiredEnergy: Int): StructureDef? {
             initializeAsync()
             val variants = STRUCTURE_VARIANTS[machineId] ?: withoutFolder(machineId)?.let { STRUCTURE_VARIANTS[it] } ?: return getStructure(machineId)
             for (def in variants) {
                 if (def.outputHatchSlotCount >= requiredFluidOut && def.outputBusSlotCount >= requiredItemOut && def.inputHatchSlotCount >= requiredFluidIn
-                    && def.inputBusSlotCount >= requiredItemIn) { return def }
+                    && def.inputBusSlotCount >= requiredItemIn && def.energyHatchSlotCount >= requiredEnergy) { return def }
             }
             return variants[variants.size - 1]
         }

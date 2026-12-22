@@ -1,7 +1,8 @@
 package com.gregsheet
-import com.gregsheet.compat.CompatGregtechAddons
+import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreSolverBalance.Counts
+import net.minecraft.world.item.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -16,6 +17,34 @@ class CalculationTest {
         assertEquals(6.25, res.durationTicks, 0.001)
         assertEquals(480.0, res.eut, 0.001)
         assertEquals(20.0 / 6.25, res.cyclesPerSecond, 0.001)
+    }
+
+    /** 2 mB every tick stays 40 mB/s when an overclock or batch mode changes how long a run is; what is used once a run doubles. Saved and loaded too. */
+    @Test
+    fun whatGoesThroughEveryTickIgnoresOverclocks() {
+        val machine = CoreModelNode.create(rl("gtceu:large_chemical_reactor"), "Reactor", 40.0, 30.0, Voltage.LV)
+        machine.overclockMode = Overclock.STANDARD
+        machine.addInput(item("minecraft:iron_ingot", 1.0))
+        machine.addInput(fluid("minecraft:water", 80.0).apply { perTicks = 40.0 })
+        val rates = { n: CoreModelNode -> (0..1).map { n.getInputSlotRate(it, RateBasis.NOMINAL) } }
+        assertEquals(listOf(0.5, 40.0), rates(machine))
+        machine.targetTier = Voltage.MV
+        assertEquals(listOf(1.0, 40.0), rates(machine))
+        assertEquals(listOf(1.0, 40.0), rates(CoreStorageNodes.deserialize(CoreStorageNodes.serialize(machine))!!))
+        machine.addAddon(CoreCatalogAddon("gtceu:batch_mode", "Batch Mode", CoreCatalogAddon.Category.MULTIBLOCK_TRAIT, "", null))
+        assertEquals(5, CompatGregtechPower.computeBatchMultiplier(machine))
+        assertEquals(listOf(1.0, 40.0), rates(machine))
+    }
+
+    /** What Create's recipe and its outputs are asked for, by name. */
+    class SequencedRecipe(val resultPool: List<Result>)
+    class Result(val stack: ItemStack, val chance: Float)
+
+    /** Create gives weights, not chances: 120 of 150 is 80%. */
+    @Test
+    fun sequencedAssemblyChances() {
+        val pool = listOf(Result(ItemStack(Items.CLOCK), 120f), Result(ItemStack(Items.GOLD_INGOT), 22f), Result(ItemStack(Items.IRON_INGOT), 8f))
+        assertEquals(listOf(0.8, 22.0 / 150.0, 8.0 / 150.0), CompatCreate.Sequenced.results(SequencedRecipe(pool)).map { it.chance })
     }
 
     /** A generator's output is taken off the page's power use; a generator never overclocks. */

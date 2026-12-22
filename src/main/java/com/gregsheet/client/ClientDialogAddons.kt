@@ -221,7 +221,7 @@ object ClientDialogAddons {
             list.firstOrNull { tierOf(it)!! >= tier && holds(node, it as? CompatGregtechAddons.Hatch ?: return@firstOrNull true, box.carries) } ?: nearest(list, tier)
         }
         fun holds(node: CoreModelNode, hatch: CompatGregtechAddons.Hatch, stacks: List<Stack>) =
-            stacks.size <= hatch.slotCapacity && stacks.all { it.isItem || it.amount * node.totalParallel <= hatch.tankCapacityMB / hatch.slotCapacity }
+            stacks.size <= hatch.slotCapacity && stacks.all { it.isItem || it.atOnce * node.totalParallel <= hatch.tankCapacityMB / hatch.slotCapacity }
 
         /** The buses and hatches a column's own tier dropdown sets. */
         fun group(node: CoreModelNode, column: Column) = if (column != Column.INPUT && column != Column.OUTPUT) listOf()

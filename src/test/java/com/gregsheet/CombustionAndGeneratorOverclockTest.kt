@@ -42,6 +42,30 @@ class CombustionAndGeneratorOverclockTest {
         return node
     }
 
+    /** Star Technology's Compound Generator: a 32 EU/t fuel fits twice into each LV slice's 2A dynamo; one of 512 EU/t needs all eight. */
+    @Test
+    fun compoundGeneratorGrowsByItsSlices() {
+        val icon = rl("gtceu:lv_compound_generator")
+        CoreCatalogMultiblocks.registerMultiblock(icon)
+        val node = generator("compound", Voltage.LV, icon, Build.MULTIBLOCK)
+        node.recipeCategoryId = CompatGregtechCombustion.COMBUSTION_CATEGORY_ID
+        adapter.onMachineIconChanged(node, null, icon)
+        val made = { eut: Double, slices: Int ->
+            node.baseEUt = -eut
+            node.addons.clear()
+            repeat(slices) {
+                node.addAddon(CompatGregtechAddons.EnergyHatch("gtceu:lv_energy_output_hatch", "Dynamo", "", null, Voltage.LV, 2,
+                    CompatGregtechAddons.EnergyHatch.Kind.NORMAL, CompatGregtechAddons.EnergyHatch.Direction.OUTPUT))
+            }
+            node.markOverclockDirty()
+            Math.abs(power(node)) to node.targetTier
+        }
+        assertEquals(listOf(64.0, 128.0, 512.0, 512.0, 512.0, 0.0),
+            listOf(made(32.0, 1), made(32.0, 2), made(32.0, 8), made(32.0, 0), made(512.0, 8), made(512.0, 7)).map { it.first })
+        assertEquals(Voltage.LV, made(32.0, 2).second)
+        assertFalse(node.isTurbine)
+    }
+
     /** 1200 K recipe in 2700 K Kanthal coils: one perfect overclock from 1800 K spare heat. */
     @Test
     fun ebfPerfectOverclockCalculation() {

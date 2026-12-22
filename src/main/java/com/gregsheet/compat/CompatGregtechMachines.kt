@@ -7,6 +7,7 @@ import com.gregsheet.compat.CompatGregtech.Archetype
 import com.gregsheet.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gregsheet.compat.CompatGregtechHatches.EnergyCalculator
 import com.gregsheet.compat.CompatGregtechParts.IoKind
+import com.gregsheet.compat.CompatStarTech.CompoundGenerator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import java.lang.reflect.Modifier
@@ -86,6 +87,10 @@ object CompatGregtechMachines {
                         EnergyCalculator.getPrimaryEnergyHatchTier(node)?.name ?: "?")
                 }
             }
+            else if (CompoundGenerator.tierOf(node) != null) {
+                val capacity = CompoundGenerator.capacity(node)
+                if (capacity < Math.abs(node.baseEUt)) warn("gui.gregsheet.node_warning.compound_generator_weak", trim(Math.abs(node.baseEUt)), trim(capacity))
+            }
             else if (!node.isMultiblock && !node.isGenerator && !node.isModule && node.energyType == Energy.ELECTRIC_EU && !node.steamMode.isSteam) {
                 val curTier = node.targetTier
                 if (curTier != null && curTier < node.recipeTier) warn("gui.gregsheet.node_warning.voltage_tier_deficit", node.recipeTier.name, curTier.name)
@@ -109,7 +114,7 @@ object CompatGregtechMachines {
             if (equipped.containsKey(IoKind.FLUID_OUT) && maxOutputTankCapacityMB > 0) {
                 for (out in node.outputs) {
                     if (!out.isFluid) continue
-                    val batchMB = out.amount * node.totalParallel
+                    val batchMB = out.atOnce * node.totalParallel
                     if (batchMB > maxOutputTankCapacityMB) {
                         warn("gui.gregsheet.node_warning.tank_capacity_overflow", out.displayName, Math.round(batchMB).toInt(), maxOutputTankCapacityMB)
                     }
@@ -430,6 +435,8 @@ object CompatGregtechMachines {
         /** Steam and combustion boost fluid input rates, which do not come from the recipe; for all machines or for one. */
         fun ingredientRate(node: CoreModelNode, stack: Stack, side: Side, defaultRate: Double, allMachines: Toggle): Double {
             val id = stack.id
+            // Batch mode puts more runs into a longer one, which takes no more each tick.
+            if (stack.perTicks > 0.0) return defaultRate / CompatGregtechPower.computeBatchMultiplier(node)
             if (side == Side.OUTPUT || !stack.isFluid || id == null) return defaultRate
             if (node.steamMode.isSteam && id.toString() == "gtceu:steam") {
                 // GregTech steam machines burn 2 mB of steam per EU.

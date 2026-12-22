@@ -776,7 +776,7 @@ object ClientRenderCard {
         fun inputView(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode, idx: Int, isOperational: Toggle): PortView {
             val inp = node.inputs[idx]
             val batch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
-            val amount = if (batch) inp.amount else widget.getInputRate(idx)
+            val amount = if (batch) node.perRun(inp) else widget.getInputRate(idx)
             val stats = when {
                 graph == null -> null
                 batch -> graph.getBatchInputPortStats(node, idx)
@@ -800,7 +800,7 @@ object ClientRenderCard {
         fun outputView(widget: ClientGuiCard, graph: CoreModelGraph?, node: CoreModelNode, idx: Int, isOperational: Toggle): PortView {
             val out = node.outputs[idx]
             val batch = ClientGuiFormat.activeTimeUnit.isRecipeBatchMode
-            val amount = if (batch) out.amount * out.chance else widget.getOutputRate(idx)
+            val amount = if (batch) node.perRun(out) * out.chance else widget.getOutputRate(idx)
             val rate = ClientGuiFormat.formatRate(amount, out)
             if (node.isPowerOutput(idx)) {
                 return PortView("+" + rate + (if (batch) ""

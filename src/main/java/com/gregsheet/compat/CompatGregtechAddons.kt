@@ -1,6 +1,7 @@
 package com.gregsheet.compat
 import com.gregsheet.compat.CompatGregtechAddons.Hatch.HatchType
 import com.gregsheet.compat.CompatGregtechHardware.CoilModifiers.CoilMachineKind
+import com.gregsheet.compat.CompatStarTech.CompoundGenerator
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import com.gregsheet.core.CoreCatalogParts.StructureDef
@@ -469,6 +470,7 @@ object CompatGregtechAddons {
         fun isEnergyHatchCompatible(node: CoreModelNode, addon: CoreCatalogAddon, isGen: Toggle, isFusion: Toggle): Boolean {
             if (!node.isMultiblock && isFusion == OFF) return false
             if (isGen == ON && (node.isTurbine || CompatGregtechCombustion.isCombustionFamily(node))) return false
+            CompoundGenerator.tierOf(node)?.let { return CompoundGenerator.isItsDynamo(addon, it) }
             if (addon is EnergyHatch
                 && ((addon.direction == EnergyHatch.Direction.OUTPUT) != (isGen == ON) || (isFusion == ON && addon.tier != node.targetTier))) {
                 return false

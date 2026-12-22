@@ -923,6 +923,7 @@
   "gui.gregsheet.node_warning.energy_hatch_missing": "Missing Energy Hatch (multiblock requires power input)",
   "gui.gregsheet.node_warning.energy_hatch_tier_deficit": "Energy hatch tier too low: %s required, but installed hatch provides %s",
   "gui.gregsheet.node_warning.voltage_tier_deficit": "Voltage tier too low: %s required, but machine operates at %s",
+  "gui.gregsheet.node_warning.compound_generator_weak": "This fuel makes %s EU/t, but the generator's dynamo hatches only take %s. Add slices or use a higher tier.",
   "gui.gregsheet.node_badge.energy_hatch_missing": "No Power Hatch",
   "gui.gregsheet.node_badge.oxygen_boost": "Oxygen Boost Active",
   "gui.gregsheet.node_badge.liquid_oxygen_boost": "Liquid Oxygen Boost Active",

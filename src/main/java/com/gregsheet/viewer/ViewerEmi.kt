@@ -758,6 +758,7 @@ class ViewerEmi : EmiPlugin {
             if (tickList.isNullOrEmpty()) return stack
             val matchingTick = CompatGregtechRecipes.Handler.findMatchingTickIngredient(tickList, stack) ?: return stack
             return stack.withAmount(matchingTick.amount).apply {
+                perTicks = matchingTick.perTicks
                 if (matchingTick.chance > 0) {
                     chance = matchingTick.chance
                     tierChanceBoost = matchingTick.tierChanceBoost
