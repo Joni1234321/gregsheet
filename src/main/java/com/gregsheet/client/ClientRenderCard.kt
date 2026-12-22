@@ -236,7 +236,7 @@ object ClientRenderCard {
                 if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
                 else if (fluid != null) {
                     // Framed, or a dark fluid like Benzene can't be seen on the card.
-                    ClientRender.Ingredients.render(graphics, fluid, 0, 0)
+                    ClientRender.Ingredients.plain(graphics, fluid, 0, 0)
                     graphics.renderOutline(0, 0, 16, 16, Theme.HOVER_LINE)
                 }
                 else {
@@ -370,7 +370,7 @@ object ClientRenderCard {
                 val stack = node.slots(side)[idx]
                 val ix = if (iconLeft == ON) t.x + 4 else t.x + t.width - 20
                 val iy = t.y + 4
-                ClientRender.Ingredients.render(graphics, stack, ix, iy)
+                ClientRender.Ingredients.plain(graphics, stack, ix, iy)
                 if (side == Side.INPUT && stack.hasAlternatives()) { renderAlternativeBadge(ix, iy) }
                 if (view != null) { tileText(t, iconLeft, Lines(view.rate, view.rateColor, view.name, view.nameColor, stack)) }
             }
@@ -491,7 +491,10 @@ object ClientRenderCard {
             if (made != null) {
                 graphics.at(x + half.toFloat(), y + room / 2f, 2f) { graphics.drawString(font, "→", -font.width("→") / 2, -4, Theme.FAINT, false) }
                 lodGroup(x + half, half, y + room / 2f, scale, made.big, made.bigColor, 2f) {
-                    if (main != null) { ClientRender.Ingredients.render(graphics, main, 0, 0) }
+                    if (main != null) {
+                        ClientRender.Ingredients.plain(graphics, main, 0, 0)
+                        if (CoreStorage.formulas == FormulaLook.PICTURE) graphics.layer(200f) { ClientFormulas.onPicture(graphics, main, 0, 0) }
+                    }
                     else {
                         for (r in BOLT.indices) { for (c in 0 until 6) { if (BOLT[r][c] == 'X') graphics.fill(5 + c, 4 + r, 6 + c, 5 + r, Theme.WIRE_POWER) } }
                     }
@@ -557,7 +560,7 @@ object ClientRenderCard {
             }
             renderSmallDot(if (facing == Facing.FLIPPED) x + 28 else x, toggle(widget.getHoveredInputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
             renderSmallDot(if (facing == Facing.FLIPPED) x else x + 28, toggle(widget.getHoveredOutputPortIndex(mouseX.toDouble(), mouseY.toDouble()) >= 0))
-            if (stack != null) { ClientRender.Ingredients.render(graphics, stack, x + 8, y + 8) }
+            if (stack != null) { ClientRender.Ingredients.plain(graphics, stack, x + 8, y + 8) }
             else { graphics.drawString(font, if (facing == Facing.FLIPPED) "⬅" else "➔", x + 12, y + 12, Theme.MUTED, false) }
             renderTargetAmount(x + 16, y + 19)
             if (node.isLinkedJunction) { renderLinkedJunctionBadge() }
@@ -599,7 +602,7 @@ object ClientRenderCard {
             val stack = node.junctionIngredient!!
             val iconLeft = toggle(port.anchorX <= x)
             val iy = y + (t.height - 24) / 2
-            ClientRender.Ingredients.render(graphics, stack, if (iconLeft == ON) x + 4 else x + t.width - 20, iy + 4)
+            ClientRender.Ingredients.plain(graphics, stack, if (iconLeft == ON) x + 4 else x + t.width - 20, iy + 4)
             val mark = when (node.supplyMode) {
                 Supply.INFINITE -> "∞"
                 Supply.FIXED_RATE -> tr("junction.tile_fixed")

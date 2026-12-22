@@ -676,8 +676,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
             val stack = rowInfo(option.recipe).node?.inputs?.firstOrNull { it.isModifier(option) }
             if (stack != null) {
                 val top = y + (h - 18) / 2
-                ClientRender.Ingredients.render(k.g, stack, left + 1, top)
-                if (stack.isFluid || stack.amount > 1) { Viewer.drawAmount(k.g, stack.amount, stack.type, left + 1, top) }
+                Viewer.drawStack(k.g, stack, left + 1, top)
                 if (hover) { over = stack }
             }
             else if (hover) { k.tooltip = listOf(ClientDialog.line(tr("search.no_modifier"), Theme.TEXT)) }
@@ -1319,8 +1318,7 @@ class ClientSearchTable(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0,
             if (circuit >= 0 && RecipeConversion.isProgrammedCircuit(stack.id)) {
                 ClientRender.Ingredients.renderItemStack(k.g, ClientRender.Ingredients.getProgrammedCircuitStack(circuit), x + i * SLOT, y)
             }
-            else { ClientRender.Ingredients.render(k.g, stack, x + i * SLOT, y) }
-            if (stack.isFluid || stack.amount > 1) { Viewer.drawAmount(k.g, stack.amount, stack.type, x + i * SLOT, y) }
+            else { Viewer.drawStack(k.g, stack, x + i * SLOT, y) }
             if (k.hover(x + i * SLOT, y, 16, 16)) { hovered = stack }
         }
         if (shown == stacks.size) return

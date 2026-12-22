@@ -373,7 +373,7 @@ object ClientDialogEdit {
             k.input(recipeSearchBox, x + 14, y + 52, w - 28, 16)
             k.list(scroll, searchResults, x + 14, y + 72, w - 28, 112, 20) { r, _, rx, ry, rw ->
                 k.row(rx, ry, rw, 20, toggle(r === selectedRecipe)) { select(r) }
-                r.outputIds?.firstOrNull()?.let { item(it) }?.let { k.g.renderItem(ItemStack(it), rx + 5, ry + 2) }
+                r.outputIds?.firstOrNull()?.takeIf { item(it) != null }?.let { ClientRender.Ingredients.render(k.g, Stack.item(it, null, 1.0), rx + 5, ry + 2) }
                 val catX = k.textRight(r.categoryName, rx + rw - 6, ry + 6, Theme.FAINT)
                 k.text(k.fit(r.displayName, catX - rx - 34), rx + 26, ry + 6, if (r === selectedRecipe) Theme.SELECTED else Theme.TEXT)
             }

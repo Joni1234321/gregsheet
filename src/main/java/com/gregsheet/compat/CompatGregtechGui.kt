@@ -41,7 +41,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
         /** Only in a window: on a recipe page EMI's own slots, which lie over GregTech's, have them. */
         fun write(graphics: GuiGraphics, slot: Widget, type: StackType, id: ResourceLocation?, z: Float) {
-            if (CoreStorage.emiFormulas == OFF || Minecraft.getInstance().screen !is ModularUIGuiContainer || slot.size.width != 18 || slot.size.height != 18) return
+            if (Minecraft.getInstance().screen !is ModularUIGuiContainer || slot.size.width != 18 || slot.size.height != 18) return
             ClientFormulas.onScreen(graphics, type, id, slot.position.x + 1, slot.position.y + 1, z, 10.5f)
         }
     }

@@ -209,7 +209,7 @@ class ClientDialogOres(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 0, 
         val shown = shownOres()
         k.list(oreScroll, shown, x + 8, y + 46, leftW(), h - 64, ORE_H) { row, _, rx, ry, rw ->
             k.row(rx, ry, rw, ORE_H, toggle(row === ore)) { pick(row) }
-            k.g.renderItem(row.icon, rx + 5, ry + 4)
+            ClientRender.Ingredients.render(k.g, Stack.item(keyOf(row.icon.item), null, 1.0), rx + 5, ry + 4)
             k.text(k.fit(row.name, rw - 30), rx + 26, ry + 3, Theme.TEXT)
             k.text(k.fit(row.gives, rw - 30), rx + 26, ry + 13, Theme.FAINT)
         }

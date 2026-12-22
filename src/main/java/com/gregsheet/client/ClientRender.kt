@@ -222,7 +222,14 @@ object ClientRender {
             }
         }
 
-        fun render(graphics: GuiGraphics, stack: Stack, x: Int, y: Int) {
+        /** With its chemical formula on it (Formulas Outside the Board in Settings), for pop-ups and lists. An amount under it leaves the top [high] pixels. */
+        fun render(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, high: Float = 16f) {
+            plain(graphics, stack, x, y)
+            ClientFormulas.onScreen(graphics, stack, x, y, if (stack.isFluid || ITEM_RENDER_CACHE[stack.id ?: return]?.sprite != null) 1f else 200f, high)
+        }
+
+        /** Without a formula: the board's cards write theirs themselves, and the icon of a page or module is only a sign. */
+        fun plain(graphics: GuiGraphics, stack: Stack, x: Int, y: Int) {
             attempt {
                 // A fluid is a solid square, so it sits 1px in to leave the slot frame showing, as an item's transparent edge does.
                 if (if (stack.isFluid) renderFluid(graphics, stack.id, x + 1, y + 1, 14) else renderItem(graphics, stack.id, x, y)) { return }

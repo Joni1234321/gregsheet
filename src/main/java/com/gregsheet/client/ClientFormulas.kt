@@ -156,11 +156,14 @@ object ClientFormulas {
         }
     }
 
-    /** On a 16x16 picture of another screen (EMI, a chest, a machine's window), in front of what it draws up to [z]. */
-    fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) {
-        val stack = Stack(type, id, null, 1.0, 1.0)
-        if (of(stack).text.isNotEmpty()) graphics.layer(z) { onPicture(graphics, stack, x, y, high) }
+    /** On a 16x16 picture outside the board (a pop-up, EMI, a chest, a machine's window), in front of what is drawn there up to [z]. */
+    fun onScreen(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, z: Float, high: Float) {
+        if (CoreStorage.emiFormulas == ON && !stack.hasAlternatives() && of(stack).text.isNotEmpty()) {
+            graphics.layer(z) { onPicture(graphics, stack, x, y, high) }
+        }
     }
+    fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) =
+        onScreen(graphics, Stack(type, id, null, 1.0, 1.0), x, y, z, high)
 
     /** On the items in chests, backpacks, ME terminals and the player's inventory (Formulas Outside the Board in Settings), over the amount. */
     object InInventories {
@@ -225,7 +228,7 @@ object ClientFormulas {
         val acid = Stack.fluid(id("gtceu:sulfuric_acid")!!, null, 1000.0)
         graphics.fill(x, y, x + CoreModelNode.TILE_W, y + CoreModelNode.TILE_H, Theme.SLOT)
         graphics.renderOutline(x, y, CoreModelNode.TILE_W, CoreModelNode.TILE_H, Theme.SLOT_LINE)
-        ClientRender.Ingredients.render(graphics, acid, x + 4, y + 4)
+        ClientRender.Ingredients.plain(graphics, acid, x + 4, y + 4)
         graphics.drawString(font, "8 mB/t", x + 23, y + 3, Theme.TEXT, false)
         graphics.at(x + 23, y + 14, ClientGui.crisp(graphics, 0.75f)) { graphics.drawString(font, acid.displayName, 0, 0, Theme.MUTED, false) }
         Tile(graphics, acid, Box(x, y, CoreModelNode.TILE_W, CoreModelNode.TILE_H), ON, font.width("8 mB/t"), font.width(acid.displayName) * 3 / 4, look).draw()

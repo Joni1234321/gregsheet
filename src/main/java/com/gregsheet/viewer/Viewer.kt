@@ -59,10 +59,15 @@ object Viewer {
     fun renderNodeRowIcon(graphics: GuiGraphics, rn: CoreModelNode, listX: Int, rowY: Int, matchedId: ResourceLocation?, matchedName: String?,
         inputs: List<Stack> = rn.inputs) = renderRowIcon(graphics, listX, rowY, inputs.ifEmpty { listOf(Stack.item(rn.machineIcon, null, 1.0)) },
         if (rn.isGenerator) PowerFlow.GENERATOR else PowerFlow.CONSUMER, rn.outputs,
-        { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) }, { s, x ->
-            ClientRender.Ingredients.render(graphics, s, x, rowY + 8)
-            if (s.isFluid || s.amount > 1) drawAmount(graphics, s.amount, s.type, x, rowY + 8)
-        })
+        { s -> (matchedId != null && matchedId == s.id) || (matchedName != null && matchedName.equals(s.displayName, ignoreCase = true)) },
+        { s, x -> drawStack(graphics, s, x, rowY + 8) })
+
+    /** A recipe's item or fluid with its amount, and its formula above that. */
+    fun drawStack(graphics: GuiGraphics, stack: Stack, x: Int, y: Int) {
+        val counted = stack.isFluid || stack.amount > 1
+        ClientRender.Ingredients.render(graphics, stack, x, y, if (counted) 10.5f else 16f)
+        if (counted) { drawAmount(graphics, stack.amount, stack.type, x, y) }
+    }
 
     /** The amount small in an icon's bottom right corner ("24B", "144mB"), shrunk to stay inside the icon. */
     fun drawAmount(graphics: GuiGraphics, amount: Double, type: StackType, x: Int, y: Int) {

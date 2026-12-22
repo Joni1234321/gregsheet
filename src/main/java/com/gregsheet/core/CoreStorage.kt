@@ -240,7 +240,7 @@ object CoreStorage {
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var formulas = FormulaLook.PICTURE
-        /** Written outside the board too: on EMI's pictures, in chests, inventories and machine windows. */
+        /** Written outside the board too: in our pop-ups and lists, on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
         var molecules = MoleculeLook.LINES
         var wireStyle = WireStyle.CURVED

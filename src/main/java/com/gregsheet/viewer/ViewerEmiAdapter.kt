@@ -114,6 +114,7 @@ class ViewerEmiAdapter : Viewer.Adapter {
                 s.render(graphics, x, rowY + 8, 0f)
                 /** EMI draws a count on items only. */
                 if (s.key is Fluid && s.amount > 0) Viewer.drawAmount(graphics, s.amount.toDouble(), StackType.FLUID, x, rowY + 8)
+                ViewerEmi.Formulas.write(graphics, s, x, rowY + 8, if (s.amount > 1) 10.5f else 16f, 200f)
             })
         is CoreModelNode -> Viewer.renderNodeRowIcon(graphics, viewerRecipe, listX, rowY, matchedOutputId, matchedOutputName)
         else -> 58

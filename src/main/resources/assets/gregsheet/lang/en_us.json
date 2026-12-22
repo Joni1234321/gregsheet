@@ -1188,7 +1188,7 @@
   "gui.gregsheet.settings.tier_labels": "Tier Labels",
   "gui.gregsheet.settings.formulas": "Chemical Formulas",
   "gui.gregsheet.settings.emi_formulas": "Formulas Outside the Board",
-  "gui.gregsheet.settings.emi_formulas.tip": "On the pictures in EMI, in chests and machines, and in your inventory",
+  "gui.gregsheet.settings.emi_formulas.tip": "On the pictures in recipe search and other pop-ups, the Overview, EMI, chests, machines and your inventory",
   "gui.gregsheet.settings.molecules": "Molecule Drawings",
   "gui.gregsheet.settings.molecules.tip": "In a slot's tooltip, for materials that are molecules",
   "gui.gregsheet.molecules.lines": "Lines",

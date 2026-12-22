@@ -645,7 +645,7 @@ object ClientGuiPages {
                 when {
                     !page.representativeIcon.isEmpty -> graphics.renderItem(page.representativeIcon, x, y)
                     generator != null -> graphics.renderItem(ClientRenderCard.getOrCreateMachineIcon(generator.machineIcon), x, y)
-                    made != null -> ClientRender.Ingredients.render(graphics, made, x, y)
+                    made != null -> ClientRender.Ingredients.plain(graphics, made, x, y)
                     else -> drawPageIcon(graphics, x + 5, y + 4, Theme.FAINT)
                 }
             }

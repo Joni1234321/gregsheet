@@ -219,7 +219,7 @@ class ViewerEmi : EmiPlugin {
         val waiting = ArrayList<Spot>()
 
         /** A side list draws all its pictures at once at the end, so its formulas wait for that. */
-        fun later(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int) { if (CoreStorage.emiFormulas == ON) waiting.add(Spot(graphics, shown, x, y)) }
+        fun later(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int) { waiting.add(Spot(graphics, shown, x, y)) }
         fun drawWaiting() {
             if (waiting.isEmpty()) return
             waiting[0].graphics.drawManaged { for (s in waiting) write(s.graphics, s.shown, s.x, s.y, 16f) }
@@ -229,14 +229,14 @@ class ViewerEmi : EmiPlugin {
         /** On a recipe's slot, over the amount in its bottom corner. */
         fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
             val b = slot.bounds
-            if (CoreStorage.emiFormulas == OFF || b.width() !in 18..26 || b.height() !in 18..26) return
+            if (b.width() !in 18..26 || b.height() !in 18..26) return
             write(graphics, slot.stack, b.x() + (b.width() - 16) / 2, b.y() + (b.height() - 16) / 2, 10.5f)
         }
 
         /** Not where several things take turns in one picture. */
-        fun write(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int, high: Float) {
+        fun write(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int, high: Float, z: Float = 300f) {
             val one = shown.emiStacks.singleOrNull()?.takeIf { !it.isEmpty } ?: return
-            ClientFormulas.onScreen(graphics, if (one.key is Fluid) StackType.FLUID else StackType.ITEM, one.id, x, y, 300f, high)
+            ClientFormulas.onScreen(graphics, if (one.key is Fluid) StackType.FLUID else StackType.ITEM, one.id, x, y, z, high)
         }
     }
 

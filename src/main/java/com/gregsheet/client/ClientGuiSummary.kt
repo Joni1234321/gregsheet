@@ -601,7 +601,7 @@ class ClientGuiDock(val screen: ClientGuiScreen) {
             else if (ClientGuiLayout.showsTier(card)) { ClientGui.TierLabel.draw(k.g, card.targetTier, right - ClientGui.TierLabel.WIDTH, y + 5) }
             val made = CoreSolverModules.main(card, Side.OUTPUT)
             if (made == null) { ClientGuiPages.Browser.drawModuleIcon(k.g, x + 8, y + 6, Theme.FAINT) }
-            else { ClientRender.Ingredients.render(k.g, made, x + 5, y + 2) }
+            else { ClientRender.Ingredients.plain(k.g, made, x + 5, y + 2) }
             val room = right - ClientGui.TierLabel.WIDTH - 6 - (x + 27)
             val box = renameBox
             if (page === renaming && box != null) { field(k.g, box, x + 23, y + 1, room + 4, ROW_H - 2, k.mouseX, k.mouseY, 0f) }

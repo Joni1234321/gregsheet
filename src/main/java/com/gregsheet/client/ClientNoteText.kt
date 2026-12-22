@@ -905,7 +905,7 @@ class ClientNoteText(val text: String, val width: Int, val filter: Filter = Filt
             Symbols.tier(name)?.let { tier -> return Word(TierLabel.WIDTH, 0, link) { TierLabel.draw(it, tier, 0, -1) } }
             Symbols.picture("$name.png")?.let { return small(it) }
             val stack = Symbols.stack(name) ?: return null
-            return Word(11, 0, link ?: (ITEM_LINK + name), stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.render(g, stack, 0, 0) } }
+            return Word(11, 0, link ?: (ITEM_LINK + name), stack.displayName) { g -> g.at(0, -1, 0.65f) { ClientRender.Ingredients.plain(g, stack, 0, 0) } }
         }
     }
 
