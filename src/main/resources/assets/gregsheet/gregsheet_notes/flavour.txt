@@ -117,3 +117,145 @@ rubber | - | - | Charles Goodyear is said to have dropped rubber and sulfur on a
 styrene_butadiene_rubber | - | - | The tread of most car tires.
 polychlorinated_biphenyl | - | - | Never burns and never breaks down. The second is why it turns up in polar bears, and why it is banned.
 pcb_coolant | askarel | PCBs, distilled water | Cooled transformers for fifty years, as it cannot catch fire. It cannot go away either.
+
+# The elements, in the order of the periodic table; the other name is often where the symbol comes from. Their numbers are in elements.txt.
+deuterium | heavy hydrogen | - | Ice made with it sinks in a glass of water.
+tritium | - | - | Makes watch hands and exit signs glow for years without a battery. Half of it is gone after 12 years.
+quadium | hydrogen-4 | - | Hydrogen with three neutrons. A real one falls apart before light could cross an atom.
+helium | - | - | Found on the Sun in 1868, in the light of an eclipse, 27 years before anybody found it on Earth.
+helium_3 | - | - | Rare on Earth, but the solar wind has been leaving it in the dust of the Moon for billions of years.
+lithium | - | - | The lightest metal, so light that it floats on oil. Some of it is as old as the Big Bang.
+beryllium | glucinium | - | The mirrors of the Webb telescope are made of it, under a thin skin of gold. Its salts taste sweet, and its dust kills.
+boron | - | - | Dug up as borax. Teams of twenty mules once hauled it out of Death Valley.
+carbon | - | - | Soft as graphite, hardest of all as diamond. Every atom of it in you was made inside a star.
+graphite | plumbago | - | The same atoms as diamond, in sheets that slide off onto paper. It was mistaken for lead, hence the lead in a pencil.
+diamond | - | - | Not forever: it is slowly turning into graphite, too slowly for anybody to notice.
+graphene | - | - | One sheet of graphite, one atom thick. First peeled off with sticky tape in 2004: Nobel Prize, 2010.
+activated_carbon | - | - | So full of holes that one gram has more surface than a tennis court.
+nitrogen | - | - | Four fifths of every breath, breathed out again unused. Fertilizer made from it feeds about half the world.
+oxygen | - | - | Began as a waste gas. When microbes first made it, over two billion years ago, the iron in the sea rusted.
+fluorine | - | - | So eager to react that several chemists died trying to get it alone. Even water burns in it.
+neon | - | - | It only glows red-orange. A neon sign in another color is filled with something else.
+sodium | natrium | - | The yellow of old street lights. Thrown in water it hisses, dances and blows up.
+magnesium | - | - | Burns so brightly that photographers used it as a flash, and so hot that water only feeds the fire.
+aluminium | - | - | Once dearer than gold: Napoleon III is said to have kept the aluminium cutlery for his best guests.
+silicon | - | - | A quarter of the Earth's crust. A chip begins as sand, cleaned until fewer than one atom in a billion is a wrong one.
+phosphorus | - | - | Hennig Brand boiled down buckets of urine in 1669, looking for gold. What he got glowed in the dark.
+chlorine | - | - | A weapon in the trenches of 1915, and the reason why tap water no longer carries cholera.
+argon | - | - | A hundredth of every breath, and nobody noticed until 1894. Its name is Greek for lazy.
+potassium | kalium | - | A little of it is radioactive. A banana gives off about 15 rays a second, and you some thousands.
+calcium | - | - | A shiny metal that hardly anybody ever sees. Bones, shells, chalk and marble are all built on it.
+scandium | - | - | Mendeleev left a gap for it in his table in 1871, eight years before it was found.
+titanium | - | - | The SR-71 spy plane was built of it, and the CIA had to buy it from the Soviet Union in secret.
+vanadium | - | - | Named after Vanadis, the Norse goddess of beauty, for its colors. A little of it made the steel of the Ford Model T strong.
+chromium | - | - | Keeps stainless steel stainless, and makes rubies red and emeralds green.
+manganese | - | - | Lies on the deep sea floor in lumps like potatoes, which grow a few millimeters in a million years.
+iron | ferrum | - | The last stop of a big star: once its core is iron, it collapses within a second and the star blows up.
+wrought_iron | puddled iron | - | Iron worked until most of the slag is out. The Eiffel Tower is built of it.
+magnetic_iron | - | - | Stroke iron with a magnet and all its tiny regions turn the same way. Drop it or heat it, and they forget.
+cobalt | - | - | Named after goblins: miners said the kobolds had taken their silver and left them an ore that made them sick.
+nickel | - | - | Named after a demon: miners cursed an ore that looked like copper and gave none. Iron meteorites are full of it.
+copper | cuprum | - | People have worked it for some 10,000 years. The blood of an octopus is blue from it.
+annealed_copper | - | - | Copper made soft again by heat. In 1913 it became the yardstick: other metals conduct so many percent of this.
+zinc | - | - | Rusts in place of the steel it covers. American pennies have been zinc since 1982, in a skin of copper.
+gallium | - | - | Melts in your hand. A teaspoon made of it vanishes in hot tea.
+germanium | - | - | Mendeleev described it 15 years before it was found. The first transistor, in 1947, was made of it.
+arsenic | - | - | Known as inheritance powder. It has no taste, and until 1836 no good test could find it in a body.
+selenium | - | - | Named after the Moon. It conducts better in the light, so the first photocopiers ran on it.
+bromine | - | - | One of only two elements that are liquid in a cool room. Its name is Greek for stench.
+krypton | - | - | From 1960 to 1983 the meter was defined by its orange light. Its name is Greek for hidden.
+rubidium | - | - | Keeps time in GPS satellites. Named after the two red lines in its light.
+strontium | - | - | The red in fireworks. Named after Strontian, a village in Scotland.
+yttrium | - | - | Four elements are named after one Swedish village, Ytterby. This was the first of them.
+zirconium | - | - | Holds the fuel in nuclear reactors, because neutrons fly right through it. Its oxide passes for diamond.
+niobium | columbium | - | Named after the daughter of Tantalus, as it is always found with tantalum. The magnets at CERN are wound with it.
+molybdenum | - | - | The bacteria in the roots of beans need it to turn air into fertilizer. Its name comes from the Greek word for lead.
+technetium | - | - | The first element made by people. Any that Earth began with is long gone, yet hospitals inject it every day.
+ruthenium | - | - | Named after Ruthenia, an old name for Russia. It hardens jewelry and the tips of fountain pens.
+rhodium | - | - | An ounce cost over 29,000 dollars in 2021. Most of it is under cars, cleaning the exhaust.
+palladium | - | - | Soaks up 900 times its own volume of hydrogen. Named after the asteroid Pallas, which was big news in 1802.
+silver | argentum | - | Conducts better than any other metal. The atom bomb project borrowed over 13,000 tons of it to wind its magnets.
+cadmium | - | - | The bright yellow in Monet's paintings, and a poison that goes for the bones.
+indium | - | - | Every touch screen has a see-through layer of it. A fingernail leaves a dent in the metal.
+tin | stannum | - | Bend a bar of it and it cries. In deep cold it crumbles to gray dust, the tin pest.
+antimony | stibium | - | Once sold as the everlasting pill: swallowed, passed, washed, and handed down in the family.
+tellurium | - | - | Handle a little of it and your breath smells of garlic for weeks. One of the few things gold will bond with.
+iodine | - | - | Found in 1811 in the ash of seaweed, by a maker of gunpowder for Napoleon. Its smoke is violet.
+xenon | - | - | Noble gases never react, said the books, until this one did in 1962. Space probes fly on a blue beam of it.
+caesium | - | - | It defines the second: 9,192,631,770 beats of its atoms. Dropped in water, it shatters the bowl.
+barium | - | - | The green in fireworks, and the white drink that makes a stomach show up on an X-ray.
+lanthanum | - | - | Greek for lying hidden: it hid in cerium ore for decades. Hybrid cars carry kilos of it in their batteries.
+cerium | - | - | The flint of a lighter is not flint but an alloy of this, and the spark is the metal burning.
+praseodymium | - | - | Its name means green twin. In 1885 one element turned out to be two: this one and neodymium.
+neodymium | - | - | The new twin of praseodymium. Glass with it is lilac in the sun and blue under a fluorescent lamp.
+magnetic_neodymium | - | - | With iron and boron it makes the strongest magnets there are. Two big ones can crush the hand between them.
+promethium | - | - | Named after the thief of fire. The whole crust of the Earth holds about half a kilogram of it.
+samarium | - | - | The first element that bears a person's name: Samarsky, a Russian mining officer who had lent out his rocks.
+magnetic_samarium | - | - | With cobalt it makes magnets that still hold at 300 °C, where neodymium has long let go.
+europium | - | - | Named after Europe. It was the red in color TVs, and it glows in euro notes under a UV lamp.
+gadolinium | - | - | Sticks to a magnet on a cold day only: above 20 °C it lets go.
+terbium | - | - | An alloy of it stretches in a magnetic field, enough to turn a whole tabletop into a loudspeaker.
+dysprosium | - | - | Greek for hard to get: it took its finder over 30 tries. It keeps the magnets of electric cars strong when they get hot.
+holmium | - | - | Named after Stockholm. No other element is as magnetic, atom for atom.
+erbium | - | - | Sits in the cables on the sea floor, where it makes the internet's light strong again on its way.
+thulium | - | - | Named after Thule, the end of the world. Charles James purified it 15,000 times over to get it clean.
+ytterbium | - | - | The best clocks tick with it. Started at the Big Bang, one would be off by about a second now.
+lutetium | cassiopeium | - | Two chemists fought over who had found it. The Frenchman won, so it carries the Roman name of Paris.
+hafnium | - | - | Named after Copenhagen, where it was found. It swallows neutrons, so it steers the reactors of submarines.
+tantalum | - | - | Tantalus stood in water and could not drink. This stands in acid and takes none of it in. Every phone has some.
+tungsten | wolfram | - | Swedish for heavy stone. No metal melts later, so it glowed in light bulbs for a hundred years.
+rhenium | - | - | Among the rarest things in the Earth's crust. The hottest blades in a jet engine owe their life to it.
+osmium | - | - | The densest there is: a liter of it weighs 22.6 kg. Its name is Greek for smell, and the smell is poison.
+iridium | - | - | A thin layer of it, all around the world, marks the day of the asteroid that ended the dinosaurs.
+platinum | - | - | Spanish for little silver. Gold seekers are said to have thrown it back in the river to ripen into gold.
+gold | aurum | - | All the gold ever mined would fit in a cube of about 22 meters. Much of it was forged when neutron stars collided.
+mercury | quicksilver | - | A cannonball floats on it. Hat makers breathed it until they shook: mad as a hatter.
+thallium | - | - | Agatha Christie described its poisoning so well that a nurse who had read her saved a child's life in 1977.
+lead | plumbum | - | It lined Roman pipes and sweetened Roman wine, and it gave the plumber his name.
+bismuth | - | - | Grows into rainbow staircases. It is radioactive, but half of it takes a billion times the age of the universe.
+polonium | - | - | Marie Curie named it after Poland, which was on no map at the time.
+astatine | - | - | Less than 30 grams of it exist on Earth. Nobody has seen a piece: its own heat would boil it away.
+radon | niton | - | Seeps out of the ground into cellars. After smoking, it causes the most lung cancer.
+francium | - | - | Found by Marguerite Perey, who had been Marie Curie's lab assistant. Half of it is gone in 22 minutes.
+radium | - | - | Glowed on watch dials, painted by women who were told to lick their brushes. It went into face cream too.
+actinium | - | - | Glows pale blue in the dark, all by itself, as its rays light up the air.
+thorium | - | - | Named after Thor. It made gas lamps shine white, and there is about three times as much of it as uranium.
+protactinium | brevium | - | In 1961 Britain got 125 grams of it out of 60 tons of waste. Labs all over the world lived on that for years.
+uranium | - | - | Colored glass yellow-green long before anybody knew what was in it. That glass still glows under a UV lamp.
+uranium_235 | - | - | Seven atoms of uranium in a thousand. In Gabon a vein of it ran as a reactor by itself, two billion years ago.
+neptunium | - | - | The first one after uranium, so it got the next planet's name. Smoke detectors slowly make it: americium decays into it.
+plutonium | - | - | After Neptune came Pluto. Glenn Seaborg proposed the letters Pu as a joke, and nobody objected.
+plutonium_241 | - | - | Half of it is gone after 14 years, and what it leaves behind is americium.
+americium | - | - | Glenn Seaborg let it slip on a children's radio show, days before it was announced. Now it sits in smoke detectors.
+curium | - | - | Glows purple in the dark. Mars rovers carry a little of it to find out what the rocks are made of.
+berkelium | - | - | In 2009, 22 milligrams of it crossed the Atlantic five times because the customs papers were not in order.
+californium | - | - | A millionth of a gram throws out two million neutrons a second, so a pinch of it can start up a new reactor.
+einsteinium | - | - | Found in the fallout of the first hydrogen bomb, in 1952, and kept secret for three years.
+fermium | - | - | Found in the ashes of the same bomb as einsteinium. Piling neutrons on a lighter atom gets no further than this.
+mendelevium | - | - | Named after the man who drew the periodic table. The first batch, in 1955, was seventeen atoms.
+nobelium | - | - | Named in 1957 by a team in Sweden that turned out not to have made it. The name stayed.
+lawrencium | - | - | Named after Ernest Lawrence. His first cyclotron, the machine that made such atoms possible, fit in his hand.
+rutherfordium | kurchatovium | - | For thirty years the Americans called it this and the Soviets kurchatovium.
+dubnium | hahnium | - | Named after Dubna, the Russian town that raced Berkeley for every new element of the Cold War.
+seaborgium | - | - | Glenn Seaborg was alive when it got his name. He could write his address in elements: Sg, Lr, Bk, Cf, Am.
+bohrium | - | - | Named after Niels Bohr. The atom drawn here, with its electrons in rings, was his idea.
+hassium | - | - | Named after Hesse, the German state where it was made in 1984, one atom at a time.
+meitnerium | - | - | Named after Lise Meitner, who explained how uranium splits. The Nobel Prize for it went to Otto Hahn alone.
+darmstadtium | - | - | The first atom was made in Darmstadt in 1994 and lasted less than a thousandth of a second. You may have a chest of it.
+roentgenium | - | - | Made in 1994, almost a hundred years after Wilhelm Röntgen found his X-rays. Three atoms, that first time.
+copernicium | - | - | Nobody knows for sure if it is a liquid or a gas. It got its name on the birthday of Copernicus.
+nihonium | - | - | The first element found in Asia. The Japanese team needed nine years to make three atoms.
+flerovium | - | - | On the shore of the island of stability, where heavy atoms should live longer. Here that means two seconds.
+moscovium | - | - | In 1989 a man said on TV that element 115 powers flying saucers. The real one lasts less than a second.
+livermorium | - | - | Named after the lab in Livermore, a town that also has a light bulb burning since 1901.
+tennessine | - | - | Made from those 22 milligrams of berkelium by shooting calcium at them for 150 days. It gave six atoms.
+oganesson | - | - | The end of the table so far. Yuri Oganessian saw his name on it in his lifetime, as only Seaborg had before him.
+
+# Elements that are not
+neutronium | - | packed neutrons | The stuff of neutron stars. A spoonful would weigh as much as a mountain.
+naquadah | - | - | The metal of the Stargates, in the series. Nobody on Earth had any until they dug one up in Egypt.
+enriched_naquadah | - | - | In Stargate it runs generators and makes warheads a great deal bigger.
+naquadria | - | - | In Stargate a wild, unstable kind of naquadah. The planet Kelowna nearly blew itself up with it.
+trinium | - | - | Another metal from Stargate: far lighter than steel, and a hundred times as strong.
+duranium | - | - | The hull of the starship Enterprise, in Star Trek. No real lab has got this far down the table.
+tritanium | - | - | Star Trek's other hull metal. GregTech gives it number 119, the very next one real labs are trying to make.

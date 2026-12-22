@@ -7,6 +7,8 @@ import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.core.Numbers.formatCompactNumber
 import com.gregsheet.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.math.Axis
+import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
@@ -22,8 +24,9 @@ object ClientRenderTooltips {
 
     /** Tooltip lines: the first bright, the rest grey. Give a colour only when it means something. */
     class Tip : ArrayList<Component>() {
-        /** Under a divider, for flavour: the drawing of its molecule, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
+        /** Under a divider, for flavour: its molecule or atom, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
         var molecule: Molecules.Drawing? = null
+        var element: Elements.Element? = null
         val facts = ArrayList<Pair<String, Component>>()
         var story = ""
 
@@ -33,6 +36,7 @@ object ClientRenderTooltips {
             molecule = Molecules.of(stack)
             val flavour = Flavours.of(stack)
             story = flavour?.story ?: ""
+            element = Elements.of(stack)
             molecule?.let {
                 val known = CompatPipes.formula(stack)
                 // The formula after the name says the same, unless it is in pieces ("C₆H₄(CH₃)₂") or only an element ("O")
@@ -42,8 +46,14 @@ object ClientRenderTooltips {
             }
             listOfNotNull(molecule?.also, flavour?.also).firstOrNull { it != "-" }?.let { fact(tr("tooltip.fact_also_called"), it) }
             if (flavour != null && flavour.madeOf != "-") { fact(tr("tooltip.fact_made_of"), flavour.madeOf) }
-            molecule?.let { fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol") }
-            if (!stack.isFluid && molecule == null && flavour == null) return@apply
+            element?.let {
+                fact(tr("tooltip.fact_element"), "${it.number}, ${it.group}")
+                fact(tr("tooltip.fact_atomic_mass"), it.mass + " u")
+                fact(tr("tooltip.fact_electrons"), it.shells.joinToString())
+                if (it.heat.size == 2) { fact(tr("tooltip.fact_" + it.heat[0]), fmt("%,d °C", it.heat[1].toInt())) }
+                fact(tr("tooltip.fact_discovered"), if (it.year == "-") tr("tooltip.discovered_ancient") else it.year)
+            } ?: molecule?.let { fact(tr("tooltip.fact_molar_mass"), it.mass + " g/mol") }
+            if (!stack.isFluid && molecule == null && flavour == null && element == null) return@apply
             fact(tr("tooltip.fact_state"), tr("tooltip.matter_" + if (stack.isFluid) lower(CompatPipes.matter(stack).name) else "solid"))
             if (stack.isFluid) {
                 CompatPipes.temperature(stack).let { fact(tr("tooltip.fact_temperature"), fmt("%,d K (%,d °C)", it, Math.round(it - 273.15))) }
@@ -270,6 +280,76 @@ object ClientRenderTooltips {
             }.toMap()
     }
 
+    /** The elements by the formula GregTech gives them ("Ni", "U-235", and "C" for diamond too), from `gregsheet_notes/elements.txt`. */
+    object Elements {
+        /** By formula; read when the first one is asked for, and again after a push. */
+        var list: Map<String, Element>? = null
+        /** Picture pixels per GUI pixel. */
+        const val RES = 5
+        /** The small periodic table: a cell with its gap, and the size of all. */
+        const val CELL = 4
+        const val TABLE_W = 18 * CELL
+        const val TABLE_H = 9 * CELL + 2
+        val COLORS = mapOf("alkali metal" to 0xE3AE4B, "alkaline earth metal" to 0xD6D96A, "transition metal" to 0xE89A88, "post-transition metal" to 0x86C0DB,
+            "metalloid" to 0x74CDA2, "nonmetal" to 0x8EDB7C, "halogen" to 0x5FD3C8, "noble gas" to 0xC79AE3, "lanthanide" to 0xCDAA6C, "actinide" to 0xEA98BE)
+
+        fun of(stack: Stack): Element? = all()[ClientFormulas.of(stack).text]
+        fun all() = list ?: Flavours.read("elements.txt") { p ->
+            val (column, row) = p[7].split(" ").map { it.toInt() }
+            Element(p[0], p[1].toInt(), p[2], p[3], p[4].split(" ").map { it.toInt() }, p[5].split(" "), p[6], column, row)
+        }.also { list = it }
+
+        /** One element: [shells] is how many electrons go round in each ring, [heat] "melts" or "boils" and at how many °C, or only "-", [year] "-" when known of old. */
+        class Element(val formula: String, val number: Int, val mass: String, val group: String, val shells: List<Int>, val heat: List<String>, val year: String,
+            val column: Int, val row: Int) {
+            val color = COLORS[group]!! or 0xFF000000.toInt()
+            val gap = Math.min(5.5f, 22f / shells.size)
+            fun radius(shell: Int) = 8 + gap * (shell + 1)
+            /** How wide and high the atom is. */
+            val size = Math.ceil(2.0 * radius(shells.lastIndex) + 3).toInt()
+            val rings by lazy { shells.indices.map { i -> id("gregsheet:atom/${number}_$i")!!.also { ClientGui.SmoothTexture(ring(i), it, 3) } } }
+
+            /** One ring with its electrons, the innermost with the nucleus too. It fills the picture but for 2 at each side. */
+            fun ring(shell: Int): BufferedImage {
+                val r = radius(shell).toDouble()
+                val image = BufferedImage(Math.ceil((r + 2) * 2 * RES).toInt(), Math.ceil((r + 2) * 2 * RES).toInt(), BufferedImage.TYPE_INT_ARGB)
+                val g = ClientTierLabels.smooth(image)
+                g.scale(RES.toDouble(), RES.toDouble())
+                g.translate(r + 2, r + 2)
+                fun disc(x: Double, y: Double, r: Double) = Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r)
+                g.color = Color(Theme.alpha(color, 0x38), true)
+                if (shell == 0) { g.fill(disc(0.0, 0.0, 7.5)) }
+                g.color = Color(Theme.alpha(color, 0x60), true)
+                g.stroke = BasicStroke(0.4f)
+                g.draw(disc(0.0, 0.0, r))
+                g.color = Color(color)
+                for (n in 0 until shells[shell]) { (2 * Math.PI * n / shells[shell]).let { g.fill(disc(r * Math.cos(it), r * Math.sin(it), if (gap > 4) 1.4 else 1.1)) } }
+                g.dispose()
+                return image
+            }
+
+            /** The atom with its middle at x, y. Its electrons go round, the inner ones faster. */
+            fun drawAtom(graphics: GuiGraphics, x: Float, y: Float) {
+                for (i in shells.indices) {
+                    graphics.at(x, y, (radius(i) + 2) / 32) {
+                        graphics.pose().mulPose(Axis.ZP.rotationDegrees(Util.getMillis() % 3_600_000 * 0.05f / (i + 1)))
+                        graphics.picture(rings[i], -32, -32, 64, 64)
+                    }
+                }
+                formula.substringBefore('-').let { graphics.at(x - font.width(it) / 2f, y - 4, 1f) { graphics.drawString(font, it, 0, 0, Theme.TEXT, false) } }
+            }
+
+            /** The periodic table with this element lit up. */
+            fun drawTable(graphics: GuiGraphics, x: Int, y: Int) = graphics.drawManaged {
+                fun cell(e: Element, grow: Int, color: Int) = Box(x + (e.column - 1) * CELL - grow, y + (e.row - 1) * CELL + (if (e.row > 7) 2 else 0) - grow,
+                    CELL - 1 + 2 * grow, CELL - 1 + 2 * grow).let { graphics.fill(it, color) }
+                for (e in all().values) if ('-' !in e.formula) { cell(e, 0, Theme.alpha(e.color, 0x58)) }
+                cell(this, 1, Theme.TEXT)
+                cell(this, 0, color)
+            }
+        }
+    }
+
     object Board {
         /** How wide the text at the bottom of a slot's tooltip may get, where nothing above it is wider. */
         const val STORY_W = 230
@@ -311,9 +391,12 @@ object ClientRenderTooltips {
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
             val molecule = (lines as? Tip)?.molecule?.shown
             val facts = (lines as? Tip)?.facts.orEmpty()
-            val aside = molecule?.let { it.width + 10 } ?: 0
+            val element = (lines as? Tip)?.element
+            val picW = Math.max(molecule?.width ?: 0, if (element == null) 0 else Elements.TABLE_W)
+            val picH = listOfNotNull(molecule?.height, element?.size, element?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
+            val aside = if (picW == 0) 0 else picW + 10
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
-            val factsH = Math.max(facts.size * 12, molecule?.height ?: 0)
+            val factsH = Math.max(facts.size * 12, picH)
             val inner = Math.max(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { partW(graphics, it.second) })
             val story = font.split(Component.literal((lines as? Tip)?.story ?: ""), Math.max(inner, STORY_W))
             val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
@@ -330,7 +413,10 @@ object ClientRenderTooltips {
                 if (facts.isEmpty()) return@layer
                 val top = y + textH + 4
                 graphics.fill(x + 1, top - 5, x + w - 1, top - 4, Theme.CARD_LINE)
-                molecule?.let { graphics.picture(it.texture, x + 5, top + (factsH - it.height) / 2, it.width, it.height) }
+                val picY = top + (factsH - picH) / 2
+                molecule?.let { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY, it.width, it.height) }
+                element?.drawAtom(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - element.size / 2f)
+                element?.drawTable(graphics, x + 5, picY + picH - Elements.TABLE_H)
                 facts.forEachIndexed { i, (label, value) ->
                     val rowY = top + (factsH - facts.size * 12) / 2 + i * 12
                     if (i > 0) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5, rowY, Theme.LINE) }
