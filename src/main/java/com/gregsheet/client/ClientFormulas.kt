@@ -26,7 +26,8 @@ object ClientFormulas {
     val texts = HashMap<Pair<String, Int>, Component>()
 
     fun of(stack: Stack) = known.getOrPut(stack.type to stack.id) {
-        Formula(CompatPipes.formula(stack), ClientRender.Ingredients.color(stack) ?: CompatPipes.materialColor(stack) ?: Theme.FORMULA)
+        val text = CompatPipes.formula(stack)
+        Formula(text, if (text.isEmpty()) 0 else ClientRender.Ingredients.color(stack) ?: CompatPipes.materialColor(stack) ?: Theme.FORMULA)
     }
     fun letters(text: String, color: Int) = texts.getOrPut(text to color) { Component.literal(text).withStyle { it.withFont(Letters.NAME).withColor(color) } }
 
@@ -144,41 +145,47 @@ object ClientFormulas {
             return true
         }
 
-        /** On a fluid's plain square, or small in the corner of an item's picture; false where it can't be read there. */
         fun onPicture(): Boolean {
             if (stack.hasAlternatives()) return false
-            val x = if (iconLeft == ON) t.x + 4 else t.x + t.width - 20
-            if (!stack.isFluid) {
-                val text = letters(formula.text, 0xFFFFFF)
-                val w = width(graphics, text, PLAIN_SIZE)
-                if (w > 16) return false
-                graphics.layer(200f) {
-                    write(graphics, letters(formula.text, 0x1A1A1C), x + 16.6f - w, textY + 20.6f, PLAIN_SIZE)
-                    write(graphics, text, x + 16f - w, textY + 20f, PLAIN_SIZE)
-                }
-                return true
-            }
-            for (size in SIZES) {
-                // Broken from the end, so that H₂SO₄ is H₂ over SO₄.
-                val lines = ArrayList<String>()
-                for (group in formula.groups.asReversed()) {
-                    if (lines.isNotEmpty() && lineW(group + lines[0], size) <= 14) { lines[0] = group + lines[0] }
-                    else { lines.add(0, group) }
-                }
-                val high = 7.7f * size
-                if (lines.size * high > 15.5f || lines.any { lineW(it, size) > 14 }) continue
-                var base = textY + 12 - (lines.size - 1) * high / 2 + 3.1f * size
-                for (line in lines) {
-                    write(graphics, letters(line, formula.inkColor), x + 8 - lineW(line, size) / 2, base, size)
-                    base += high
-                }
-                return true
-            }
-            return false
+            var fits = false
+            graphics.layer(if (stack.isFluid) 0f else 200f) { fits = onPicture(graphics, stack, if (iconLeft == ON) t.x + 4 else t.x + t.width - 20, textY + 4) }
+            return fits
         }
-        fun lineW(line: String, size: Float) = width(graphics, letters(line, formula.inkColor), size)
+    }
 
-        companion object { val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f) }
+    val SIZES = listOf(0.78f, 0.7f, 0.62f, 0.54f)
+    /**
+     * Writes it on the 16x16 picture at x, y, as large as goes: over a fluid's plain square, or in one line in the bottom corner of an item's. Where only the top
+     * [high] pixels are free, an amount standing under them, it stays in those. False where it can't be read there.
+     */
+    fun onPicture(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, high: Float = 16f): Boolean {
+        val formula = of(stack)
+        fun lineW(line: String, size: Float) = width(graphics, letters(line, formula.inkColor), size)
+        if (!stack.isFluid) {
+            val size = SIZES.drop(1).firstOrNull { lineW(formula.text, it) <= 16 } ?: return false
+            val left = if (high < 16) x.toFloat() else x + 16 - lineW(formula.text, size)
+            val base = if (high < 16) y + 7 * size else y + 16f
+            write(graphics, letters(formula.text, 0x1A1A1C), left + 0.6f, base + 0.6f, size)
+            write(graphics, letters(formula.text, 0xFFFFFF), left, base, size)
+            return true
+        }
+        for (size in SIZES) {
+            // Broken from the end, so that H₂SO₄ is H₂ over SO₄.
+            val lines = ArrayList<String>()
+            for (group in formula.groups.asReversed()) {
+                if (lines.isNotEmpty() && lineW(group + lines[0], size) <= 14) { lines[0] = group + lines[0] }
+                else { lines.add(0, group) }
+            }
+            val lineH = 7.7f * size
+            if (lines.size * lineH > high || lines.any { lineW(it, size) > 14 }) continue
+            var base = y + high / 2 - (lines.size - 1) * lineH / 2 + 3.1f * size
+            for (line in lines) {
+                write(graphics, letters(line, formula.inkColor), x + 8 - lineW(line, size) / 2, base, size)
+                base += lineH
+            }
+            return true
+        }
+        return false
     }
 
     /** A slot tile of sulfuric acid in this design, for the list in Settings. */

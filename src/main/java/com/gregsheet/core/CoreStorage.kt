@@ -41,6 +41,7 @@ object CoreStorage {
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
+    val emiFormulas get() = or(settings.emiFormulas, ON)
     /** The settings of a game this was pushed into have none yet. */
     val typeface get() = or(settings.typeface, Typeface.CONSOLAS)
     val wireStyle get() = settings.wireStyle
@@ -238,6 +239,8 @@ object CoreStorage {
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var formulas = FormulaLook.PICTURE
+        /** Written on EMI's pictures too. */
+        var emiFormulas = ON
         var wireStyle = WireStyle.CURVED
         var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
@@ -257,7 +260,7 @@ object CoreStorage {
         /** Every saved setting. */
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
-            ::typeface, ::tierLabels, ::formulas, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
+            ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe, ::gridSnapSize, ::showDebugInfo,
             ::slowRatesAsTime, ::myTier)
 
         fun serializeNBT(tag: CompoundTag) {

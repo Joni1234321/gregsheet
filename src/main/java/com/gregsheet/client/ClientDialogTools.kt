@@ -86,6 +86,7 @@ class ClientDialogTools {
                 pick("formulas", FormulaLook.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { look ->
                     ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, look, x + 8, y) }
                 })
+                if (ModCompat.isEmiLoaded()) check("emi_formulas", CoreStorage.settings::emiFormulas)
             }
 
             fun heading(key: String, count: Int? = null) {
