@@ -53,6 +53,9 @@ object ClientRenderTooltips {
         fun byMouse(mouseX: Int, mouseY: Int, w: Int, h: Int, screenWidth: Int, screenHeight: Int) =
             (if (mouseX + 10 + w > screenWidth) Math.max(4, mouseX - 10 - w) else mouseX + 10) to clamp(mouseY - 14, 4, screenHeight - h)
 
+        /** How wide a part of a line is; a formula is a chip, as on the tiles. */
+        fun partW(graphics: GuiGraphics, part: Component) = if (part.style.font == Formula.NAME) Formula.chipW(graphics, part) else font.width(part)
+
         /** Draws a tooltip where [place] puts a box of its width and height. */
         fun draw(graphics: GuiGraphics, lines: List<Component>, place: (Int, Int) -> Pair<Int, Int>) {
             if (lines.isEmpty()) return
@@ -66,7 +69,7 @@ object ClientRenderTooltips {
                 else { shown.add(line) }
             }
             var textW = 0
-            for (line in shown) { textW = Math.max(textW, font.width(line)) }
+            for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
             val w = textW + 10
             val h = shown.size * 10 + (if (shown.size > 1) 9 else 7)
             val (x, y) = place(w, h)
@@ -80,11 +83,10 @@ object ClientRenderTooltips {
                     val top = y + 4 + i * 10 + (if (i > 0) 2 else 0)
                     var left = x + 5
                     for (part in shown[i].toFlatList()) {
-                        val partW = font.width(part)
-                        if (part.style.font == Formula.NAME) { Formula.box(graphics, left - 3, top - 2, partW + 6, 11) }
-                        left += partW
+                        if (part.style.font == Formula.NAME) { Formula.chip(graphics, part, left, top) }
+                        else { graphics.drawString(font, part, left, top, if (i == 0) Theme.TEXT else Theme.MUTED, false) }
+                        left += partW(graphics, part)
                     }
-                    graphics.drawString(font, shown[i], x + 5, top, if (i == 0) Theme.TEXT else Theme.MUTED, false)
                 }
             }
             graphics.flush()
