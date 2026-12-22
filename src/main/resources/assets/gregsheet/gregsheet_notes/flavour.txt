@@ -251,6 +251,16 @@ livermorium | - | - | Named after the lab in Livermore, a town that also has a l
 tennessine | - | - | Made from those 22 milligrams of berkelium by shooting calcium at them for 150 days. It gave six atoms.
 oganesson | - | - | The end of the table so far. Yuri Oganessian saw his name on it in his lifetime, as only Seaborg had before him.
 
+# Not quite elements, though the game writes them as one
+steel | - | iron, up to 2% carbon | Dear enough for swords and springs only, until Henry Bessemer blew air through molten iron in 1856.
+damascus_steel | wootz | iron, about 1.5% carbon | Swords with a pattern like flowing water. The art was lost by 1900, and nobody is quite sure how it was done.
+magnetic_steel | - | iron, a little carbon | Steel holds on to its magnetism where soft iron soon forgets it, so compass needles were made of it.
+magnetic_terbium | - | - | Below about −50 °C it is a magnet all by itself. Any warmer and it needs other metals to keep its atoms in line.
+ash | - | potash, lime, silica | What the tree took out of the ground. The water it was soaked in, boiled with fat, makes soap.
+dark_ash | - | ash, unburned carbon | Ash with some of the coal still in it. Somebody opened the fire too soon.
+pulsating_alloy | - | iron, ender pearl | Iron from Ender IO that is never quite sure where it is.
+soularium | - | gold, soul sand | Gold melted together with soul sand, in Ender IO. Nobody asked the souls.
+
 # Elements that are not
 neutronium | - | packed neutrons | The stuff of neutron stars. A spoonful would weigh as much as a mountain.
 naquadah | - | - | The metal of the Stargates, in the series. Nobody on Earth had any until they dug one up in Egypt.
