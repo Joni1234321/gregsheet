@@ -611,10 +611,20 @@ object ClientRenderTooltips {
         init { MinecraftForge.EVENT_BUS.register(this) }
         fun signUp() {}
 
+        /** Then the lines don't say the same tier again: its voltage goes (the user knows them by heart), and "57,840/80,000 EU - Tier LV" ends at EU. */
         @SubscribeEvent(priority = EventPriority.LOWEST)
         fun show(event: ItemTooltipEvent) {
             val lines = event.toolTip
-            if (RenderSystem.isOnRenderThread() && lines.isNotEmpty()) { lines[0] = ClientGui.TierLabel.InText.named(event.itemStack.hoverName, lines[0]) }
+            if (!RenderSystem.isOnRenderThread() || lines.isEmpty()) return
+            val inText = ClientGui.TierLabel.InText
+            val name = event.itemStack.hoverName
+            val title = inText.named(name, lines[0])
+            if (title === lines[0]) return
+            lines[0] = title
+            val tier = inText.letters.keys.elementAt(inText.tier(name)!!.ordinal)
+            fun says(line: Component, key: String) = (line.contents as? TranslatableContents)?.key?.startsWith(key) == true && tier in line.string
+            lines.removeIf { says(it, "gtceu.universal.tooltip.voltage_") || says(it, "gtceu.universal.tooltip.max_voltage_") }
+            lines.replaceAll { if (says(it, "metaitem.generic.electric_item.tooltip")) Component.literal(it.string.substringBefore(" - ")).withStyle(it.style) else it }
         }
     }
 

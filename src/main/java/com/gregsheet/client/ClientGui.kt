@@ -474,14 +474,17 @@ object ClientGui {
             }
             fun labelled(text: String) = written.replace(text) { letters[it.value]!! }
 
+            /** What the id in a name's lang key says, "block.gtceu.lv_macerator". */
+            fun tier(name: Component) = Voltage.fromName((name.contents as? TranslatableContents)?.key?.substringAfterLast('.')?.substringBefore('_'))
+
             /**
              * The name of a machine or tool with its tier as a label: where it stands in the name, "§5EV Input Hatch" or "Steel Drill (LV)", else in front of
              * a machine's, "Basic Macerator". The id has the tier. [name] is what the game calls it, [title] the same as it is shown.
              */
             fun named(name: Component, title: Component): Component {
-                val key = (name.contents as? TranslatableContents)?.key?.split('.') ?: return title
-                val tier = Voltage.fromName(key.last().substringBefore('_')) ?: return title
+                val tier = tier(name) ?: return title
                 if (CoreStorage.outsideLabels != OutsideLabels.EVERYWHERE || letters.isEmpty()) return title
+                val key = (name.contents as TranslatableContents).key.split('.')
                 val coloured = letters.keys.elementAt(tier.ordinal)
                 val out = Component.empty()
                 var found = OFF
