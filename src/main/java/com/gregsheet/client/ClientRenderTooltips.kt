@@ -429,7 +429,7 @@ object ClientRenderTooltips {
             override val lit get() = listOf(this)
 
             /** Its box of the periodic table: number, symbol, name and mass, the electrons of each ring at the right, and its group under it. As wide as the table. */
-            fun drawTile(graphics: GuiGraphics, x: Int, y: Int) {
+            fun drawTile(graphics: GuiGraphics, x: Int, y: Int) = graphics.drawManaged {
                 fun write(text: String, left: Float, top: Float, scale: Float, ink: Int = 0x1B1B1D) =
                     graphics.at(left, top, scale) { graphics.drawString(font, Tip.colored(ink, text), 0, 0, Theme.TEXT, false) }
                 graphics.at(x + (TABLE_W - TILE_W * TILE_SIZE) / 2, y.toFloat(), TILE_SIZE) {
@@ -517,11 +517,6 @@ object ClientRenderTooltips {
             override fun draw(graphics: GuiGraphics, x: Float, y: Float) =
                 Crystals.Piece(lattice, "-", Lattices.ALL[lattice]!!.lines, balls).draw(graphics, x - 3, y, 1f)
         }
-
-        val textures = HashMap<Int, ResourceLocation>()
-        fun ball(color: Int) = textures.getOrPut(color) {
-            Molecules.Solid("ball/" + fmt("%06x", color), listOf(2f, 2f), listOf(Molecules.Ball(1f, 1f, 0f, 1f, color)), 10f).texture
-        }
     }
 
     /** Salts and minerals by material name, from `gregsheet_notes/crystals.txt`: a piece of their real crystal, turning. */
@@ -597,24 +592,14 @@ object ClientRenderTooltips {
                     val near = s.z * cos - s.x * sin
                     return Lattices.Spot((s.x * cos + s.z * sin) * half, (near * 0.36f - s.y * 0.93f) * half, near * 0.93f + s.y * 0.36f)
                 }
-                val things = ArrayList<Pair<Float, () -> Unit>>()
+                val things = ArrayList<Pair<Float, Balls.() -> Unit>>()
                 for (line in lines) {
                     val from = seen(line.from)
                     val to = seen(line.to)
-                    things.add((from.z + to.z) / 2 to {
-                        graphics.at(x + from.x, y + from.y, 0.5f) {
-                            graphics.pose().mulPose(Axis.ZP.rotation(Math.atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble()).toFloat()))
-                            val length = 2 * Math.hypot((to.x - from.x).toDouble(), (to.y - from.y).toDouble())
-                            graphics.fill(0, 0, Math.round(length).toInt(), 1, line.color)
-                        }
-                    })
+                    things.add((from.z + to.z) / 2 to { line(x + from.x, y + from.y, x + to.x, y + to.y, line.color) })
                 }
-                for (ball in balls) seen(ball.at).let { s ->
-                    things.add(s.z to {
-                        graphics.at(x + s.x, y + s.y, ball.r * scale * (1 + s.z * 0.08f) / 10) { graphics.picture(Alloys.ball(ball.color), -10, -10, 20, 20) }
-                    })
-                }
-                for ((_, draw) in things.sortedBy { it.first }) draw()
+                for (ball in balls) seen(ball.at).let { s -> things.add(s.z to { ball(ball.color, x + s.x, y + s.y, ball.r * scale * (1 + s.z * 0.08f)) }) }
+                graphics.balls(balls.map { it.color }) { for ((_, draw) in things.sortedBy { it.first }) draw() }
                 writeUp(graphics, structure.substringBefore('/'), x + 33 * scale + 1, y, 66 * scale)
                 if (hardness != "-") { writeUnder(graphics, tr("tooltip.mohs", hardness), x, y + 35 * scale) }
             }
@@ -747,7 +732,7 @@ object ClientRenderTooltips {
                 Board.drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
             }
             if (story.isNotEmpty()) { graphics.fill(x + 1, top + factsH + 1, x + w - 1, top + factsH + 2, Theme.CARD_LINE) }
-            story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) }
+            graphics.drawManaged { story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) } }
         }
     }
 

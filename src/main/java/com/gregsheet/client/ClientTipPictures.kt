@@ -1,13 +1,15 @@
 package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Theme
-import com.gregsheet.client.ClientRenderTooltips.Alloys
 import com.gregsheet.client.ClientRenderTooltips.Elements
+import com.gregsheet.client.ClientRenderTooltips.Molecules
 import com.gregsheet.client.ClientRenderTooltips.Tip
 import com.gregsheet.compat.CompatPipes
 import com.gregsheet.core.*
 import com.mojang.math.Axis
 import net.minecraft.Util
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.renderer.LightTexture
+import net.minecraft.client.renderer.RenderType
 import net.minecraft.resources.ResourceLocation
 import java.awt.BasicStroke
 import java.awt.Color
@@ -85,6 +87,52 @@ object Painted {
         paint(g)
         g.dispose()
         id("gregsheet:$name")!!.also { ClientGui.SmoothTexture(image, it, 3) }
+    }
+}
+
+/** Draws balls of these colours, and lines, in one go. */
+fun GuiGraphics.balls(colors: List<Int>, draw: Balls.() -> Unit) = drawManaged { Balls(this, colors).draw() }
+
+/** One picture holds a ball of each colour beside each other and a white strip for the lines, so that the graphics card gets all of them at once. */
+class Balls(val graphics: GuiGraphics, colors: List<Int>) {
+    companion object {
+        /** From one ball in the picture to the next, how large each is, and the strip behind the last. */
+        const val STEP = 24
+        const val SIZE = 20
+        const val STRIP = 4
+    }
+
+    val colors = colors.distinct().sorted()
+    val wide = this.colors.size * STEP + STRIP
+    val quads = graphics.bufferSource().getBuffer(RenderType.text(Painted.texture("balls/" + this.colors.joinToString("_") { it.toString(16) }, wide, STEP) { g ->
+        this.colors.forEachIndexed { i, color ->
+            g.drawImage(Molecules.Solid("ball", listOf(2f, 2f), listOf(Molecules.Ball(1f, 1f, 0f, 1f, color)), SIZE / 2f).picture(), i * STEP + 2, 2, SIZE, SIZE, null)
+        }
+        g.color = Color.WHITE
+        g.fillRect(wide - STRIP, 0, STRIP, STEP)
+    }))
+
+    fun corner(x: Float, y: Float, u: Float, v: Float, color: Int) =
+        quads.vertex(graphics.pose().last().pose(), x, y, 0f).color(color).uv(u / wide, v / STEP).uv2(LightTexture.FULL_BRIGHT).endVertex()
+
+    fun ball(color: Int, x: Float, y: Float, r: Float) {
+        val left = colors.indexOf(color) * STEP + 2f
+        corner(x - r, y - r, left, 2f, -1)
+        corner(x - r, y + r, left, 2f + SIZE, -1)
+        corner(x + r, y + r, left + SIZE, 2f + SIZE, -1)
+        corner(x + r, y - r, left + SIZE, 2f, -1)
+    }
+
+    /** Half a pixel thick. */
+    fun line(x: Float, y: Float, toX: Float, toY: Float, color: Int) {
+        val twice = 2 * Math.max(EPS.toFloat(), Math.hypot((toX - x).toDouble(), (toY - y).toDouble()).toFloat())
+        val sideX = (y - toY) / twice
+        val sideY = (toX - x) / twice
+        fun end(x: Float, y: Float) = corner(x, y, wide - STRIP / 2f, STEP / 2f, color)
+        end(x, y)
+        end(x + sideX, y + sideY)
+        end(toX + sideX, toY + sideY)
+        end(toX, toY)
     }
 }
 
@@ -205,41 +253,42 @@ object States {
 
         fun draw(graphics: GuiGraphics, x: Int, y: Int) {
             val t = Util.getMillis() % 3_600_000 / 1000.0
-            fun ball(color: Int, left: Double, top: Double, r: Double) =
-                graphics.at((x + left).toFloat(), (y + top).toFloat(), (r / 10).toFloat()) { graphics.picture(Alloys.ball(color), -10, -10, 20, 20) }
             /** The colours of so many balls: one at least of each, the rest of the most common. Every fifth, so that the same ones do not end up side by side. */
-            fun balls(count: Int): List<Int> {
+            fun mixed(count: Int): List<Int> {
                 val whole = shares.sumOf { it.second.toDouble() }
                 val rarer = shares.drop(1).flatMap { (color, share) -> List(Math.max(1, Math.round(share / whole * count).toInt())) { color } }
                 return List(count) { rarer.getOrNull(it * 5 % count) ?: shares[0].first }
             }
+            fun Balls.at(color: Int, left: Double, top: Double, r: Double) = ball(color, (x + left).toFloat(), (y + top).toFloat(), r.toFloat())
             /** To and fro between the walls. */
-            fun flying(colors: List<Int>, r: Double, speed: Double) {
+            fun Balls.flying(colors: List<Int>, r: Double, speed: Double) {
                 fun bounce(way: Double, room: Double) = r + 1 + Math.abs(way % (2 * room) - room)
                 for ((i, color) in colors.withIndex()) {
                     val left = bounce(t * speed * (7 + i % 4 * 2.3) + i * 13.7, W - 2 * r - 2)
-                    ball(color, left, bounce(t * speed * (9 - i % 3 * 2.1) + i * 23.3, H - 2 * r - 2), r)
+                    at(color, left, bounce(t * speed * (9 - i % 3 * 2.1) + i * 23.3, H - 2 * r - 2), r)
                 }
             }
             val tint = Theme.alpha(shares[0].first, if (matter == CompatPipes.Matter.LIQUID) 0x40 else 0x18)
-            graphics.fill(x, y + (if (matter == CompatPipes.Matter.LIQUID) 17 else 0), x + W, y + H, tint)
-            graphics.renderOutline(x, y, W, H, Theme.HOVER_LINE)
-            when {
-                matter == null -> for ((i, color) in balls(16).withIndex()) {
+            graphics.drawManaged {
+                graphics.fill(x, y + (if (matter == CompatPipes.Matter.LIQUID) 17 else 0), x + W, y + H, tint)
+                graphics.renderOutline(x, y, W, H, Theme.HOVER_LINE)
+            }
+            graphics.balls(shares.map { it.first } + listOfNotNull(ELECTRON.takeIf { matter == CompatPipes.Matter.PLASMA })) { when {
+                matter == null -> for ((i, color) in mixed(16).withIndex()) {
                     val left = 5.6 + i % 4 * 8.27 + 0.4 * Math.sin(t * (9 + i % 5) + i * 2.1)
-                    ball(color, left, 34.8 - i / 4 * 8.27 + 0.4 * Math.cos(t * (8 + i % 3) + i), 4.1)
+                    at(color, left, 34.8 - i / 4 * 8.27 + 0.4 * Math.cos(t * (8 + i % 3) + i), 4.1)
                 }
-                matter == CompatPipes.Matter.LIQUID -> for ((i, color) in balls(12).withIndex()) {
+                matter == CompatPipes.Matter.LIQUID -> for ((i, color) in mixed(12).withIndex()) {
                     val turn = if (i < 9) t * 0.5 + i * Math.PI / 4.5 else i * Math.PI / 1.5 - t * 0.6
                     val sway = 0.6 * Math.sin(t * (1.3 + i % 4 * 0.3) + i * 2)
-                    ball(color, 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
+                    at(color, 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
                 }
-                matter == CompatPipes.Matter.GAS -> flying(balls(7), 3.0, 0.5)
+                matter == CompatPipes.Matter.GAS -> flying(mixed(7), 3.0, 0.5)
                 else -> {
-                    flying(balls(6), 3.0, 1.2)
+                    flying(mixed(6), 3.0, 1.2)
                     flying(List(11) { ELECTRON }, 1.1, 3.0)
                 }
-            }
+            } }
             writeUp(graphics, tr("tooltip.matter_" + (matter?.let { lower(it.name) } ?: "solid")), x + W + 1f, y + H / 2f, H.toFloat())
             if (matter != null) {
                 writeUnder(graphics, fmt("%,d K", kelvin), x + W / 2f, y + H + 2f)
@@ -270,19 +319,23 @@ object Timelines {
             fun bar(left: Float, top: Float, wide: Float, high: Float, color: Int) =
                 graphics.at(x + left, y + top, 0.25f) { graphics.fill(0, 0, Math.round(wide * 4), Math.round(high * 4), color) }
             fun inside(text: String, middle: Float, scale: Float) = clamp(middle, font.width(text) * scale / 2, w - font.width(text) * scale / 2)
-            bar(0f, 16f, old, 0.75f, Theme.LINE)
-            bar(old, 16f, w - old, 0.75f, Theme.HOVER_LINE)
-            for ((other, itsColor) in others) { bar(at(other), 11.5f, 0.75f, 4.5f, Theme.alpha(itsColor, 0x60)) }
-            for (mark in listOf(-3000, 1700, 1800, 1900, 2000)) {
-                val name = if (mark < 0) "${-mark} BC" else "$mark"
-                bar(at(mark), 16f, 0.75f, 2.5f, Theme.HOVER_LINE)
-                graphics.at(x + inside(name, at(mark), 0.6f) - font.width(name) * 0.3f, y + 19.5f, 0.6f) {
-                    graphics.drawString(font, name, 0, 0, Theme.FAINT, false)
+            val marks = listOf(-3000, 1700, 1800, 1900, 2000)
+            // All bars in one go, then all texts: one by one they took longer than the rest of the tooltip.
+            graphics.drawManaged {
+                bar(0f, 16f, old, 0.75f, Theme.LINE)
+                bar(old, 16f, w - old, 0.75f, Theme.HOVER_LINE)
+                for ((other, itsColor) in others) { bar(at(other), 11.5f, 0.75f, 4.5f, Theme.alpha(itsColor, 0x60)) }
+                for (mark in marks) bar(at(mark), 16f, 0.75f, 2.5f, Theme.HOVER_LINE)
+                bar(at(year) - 0.25f, 9f, 1.25f, 7f, color)
+                for (mark in marks) {
+                    val name = if (mark < 0) "${-mark} BC" else "$mark"
+                    graphics.at(x + inside(name, at(mark), 0.6f) - font.width(name) * 0.3f, y + 19.5f, 0.6f) {
+                        graphics.drawString(font, name, 0, 0, Theme.FAINT, false)
+                    }
                 }
+                writeUnder(graphics, text, x + inside(text, at(year), 0.75f), y.toFloat())
             }
-            bar(at(year) - 0.25f, 9f, 1.25f, 7f, color)
-            graphics.at(x + at(year) + 0.4f, y + 16.4f, 0.25f) { graphics.picture(Alloys.ball(color and 0xFFFFFF), -10, -10, 20, 20) }
-            writeUnder(graphics, text, x + inside(text, at(year), 0.75f), y.toFloat())
+            graphics.balls(listOf(color and 0xFFFFFF)) { ball(color and 0xFFFFFF, x + at(year) + 0.4f, y + 16.4f, 2.5f) }
         }
     }
 }
