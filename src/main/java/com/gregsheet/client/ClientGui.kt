@@ -474,6 +474,8 @@ object ClientGui {
             }
             fun labelled(text: String) = written.replace(text) { letters[it.value]!! }
 
+            /** As GregTech writes it, "§7LV". */
+            fun coloured(tier: Voltage) = letters.keys.elementAt(tier.ordinal)
             /** What the id in a name's lang key says, "block.gtceu.lv_macerator". */
             fun tier(name: Component) = Voltage.fromName((name.contents as? TranslatableContents)?.key?.substringAfterLast('.')?.substringBefore('_'))
 
@@ -485,7 +487,7 @@ object ClientGui {
                 val tier = tier(name) ?: return title
                 if (CoreStorage.outsideLabels != OutsideLabels.EVERYWHERE || letters.isEmpty()) return title
                 val key = (name.contents as TranslatableContents).key.split('.')
-                val coloured = letters.keys.elementAt(tier.ordinal)
+                val coloured = coloured(tier)
                 val out = Component.empty()
                 var found = OFF
                 for (part in title.toFlatList()) part.string.split(coloured, "(${tier.name})").forEachIndexed { i, piece ->
@@ -501,6 +503,17 @@ object ClientGui {
                     found == ON -> out
                     isMachine -> Component.empty().append(Letters.of(tier)).append(" ").append(title)
                     else -> title
+                }
+            }
+
+            /** The tier that stands as a label in the name on top of Jade's box, "§7LV"; null for none. The name is always written first. */
+            var jadeTier: String? = null
+            fun jadeName(name: Component) = named(name, name).also { jadeTier = if (it === name) null else coloured(tier(name)!!) }
+            /** "Producing 1 A @ LV (32 EU/t)" without "@ LV", when that is the tier in the name. */
+            fun jadeLine(line: Component) = line.also {
+                for (parts in line.siblings.map { it.siblings }) {
+                    val at = parts.indexOfFirst { (it.contents as? TranslatableContents)?.key == "gtceu.jade.at" }
+                    if (at >= 0 && parts[at + 1].string == jadeTier) { parts.subList(at, at + 2).clear() }
                 }
             }
 

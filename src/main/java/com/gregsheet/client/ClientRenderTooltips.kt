@@ -621,7 +621,7 @@ object ClientRenderTooltips {
             val title = inText.named(name, lines[0])
             if (title === lines[0]) return
             lines[0] = title
-            val tier = inText.letters.keys.elementAt(inText.tier(name)!!.ordinal)
+            val tier = inText.coloured(inText.tier(name)!!)
             fun says(line: Component, key: String) = (line.contents as? TranslatableContents)?.key?.startsWith(key) == true && tier in line.string
             lines.removeIf { says(it, "gtceu.universal.tooltip.voltage_") || says(it, "gtceu.universal.tooltip.max_voltage_") }
             lines.replaceAll { if (says(it, "metaitem.generic.electric_item.tooltip")) Component.literal(it.string.substringBefore(" - ")).withStyle(it.style) else it }

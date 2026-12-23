@@ -9,5 +9,5 @@ import org.spongepowered.asm.mixin.injection.*;
 public abstract class MixinJadeName {
     @ModifyArg(method = "appendTooltip(Lsnownee/jade/api/ITooltip;Lsnownee/jade/api/BlockAccessor;Lsnownee/jade/api/config/IPluginConfig;)V", require = 0,
         at = @At(value = "INVOKE", target = "Lsnownee/jade/api/theme/IThemeHelper;title(Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;"))
-    private Object gregsheet$tierLabel(Object name) { return name instanceof Component text ? ClientGui.TierLabel.InText.INSTANCE.named(text, text) : name; }
+    private Object gregsheet$tierLabel(Object name) { return name instanceof Component text ? ClientGui.TierLabel.InText.INSTANCE.jadeName(text) : name; }
 }
