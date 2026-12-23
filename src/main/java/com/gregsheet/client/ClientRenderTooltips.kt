@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.player.ItemTooltipEvent
@@ -773,7 +774,7 @@ object ClientRenderTooltips {
         }
     }
 
-    /** A GregTech cable's tooltip in inventories, EMI and ME terminals: its name over a small table, without the lines of GregTech and other mods. */
+    /** In a GregTech cable's tooltip in inventories, EMI and ME terminals, a small table instead of GregTech's lines about voltage, amperage and loss. */
     object Cables {
         /** Signs up at the first screen, like [ClientFormulas.InInventories]: a live push can bring it, and it comes after the other mods. */
         init { MinecraftForge.EVENT_BUS.register(this) }
@@ -784,11 +785,12 @@ object ClientRenderTooltips {
             tr("tooltip.cable_amps") to Tip.colored(Theme.TEXT, cable.amps.toString()),
             tr("tooltip.cable_loss") to Tip.colored(Theme.TEXT, cable.loss.toString()))
 
-        /** EMI reads every tooltip for its search on another thread, and keeps finding the old words. AE2 adds what is stored after this. */
+        /** EMI reads every tooltip for its search on another thread, and keeps finding the old words. */
         @SubscribeEvent(priority = EventPriority.LOWEST)
         fun show(event: ItemTooltipEvent) {
             if (!RenderSystem.isOnRenderThread()) return
             val cells = cells(CompatPipes.cable(event.itemStack.item) ?: return)
+            val old = event.toolTip.filter { (it.contents as? TranslatableContents)?.key?.startsWith("gtceu.cable.") == true }
             val font = Minecraft.getInstance().font
             /** Spaces this wide: a bold one is a pixel wider than a plain one. */
             fun gap(pixels: Int): Component {
@@ -806,8 +808,8 @@ object ClientRenderTooltips {
                 labels.append(gap(w - font.width(label)))
                 values.append(gap(w - font.width(value)))
             }
-            event.toolTip.subList(1, event.toolTip.size).clear()
-            event.toolTip.addAll(listOf(labels, values))
+            event.toolTip.addAll(event.toolTip.indexOf(old.firstOrNull() ?: return), listOf(labels, values))
+            event.toolTip.removeAll(old)
         }
     }
 
