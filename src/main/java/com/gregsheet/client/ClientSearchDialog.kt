@@ -81,9 +81,10 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val kept: List<Stack> = listOf())
     /** Recipes that differ only in a modifier (Fertilizer, a coolant), as one row, here and in Show All. fitting: the options that fit the words typed. */
     inner class OptionRow(val all: List<Option>, val fitting: List<Option> = all) {
-        /** Slowest first, so mostly from the plain recipe up. */
+        /** Slowest first, so mostly from the plain recipe up; at the same time the most common first: Copper Ingot, not Annealed Copper Dust. */
         val options by lazy {
-            all.sortedWith(compareByDescending<Option> { rowInfo(it.recipe).node?.baseDurationTicks ?: 0.0 }.thenBy { it.modifier?.path.orEmpty() })
+            all.sortedWith(compareByDescending<Option> { rowInfo(it.recipe).node?.baseDurationTicks ?: 0.0 }
+                .thenBy(nullsFirst(CoreModelRecipe.Stack.ByCommon)) { it.modifier })
         }
         /** Of the options that can be built: the hearted one, else a favourite, else the fastest way to make the open product, else the slowest. */
         val first by lazy {
@@ -95,7 +96,7 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         var pointed: Option? = null
         /** What the row shows and a click on it picks. */
         val shown get() = pointed ?: first
-        /** Whether the buttons differ in time (or rate). If not, like Tin Dust or a Tin Ingot for Bronze, they are ingredients and stand before the arrow. */
+        /** Whether the buttons differ in time (or rate). If not, like the four coppers Bronze takes, they are ingredients and stand before the arrow. */
         fun changesSpeed() = options.distinctBy(::optionLabel).size > 1
 
         /** The button under the mouse is the one shown, for as long as the light is on the row. */

@@ -39,7 +39,7 @@ position: 1
 ## One Row per Choice
 
 - Recipes that differ only in something added, like Fertilizer in the Greenhouse, the coolant in a Cutter or the gas in a blast furnace, are one row. Each choice is a button with its time: put the mouse on one to see what it takes and gives, click it to add it. It is the same in Switch Recipe and Show All.
-- When the choice does not change the time, like Tin Dust or a Tin Ingot for Bronze, the buttons stand among the ingredients, before the arrow.
+- When the choice does not change the time, like Copper Ingot or Copper Dust for Bronze, the buttons stand among the ingredients, before the arrow.
 
 ## All Recipes of a Machine
 

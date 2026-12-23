@@ -45,6 +45,15 @@ class RecipeFamiliesTest {
         val groups = CoreModelRecipe.Modifiers.rows(recipes, CoreModelRecipe.Modifiers.build(recipes))
         assertEquals(List(6) { 3 } + listOf(1, 1), groups.map { it.size }, "a cut is one row whatever cools it, and an ingot instead of a plate is another recipe")
         assertTrue(groups.take(6).all { row -> row.map { it.modifier!!.path } == coolants }, "a bolt is grouped by its coolant, not by what it is cut from")
+        /** More recipes take a tin than a copper here, as in the game. */
+        val coppers = listOf("copper_ingot", "copper_dust", "annealed_copper_ingot", "annealed_copper_dust")
+        val alloys = listOf("tin" to "bronze", "nickel" to "cupronickel", "zinc" to "brass")
+            .flatMap { (other, made) -> coppers.map { Triple(it, other, made) } } + listOf("iron_ingot", "iron_dust", "wrought_iron_ingot").map { Triple(it, "tin", "tin_alloy") }
+        val smelts = alloys.flatMap { (first, other, made) ->
+            listOf("dust", "ingot").map { recipe("alloy_smelter", listOf(first, "${other}_$it"), listOf(made)).copy(displayName = made) }
+        }
+        val bronze = CoreModelRecipe.Modifiers.rows(smelts, CoreModelRecipe.Modifiers.build(smelts)).filter { it[0].recipe.displayName == "bronze" }
+        assertEquals(List(2) { coppers }, bronze.map { row -> row.map { it.modifier!!.path } }, "bronze is two rows of coppers, not four of tins")
     }
 
     @Test

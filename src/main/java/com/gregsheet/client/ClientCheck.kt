@@ -1307,7 +1307,7 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("Esc goes back to the search", "${table.isVisible} ${dialog.isVisible} ${dialog.searchBox.value}", "false true greenhouse")
                 cards.forEach(g::removeNode)
             }
-            /** Show All on the Alloy Smelter, with the mouse on Bronze's Tin Ingot: a button that stands among the ingredients. */
+            /** Show All on the Alloy Smelter, with the mouse on the second copper for Bronze: a button that stands among the ingredients. */
             step {
                 dialog.updateSearchResultsSynchronously("alloy smelter")
                 dialogs.openRecipeTable(dialog.rows.firstNotNullOf { it as? ClientSearch.Query.Machine })
@@ -1322,11 +1322,13 @@ class ClientCheck(val name: String, val out: Path) {
                 expect("${table.title}: under the mouse", bronze.pointed?.modifier, bronze.options[1].modifier)
                 table.keyPressed(Key(GLFW.GLFW_KEY_ESCAPE))
             }
-            /** Tin Dust or a Tin Ingot for Bronze takes the same time, so it is an ingredient: its buttons stand before the arrow. */
+            /** Any copper for Bronze takes the same time, so it is an ingredient: its four buttons stand before the arrow, Copper Ingot first. */
             shot("search-ingredient") { dialog.show("bronze ingot") }
             onGame {
                 val row = dialog.rows.firstNotNullOf { row -> (row as? ClientSearchDialog.OptionRow)?.takeIf { it.first.recipe.categoryId == "alloy_smelter" } }
                 expect("Bronze's buttons are about speed", row.changesSpeed(), false)
+                expect("Bronze's buttons", row.options.joinToString { it.modifier!!.path },
+                    "copper_ingot, copper_dust, annealed_copper_dust, annealed_copper_ingot")
                 val before = g.nodes.toSet()
                 row.pointed = row.options[1]
                 dialog.pick(row)

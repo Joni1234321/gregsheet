@@ -276,9 +276,12 @@ object CoreModelRecipe {
             val counts = shared.flatten().groupingBy { it.recipe.categoryId to it.modifier }.eachCount()
             fun uses(option: Option) = if (option.modifier == null) Int.MAX_VALUE else counts[option.recipe.categoryId to option.modifier]!!
             val found = IdentityHashMap<Searchable, List<Option>>()
-            /** The most used modifiers first: a bolt cut from a rod or a screw is grouped by its coolant. */
+            /**
+             * The longest rows first: Bronze is two rows of four coppers, not four of two tins. Then the most used modifiers: a bolt cut from a rod or a screw
+             * is grouped by its coolant.
+             */
             for (options in shared.map { all -> all.filter { uses(it) >= MIN_USES } }.filter { it.size > 1 }
-                .sortedWith(compareByDescending<List<Option>> { all -> all.minOf(::uses) }.thenByDescending { it.size })) {
+                .sortedWith(compareByDescending<List<Option>> { it.size }.thenByDescending { all -> all.minOf(::uses) })) {
                 val free = options.filter { it.recipe !in found }
                 if (free.size > 1 && free.distinctBy { it.modifier }.size == free.size) { free.forEach { found[it.recipe] = free } }
             }
