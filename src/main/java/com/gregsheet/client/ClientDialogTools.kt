@@ -51,6 +51,7 @@ class ClientDialogTools {
                 pick("board_size", GuiScale.entries, settings::boardGuiScale, { it.displayName }) { parent.onGuiScaleChanged() }
                 pick("font", Typeface.entries, settings::typeface, { it.family }, null, ::redrawCards)
                 pick("tier_labels", TierDesign.entries, settings::tierLabels, { "" }, ::tierSample, ::redrawCards)
+                cableLabels()
                 formulas()
                 molecules()
                 pick("wire_style", WireStyle.entries, settings::wireStyle, picture = { wireSample(it) })
@@ -82,7 +83,8 @@ class ClientDialogTools {
                 }
             }
 
-            /** In a function of its own, so that the rows after it keep their numbers and a push into the running game is not refused. */
+            /** These are functions of their own, so that the rows after them keep their numbers and a push into the running game is not refused. */
+            fun cableLabels() { check("cable_labels", CoreStorage.settings::cableLabels) }
             fun formulas() {
                 pick("formulas", FormulaLook.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { look ->
                     ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, look, x + 8, y) }

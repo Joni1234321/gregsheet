@@ -40,6 +40,7 @@ object CoreStorage {
     val isSummaryOverlayCollapsed get() = settings.summaryOverlayCollapsed == ON
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
+    val cableLabels get() = or(settings.cableLabels, ON)
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
     val emiFormulas get() = or(settings.emiFormulas, ON)
     val outsideCard get() = or(settings.outsideCard, OutsideCard.ALT)
@@ -241,6 +242,8 @@ object CoreStorage {
         var gridSnapEnabled = OFF
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
+        /** In the tooltip of a GregTech cable, wherever it is. */
+        var cableLabels = ON
         var formulas = FormulaLook.PICTURE
         /** Written outside the board too: in our pop-ups and lists, on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
@@ -267,7 +270,7 @@ object CoreStorage {
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
-            ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier)
+            ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::cableLabels)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

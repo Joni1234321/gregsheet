@@ -878,8 +878,8 @@ class ClientCheck(val name: String, val out: Path) {
             step { board.dialogManager.openSettingsDialog() }
             val settings = board.dialogManager.settingsDialog!!
             shot("formulas-list") {
-                // The fourth setting's row, as wide as the page of them.
-                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[3]
+                // The fifth setting's row, as wide as the page of them.
+                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[4]
                 click(row.x + 20.0, row.y + 5.0)
             }
             onGame { settings.close() }

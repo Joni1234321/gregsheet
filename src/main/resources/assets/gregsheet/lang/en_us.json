@@ -1189,6 +1189,8 @@
   "gui.gregsheet.settings.board_size": "Board Size",
   "gui.gregsheet.settings.font": "Font",
   "gui.gregsheet.settings.tier_labels": "Tier Labels",
+  "gui.gregsheet.settings.cable_labels": "Tier Labels on Cables",
+  "gui.gregsheet.settings.cable_labels.tip": "The tier in the tooltip of a cable or wire is the label picked above, not plain text",
   "gui.gregsheet.settings.formulas": "Chemical Formulas",
   "gui.gregsheet.settings.emi_formulas": "Formulas Outside the Board",
   "gui.gregsheet.settings.emi_formulas.tip": "On the pictures in recipe search and other pop-ups, the Overview, EMI, chests, machines and your inventory",

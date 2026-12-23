@@ -27,6 +27,7 @@ import net.minecraft.client.*
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.events.GuiEventListener
+import net.minecraft.client.gui.font.FontManager
 import net.minecraft.client.gui.font.FontSet
 import net.minecraft.client.gui.font.GlyphRenderTypes
 import net.minecraft.client.gui.font.glyphs.BakedGlyph
@@ -412,11 +413,39 @@ object ClientGui {
 
         /** Draws the label with its top left at x, y. Returns its width. */
         fun draw(graphics: GuiGraphics, tier: Voltage?, x: Int, y: Int, design: TierDesign = CoreStorage.tierLabels): Int {
-            val texture = Textures.names.getOrPut(design.name + tier) {
-                id("gregsheet:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) }
-            }
-            graphics.picture(texture, x, y, design.width, HEIGHT)
+            graphics.picture(texture(tier, design), x, y, design.width, HEIGHT)
             return design.width
+        }
+        fun texture(tier: Voltage?, design: TierDesign) = Textures.names.getOrPut(design.name + tier) {
+            id("gregsheet:tier/" + lower(design.name + "_" + tier))!!.also { SmoothTexture(ClientTierLabels.picture(design, tier), it, 4) }
+        }
+
+        /** The labels as the letters of a font, so that one can stand in any text of the game, like another mod's tooltip. */
+        object Letters : FontSet(Minecraft.getInstance().textureManager, id("gregsheet:tiers")!!) {
+            val NAME = id("gregsheet:tiers")!!
+            /** The first tier's; Unicode leaves these free. */
+            const val FIRST = 0xE000
+            val drawn = HashMap<ResourceLocation, BakedGlyph>()
+            val gameFonts: MutableMap<ResourceLocation, FontSet> = ObfuscationReflectionHelper.getPrivateValue(FontManager::class.java,
+                ObfuscationReflectionHelper.getPrivateValue<FontManager, Minecraft>(Minecraft::class.java, Minecraft.getInstance(), "f_91045_")!!, "f_94999_")!!
+
+            fun of(tier: Voltage): Component {
+                // Each time, as the game drops all fonts when it reloads its resources.
+                gameFonts[NAME] = this
+                return Component.literal((FIRST + tier.ordinal).toChar().toString()).withStyle { it.withFont(NAME).withColor(0xFFFFFF) }
+            }
+
+            object Info : GlyphInfo {
+                override fun getAdvance() = WIDTH.toFloat()
+                /** The shadow of a tooltip's text would be a second label. */
+                override fun getShadowOffset() = 0f
+                override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = throw UnsupportedOperationException()
+            }
+            override fun getGlyphInfo(c: Int, notFishy: Boolean): GlyphInfo = Info
+            /** As far over the capitals beside it as under them. A letter's top counts from 3 above the text's. */
+            override fun getGlyph(c: Int): BakedGlyph = texture(Voltage.entries[c - FIRST], CoreStorage.tierLabels).let {
+                drawn.getOrPut(it) { BakedGlyph(GlyphRenderTypes.createForColorTexture(it), 0f, 1f, 0f, 1f, 0f, WIDTH.toFloat(), 1.5f, 1.5f + HEIGHT) }
+            }
         }
     }
 
