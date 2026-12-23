@@ -771,6 +771,8 @@ object ClientRenderTooltips {
             fun add(stack: Stack, hint: () -> Unit, card: (Outside) -> Unit) {
                 if (CoreStorage.outsideCard == OutsideCard.OFF) return
                 val tip = Tip().about(stack)
+                // A cable's line stands in the tooltip above the card already.
+                tip.facts.removeIf { it.first.isEmpty() }
                 when {
                     tip.molecule == null && tip.model == null && tip.story.isEmpty() -> {}
                     CoreStorage.outsideCard == OutsideCard.ALWAYS || Screen.hasAltDown() -> card(Outside(tip))
