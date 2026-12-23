@@ -296,6 +296,8 @@ enum class FormulaLook { PICTURE, CHIP, PLAIN, NAME, BOXES, OWN_COLOR }
 enum class FlatLook { LINES, CIRCLES, ATOMS, NONE }
 /** The same in 3D, beside that: as balls on sticks, or as full-sized balls. */
 enum class SolidLook { STICKS, BALLS, NONE }
+/** When the card of a slot's tooltip also stands in the tooltips outside the board. */
+enum class OutsideCard { ALT, ALWAYS, OFF }
 
 /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
 enum class WireStyle { CURVED, RIGHT_ANGLES, CIRCUIT }

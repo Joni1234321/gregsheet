@@ -18,6 +18,7 @@ import java.util.function.DoubleConsumer
 import java.util.regex.Pattern
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Items
@@ -44,6 +45,10 @@ class CompatGregtechGui : CompatGui.Handler {
             if (Minecraft.getInstance().screen !is ModularUIGuiContainer || slot.size.width != 18 || slot.size.height != 18) return
             ClientFormulas.onScreen(graphics, type, id, slot.position.x + 1, slot.position.y + 1, z, 10.5f)
         }
+
+        /** The fluid in the tank of a machine's window at this point. */
+        fun tankAt(screen: Screen?, x: Double, y: Double) =
+            ((screen as? ModularUIGuiContainer)?.modularUI?.mainGroup?.getHoverElement(x, y) as? TankWidget)?.fluid?.takeIf { !it.isEmpty }?.let { keyOf(it.fluid) }
     }
 
     override fun Header.draw() {

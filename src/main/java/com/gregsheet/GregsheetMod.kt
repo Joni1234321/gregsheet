@@ -91,6 +91,9 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         }
 
         @SubscribeEvent @JvmStatic
+        fun onRegisterTooltips(event: RegisterClientTooltipComponentFactoriesEvent) { event.register(ClientRenderTooltips.Outside::class.java) { it } }
+
+        @SubscribeEvent @JvmStatic
         fun onRegisterReloadListeners(event: RegisterClientReloadListenersEvent) {
             event.registerReloadListener(ResourceManagerReloadListener {
                 CoreCatalogAddon.Catalog.markDirty()
@@ -104,6 +107,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
     object Events {
         var welcomeMessageDelayTicks = -1
+        @SubscribeEvent @JvmStatic fun onTooltip(event: RenderTooltipEvent.GatherComponents) { ClientRenderTooltips.Outside.onTooltip(event) }
         @SubscribeEvent @JvmStatic fun onRegisterClientCommands(event: RegisterClientCommandsEvent) { ClientGui.ChatCommands.register(event.dispatcher) }
 
         /** With the chat open: ticks off a machine of a pinned task, or opens the board from the welcome message link without sending a command to the server. */

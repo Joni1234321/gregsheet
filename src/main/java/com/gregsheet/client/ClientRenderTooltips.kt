@@ -7,18 +7,26 @@ import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.core.Numbers.formatCompactNumber
 import com.gregsheet.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.datafixers.util.Either
 import com.mojang.math.Axis
+import kotlin.math.ceil
 import net.minecraft.ChatFormatting
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.inventory.tooltip.TooltipComponent
+import net.minecraft.world.item.ItemStack
+import net.minecraftforge.client.event.RenderTooltipEvent
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.player.ItemTooltipEvent
 import net.minecraftforge.eventbus.api.*
+import net.minecraftforge.fluids.FluidUtil
 import org.lwjgl.opengl.GL11
 import java.awt.BasicStroke
 import java.awt.Color
@@ -813,6 +821,123 @@ object ClientRenderTooltips {
         }
     }
 
+    /**
+     * What stands under the lines of a tooltip, measured: pictures and rows of facts, and a text below them. [least] is how wide those lines are.
+     * [w] has 5 px of room at the left and right, and [h] is 0 where there is nothing to show.
+     */
+    class Card(measure: GuiGraphics, tip: Tip, least: Int) {
+        val molecule = tip.molecule?.shown.orEmpty()
+        /** Flat and 3D stand side by side, or below each other where that gets too wide. */
+        val beside = molecule.sumOf { it.width } <= 150
+        val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOf { it.width }
+        val moleculeH = if (beside) molecule.maxOfOrNull { it.height } else molecule.sumOf { it.height + 6 } - 6
+        val facts = tip.facts
+        val model = tip.model
+        val picW = maxOf(0, moleculeW, if (model == null) 0 else Elements.TABLE_W)
+        val picH = listOfNotNull(moleculeH, model?.size?.takeIf { it > 0 }, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
+        val aside = if (picW == 0) 0 else picW + 10
+        val labelW = facts.maxOfOrNull { font.width(it.first) + 8 } ?: 0
+        val atom = tip.atom
+        val crystal = tip.crystal
+        val thermometer = tip.thermometer
+        val state = tip.state
+        val timeline = tip.timeline
+        val tileH = if (atom == null) 0 else Elements.TILE_H + 14
+        /** State and thermometer stand above the rows beside an element's tile and crystal, else at the right of the rows. */
+        val heatW = if (thermometer == null) 0 else Thermometers.WIDTH
+        val stateW = if (state == null) 0 else States.WIDTH
+        val sideW = if (atom == null) stateW + heatW else 0
+        val sideH = Math.max(if (thermometer == null) 0 else Thermometers.H + 10, state?.height ?: 0)
+        val tilesW = if (atom == null) 0 else Elements.TILE_W + stateW + (if (crystal == null) 0 else 74)
+        val rowsH = tileH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
+        val factsH = maxOf(rowsH, picH, sideH)
+        val inner = maxOf(least, aside + tilesW + heatW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W,
+            labelW + (facts.maxOfOrNull { (_, value) -> value.toFlatList().sumOf { Board.partW(measure, it) } } ?: 0)))
+        val story = font.split(Component.literal(tip.story), Math.max(inner, Board.STORY_W))
+        val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
+        val h = if (facts.isEmpty() && model == null && state == null) 0 else factsH + 8 + (if (story.isEmpty()) 0 else story.size * 10 + 4)
+
+        /** Below y, with a line above it to divide it from the text there. */
+        fun draw(graphics: GuiGraphics, x: Int, y: Int) {
+            if (h == 0) return
+            val top = y + 4
+            graphics.fill(x + 1, y - 1, x + w - 1, y, Theme.CARD_LINE)
+            val picY = top + (factsH - picH) / 2
+            var at = 0
+            for (it in molecule) {
+                if (beside) { graphics.picture(it.texture, x + 5 + (picW - moleculeW) / 2 + at, picY + (moleculeH!! - it.height) / 2, it.width, it.height) }
+                else { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY + at, it.width, it.height) }
+                at += if (beside) it.width + 10 else it.height + 6
+            }
+            model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f)
+            model?.let { Elements.drawTable(graphics, x + 5 + (picW - Elements.TABLE_W) / 2, picY + picH - Elements.TABLE_H, it.lit) }
+            val rowsY = top + (factsH - rowsH) / 2 + tileH
+            atom?.drawTile(graphics, x + 5 + aside, rowsY - tileH)
+            crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, rowsY - tileH + 26f, 0.8f)
+            if (atom == null) {
+                state?.draw(graphics, x + w - heatW - States.WIDTH, top + (factsH - sideH) / 2)
+                thermometer?.draw(graphics, x + w - heatW, top + (factsH - sideH) / 2)
+            }
+            else {
+                state?.draw(graphics, x + aside + Elements.TILE_W + 10, rowsY - tileH)
+                thermometer?.draw(graphics, x + aside + tilesW + 10, rowsY - tileH)
+            }
+            timeline?.draw(graphics, x + 5 + aside, rowsY + facts.size * 12 + 2, w - 10 - aside - sideW)
+            facts.forEachIndexed { i, (label, value) ->
+                val rowY = rowsY + i * 12
+                if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5 - sideW, rowY, Theme.LINE) }
+                graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
+                Board.drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
+            }
+            if (story.isNotEmpty()) { graphics.fill(x + 1, top + factsH + 1, x + w - 1, top + factsH + 2, Theme.CARD_LINE) }
+            story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) }
+        }
+    }
+
+    /**
+     * The card in tooltips that are not ours (the inventory, chests, ME terminals, machine windows, EMI): while Alt is held, or always (Chemistry Card Outside the
+     * Board in Settings). Smaller where it would take more than about half of the screen.
+     */
+    class Outside(tip: Tip) : TooltipComponent, ClientTooltipComponent {
+        val card = Minecraft.getInstance().let { Card(GuiGraphics(it, it.renderBuffers().bufferSource()), tip, 0) }
+        val scale = Minecraft.getInstance().window.let { minOf(1f, 0.6f * it.guiScaledWidth / card.w, 0.55f * it.guiScaledHeight / card.h) }
+
+        override fun getWidth(font: Font) = ceil((card.w - 6) * scale).toInt()
+        override fun getHeight() = ceil(card.h * scale).toInt() + 3
+        override fun renderImage(font: Font, x: Int, y: Int, graphics: GuiGraphics) = graphics.at(x - 3 * scale, y + 2f, scale, 1f) { card.draw(graphics, 0, 0) }
+
+        companion object {
+            /** Gives [card] the card of a thing, or [hint] a line that says there is one. A fluid's state alone is not worth it. */
+            fun add(stack: Stack, hint: (Component) -> Unit, card: (Outside) -> Unit) {
+                if (CoreStorage.outsideCard == OutsideCard.OFF) return
+                val tip = Tip().about(stack)
+                when {
+                    tip.molecule == null && tip.model == null && tip.story.isEmpty() -> {}
+                    CoreStorage.outsideCard == OutsideCard.ALWAYS || Screen.hasAltDown() -> card(Outside(tip))
+                    else -> hint(Component.literal(tr("tooltip.outside_card")).withStyle(ChatFormatting.DARK_GRAY))
+                }
+            }
+
+            /** EMI makes the tooltips of its fluids itself; its items come by [onTooltip]. */
+            fun onEmiFluid(lines: MutableList<ClientTooltipComponent>, fluid: ResourceLocation) =
+                add(Stack(StackType.FLUID, fluid, null, 1.0, 1.0), { lines.add(ClientTooltipComponent.create(it.visualOrderText)) }, { lines.add(it) })
+
+            /** A bucket or cell shows what is in it. The fluids of an ME terminal and of GregTech's tanks come without an item, so those are what the mouse is on. */
+            fun onTooltip(event: RenderTooltipEvent.GatherComponents) {
+                val screen = Minecraft.getInstance().screen
+                val item = if (event.itemStack.isEmpty) (screen as? AbstractContainerScreen<*>)?.slotUnderMouse?.item ?: ItemStack.EMPTY else event.itemStack
+                val fluid = (if (ModCompat.isAe2Loaded()) CompatAe2.fluidIn(item) else null)
+                    ?: FluidUtil.getFluidContained(item).map { keyOf(it.fluid) }.orElse(null)
+                    ?: if (item.isEmpty) CompatGregtechGui.Formulas.tankAt(screen, mouseX(), mouseY()) else null
+                if (item.isEmpty && fluid == null) return
+                add(Stack(if (fluid == null) StackType.ITEM else StackType.FLUID, fluid ?: keyOf(item.item), null, 1.0, 1.0),
+                    { event.tooltipElements.add(Either.left(it)) }, { event.tooltipElements.add(Either.right(it)) })
+            }
+            fun mouseX() = Minecraft.getInstance().let { it.mouseHandler.xpos() * it.window.guiScaledWidth / it.window.screenWidth }
+            fun mouseY() = Minecraft.getInstance().let { it.mouseHandler.ypos() * it.window.guiScaledHeight / it.window.screenHeight }
+        }
+    }
+
     object Board {
         /** How wide the text at the bottom of a slot's tooltip may get, where nothing above it is wider. */
         const val STORY_W = 230
@@ -855,38 +980,10 @@ object ClientRenderTooltips {
             }
             var textW = 0
             for (line in shown) { textW = Math.max(textW, line.toFlatList().sumOf { partW(graphics, it) }) }
-            val molecule = (lines as? Tip)?.molecule?.shown.orEmpty()
-            // Flat and 3D stand side by side, or below each other where that gets too wide.
-            val beside = molecule.sumOf { it.width } <= 150
-            val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOf { it.width }
-            val moleculeH = if (beside) molecule.maxOfOrNull { it.height } else molecule.sumOf { it.height + 6 } - 6
-            val facts = (lines as? Tip)?.facts.orEmpty()
-            val model = (lines as? Tip)?.model
-            val picW = maxOf(0, moleculeW, if (model == null) 0 else Elements.TABLE_W)
-            val picH = listOfNotNull(moleculeH, model?.size?.takeIf { it > 0 }, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
-            val aside = if (picW == 0) 0 else picW + 10
-            val labelW = facts.maxOfOrNull { font.width(it.first) + 8 } ?: 0
-            val atom = (lines as? Tip)?.atom
-            val crystal = (lines as? Tip)?.crystal
-            val thermometer = (lines as? Tip)?.thermometer
-            val state = (lines as? Tip)?.state
-            val timeline = (lines as? Tip)?.timeline
-            val card = facts.isNotEmpty() || model != null || state != null
-            val tileH = if (atom == null) 0 else Elements.TILE_H + 14
-            // State and thermometer stand above the rows beside an element's tile and crystal, else at the right of the rows.
-            val heatW = if (thermometer == null) 0 else Thermometers.WIDTH
-            val stateW = if (state == null) 0 else States.WIDTH
-            val sideW = if (atom == null) stateW + heatW else 0
-            val sideH = Math.max(if (thermometer == null) 0 else Thermometers.H + 10, state?.height ?: 0)
-            val tilesW = if (atom == null) 0 else Elements.TILE_W + stateW + (if (crystal == null) 0 else 74)
-            val rowsH = tileH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
-            val factsH = maxOf(rowsH, picH, sideH)
-            val inner = maxOf(textW, aside + tilesW + heatW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W,
-                labelW + (facts.maxOfOrNull { (_, value) -> value.toFlatList().sumOf { partW(graphics, it) } } ?: 0)))
-            val story = font.split(Component.literal((lines as? Tip)?.story ?: ""), Math.max(inner, STORY_W))
-            val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
+            val card = (lines as? Tip)?.let { Card(graphics, it, textW) }
+            val w = card?.w ?: (textW + 10)
             val textH = shown.size * 10 + (if (shown.size > 1) 9 else 7)
-            val h = textH + (if (card) factsH + 8 else 0) + (if (story.isEmpty()) 0 else story.size * 10 + 4)
+            val h = textH + (card?.h ?: 0)
             val (x, y) = place(w, h)
             graphics.flush()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
@@ -895,38 +992,7 @@ object ClientRenderTooltips {
                 graphics.fill(x, y, x + w, y + h, Theme.PANEL)
                 graphics.renderOutline(x, y, w, h, Theme.LINE)
                 for (i in shown.indices) { drawLine(graphics, shown[i], x + 5, y + 4 + i * 10 + (if (i > 0) 2 else 0), if (i == 0) Theme.TEXT else Theme.MUTED) }
-                if (!card) return@layer
-                val top = y + textH + 4
-                graphics.fill(x + 1, top - 5, x + w - 1, top - 4, Theme.CARD_LINE)
-                val picY = top + (factsH - picH) / 2
-                var at = 0
-                for (it in molecule) {
-                    if (beside) { graphics.picture(it.texture, x + 5 + (picW - moleculeW) / 2 + at, picY + (moleculeH!! - it.height) / 2, it.width, it.height) }
-                    else { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY + at, it.width, it.height) }
-                    at += if (beside) it.width + 10 else it.height + 6
-                }
-                model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f)
-                model?.let { Elements.drawTable(graphics, x + 5 + (picW - Elements.TABLE_W) / 2, picY + picH - Elements.TABLE_H, it.lit) }
-                val rowsY = top + (factsH - rowsH) / 2 + tileH
-                atom?.drawTile(graphics, x + 5 + aside, rowsY - tileH)
-                crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, rowsY - tileH + 26f, 0.8f)
-                if (atom == null) {
-                    state?.draw(graphics, x + w - heatW - States.WIDTH, top + (factsH - sideH) / 2)
-                    thermometer?.draw(graphics, x + w - heatW, top + (factsH - sideH) / 2)
-                }
-                else {
-                    state?.draw(graphics, x + aside + Elements.TILE_W + 10, rowsY - tileH)
-                    thermometer?.draw(graphics, x + aside + tilesW + 10, rowsY - tileH)
-                }
-                timeline?.draw(graphics, x + 5 + aside, rowsY + facts.size * 12 + 2, w - 10 - aside - sideW)
-                facts.forEachIndexed { i, (label, value) ->
-                    val rowY = rowsY + i * 12
-                    if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5 - sideW, rowY, Theme.LINE) }
-                    graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
-                    drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
-                }
-                if (story.isNotEmpty()) { graphics.fill(x + 1, top + factsH + 1, x + w - 1, top + factsH + 2, Theme.CARD_LINE) }
-                story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) }
+                card?.draw(graphics, x, y + textH)
             }
             graphics.flush()
             RenderSystem.enableDepthTest()

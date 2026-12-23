@@ -88,6 +88,7 @@ class ClientDialogTools {
                     ClientDialog.Menu.Picture(CoreModelNode.TILE_W + 8, CoreModelNode.TILE_H) { g, x, y -> ClientFormulas.sample(g, look, x + 8, y) }
                 })
                 check("emi_formulas", CoreStorage.settings::emiFormulas)
+                pick("outside_card", OutsideCard.entries, CoreStorage.settings::outsideCard, { tr("outside_card." + lower(it.name)) })
             }
 
             /** Shown on benzene. */

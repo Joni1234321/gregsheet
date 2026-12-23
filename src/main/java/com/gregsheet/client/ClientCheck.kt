@@ -14,8 +14,11 @@ import kotlin.reflect.KFunction0
 import net.minecraft.CrashReport
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.nbt.*
+import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
 import net.minecraftforge.client.event.ScreenEvent
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.system.MemoryUtil
@@ -2102,6 +2105,19 @@ class ClientCheck(val name: String, val out: Path) {
             for (port in get { bounds(mac).ports(Side.INPUT) + bounds(mac).ports(Side.OUTPUT) }) {
                 pointAt(port.slotBounds.x + 10.0, port.slotBounds.y + 10.0)
                 shot("molecule-" + (pictures.size + 1))
+            }
+            // The same card in the game's own tooltips, and in EMI's of a fluid.
+            get { CoreStorage.settings.outsideCard = OutsideCard.ALWAYS }
+            val benzene = ViewerEmi.Stacks.toEmiStack(Stack.fluid(id("gtceu:benzene"), "Benzene", 1.0))
+            expect("cards in EMI's tooltip of Benzene", get { (Reflect.call(benzene, "getTooltip") as List<*>).count { it is ClientRenderTooltips.Outside } }, 1)
+            shot("outside") {
+                Minecraft.getInstance().setScreen(object : Screen(Component.empty()) {
+                    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+                        renderBackground(graphics)
+                        graphics.renderTooltip(font, ItemStack(item(id("gtceu:malachite_dust"))!!), 0, 20)
+                        graphics.renderTooltip(font, ItemStack(item(id("gtceu:benzene_bucket"))!!), width / 2, 20)
+                    }
+                })
             }
         }
     }
