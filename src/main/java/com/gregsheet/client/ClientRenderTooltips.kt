@@ -46,6 +46,10 @@ object ClientRenderTooltips {
         var crystal: Crystals.Piece? = null
         /** Where it melts or boils, at the right. */
         var thermometer: Thermometers.Thermometer? = null
+        /** How heavy it is, beside the thermometer. */
+        var scale: Scales.Scale? = null
+        /** The elements it is made of with their percent by weight, as test tubes over the rows. */
+        var parts = listOf<Pair<Elements.Atom, Float>>()
         /** Solid, liquid or gas, where no crystal says that it is solid. */
         var state: States.State? = null
         /** When it was discovered or first made, under the rows. */
@@ -81,10 +85,8 @@ object ClientRenderTooltips {
             }
             listOfNotNull(molecule?.also, flavour?.also).firstOrNull { it != "-" }?.let { fact(tr("tooltip.fact_also_called"), it) }
             if (flavour != null && flavour.madeOf != "-") { fact(tr("tooltip.fact_made_of"), flavour.madeOf) }
-            (alloy?.parts ?: mix?.parts)?.chunked(4)?.forEachIndexed { i, parts ->
-                facts.add((if (i == 0) tr("tooltip.fact_made_of") else "") to Elements.shares(parts))
-            }
-            (alloy?.density ?: salt?.density)?.let { if (it != "-") { fact(tr("tooltip.fact_density"), "$it g/cm³") } }
+            parts = alloy?.parts ?: mix?.parts ?: listOf()
+            (alloy?.density ?: salt?.density)?.let { if (it != "-") { scale = Scales.Scale(it, States.color(stack)) } }
             if (atom == null) { (molecule?.mass ?: mix?.mass)?.let { fact(tr("tooltip.fact_molar_mass"), "$it g/mol") } }
             timeline = atom?.let { found ->
                 Timelines.Timeline(tr("tooltip.fact_discovered") + " " + (if (found.year == "-") tr("tooltip.discovered_ancient") else found.year), found.since,
@@ -100,7 +102,7 @@ object ClientRenderTooltips {
             if (!stack.isFluid && (crystal != null || model is Alloys.Alloy || model is Crystals.Crystal)) return@apply
             // Percent by weight, over what an atom weighs: how many of each there are.
             state = States.State(if (stack.isFluid) CompatPipes.matter(stack) else null, CompatPipes.temperature(stack),
-                (alloy?.parts ?: mix?.parts)?.map { (atom, weight) -> atom.ball to weight / atom.mass.toFloat() } ?: atom?.let { listOf((it.color and 0xFFFFFF) to 1f) }
+                parts.map { (atom, weight) -> atom.ball to weight / atom.mass.toFloat() }.ifEmpty { null } ?: atom?.let { listOf((it.color and 0xFFFFFF) to 1f) }
                     ?: salt?.balls?.map { it.color to 1f } ?: listOf(States.color(stack) to 1f))
         }
 
@@ -381,14 +383,6 @@ object ClientRenderTooltips {
             }, if (formula.groups.size > 1 && formula.groups.all { it[0] == '(' }) null else fmt("%.2f", whole))
         }
 
-        /** "Fe 71%  Cr 18%", the letters in the colour of their atoms. */
-        fun shares(parts: List<Pair<Atom, Float>>): Component = Component.empty().apply {
-            parts.forEachIndexed { i, (atom, share) ->
-                append(Tip.colored(ClientTierLabels.bright(Color(atom.ball)).rgb and 0xFFFFFF, (if (i == 0) "" else "  ") + atom.formula))
-                append(" " + share.toString().removeSuffix(".0") + "%")
-            }
-        }
-
         fun of(stack: Stack): Atom? = all()[ClientFormulas.of(stack).text]
         fun all() = list ?: Flavours.read("elements.txt") { p ->
             val (column, row) = p[7].split(" ").map { it.toInt() }
@@ -617,171 +611,6 @@ object ClientRenderTooltips {
         }
     }
 
-    /** Small grey text up the right side of a picture, its middle at y and no longer than [most]. */
-    fun writeUp(graphics: GuiGraphics, text: String, x: Float, y: Float, most: Float) {
-        val size = Math.min(0.75f, most / font.width(text))
-        graphics.at(x, y + font.width(text) * size / 2, size) {
-            graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90f))
-            graphics.drawString(font, text, 0, 0, Theme.MUTED, false)
-        }
-    }
-    /** Small text under a picture, its middle at x. */
-    fun writeUnder(graphics: GuiGraphics, text: String, x: Float, y: Float) =
-        graphics.at(x - font.width(text) * 0.375f, y, 0.75f) { graphics.drawString(font, text, 0, 0, Theme.TEXT, false) }
-
-    /** How hot something melts or boils, as a thermometer from absolute zero to 4,000 °C with a line for every 1,000 and a longer one at 0. */
-    object Thermometers {
-        const val RES = 8
-        const val W = 14
-        const val H = 52
-        /** Room for one with its texts, and the space before it. */
-        const val WIDTH = 42
-        val textures = HashMap<Int, ResourceLocation>()
-
-        /** Blue below 0 °C, then as hot metal glows: red, orange, yellow, nearly white. */
-        val COLORS = listOf(-273 to 0x4F7DF0, -1 to 0x8CC4F5, 0 to 0xC8463C, 1000 to 0xEA7036, 2000 to 0xF4B843, 4000 to 0xFFF6D8)
-        fun color(degrees: Int): Color {
-            val (from, to) = COLORS.zipWithNext().first { degrees <= it.second.first }
-            val part = (degrees - from.first) / (to.first - from.first).toFloat()
-            fun mix(shift: Int) = ((from.second shr shift and 0xFF) * (1 - part) + (to.second shr shift and 0xFF) * part).toInt()
-            return Color(mix(16), mix(8), mix(0))
-        }
-        fun level(degrees: Int) = 41 - (degrees + 273) / 4273f * 37
-
-        fun paint(degrees: Int): BufferedImage {
-            val image = BufferedImage(W * RES, H * RES, BufferedImage.TYPE_INT_ARGB)
-            val g = ClientTierLabels.smooth(image)
-            g.scale(RES.toDouble(), RES.toDouble())
-            fun shape(top: Float, half: Float, bulb: Float) = Area(RoundRectangle2D.Float(9 - half, top, 2 * half, 46 - top, 2 * half, 2 * half)).apply {
-                add(Area(Ellipse2D.Float(9 - bulb, 46.5f - bulb, 2 * bulb, 2 * bulb)))
-            }
-            val glass = shape(1f, 2.6f, 4.8f)
-            g.color = Color(255, 255, 255, 0x18)
-            g.fill(glass)
-            g.color = color(degrees)
-            g.fill(shape(level(degrees), 1.4f, 3.6f))
-            g.color = Color(255, 255, 255, 0x70)
-            g.fill(Ellipse2D.Float(6.8f, 44.2f, 1.7f, 1.7f))
-            g.stroke = BasicStroke(0.5f)
-            g.color = Color(Theme.MUTED)
-            g.draw(glass)
-            for (mark in 0..4000 step 1000) { level(mark).let { g.draw(Line2D.Float(if (mark == 0) 1f else 3f, it, 5f, it)) } }
-            g.dispose()
-            return image
-        }
-
-        class Thermometer(val label: String, val degrees: Int) {
-            /** With its left upper corner at x, y; as tall as an element's tile with the text under it. */
-            fun draw(graphics: GuiGraphics, x: Int, y: Int) {
-                val texture = textures.getOrPut(degrees) { id("gregsheet:thermometer/$degrees")!!.also { ClientGui.SmoothTexture(paint(degrees), it, 3) } }
-                graphics.picture(texture, x + 8, y, W, H)
-                writeUp(graphics, label, x + 23f, y + H / 2f, H.toFloat())
-                writeUnder(graphics, fmt("%,d °C", degrees), x + 17f, y + H + 2f)
-            }
-        }
-    }
-
-    /** Solid, liquid, gas or plasma as balls in a small box: packed and trembling, rolling about, flying, or flying fast with electrons between them. */
-    object States {
-        const val W = 36
-        const val H = 40
-        /** Room for one with its name up the side, and the space before it. */
-        const val WIDTH = 48
-        const val ELECTRON = 0xCFE3FF
-        val colors = HashMap<String, Int>()
-
-        /** What a thing without known atoms looks like. */
-        fun color(stack: Stack) = colors.getOrPut(stack.id.toString()) { ClientRender.Ingredients.color(stack) ?: Theme.MUTED } and 0xFFFFFF
-
-        /** [matter] is null for a solid, [atoms] are the colours of its atoms and how many there are of each. */
-        class State(val matter: CompatPipes.Matter?, val kelvin: Int, atoms: List<Pair<Int, Float>>) {
-            val shares = atoms.groupBy({ it.first }, { it.second }).map { (color, counts) -> color to counts.sum() }.sortedByDescending { it.second }
-            val height get() = if (matter == null) H else H + 18
-
-            fun draw(graphics: GuiGraphics, x: Int, y: Int) {
-                val t = Util.getMillis() % 3_600_000 / 1000.0
-                fun ball(color: Int, left: Double, top: Double, r: Double) =
-                    graphics.at((x + left).toFloat(), (y + top).toFloat(), (r / 10).toFloat()) { graphics.picture(Alloys.ball(color), -10, -10, 20, 20) }
-                /** The colours of so many balls: one at least of each, the rest of the most common. Every fifth, so that the same ones do not end up side by side. */
-                fun balls(count: Int): List<Int> {
-                    val whole = shares.sumOf { it.second.toDouble() }
-                    val rarer = shares.drop(1).flatMap { (color, share) -> List(Math.max(1, Math.round(share / whole * count).toInt())) { color } }
-                    return List(count) { rarer.getOrNull(it * 5 % count) ?: shares[0].first }
-                }
-                /** To and fro between the walls. */
-                fun flying(colors: List<Int>, r: Double, speed: Double) {
-                    fun bounce(way: Double, room: Double) = r + 1 + Math.abs(way % (2 * room) - room)
-                    for ((i, color) in colors.withIndex()) {
-                        val left = bounce(t * speed * (7 + i % 4 * 2.3) + i * 13.7, W - 2 * r - 2)
-                        ball(color, left, bounce(t * speed * (9 - i % 3 * 2.1) + i * 23.3, H - 2 * r - 2), r)
-                    }
-                }
-                val tint = Theme.alpha(shares[0].first, if (matter == CompatPipes.Matter.LIQUID) 0x40 else 0x18)
-                graphics.fill(x, y + (if (matter == CompatPipes.Matter.LIQUID) 17 else 0), x + W, y + H, tint)
-                graphics.renderOutline(x, y, W, H, Theme.HOVER_LINE)
-                when {
-                    matter == null -> for ((i, color) in balls(16).withIndex()) {
-                        val left = 5.6 + i % 4 * 8.27 + 0.4 * Math.sin(t * (9 + i % 5) + i * 2.1)
-                        ball(color, left, 34.8 - i / 4 * 8.27 + 0.4 * Math.cos(t * (8 + i % 3) + i), 4.1)
-                    }
-                    matter == CompatPipes.Matter.LIQUID -> for ((i, color) in balls(12).withIndex()) {
-                        val turn = if (i < 9) t * 0.5 + i * Math.PI / 4.5 else i * Math.PI / 1.5 - t * 0.6
-                        val sway = 0.6 * Math.sin(t * (1.3 + i % 4 * 0.3) + i * 2)
-                        ball(color, 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
-                    }
-                    matter == CompatPipes.Matter.GAS -> flying(balls(7), 3.0, 1.0)
-                    else -> {
-                        flying(balls(6), 3.0, 2.5)
-                        flying(List(11) { ELECTRON }, 1.1, 6.0)
-                    }
-                }
-                writeUp(graphics, tr("tooltip.matter_" + (matter?.let { lower(it.name) } ?: "solid")), x + W + 1f, y + H / 2f, H.toFloat())
-                if (matter != null) {
-                    writeUnder(graphics, fmt("%,d K", kelvin), x + W / 2f, y + H + 2f)
-                    writeUnder(graphics, fmt("%,d °C", Math.round(kelvin - 273.15)), x + W / 2f, y + H + 10f)
-                }
-            }
-        }
-    }
-
-    /** When things were discovered or first made, on a line: the first quarter of it up to 1600, the rest up to today. */
-    object Timelines {
-        const val H = 26
-        const val LEAST_W = 140
-        /** Where the line begins, and with it what is older than anybody wrote down. */
-        const val ANCIENT = -3500
-        const val MODERN = 1600
-        const val END = 2030
-        val NUMBER = Regex("\\d+")
-
-        /** The year in "1751", "about 1800 BC"; [ANCIENT] without one. */
-        fun year(text: String) = NUMBER.find(text)?.value?.toInt()?.let { if ("BC" in text) -it else it } ?: ANCIENT
-
-        /** [text] stands over the mark at [year], in [color]; [others] are the years and colours of its kind, as faint marks. */
-        class Timeline(val text: String, val year: Int, val color: Int, val others: List<Pair<Int, Int>>) {
-            fun draw(graphics: GuiGraphics, x: Int, y: Int, w: Int) {
-                val old = w / 4f
-                fun at(year: Int) = if (year < MODERN) old * (year - ANCIENT) / (MODERN - ANCIENT) else old + (w - old) * (year - MODERN) / (END - MODERN)
-                fun bar(left: Float, top: Float, wide: Float, high: Float, color: Int) =
-                    graphics.at(x + left, y + top, 0.25f) { graphics.fill(0, 0, Math.round(wide * 4), Math.round(high * 4), color) }
-                fun inside(text: String, middle: Float, scale: Float) = clamp(middle, font.width(text) * scale / 2, w - font.width(text) * scale / 2)
-                bar(0f, 16f, old, 0.75f, Theme.LINE)
-                bar(old, 16f, w - old, 0.75f, Theme.HOVER_LINE)
-                for ((other, itsColor) in others) { bar(at(other), 11.5f, 0.75f, 4.5f, Theme.alpha(itsColor, 0x60)) }
-                for (mark in listOf(-3000, 1700, 1800, 1900, 2000)) {
-                    val name = if (mark < 0) "${-mark} BC" else "$mark"
-                    bar(at(mark), 16f, 0.75f, 2.5f, Theme.HOVER_LINE)
-                    graphics.at(x + inside(name, at(mark), 0.6f) - font.width(name) * 0.3f, y + 19.5f, 0.6f) {
-                        graphics.drawString(font, name, 0, 0, Theme.FAINT, false)
-                    }
-                }
-                bar(at(year) - 0.25f, 9f, 1.25f, 7f, color)
-                graphics.at(x + at(year) + 0.4f, y + 16.4f, 0.25f) { graphics.picture(Alloys.ball(color and 0xFFFFFF), -10, -10, 20, 20) }
-                writeUnder(graphics, text, x + inside(text, at(year), 0.75f), y.toFloat())
-            }
-        }
-    }
-
     /** In a GregTech cable's tooltip in inventories, EMI and ME terminals, a small table instead of GregTech's lines about voltage, amperage and loss. */
     object Cables {
         /** Signs up at the first screen, like [ClientFormulas.InInventories]: a live push can bring it, and it comes after the other mods. */
@@ -842,16 +671,20 @@ object ClientRenderTooltips {
         val thermometer = tip.thermometer
         val state = tip.state
         val timeline = tip.timeline
+        val scale = tip.scale
+        val parts = tip.parts
         val tileH = if (atom == null) 0 else Elements.TILE_H + 14
-        /** State and thermometer stand above the rows beside an element's tile and crystal, else at the right of the rows. */
+        /** State, scale and thermometer stand above the rows beside an element's tile and crystal, else at the right of the rows. */
         val heatW = if (thermometer == null) 0 else Thermometers.WIDTH
         val stateW = if (state == null) 0 else States.WIDTH
-        val sideW = if (atom == null) stateW + heatW else 0
-        val sideH = Math.max(if (thermometer == null) 0 else Thermometers.H + 10, state?.height ?: 0)
+        val scaleW = if (scale == null) 0 else Scales.WIDTH
+        val sideW = if (atom == null) stateW + scaleW + heatW else 0
+        val sideH = Math.max(if (thermometer == null && scale == null) 0 else Thermometers.H + 10, state?.height ?: 0)
         val tilesW = if (atom == null) 0 else Elements.TILE_W + stateW + (if (crystal == null) 0 else 74)
-        val rowsH = tileH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
+        val aboveH = tileH + (if (parts.isEmpty()) 0 else Tubes.H)
+        val rowsH = aboveH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
         val factsH = maxOf(rowsH, picH, sideH)
-        val inner = maxOf(least, aside + tilesW + heatW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W,
+        val inner = maxOf(least, aside + tilesW + heatW + scaleW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W, Tubes.width(parts),
             labelW + (facts.maxOfOrNull { (_, value) -> value.toFlatList().sumOf { Board.partW(measure, it) } } ?: 0)))
         val story = font.split(Component.literal(tip.story), Math.max(inner, Board.STORY_W))
         val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
@@ -871,17 +704,21 @@ object ClientRenderTooltips {
             }
             model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f)
             model?.let { Elements.drawTable(graphics, x + 5 + (picW - Elements.TABLE_W) / 2, picY + picH - Elements.TABLE_H, it.lit) }
-            val rowsY = top + (factsH - rowsH) / 2 + tileH
-            atom?.drawTile(graphics, x + 5 + aside, rowsY - tileH)
-            crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, rowsY - tileH + 26f, 0.8f)
+            val tileY = top + (factsH - rowsH) / 2
+            val rowsY = tileY + aboveH
+            atom?.drawTile(graphics, x + 5 + aside, tileY)
+            crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, tileY + 26f, 0.8f)
             if (atom == null) {
-                state?.draw(graphics, x + w - heatW - States.WIDTH, top + (factsH - sideH) / 2)
+                state?.draw(graphics, x + w - heatW - scaleW - States.WIDTH, top + (factsH - sideH) / 2)
+                scale?.draw(graphics, x + w - heatW - scaleW, top + (factsH - sideH) / 2)
                 thermometer?.draw(graphics, x + w - heatW, top + (factsH - sideH) / 2)
             }
             else {
-                state?.draw(graphics, x + aside + Elements.TILE_W + 10, rowsY - tileH)
-                thermometer?.draw(graphics, x + aside + tilesW + 10, rowsY - tileH)
+                state?.draw(graphics, x + aside + Elements.TILE_W + 10, tileY)
+                thermometer?.draw(graphics, x + aside + tilesW + 10, tileY)
+                scale?.draw(graphics, x + aside + tilesW + heatW + 10, tileY)
             }
+            if (parts.isNotEmpty()) { Tubes.draw(graphics, parts, x + 5 + aside, tileY + tileH) }
             timeline?.draw(graphics, x + 5 + aside, rowsY + facts.size * 12 + 2, w - 10 - aside - sideW)
             facts.forEachIndexed { i, (label, value) ->
                 val rowY = rowsY + i * 12
