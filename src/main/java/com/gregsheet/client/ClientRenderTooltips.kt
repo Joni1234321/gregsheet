@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.tooltip.TooltipComponent
@@ -60,7 +61,7 @@ object ClientRenderTooltips {
         /** What a chemist would want to know. How hot a fluid is also decides which pipes can carry it. */
         fun about(stack: Stack): Tip = apply {
             fun fact(label: String, value: String) { facts.add(label to Component.literal(value)) }
-            CompatPipes.cable(item(stack.id))?.let { facts.addAll(Cables.cells(it)) }
+            CompatPipes.cable(item(stack.id))?.let { facts.add("" to Cables.line(it)) }
             molecule = Molecules.of(stack)
             val flavour = Flavours.of(stack)
             story = flavour?.story ?: ""
@@ -610,36 +611,19 @@ object ClientRenderTooltips {
         init { MinecraftForge.EVENT_BUS.register(this) }
         fun signUp() {}
 
-        fun cells(cable: CompatPipes.Cable): List<Pair<String, Component>> = listOf(
-            tr("tooltip.cable_tier") to if (CoreStorage.outsideLabels != OutsideLabels.OFF) ClientGui.TierLabel.Letters.of(cable.tier)
-                else Tip.colored(ClientTierLabels.bright(Color(cable.tier.color)).rgb, cable.tier.name),
-            tr("tooltip.cable_amps") to Tip.colored(Theme.TEXT, cable.amps.toString()),
-            tr("tooltip.cable_loss") to Tip.colored(Theme.TEXT, cable.loss.toString()))
+        /** "LV 8A 0 Loss". */
+        fun line(cable: CompatPipes.Cable): Component = Component.empty()
+            .append(if (CoreStorage.outsideLabels != OutsideLabels.OFF) ClientGui.TierLabel.Letters.of(cable.tier)
+                else Tip.colored(ClientTierLabels.bright(Color(cable.tier.color)).rgb, cable.tier.name))
+            .append(Tip.colored(Theme.TEXT, "  ${cable.amps}A  ${cable.loss} ")).append(Tip.colored(Theme.MUTED, tr("tooltip.cable_loss")))
 
         /** EMI reads every tooltip for its search on another thread, and keeps finding the old words. */
         @SubscribeEvent(priority = EventPriority.LOWEST)
         fun show(event: ItemTooltipEvent) {
             if (!RenderSystem.isOnRenderThread()) return
-            val cells = cells(CompatPipes.cable(event.itemStack.item) ?: return)
+            val line = line(CompatPipes.cable(event.itemStack.item) ?: return)
             val old = event.toolTip.filter { (it.contents as? TranslatableContents)?.key?.startsWith("gtceu.cable.") == true }
-            val font = Minecraft.getInstance().font
-            /** Spaces this wide: a bold one is a pixel wider than a plain one. */
-            fun gap(pixels: Int): Component {
-                val count = pixels / font.width(" ")
-                val bold = Math.min(pixels % font.width(" "), count)
-                return Component.literal(" ".repeat(count - bold)).append(Component.literal(" ".repeat(bold)).withStyle(ChatFormatting.BOLD))
-            }
-            val labels = Component.empty()
-            val values = Component.empty()
-            cells.forEachIndexed { i, (label, value) ->
-                labels.append(Tip.colored(Theme.MUTED, label))
-                values.append(value)
-                if (i == cells.lastIndex) return@forEachIndexed
-                val w = Math.max(font.width(label), font.width(value)) + 12
-                labels.append(gap(w - font.width(label)))
-                values.append(gap(w - font.width(value)))
-            }
-            event.toolTip.addAll(event.toolTip.indexOf(old.firstOrNull() ?: return), listOf(labels, values))
+            event.toolTip.add(event.toolTip.indexOf(old.firstOrNull() ?: return), line)
             event.toolTip.removeAll(old)
         }
     }
@@ -662,7 +646,7 @@ object ClientRenderTooltips {
         val picH = if (atom != null) Elements.TILED_H
             else listOfNotNull(moleculeH, model?.size?.takeIf { it > 0 }, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
         val aside = if (picW == 0) 0 else picW + 10
-        val labelW = facts.maxOfOrNull { font.width(it.first) + 8 } ?: 0
+        val labelW = facts.maxOfOrNull { if (it.first.isEmpty()) 0 else font.width(it.first) + 8 } ?: 0
         val crystal = tip.crystal
         val thermometer = tip.thermometer
         val state = tip.state
@@ -727,10 +711,33 @@ object ClientRenderTooltips {
                 val rowY = rowsY + i * 12
                 if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5 - sideW, rowY, Theme.LINE) }
                 graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
-                Board.drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
+                Board.drawLine(graphics, value, x + 5 + aside + (if (label.isEmpty()) 0 else labelW), rowY + 1, Theme.TEXT)
             }
             if (story.isNotEmpty()) { graphics.fill(x + 1, top + factsH + 1, x + w - 1, top + factsH + 2, Theme.CARD_LINE) }
             graphics.drawManaged { story.forEachIndexed { i, line -> graphics.drawString(font, line, x + 5, top + factsH + 6 + i * 10, Theme.MUTED, false) } }
+        }
+    }
+
+    /** "Hold SHIFT to show Tool Info", "Hold Ctrl for Tags", "Hold CTRL to see tags": GregTech and other mods each add their own, so one short line stands for all. */
+    object Hints {
+        val KEYS = listOf("Shift", "Ctrl", "Alt")
+        val HINT = Regex("Hold (Shift|Ctrl|Alt) (?:for|to show|to see) .*", RegexOption.IGNORE_CASE)
+
+        /** Takes those lines out, and gives the keys they are about. */
+        fun take(lines: MutableList<Either<FormattedText, TooltipComponent>>): MutableSet<String> {
+            val keys = HashSet<String>()
+            lines.removeIf { line ->
+                val key = line.left().orElse(null)?.let { HINT.matchEntire(ChatFormatting.stripFormatting(it.string)!!.trim()) }?.groupValues?.get(1)
+                if (key != null) { keys.add(lower(key).replaceFirstChar { it.uppercase() }) }
+                key != null
+            }
+            return keys
+        }
+
+        /** "Hold Shift, Ctrl or Alt". */
+        fun line(keys: Collection<String>): Component = KEYS.filter { it in keys }.let {
+            Component.literal(tr("tooltip.hold", if (it.size == 1) it[0] else it.dropLast(1).joinToString(", ") + " " + tr("tooltip.hold_or") + " " + it.last()))
+                .withStyle(ChatFormatting.DARK_GRAY)
         }
     }
 
@@ -747,20 +754,20 @@ object ClientRenderTooltips {
         override fun renderImage(font: Font, x: Int, y: Int, graphics: GuiGraphics) = graphics.at(x - 3 * scale, y + 2f, scale, 1f) { card.draw(graphics, 0, 0) }
 
         companion object {
-            /** Gives [card] the card of a thing, or [hint] a line that says there is one. A fluid's state alone is not worth it. */
-            fun add(stack: Stack, hint: (Component) -> Unit, card: (Outside) -> Unit) {
+            /** Gives [card] the card of a thing, or runs [hint] when Alt would show one. A fluid's state alone is not worth it. */
+            fun add(stack: Stack, hint: () -> Unit, card: (Outside) -> Unit) {
                 if (CoreStorage.outsideCard == OutsideCard.OFF) return
                 val tip = Tip().about(stack)
                 when {
                     tip.molecule == null && tip.model == null && tip.story.isEmpty() -> {}
                     CoreStorage.outsideCard == OutsideCard.ALWAYS || Screen.hasAltDown() -> card(Outside(tip))
-                    else -> hint(Component.literal(tr("tooltip.outside_card")).withStyle(ChatFormatting.DARK_GRAY))
+                    else -> hint()
                 }
             }
 
             /** EMI makes the tooltips of its fluids itself; its items come by [onTooltip]. */
             fun onEmiFluid(lines: MutableList<ClientTooltipComponent>, fluid: ResourceLocation) =
-                add(Stack(StackType.FLUID, fluid, null, 1.0, 1.0), { lines.add(ClientTooltipComponent.create(it.visualOrderText)) }, { lines.add(it) })
+                add(Stack(StackType.FLUID, fluid, null, 1.0, 1.0), { lines.add(ClientTooltipComponent.create(Hints.line(listOf("Alt")).visualOrderText)) }, { lines.add(it) })
 
             /** A bucket or cell shows what is in it. The fluids of an ME terminal and of GregTech's tanks come without an item, so those are what the mouse is on. */
             fun onTooltip(event: RenderTooltipEvent.GatherComponents) {
@@ -770,8 +777,11 @@ object ClientRenderTooltips {
                     ?: FluidUtil.getFluidContained(item).map { keyOf(it.fluid) }.orElse(null)
                     ?: if (item.isEmpty) CompatGregtechGui.Formulas.tankAt(screen, mouseX(), mouseY()) else null
                 if (item.isEmpty && fluid == null) return
-                add(Stack(if (fluid == null) StackType.ITEM else StackType.FLUID, fluid ?: keyOf(item.item), null, 1.0, 1.0),
-                    { event.tooltipElements.add(Either.left(it)) }, { event.tooltipElements.add(Either.right(it)) })
+                val keys = Hints.take(event.tooltipElements)
+                var card: Outside? = null
+                add(Stack(if (fluid == null) StackType.ITEM else StackType.FLUID, fluid ?: keyOf(item.item), null, 1.0, 1.0), { keys.add("Alt") }, { card = it })
+                if (keys.isNotEmpty()) { event.tooltipElements.add(Either.left(Hints.line(keys))) }
+                card?.let { event.tooltipElements.add(Either.right(it)) }
             }
             fun mouseX() = Minecraft.getInstance().let { it.mouseHandler.xpos() * it.window.guiScaledWidth / it.window.screenWidth }
             fun mouseY() = Minecraft.getInstance().let { it.mouseHandler.ypos() * it.window.guiScaledHeight / it.window.screenHeight }

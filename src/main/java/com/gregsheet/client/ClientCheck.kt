@@ -2181,6 +2181,7 @@ class ClientCheck(val name: String, val out: Path) {
                         renderBackground(graphics)
                         graphics.renderTooltip(font, ItemStack(item(id("gtceu:malachite_dust"))!!), 0, 20)
                         graphics.renderTooltip(font, ItemStack(item(id("gtceu:benzene_bucket"))!!), width / 2, 20)
+                        graphics.renderTooltip(font, ItemStack(item(id("gtceu:red_alloy_octal_wire"))!!), 0, height * 2 / 3)
                     }
                 })
             }

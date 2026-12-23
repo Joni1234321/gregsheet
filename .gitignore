@@ -6,6 +6,7 @@ copyparty.conf
 
 # Gradle build artifacts and cache
 .gradle/
+.kotlin/
 build/
 bin/
 out/
