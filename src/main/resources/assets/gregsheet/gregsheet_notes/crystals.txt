@@ -12,6 +12,7 @@ magnesia | rock salt | Mg O | 2850 | 3.58 | 6
 quicklime | rock salt | Ca O | 2610 | 3.34 | 3.5
 ferrous_oxide | rock salt | Fe O | 1377 | 5.7 | 5.5
 cobalt_oxide | rock salt | Co O | 1930 | 6.4 | -
+manganese_oxide | rock salt | Mn O | 1840 | 5.4 | 5.5
 europium_ii_oxide | rock salt | Eu O | - | 8.2 | -
 barium_sulfide | rock salt | Ba S | - | 4.25 | -
 galena | rock salt | Pb S | 1118 | 7.6 | 2.5

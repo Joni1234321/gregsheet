@@ -334,7 +334,7 @@ sodium_lead_alloy | - | lead, sodium | The first step to leaded gasoline. Made f
 neutronium | - | packed neutrons | The stuff of neutron stars. A spoonful would weigh as much as a mountain.
 naquadah | - | - | The metal of the Stargates, in the series. Nobody on Earth had any until they dug one up in Egypt.
 enriched_naquadah | - | - | In Stargate it runs generators and makes warheads a great deal bigger.
-naquadria | - | - | In Stargate a wild, unstable kind of naquadah. The planet Kelowna nearly blew itself up with it.
+naquadria | - | - | In Stargate a wild, unstable kind of naquadah. The country of Kelowna nearly blew up its whole planet with it.
 trinium | - | - | Another metal from Stargate: far lighter than steel, and a hundred times as strong.
 duranium | - | - | The hull of the starship Enterprise, in Star Trek. No real lab has got this far down the table.
 tritanium | - | - | Star Trek's other hull metal. GregTech gives it number 119, the very next one real labs are trying to make.
@@ -627,7 +627,7 @@ echo_shard | - | - | From chests in the Ancient Cities, where it is better to be
 sculk | - | - | Grows where something dies, and listens.
 dragon_breath | - | - | Catch it in a bottle while the dragon breathes at you.
 fluix | - | certus quartz, nether quartz, redstone | From Applied Energistics. The cables of an ME network are made with it.
-energium | - | redstone, diamond | From IndustrialCraft: dust pressed into a crystal that holds charge.
+energium | - | redstone, ruby | From IndustrialCraft, where it took diamond instead of ruby: dust pressed into a crystal that holds charge.
 lapotron | - | - | From IndustrialCraft: an energy crystal with lapis in it, to hold ten times as much.
 uu_matter | - | - | From IndustrialCraft: matter made out of nothing but a great deal of electricity.
 ardite | - | - | From Tinkers' Construct: orange, and found only in the Nether.
@@ -643,3 +643,250 @@ enori, enori_empowered | - | - | Iron under the laser of the mod Actually Additi
 crystal_matrix | - | - | First seen in the mod Avaritia, which is full of recipes nobody should ever finish.
 infinity | - | - | First seen in the mod Avaritia, where a sword of it kills anything, players in creative mode too.
 mc_guffium_239 | - | - | A MacGuffin is Hitchcock's word for the thing everyone in a film is after, whatever it is.
+
+# In-between products, and what only the pack has. What they are made of is what the pack's recipes put in or get out.
+# Aluminium and ash
+bauxite_slurry | - | bauxite, soda ash, calcium chloride, water | Karl Bayer found in 1887 how lye gets the aluminium out of bauxite. Nearly all of it is still made his way.
+cracked_bauxite_slurry | - | bauxite slurry, steam | A real refinery cooks its bauxite under pressure too, at up to 250 °C.
+bauxite_sludge | red mud | lime, iron, titanium, silica, gallium | Every ton of aluminium leaves two or three tons of it. Some four billion tons lie in ponds around the world.
+decalcified_bauxite_sludge | - | iron, titanium, silica, gallium | Nearly all the world's gallium is a by-product of aluminium, found just about here.
+bauxite_slag | - | salt, neodymium, chromium | Not as useless as it looks: a magnet pulls neodymium and chromium out of it.
+ilmenite_slag | - | iron, niobium, tantalum | Real titanium slag is mostly titanium oxide, and white paint begins with it.
+aluminium_sulfite | - | - | What becomes of aluminium after it has pushed the indium out of its acid.
+aluminosilicate_residue | - | - | Oxygen, silicon and aluminium are four fifths of the Earth's crust, so what is left over is often this.
+aluminosilicate_leachate | - | - | Acid that has taken the metal out of clay or ash. It would make aluminium without bauxite, only not as cheaply.
+salt_roasted_aluminosilicate | - | fly ash, soda ash | Roasting with soda makes stubborn metals dissolve. Real vanadium is won this way.
+fly_ash_aluminosilicate | - | - | Rome mixed volcanic ash much like it into concrete, and harbors made of that still stand in the sea.
+fly_ash_iron_mineral_mixture | - | iron minerals, zinc, germanium, gallium | In real fly ash the iron is in tiny balls. A magnet pulls them out.
+fly_ash_polymineral_mixture | - | mica, quartz, marble, nickel, germanium | Coal was once a swamp. This is the mud that was in it.
+iron_mineral_solution | - | iron minerals, germanium, gallium, water | Germanium really was won from the ash and soot of coal, in Britain in the 1950s.
+polymineral_leachate | - | nickel, germanium, oxalic acid, water | Some coal in China holds so much germanium that its ash is worth more than its heat.
+dirty_hexafluorosilicic_solution | - | hexafluorosilicic acid, dissolved stone | Stone that hydrofluoric acid has eaten. No other common acid can do that.
+indium_concentrate | - | zinc, lead, silver, indium, sulfuric acid | There are no indium mines: it comes along with zinc. The see-through wires in every touch screen are made of it.
+lead_zinc_solution | - | lead, zinc, silver, sulfur, water | Lead, zinc and silver like to lie together. At Broken Hill in Australia they made the richest hill in the world.
+uranic_solution | - | uranium, thorium, actinium, lead, water | More than half of all uranium is mined like this: acid goes down one well, and uranium comes up another.
+
+# Platinum and its family
+platinum_group_sludge | - | platinum, palladium, rhodium, ruthenium, iridium, osmium, gold | Real refineries find the platinum metals as mud too, at the bottom of the bath their copper or nickel came out of.
+platinum_raw | - | - | Platinum gives in only to aqua regia. A bit of electricity takes the chlorine off again.
+palladium_raw | - | palladium, ammonia, chlorine | William Wollaston found palladium in 1802 and sold it in a shop, without a word about what it was or who had made it.
+inert_metal_mixture | - | rhodium, ruthenium | What aqua regia can't dissolve, though it dissolves gold and platinum.
+rarest_metal_mixture | - | osmium, iridium | The black powder that aqua regia leaves. Smithson Tennant looked at it in 1803 and found two new metals.
+platinum_sludge_residue | - | silica, gold | What is left when all the platinum metals are out. There is still gold in it.
+iridium_metal_residue | - | iridium, chlorine, sludge | Iridium hardly dissolves in anything, so it is always among the last to come out.
+iridium_chloride | - | - | Dark green. Many OLED screens glow with iridium, and it starts from here.
+acidic_osmium_solution | - | osmium tetroxide, hydrochloric acid | Smells of chlorine, and eats at the eyes. Biologists stain cells with osmium to see them under an electron microscope.
+rhodium_sulfate | - | - | White gold isn't that white: a bath of this gives the ring its shine.
+rhodium_sulfate_solution | - | rhodium sulfate, water | Jewelers dip rings in it again every few years, when the shine has worn off.
+rhodium_nitrate | - | - | Car makers soak the honeycomb of a catalytic converter in it. A gram or two of rhodium cleans the exhaust for years.
+rhodium_salt | - | - | Rose red. Rhodium has its name from the color of its salts: rhodon is Greek for rose.
+rhodium_salt_solution | - | rhodium salt, water | The pink water in which rhodium was found, in 1804.
+iridium_group_sludge | - | iridium, osmium, ruthenium, rare earths | All the iridium mined in a year would fit into two bathtubs.
+iridium_dioxide_residue | - | - | A coat of iridium oxide lets an electrode live for years in acid. Most of the world's chlorine is made on such a coat.
+acidic_iridium_dioxide_solution | - | iridium dioxide, acid | Iridium is named after Iris, the rainbow, as its salts come in so many colors.
+platinum_group_residue | - | iridium, osmium, rhodium, ruthenium, rare earths | Six metals so alike that it took until 1844 to find the last of them, ruthenium.
+crude_platinum_residue | - | - | The Inca and their neighbors worked platinum long before Europe could melt it.
+crude_palladium_residue | - | - | More palladium is under cars than anywhere else. That is why thieves saw off exhaust pipes.
+crude_rhodium_residue | - | rhodium, water | Of all metals that are traded, this one has been the dearest most of the time.
+platinum_palladium_leachate | - | platinum, palladium, aqua regia | Two Nobel Prize medals once hid from the Nazis like this: dissolved in aqua regia, in a jar on a shelf. Those were gold.
+platinum_metallic | - | - | From 1889 to 2019 a kilogram was a cylinder of platinum with some iridium, in a vault near Paris.
+palladium_metallic | - | - | Let hydrogen press against it and only the hydrogen gets through, so it makes the purest there is.
+palladium_rich_ammonia | - | - | Palladium goes into ammonia and other metals stay behind. With acid it falls out again, bright yellow.
+sodium_ruthenate | - | - | Melted with something as fierce as lye and saltpeter, even ruthenium gives in, and dissolves deep orange.
+acidic_sodium_ruthenate_solution | - | sodium ruthenate, acid | Acid turns it into ruthenium tetroxide, a yellow vapor that can be caught and turned back into metal.
+sulfuric_nickel_solution | - | - | Everything nickel-plated has hung in a bath like this. The batteries of electric cars start from it too.
+
+# Rare earths
+rare_earth | - | cerium, lanthanum, neodymium, yttrium, samarium, cadmium | Not that rare: the ground holds about as much cerium as copper. It is just never in one place.
+rare_earth_sulfate_solution | - | rare earths, sulfuric acid | Real plants also bake monazite in sulfuric acid. The thorium that comes along is why few people want one next door.
+oxidized_re_sludge | - | rare earths, oxalic acid | Oxalic acid makes all rare earths fall out of the water at once. Telling them apart is the hard part.
+light_rare_earths | - | lanthanum, cerium, neodymium, samarium, yttrium, cadmium | Neodymium for magnets, lanthanum for camera lenses, cerium for the flint in a lighter.
+heavy_rare_earths | - | europium, terbium, lutetium | One quarry at Ytterby in Sweden gave its name to four elements: yttrium, ytterbium, terbium and erbium.
+terbium_solution | - | terbium, water | It took from 1843 until about 1905 before anybody had pure terbium.
+terbium_oxide | - | - | The green in old TV tubes and energy-saving lamps.
+terbium_salt | - | - | Terbium lets magnets stay strong when they get hot, as in the motor of an electric car.
+lutetium_solution | - | lutetium, water | The last of the natural rare earths to be found, in 1907. Its name is the old Roman one for Paris.
+lutetium_fluoride | - | - | Real lutetium is freed the same way: calcium takes the fluorine, and the metal is left.
+lyso_ce | LYSO | - | Flashes when a gamma ray hits it. The ring of a PET scanner is full of these crystals.
+cerium_nitrate | - | - | Gas lamps glowed white because of it: their mantles were cotton soaked in this and a lot of thorium.
+
+# Acids from the garden, and what they do
+oxalic_acid_dihydrate | - | - | What makes rhubarb leaves poisonous. It takes rust stains out of cloth and wood.
+oxalic_acid_solution | - | oxalic acid, water | Your teeth feel rough after spinach because of it. Most kidney stones are its salt with calcium.
+oxalic_acid_nickel_solution | - | oxalic acid, nickel, water | Oxalic acid grabs a metal with two arms, and carries it along.
+oxalic_acid_silicon_solution | - | oxalic acid, silicon, water | Fungi make oxalic acid to eat stone with. They began doing so long before we did.
+ammonium_formate | - | - | Half of it is the acid of ants. With some palladium it hands out hydrogen, without a bottle of gas.
+dissolved_calcium_acetate | - | calcium acetate, water | Chalk in vinegar. Dried and heated, it gives acetone, which British shells depended on in 1914.
+saline_antiseptic | - | salt, iodine, water | Iodine was put on the wounds of the American Civil War. Hospitals still paint the skin with it before they cut.
+rad_away | - | potassium iodide, Prussian blue, DTPA | The medicine from Fallout. Its parts are real, each against another poison: iodine, caesium and plutonium.
+
+# On the way to plastics, chips and glass
+fluorotoluene_mixture | - | fluorotoluene, chlorine | In the dark these two leave each other alone.
+activated_fluorotoluene_mixture | - | fluorotoluene, chlorine | Light breaks the chlorine in two, and one after another the hydrogens on the ring's arm are swapped for it.
+benzenediazonium_fluoroborate | - | - | Warm it, and nitrogen flies off and fluorine takes its place. Günther Schiemann and Günther Balz found that in 1927.
+fluorobenzene_gas_mixture | - | fluorobenzene, nitrogen, boron trifluoride | On the way to PEEK, a plastic so strong and harmless that surgeons put it between the bones of a spine.
+chloroacetic_mixture | - | acetic acid, chlorine | The acid of vinegar, with chlorine on it. The thickener in ice cream and toothpaste is made with it.
+overbased_magnesium_sulfonate | - | alkylbenzene, sulfur trioxide, magnesium | A soap with spare magnesium in it. In real motor oil it eats up acid before that eats the engine.
+dielectric_mirror_solution | - | silica, titanium and tantalum oxides, germanium, enderium | Thin layers of glass like these, a quarter of a wave each, make the mirrors inside a laser.
+germanium_disulfide | - | - | This white powder is how germanium was first seen, in 1886. Mendeleev had said fifteen years before that it had to exist.
+gallium_sulfide | - | - | Yellow, and built in layers that peel off one by one, like graphite.
+lead_metasilicate | alamosite | - | Nearly three quarters lead. Lead is what gives crystal glass its ring.
+manganese_oxide | manganosite | - | Emerald green when it is fresh. In air it slowly turns black.
+sodium_metavanadate | - | - | Vanadium leaves its ore like this, after roasting with soda.
+advanced_soldering_alloy | - | - | Solder without lead. Europe has asked for that in nearly all electronics since 2006.
+reinforced_epoxy_resin | FR-4 | epoxy, glass fiber | The green board under nearly every chip is this.
+construction_foam | - | rubber, concrete | From IndustrialCraft: sprayed around cables, it dries into a wall that is hard to blow up.
+ferrite_mixture | - | - | Baked in oxygen, it becomes a magnet that carries no electricity.
+elemental_reduction_fluid | - | pulsating dust, hydrofluoric acid | Turns coal and end stone into the powders of Thermal's elementals, without a fight.
+
+# More ores and stones
+bismite | bismuth ocher | - | Bismuth oxide is what makes crackling fireworks crackle.
+cuprorhodsite | - | - | One of the few minerals of rhodium. First found in Siberia in 1985, in grains hardly wider than a hair.
+ferrosilite | - | - | The iron end of the pyroxenes, a family that a good part of the Earth's mantle is made of.
+black_quartz | morion | - | From the mod Actually Additions. Real quartz can get this dark too, from millions of years of weak radiation.
+basaltic_mineral_sand | - | basalt, magnetite | The black beaches of Iceland are this: lava ground up by the sea.
+granitic_mineral_sand | - | granite, magnetite | Japan has little iron ore, so the steel of its swords was smelted from black sand like this.
+metal_mixture | - | hematite, bauxite, pyrolusite, barite, chromite, ilmenite | Plain stone has a little of every metal in it. An ore is only a place where it pays to dig.
+extraterrestrial_metal_mixture | - | ilmenite, chromite, pyrolusite, wulfenite, tungstate | Sifted out of the dust of Mars. Tutankhamun had a dagger of metal from the sky.
+darmstadtite | - | - | Only the game has an ore of it. All real darmstadtium was made atom by atom, in a machine.
+dulysite | - | duranium, chlorine | A gem that the metal for starship hulls is won from.
+kaemanite | - | trinium, tantalum, oxygen | Trinium and tantalum in one ore: a metal from a series, next to one from your phone.
+snowchestite | - | naquadah oxide, pyromorphite | An ore of naquadah with a good deal of lead in it. Only the harder modes of Monifactory have it.
+purpur | - | end stone, mica, purpurite, ender shards | Built from popped chorus fruit. Purpura was the Romans' word for purple.
+prismarine_slurry | - | prismarine, aqua regia | Guardians in acid. Out come copper, cobalt, iodine and antimony, all of which the sea really has a trace of.
+chitinous_mixture | - | chitin, hydrochloric acid | Chitin is the armor of crabs and beetles. Of all that living things make, only cellulose is more common.
+cracked_chitinous_mixture | - | glucosamine, hydrochloric acid | Broken up, chitin gives glucosamine, which people take for their knees.
+
+# Naquadah, the long way round
+impure_enriched_naquadah_solution, impure_naquadria_solution | - | naquadah, fluoroantimonic acid | Only fluoroantimonic acid gets naquadah apart. It is real, and by far the strongest acid there is.
+enriched_naquadah_solution | - | enriched naquadah, fluorine | What Stargate's scientists needed a whole planet's mines for, in a tank.
+naquadria_solution | - | naquadria, fluorine | In Stargate a Goa'uld first made naquadria, out of naquadah. The people who dug it up thousands of years later nearly lost their planet.
+acidic_enriched_naquadah_solution | - | enriched naquadah solution, sulfuric acid | Sulfuric acid pulls the metal out as a sulfate. Real uranium leaves its ore the same way.
+acidic_naquadria_solution | - | naquadria solution, sulfuric acid | The fluorine comes off as a gas. Real fluorine sets fire to nearly anything, so don't stand too close.
+enriched_naquadah_sulfate | - | - | Hydrogen in a blast furnace turns it into metal, and gives the sulfuric acid back.
+naquadria_sulfate | - | - | One step from the metal: hydrogen takes the sulfate, naquadria is left.
+enriched_naquadah_waste | - | naquadria solution, barium sulfide, sulfuric acid | Nothing is waste here: distil it, and there is naquadria in it.
+naquadria_waste | - | enriched naquadah solution, gallium sulfide, sulfuric acid | Distil it, and it gives enriched naquadah again. The two wastes feed each other.
+trinium_sulfide | - | - | Zinc takes the sulfur and leaves trinium. Real lead and antimony were freed with iron in the same way.
+raw_naquadah_solution | - | naquadah, naquadria, uranium or plutonium, piranha solution | The start of naquadah fuel. Piranha solution eats the metals, and an accelerator does the rest.
+active_naquadah_blend | - | isotopes of naquadah | Naquadah that has been shot at in a particle accelerator. No two atoms weigh the same any more.
+light_naquadah_isotope_fraction | - | light isotopes of naquadah | Isotopes are the same element with fewer or more neutrons. These have few.
+medium_naquadah_isotope_fraction | - | middling isotopes of naquadah | Distilling can really part isotopes: heavy water, which boils 1.4 °C later, is made pure that way.
+heavy_naquadah_isotope_fraction | - | heavy isotopes of naquadah | Heavy atoms are the ones that split. Of uranium, seven atoms in a thousand do so easily.
+naquadah_isotope_sludge | - | the heaviest isotopes of naquadah | Settles to the bottom, as anything this heavy would.
+cracked_light_naquadah_isotope_fraction | - | light fraction, neutrons | Neutrons have no charge, so nothing pushes them away from a nucleus.
+cracked_medium_naquadah_isotope_fraction | - | medium fraction, neutrons | Cracked like oil, only here the atoms break and not the chains. Europium and cerium are among the pieces.
+cracked_heavy_naquadah_isotope_fraction | - | heavy fraction, neutrons | Lise Meitner worked out on a walk in the snow, at Christmas 1938, that an atom can break in two.
+cracked_naquadah_isotope_sludge | - | isotope sludge, neutrons | Atoms can also swallow the neutron and grow. That is how curium and what lies beyond is made in a real reactor.
+heavy_atomic_residue | - | neptunium, plutonium, naquadah | What is heavier than uranium hardly exists in nature. Reactors make plutonium by the ton.
+superheavy_atomic_residue | - | elements beyond number 103 | Physicists hope for an island of stability out there, where atoms last. So far the best of them last about a day, and most far less.
+cracked_heavy_atomic_residue | - | heavy residue, neutrons | One split atom sets two or three neutrons free, and each can split another. That is the whole idea of a reactor.
+cracked_superheavy_atomic_residue | - | superheavy residue, neutrons | Atoms this big would rather be two small ones, and need hardly a push.
+purified_heavy_residue | - | heavy atomic residue | Cleaned with activated carbon, like the water in an aquarium.
+purified_superheavy_residue | - | superheavy atomic residue | Clean enough to be shot at with actinium.
+exotic_particle_solution | - | heavy residue, americium | Exotic particles are real: about one muon a second goes through your hand, from the sky.
+hyperdegenerate_matter | - | superheavy residue, actinium | Degenerate matter is real too: a white dwarf star is made of it. A teaspoon weighs as much as an elephant.
+crude_naquadah_fuel | - | naquadah fractions, gasoline or wither gas | Like crude oil, it burns, but it was meant for better things.
+naquadah_fuel | - | enriched naquadah, naquadah fractions, exotic particles | For a Large Naquadah Reactor. In Stargate a naquadah generator small enough to carry powers a whole base.
+naquadah_superfuel | - | naquadah fuel, hyperdegenerate matter, californium, eltz | The best fuel in the pack. Californium alone costs 27 million dollars a gram in the real world.
+crude_naquadah_fuel_depleted | - | used naquadah fuel | Burnt, and still hot for a very long time.
+naquadah_fuel_depleted | - | used naquadah fuel | Real used fuel still holds over nine tenths of its energy. Few countries go to the trouble of getting it out.
+naquadah_superfuel_depleted | - | used naquadah superfuel | Spent, and sealed away. It will outlast the factory that burned it.
+naquadah_oxide | - | naquadah, oxygen | Naquadah that has rusted, more or less.
+naquadah_hydroxide | - | naquadah, oxygen, hydrogen | Bake it and only the oxide stays, just as with aluminium.
+neocryolite | - | caesium, naquadah, fluorine | Real cryolite made aluminium cheap. The only mine for it was in Greenland, and it was empty by 1987.
+hot_naquadah_oxide_neocryolite_solution | - | naquadah oxide, neocryolite | Melted, with a current through it. In 1886 two men of 22, who had never met, both found this out for aluminium.
+naquadah_oxide_petro_solution | - | naquadah oxide, petrotheum | Petrotheum is liquid earth, from the mod Thermal Foundation. It ate its way through stone there.
+naquadah_oxide_aero_solution | - | naquadah oxide, aerotheum | Aerotheum is liquid air, from the mod Thermal Foundation.
+tritium_radon_difluoride | - | - | Radon hardly reacts with anything, but it does with fluorine. Half of it is gone in four days.
+
+# Superconductors and other metals of the late game
+samarium_iron_arsenic_oxide | - | - | Real. Found in China in 2008, it conducts without any loss below -218 °C. Until then iron was thought to spoil that.
+indium_tin_barium_titanium_cuprate | - | - | The real cuprates of 1987 were the first superconductors that need only liquid nitrogen, which costs less than milk.
+uranium_rhodium_dinaquadide | - | uranium, rhodium, naquadah | With germanium in place of naquadah it is real, and a strong magnet, which should ruin it, switches it on.
+enriched_naquadah_trinium_europium_duranide | - | enriched naquadah, trinium, europium, duranium | Two metals from Stargate and one from Star Trek. Only the europium has ever been on Earth.
+ruthenium_trinium_americium_neutronate | - | ruthenium, trinium, americium, neutronium, oxygen | The americium you may have at home: there is a speck of it in many smoke detectors.
+neptunium_palladium_aluminium | - | - | Real, down to the numbers in its formula. In 2007 it became the first superconductor with neptunium, below -268 °C.
+lanthanum_gold_cadmium_curium_sulfate | - | - | Lanthanum is good for wires. With hydrogen, squeezed as hard as at the edge of the Earth's core, it has no resistance at -23 °C.
+osmium_tantalum_einsteinium_caesium_omnide | - | osmium, tantalum, einsteinium, caesium, omnium | Einsteinium was found in the dust of the first hydrogen bomb, in 1952, and kept secret for three years.
+eltic_neptunium_antimony_terbium_germanium_carbide | - | eltz, neptunium, antimony, terbium, germanium, carbon | Six things in one name. Nobody says it twice.
+trinaquadalloy | - | trinium, enriched naquadah, lanthanum, tungsten carbide | Trinium for its strength, naquadah for its power, and tungsten carbide because it goes with anything.
+darconite | - | - | Darmstadtium, cobalt and nitrogen. A real atom of darmstadtium lasts some ten seconds at best.
+hyperdegenerate_darconite | - | darconite, hyperdegenerate matter | Darconite wire baked in the stuff of dead stars. After that it loses no power at all.
+necrosiderite | - | - | Greek for dead iron. It comes out of the insides of magnetic capacitors.
+necrosiderite_oxide | - | necrosiderite, oxygen | Even dead iron rusts.
+cryolobus | - | red or blue steel, sculk | Steel with sculk in it. Cryo is Greek for frost.
+cryococcus | - | cryolobus, a Warden's heart | The real Cryococcus is a yeast from pigeon droppings, and nothing you want in your lungs.
+microversium | - | steel, glowstone, redstone, deuterium | For machines that send tiny miners into other, smaller universes.
+omnium | - | a bit of everything | Omni is Latin for all: it takes a long row of different metals, one after the other.
+meta_null | null | nothing | Tony Hoare put null into a programming language in 1965, and later called it his billion-dollar mistake.
+monium | - | - | The pack is named after it. Its wire carries more than anything else, and loses nothing.
+activated_netherite | - | netherite, crystal matrix | Made on a smithing table, with a template. It goes into infinity.
+transcendental_matrix | - | crystal matrix, a soul | Crystal matrix after a bath in considerate oils. It goes into infinity.
+ardite_sand | - | ardite, nether stone | Washed out of netherite scrap with Thermal's liquid earth. The scrap held two metals all along.
+impure_molten_ardite | - | ardite, netherite | Netherite scrap melted in liquid fire. Freeze it quickly, and ardite and netherite part.
+ardite_slurry | - | ardite sand, nitric acid | Spin it and a salt falls out, and a little of the rarest metals with it.
+ardite_salt | - | - | One step from the metal. Goldsmiths used nitric acid to part silver from gold, much as was done here.
+fluxed_ardite | - | ardite, redstone flux | Ardite that has been charged. It hums a little.
+dark_soularium | - | soularium, dark steel | Soularium that has met dark steel and tritium in a blast furnace. The souls have not cheered up.
+electrum_flux | fluxed electrum | electrum, lumium, signalum, flux dust | From Redstone Arsenal: tools of it run on power instead of wearing out.
+empowered_flux | - | - | Flux is Latin for flow. Magnets have it, solder needs it, and here it is power.
+gemstone_empowered | - | - | The Empowerer of Actually Additions stands in the middle, and four others give up their power to it.
+resonating_redstone | - | - | Every crystal has a note it likes best. Watches and radios keep time by it.
+
+# Eltz
+eltz | - | - | Shares its name with a castle in Germany that has belonged to one family for over 800 years.
+dusty_helium | - | helium, eltz, metals, ash | What a helium plasma carries off when it blows over the ash of coal.
+eltz-enriched_helium | - | helium, eltz | Sorted in a centrifuge, like uranium as a gas. It takes thousands of those to make a difference.
+eltz-depleted_helium | - | helium, metals, ash | The half without the eltz. The helium in it can be used again, and it should be: the Earth is running low.
+eltic_sludge | - | ash residue, eltz helium, hexafluorosilicic acid | Throw it in with a gem and a pinch of eltz, and a crystal grows.
+impure_eltic | - | - | Bake it with carbon and it gives eltz, with iron, silicon and a little aluminium on the side.
+
+# Dragons, the Nether and the End
+nether_air | - | carbon monoxide, sulfur dioxide | Two poisons in one breath. Real volcanoes give off both.
+liquid_nether_air | - | carbon monoxide, sulfur dioxide | Sulfur dioxide was the cold in the first refrigerators. When one leaked, people had to leave the house.
+ender_air | - | nitrogen dioxide, deuterium | You would think the End has no air, but a Gas Collector finds some.
+liquid_ender_air | - | nitrogen dioxide, deuterium, noble gases, ender pearl | Let it warm up slowly and each part boils off in its turn. Real air is taken apart like that.
+ender_shard | - | - | A splinter of the End. Purpur is full of them.
+nether_conduit | - | pyrotheum, netherrack, wither powder | Liquid fire, stone that never stops burning, and dust of the Wither.
+wither_bone | - | - | From a Wither Skeleton, blackened all the way through.
+wither_gas | - | LPG, nitrobenzene, wither powder | Camping gas with some Wither in it, for a gas turbine. Not for camping.
+jean_gasoline | - | gasoline, rocket fuel, chlorine trifluoride, dragon's breath | Chlorine trifluoride sets fire to sand, glass and concrete. Someone thought gasoline needed more of that.
+hydrochloric_dragon_scale_solution | - | dragon scales, hydrochloric acid | Dragon scales hold manganese, graphite and tantalum. Now we know what those wings are so strong with.
+hydrochloric_manganese_solution | - | manganese, hydrochloric acid | The part of a dragon that is good for steel.
+graphitic_tantalum | - | graphite, tantalum | What a dragon scale is after an acid bath. Graphite is light, and tantalum melts only above 3,000 °C.
+hydrofluoric_graphitic_tantalum_solution | - | graphite, tantalum, hydrofluoric acid | Tantalum is hardly touched by any acid but this one. Graphite isn't touched even by this one.
+hydrofluoric_tantalum_solution | - | tantalum, hydrofluoric acid | Real tantalum goes through hydrofluoric acid too, to get rid of the niobium it is always found with.
+
+# Things that live, or used to
+meat | - | water, protein, fat | Scratches on old bones show that our ancestors cut it off with stones 2.6 million years ago.
+rotten_meat | tainted meat | - | Zombies leave it. Washed with iodine, some of it can still be used.
+rotten_sludge | - | fertilizer, blood | What is washed off tainted meat. Plants don't mind.
+gelatin_mixture | - | collagen, phosphoric acid, water | Real gelatin comes from bones soaked in acid as well.
+bacterial_sludge | - | biomass, bacteria | Bacteria can double every twenty minutes. With enough food they would outweigh the Earth in two days.
+enriched_bacterial_sludge | - | bacterial sludge, uranium | Some real bacteria breathe uranium. They have been used to clean it out of ground water.
+mutagen | - | - | Distilled from bacteria that were fed uranium. Radiation gave us real food too, such as the reddest grapefruit.
+raw_growth_medium | - | meat, salt, calcium, agar, mutagen | Soup for cells. The first ones to live in a bottle for good came from Henrietta Lacks, in 1951.
+sterilized_growth_medium | - | growth medium | One stray germ would eat it all. Louis Pasteur showed that boiled broth stays clear if no dust gets in.
+living_solder_base | - | - | Rose gold, tin, gallium and molybdenum, waiting for a pulse.
+living_soldering_alloy | living solder | living solder base, stem cells, blood | Solder with a pulse. Circuits that think are held together with it.
+bioalloy_base | - | blue alloy, lead, lutetium, xenon | A metal that sculk likes to grow in.
+sculk_bioalloy | - | bioalloy base, sculk | Grown in a vat, not cast. Better keep it away from noise.
+sculk_agar | - | collagen, biotite, potassium cyanide, experience | What sculk is fed on, in place of the dead. The cyanide doesn't seem to bother it.
+hadal_sculk | - | sculk, mutagen, glycerol, isoprene | The hadal zone is the sea below six kilometers, named after Hades, the Greek land of the dead.
+experience_attuned | - | amethyst, dark soularium, lapis | Lapis pays for enchanting, amethyst rings, and soularium remembers.
+logical_residue | - | crushed circuits | What is left of a computer when its memories are taken out: only the ones and zeros.
+sludge_of_memory | - | crushed circuits | Everything the circuits ever knew, but not in order.
+essence_of_knowledge | - | sludge of memory, sparks of conscience | Brewed from what old circuits remember. Best served with a conscience.
+considerate_oils | - | logical residue, essence of knowledge | Oil that thinks before it burns.
+transcendental_spirit | - | essence of knowledge, sparks of conscience | Fill a vial with it, and the vial has a soul.
+mana | primal mana | - | A Polynesian word for the power in people and things. Games have it from a story Larry Niven wrote in 1969.
+magic | - | - | Any technology that is far enough along looks just like it, wrote Arthur C. Clarke.
+
+# The other dyes
+cyan_dye | - | - | The cyan in every printer was found by mistake in a Scottish dye works, in 1928.
+light_blue_dye | - | - | The first color that was made and not found is a light blue: Egypt baked it out of sand, lime and copper 5,000 years ago.
+gray_dye | - | - | Painters like to mix gray without black, from blue and orange.
+light_gray_dye | - | - | A cloud is white water. It looks gray from below because so little light gets through.
+lime_dye | - | - | Eyes see this yellow-green best of all colors. That is why safety vests have it.
+pink_dye | - | - | In 1979 cells in an American prison were painted pink to calm people down. Later tests found that it did nothing.
