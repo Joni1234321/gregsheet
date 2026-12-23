@@ -234,10 +234,10 @@ object States {
                     val sway = 0.6 * Math.sin(t * (1.3 + i % 4 * 0.3) + i * 2)
                     ball(color, 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
                 }
-                matter == CompatPipes.Matter.GAS -> flying(balls(7), 3.0, 1.0)
+                matter == CompatPipes.Matter.GAS -> flying(balls(7), 3.0, 0.5)
                 else -> {
-                    flying(balls(6), 3.0, 2.5)
-                    flying(List(11) { ELECTRON }, 1.1, 6.0)
+                    flying(balls(6), 3.0, 1.2)
+                    flying(List(11) { ELECTRON }, 1.1, 3.0)
                 }
             }
             writeUp(graphics, tr("tooltip.matter_" + (matter?.let { lower(it.name) } ?: "solid")), x + W + 1f, y + H / 2f, H.toFloat())

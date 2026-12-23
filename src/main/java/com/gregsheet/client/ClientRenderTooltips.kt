@@ -41,7 +41,7 @@ object ClientRenderTooltips {
         /** Under a divider, for flavour: its molecule, atom or crystal, beside it rows of a label and a value, as chemistry sites have them, and a text below. */
         var molecule: Molecules.Drawing? = null
         var model: Elements.Model? = null
-        /** An element's tile and crystal, side by side above the rows. */
+        /** An element's tile over the table and its atom above the rows, its crystal beside that. */
         var atom: Elements.Atom? = null
         var crystal: Crystals.Piece? = null
         /** Where it melts or boils, at the right. */
@@ -346,6 +346,11 @@ object ClientRenderTooltips {
         const val TABLE_H = 9 * CELL + 2
         const val TILE_W = 72
         const val TILE_H = 52
+        /** How much smaller the tile is drawn over the table, and the height of both with the group's name between them. */
+        const val TILE_SIZE = 0.75f
+        const val TILED_H = 52 + TABLE_H
+        /** The same for the atom: big and quick it draws the eye away from the text. */
+        const val ATOM_SIZE = 0.7f
         val COLORS = mapOf("alkali metal" to 0xE3AE4B, "alkaline earth metal" to 0xD6D96A, "transition metal" to 0xE89A88, "post-transition metal" to 0x86C0DB,
             "metalloid" to 0x74CDA2, "nonmetal" to 0x8EDB7C, "halogen" to 0x5FD3C8, "noble gas" to 0xC79AE3, "lanthanide" to 0xCDAA6C, "actinide" to 0xEA98BE)
 
@@ -399,7 +404,7 @@ object ClientRenderTooltips {
             val since = Timelines.year(year)
             val gap = Math.min(5.5f, 22f / shells.size)
             fun radius(shell: Int) = 8 + gap * (shell + 1)
-            override val size = Math.ceil(2.0 * radius(shells.lastIndex) + 3).toInt()
+            override val size = Math.ceil((2.0 * radius(shells.lastIndex) + 3) * ATOM_SIZE).toInt()
             val rings by lazy { shells.indices.map { i -> id("gregsheet:atom/${number}_$i")!!.also { ClientGui.SmoothTexture(ring(i), it, 3) } } }
 
             /** One ring with its electrons, the innermost with the nucleus too. It fills the picture but for 2 at each side. */
@@ -423,29 +428,34 @@ object ClientRenderTooltips {
 
             override val lit get() = listOf(this)
 
-            /** Its box of the periodic table: number, symbol, name and mass, the electrons of each ring at the right, and its group under it. */
+            /** Its box of the periodic table: number, symbol, name and mass, the electrons of each ring at the right, and its group under it. As wide as the table. */
             fun drawTile(graphics: GuiGraphics, x: Int, y: Int) {
                 fun write(text: String, left: Float, top: Float, scale: Float, ink: Int = 0x1B1B1D) =
                     graphics.at(left, top, scale) { graphics.drawString(font, Tip.colored(ink, text), 0, 0, Theme.TEXT, false) }
-                graphics.fill(x, y, x + TILE_W, y + TILE_H, Color(color).darker().rgb)
-                graphics.fill(x + 1, y + 1, x + TILE_W - 1, y + TILE_H - 1, color)
-                write("$number", x + 4f, y + 4f, 1f)
-                write(formula.substringBefore('-'), x + 4f, y + 12.5f, 2f)
-                write(name, x + 4f, y + 31f, Math.min(1f, 53f / font.width(name)))
-                write(mass, x + 4f, y + 41f, 1f)
-                shells.forEachIndexed { i, n -> write("$n", x + TILE_W - 4 - font.width("$n") * 0.7f, y + 4 + i * 6.4f, 0.7f) }
-                write(group, x + 1f, y + TILE_H + 2.5f, 0.75f, color and 0xFFFFFF)
+                graphics.at(x + (TABLE_W - TILE_W * TILE_SIZE) / 2, y.toFloat(), TILE_SIZE) {
+                    graphics.fill(0, 0, TILE_W, TILE_H, Color(color).darker().rgb)
+                    graphics.fill(1, 1, TILE_W - 1, TILE_H - 1, color)
+                    write("$number", 4f, 4f, 1f)
+                    write(formula.substringBefore('-'), 4f, 12.5f, 2f)
+                    write(name, 4f, 31f, Math.min(1f, 53f / font.width(name)))
+                    write(mass, 4f, 41f, 1f)
+                    shells.forEachIndexed { i, n -> write("$n", TILE_W - 4 - font.width("$n") * 0.7f, 4 + i * 6.4f, 0.7f) }
+                }
+                val size = Math.min(0.7f, TABLE_W.toFloat() / font.width(group))
+                write(group, x + (TABLE_W - font.width(group) * size) / 2, y + TILE_H * TILE_SIZE + 2.5f, size, color and 0xFFFFFF)
             }
 
-            /** Its electrons go round, the inner ones faster. */
+            /** Its electrons go slowly round, the inner ones faster. */
             override fun draw(graphics: GuiGraphics, x: Float, y: Float) {
                 for (i in shells.indices) {
-                    graphics.at(x, y, (radius(i) + 2) / 32) {
-                        graphics.pose().mulPose(Axis.ZP.rotationDegrees(Util.getMillis() % 3_600_000 * 0.05f / (i + 1)))
+                    graphics.at(x, y, (radius(i) + 2) / 32 * ATOM_SIZE) {
+                        graphics.pose().mulPose(Axis.ZP.rotationDegrees(Util.getMillis() % 3_600_000 * 0.02f / (i + 1)))
                         graphics.picture(rings[i], -32, -32, 64, 64)
                     }
                 }
-                formula.substringBefore('-').let { graphics.at(x - font.width(it) / 2f, y - 4, 1f) { graphics.drawString(font, it, 0, 0, Theme.TEXT, false) } }
+                formula.substringBefore('-').let {
+                    graphics.at(x - font.width(it) * ATOM_SIZE / 2, y - 4 * ATOM_SIZE, ATOM_SIZE) { graphics.drawString(font, it, 0, 0, Theme.TEXT, false) }
+                }
             }
         }
     }
@@ -657,32 +667,36 @@ object ClientRenderTooltips {
      */
     class Card(measure: GuiGraphics, tip: Tip, least: Int) {
         val molecule = tip.molecule?.shown.orEmpty()
-        /** Flat and 3D stand side by side, or below each other where that gets too wide. */
-        val beside = molecule.sumOf { it.width } <= 150
-        val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOf { it.width }
+        val atom = tip.atom
+        /** Flat and 3D stand side by side, or below each other where that gets too wide, and beside an element's atom. */
+        val beside = atom == null && molecule.sumOf { it.width } <= 150
+        val moleculeW = if (beside) molecule.sumOf { it.width + 10 } - 10 else molecule.maxOfOrNull { it.width } ?: -10
         val moleculeH = if (beside) molecule.maxOfOrNull { it.height } else molecule.sumOf { it.height + 6 } - 6
         val facts = tip.facts
         val model = tip.model
-        val picW = maxOf(0, moleculeW, if (model == null) 0 else Elements.TABLE_W)
-        val picH = listOfNotNull(moleculeH, model?.size?.takeIf { it > 0 }, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
+        /** At the left: an element's tile over the table, else the molecule and what turns. */
+        val picW = maxOf(0, if (atom == null) moleculeW else 0, if (model == null) 0 else Elements.TABLE_W)
+        val picH = if (atom != null) Elements.TILED_H
+            else listOfNotNull(moleculeH, model?.size?.takeIf { it > 0 }, model?.let { Elements.TABLE_H }).let { it.sum() + 6 * Math.max(0, it.size - 1) }
         val aside = if (picW == 0) 0 else picW + 10
         val labelW = facts.maxOfOrNull { font.width(it.first) + 8 } ?: 0
-        val atom = tip.atom
         val crystal = tip.crystal
         val thermometer = tip.thermometer
         val state = tip.state
         val timeline = tip.timeline
         val scale = tip.scale
         val parts = tip.parts
-        val tileH = if (atom == null) 0 else Elements.TILE_H + 14
-        /** State, scale and thermometer stand above the rows beside an element's tile and crystal, else at the right of the rows. */
+        /** An element's molecule and atom, above the rows. */
+        val atomW = if (atom == null) 0 else moleculeW + 10 + atom.size + 5
+        val atomH = if (atom == null) 0 else 66
+        /** State, scale and thermometer stand beside those and the crystal, for what is no element at the right of the rows. */
         val heatW = if (thermometer == null) 0 else Thermometers.WIDTH
         val stateW = if (state == null) 0 else States.WIDTH
         val scaleW = if (scale == null) 0 else Scales.WIDTH
         val sideW = if (atom == null) stateW + scaleW + heatW else 0
         val sideH = Math.max(if (thermometer == null && scale == null) 0 else Thermometers.H + 10, state?.height ?: 0)
-        val tilesW = if (atom == null) 0 else Elements.TILE_W + stateW + (if (crystal == null) 0 else 74)
-        val aboveH = tileH + (if (parts.isEmpty()) 0 else Tubes.H)
+        val tilesW = if (atom == null) 0 else atomW + stateW + (if (crystal == null) 0 else 74)
+        val aboveH = atomH + (if (parts.isEmpty()) 0 else Tubes.H)
         val rowsH = aboveH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
         val factsH = maxOf(rowsH, picH, sideH)
         val inner = maxOf(least, aside + tilesW + heatW + scaleW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W, Tubes.width(parts),
@@ -697,29 +711,34 @@ object ClientRenderTooltips {
             val top = y + 4
             graphics.fill(x + 1, y - 1, x + w - 1, y, Theme.CARD_LINE)
             val picY = top + (factsH - picH) / 2
+            val atomY = top + (factsH - rowsH) / 2
+            val rowsY = atomY + aboveH
+            val moleculeX = x + 5 + (if (atom == null) (picW - moleculeW) / 2 else aside)
+            val moleculeY = if (atom == null) picY else atomY + 26 - moleculeH!! / 2
             var at = 0
             for (it in molecule) {
-                if (beside) { graphics.picture(it.texture, x + 5 + (picW - moleculeW) / 2 + at, picY + (moleculeH!! - it.height) / 2, it.width, it.height) }
-                else { graphics.picture(it.texture, x + 5 + (picW - it.width) / 2, picY + at, it.width, it.height) }
+                if (beside) { graphics.picture(it.texture, moleculeX + at, moleculeY + (moleculeH!! - it.height) / 2, it.width, it.height) }
+                else { graphics.picture(it.texture, moleculeX + (moleculeW - it.width) / 2, moleculeY + at, it.width, it.height) }
                 at += if (beside) it.width + 10 else it.height + 6
             }
-            model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f)
+            if (atom == null) { model?.draw(graphics, x + 5 + picW / 2f, picY + picH - Elements.TABLE_H - 6 - model.size / 2f) }
+            else {
+                atom.drawTile(graphics, x + 5, picY)
+                atom.draw(graphics, x + aside + atomW - atom.size / 2f, atomY + 26f)
+            }
             model?.let { Elements.drawTable(graphics, x + 5 + (picW - Elements.TABLE_W) / 2, picY + picH - Elements.TABLE_H, it.lit) }
-            val tileY = top + (factsH - rowsH) / 2
-            val rowsY = tileY + aboveH
-            atom?.drawTile(graphics, x + 5 + aside, tileY)
-            crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, tileY + 26f, 0.8f)
+            crystal?.draw(graphics, x + aside + atomW + 41f, atomY + 26f, 0.8f)
             if (atom == null) {
                 state?.draw(graphics, x + w - heatW - scaleW - States.WIDTH, top + (factsH - sideH) / 2)
                 scale?.draw(graphics, x + w - heatW - scaleW, top + (factsH - sideH) / 2)
                 thermometer?.draw(graphics, x + w - heatW, top + (factsH - sideH) / 2)
             }
             else {
-                state?.draw(graphics, x + aside + Elements.TILE_W + 10, tileY)
-                thermometer?.draw(graphics, x + aside + tilesW + 10, tileY)
-                scale?.draw(graphics, x + aside + tilesW + heatW + 10, tileY)
+                state?.draw(graphics, x + aside + atomW + 10, atomY)
+                thermometer?.draw(graphics, x + aside + tilesW + 10, atomY)
+                scale?.draw(graphics, x + aside + tilesW + heatW + 10, atomY)
             }
-            if (parts.isNotEmpty()) { Tubes.draw(graphics, parts, x + 5 + aside, tileY + tileH) }
+            if (parts.isNotEmpty()) { Tubes.draw(graphics, parts, x + 5 + aside, atomY + atomH) }
             timeline?.draw(graphics, x + 5 + aside, rowsY + facts.size * 12 + 2, w - 10 - aside - sideW)
             facts.forEachIndexed { i, (label, value) ->
                 val rowY = rowsY + i * 12
