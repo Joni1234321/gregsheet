@@ -688,7 +688,7 @@ platinum_group_residue | - | iridium, osmium, rhodium, ruthenium, rare earths | 
 crude_platinum_residue | - | - | The Inca and their neighbors worked platinum long before Europe could melt it.
 crude_palladium_residue | - | - | More palladium is under cars than anywhere else. That is why thieves saw off exhaust pipes.
 crude_rhodium_residue | - | rhodium, water | Of all metals that are traded, this one has been the dearest most of the time.
-platinum_palladium_leachate | - | platinum, palladium, aqua regia | Two Nobel Prize medals once hid from the Nazis like this: dissolved in aqua regia, in a jar on a shelf. Those were gold.
+platinum_palladium_leachate | - | platinum, palladium, aqua regia | Aqua regia takes both at once. To part them, refiners stir in sal ammoniac: the platinum falls out first.
 platinum_metallic | - | - | From 1889 to 2019 a kilogram was a cylinder of platinum with some iridium, in a vault near Paris.
 palladium_metallic | - | - | Let hydrogen press against it and only the hydrogen gets through, so it makes the purest there is.
 palladium_rich_ammonia | - | - | Palladium goes into ammonia and other metals stay behind. With acid it falls out again, bright yellow.
@@ -890,3 +890,129 @@ gray_dye | - | - | Painters like to mix gray without black, from blue and orange
 light_gray_dye | - | - | A cloud is white water. It looks gray from below because so little light gets through.
 lime_dye | - | - | Eyes see this yellow-green best of all colors. That is why safety vests have it.
 pink_dye | - | - | In 1979 cells in an American prison were painted pink to calm people down. Later tests found that it did nothing.
+
+# Molecules: their other names and formulas are in molecules.txt
+# Water and air
+water | - | - | Nearly alone in getting lighter when it freezes. If ice sank, lakes would freeze from the bottom up, fish and all.
+distilled_water | - | - | Boiled and caught again, so nothing is dissolved in it. It hardly conducts electricity.
+ice | - | - | There are some twenty kinds of ice. One of them, under enormous pressure, melts only above 100 °C.
+steam | - | - | Takes 1,700 times the room of the water it was. That push ran the 19th century, and still makes most of our electricity.
+carbon_dioxide | - | - | Joseph Priestley lived next to a brewery, caught this from the vats, and invented soda water in 1767.
+carbon_monoxide | - | - | No smell, and it holds on to blood 200 times better than oxygen does. Miners took canaries down to warn them.
+nitric_oxide | - | - | Your body makes it to widen the blood vessels. Nitroglycerin and Viagra work by it, which was worth a Nobel Prize.
+nitrogen_dioxide | - | - | The brown in the haze over a big city.
+nitrous_oxide | - | - | Humphry Davy gave parties with it in 1799. It numbs at the dentist's, whips cream, and makes race cars faster.
+sulfur_dioxide | - | - | Keeps wine and dried apricots. A volcano threw up so much of it in 1815 that Europe had no summer the year after.
+sulfur_trioxide | - | - | In water it turns into a mist of sulfuric acid that nobody can catch, so factories lead it into sulfuric acid instead.
+ammonia | - | - | Fritz Haber made it out of air in 1909. About half the nitrogen in your body has been through a factory like his.
+
+# Acids
+hydrochloric_acid | - | - | Steel sheets take a bath in it to lose their rust before they are painted or plated.
+hydrofluoric_acid | - | - | Etches glass, so it comes in plastic bottles. On skin it hardly hurts at first, and then it goes for the bones.
+nitric_acid | - | - | The acid test: it dissolves copper and silver, but not gold. So a drop of it tells whether a ring is real.
+nitrous_acid | - | - | Falls apart within hours, so it is brewed on the spot. More than half of all dyes are made with it.
+phosphoric_acid | - | - | The sour in cola. Nearly all the rest of it goes into fertilizer.
+hypochlorous_acid | - | - | Your white blood cells make it to kill germs. It does the same work in a swimming pool.
+tungstic_acid | - | - | Carl Wilhelm Scheele got it out of a heavy white stone in 1781. Two years later two brothers in Spain had the metal.
+oxalic_acid | - | - | Beekeepers drip it into their hives in winter. The mites die, and the bees don't mind.
+formic_acid | - | - | Formica is Latin for ant: in 1671 John Ray got it by distilling a great many of them.
+acetic_acid | - | - | Vinegar is five percent of it. Pure, it freezes in a cool room, and is called glacial.
+acetic_anhydride | - | - | Turns willow bark's acid into aspirin. It can also turn morphine into heroin, so its sale is watched.
+chloroacetate | - | - | Burns the skin badly. The thickener in toothpaste is made with it.
+dichloroacetate | - | - | A trace of it forms in tap water, when chlorine meets bits of old leaves.
+trichloroacetate | - | - | Doctors dab warts away with it.
+cyanoacetic_acid | - | - | Super glue starts here, and so does the caffeine that comes from a factory.
+phthalic_acid | - | - | Its name is naphthalene's with the front cut off, as that is what it was first made from.
+
+# Rockets and things that burn too well
+hydrazine | - | - | Turns into hot gas on a catalyst, without any air. Satellites steer with it.
+dimethylhydrazine | - | - | Half of the fuel that lifted Apollo's crews off the Moon. That engine had no spare, and never failed.
+dinitrogen_tetroxide | - | - | Catches fire when it touches hydrazine, so a rocket in space needs no spark.
+hydrogen_peroxide | - | - | Bleaches hair and paper. It also sank the submarine Kursk in 2000, when a torpedo leaked it.
+tetranitromethane | - | - | So much oxygen is packed into it that it was tried out for rockets. It was soon thought too touchy.
+glyceryl_trinitrate | - | - | It killed Alfred Nobel's brother in 1864. Late in life Nobel was told to take it himself, for his heart.
+chlorine_trifluoride | - | - | Sets fire to sand, glass and concrete. A rocket chemist's advice for a spill of it: a good pair of running shoes.
+acetone_azine | - | - | The way to hydrazine without waste: ammonia, peroxide and acetone, and the acetone comes back to be used again.
+
+# Small molecules with chlorine
+chloromethane | - | - | Most of the world's comes out of the sea and rotting wood. What factories make goes into silicone.
+chloroform | - | - | Queen Victoria took it for the birth of a son in 1853. A cloth of it needs some five minutes, not seconds as in films.
+chloroethane | - | - | Sprayed on a football player's shin, it freezes the pain away.
+dichloroethane | - | - | Four Dutch chemists first made it, in the 1790s. Nearly all of it turns into PVC.
+vinyl_chloride | - | - | The gas that PVC is made of. Workers fell ill from it until 1974, when it was found to cause cancer.
+allyl_chloride | - | - | Allyl comes from Allium, which is garlic. Nearly all of it ends up in epoxy.
+epichlorohydrin | - | - | Half of epoxy glue. It also keeps tea bags from falling apart in the cup.
+monochloramine | - | - | What bleach and ammonia make together, so never mix them. A trace of it keeps the tap water of many cities clean.
+nitrosyl_chloride | - | - | Gives aqua regia its orange color, and helps it to dissolve gold.
+titanium_tetrachloride | - | - | Smokes in damp air. Navies hid ships behind it, and planes wrote in the sky with it.
+
+# With fluorine
+antimony_trifluoride | - | - | Frédéric Swarts swapped chlorine for fluorine with it in the 1890s. That was the road to Freon.
+antimony_pentafluoride | - | - | Makes strong acids many thousand times stronger. One such mix is called magic acid, and dissolves a candle.
+boron_trifluoride | - | - | Boron is two electrons short in it, so it takes them from whatever comes near, and sets off reactions that way.
+tetrafluoroethylene | - | - | A gas in a hurry to become Teflon. A trace of the oil from lemon peel keeps it from doing so in the tank.
+uranium_hexafluoride | - | - | Turns to gas at 56 °C. That is the only reason uranium can be sorted in a centrifuge at all.
+enriched_uranium_hexafluoride | - | - | A power plant needs three to five atoms of uranium 235 in a hundred. In nature it is less than one.
+depleted_uranium_hexafluoride | - | - | What is left after enriching. The metal in it is so heavy that it has been the ballast in airplanes and the keels of yachts.
+fluorobenzene | - | - | Fluorine is the wildest element, but tame once it sits on a ring. About a fifth of all medicines have some.
+4-fluorotoluene | - | - | Toluene with a fluorine at the far end. The road to the plastic PEEK begins here.
+4-fluorotrichlorotoluene | - | - | All three hydrogens of its arm are chlorine now. They are only there to be swapped again.
+4-fluorobenzoyl_chloride | - | - | Two steps from PEEK. Tear gas is made of molecules much like it, so it makes the eyes water.
+4-4-difluorobenzophenone | - | - | Its two fluorines sit at the ends, ready to leave. Hydroquinone takes their place, and the chain that grows is PEEK.
+
+# Solvents, smells and small helpers
+dimethyl_sulfide | - | - | The smell of the sea. Plankton give it off, seabirds follow it to their food, and clouds form on what becomes of it.
+dimethyl_sulfoxide | - | - | Goes through the skin in moments. Touch it, and soon you taste garlic.
+sulfolane | - | - | Washes benzene out of gasoline, and sour gas out of natural gas.
+dimethylamine | - | - | The smell of fish that has been lying about.
+formamide | - | - | Lets the two strands of DNA come apart without boiling them.
+methyl_acetate | - | - | Nail polish remover without acetone. It smells of glue and a little of fruit.
+methyl_formate | - | - | There are clouds of it between the stars, near the middle of the Milky Way.
+formaldehyde | - | - | Keeps animals in museum jars. Most of it is in the glue of plywood and chipboard.
+butyraldehyde | - | - | Smells of sweat and old butter. It ends up in the clear film between the two panes of a windshield.
+ethenone | - | - | Poisonous, and too eager to be kept, so a factory makes it and uses it up in the same breath.
+hydrogen_cyanide | - | - | Called prussic acid as it was first made from Prussian blue. Crushed apple seeds give off a trace of it.
+glycolonitrile | - | - | Some think that life began with molecules like this: it can turn into pieces of RNA.
+sugar | - | - | Nine lumps of it are in a can of cola.
+glucosamine | - | - | Sugar with some nitrogen in it. The shells of shrimps are chains of it, and people take it for their knees.
+
+# Rings
+aniline | - | - | Dyes made from it built the German chemical industry. The A in BASF stands for it.
+aminophenol | - | - | One step before paracetamol. Photographers have developed film with it since 1891.
+paracetamol | - | - | In medicine cabinets since the 1950s, and still nobody knows for sure how it works.
+hydroquinone | - | - | Develops photos. The bombardier beetle mixes it with peroxide, and shoots it boiling hot at its enemies.
+nitrobenzene | - | - | Smells of almonds. It scented cheap soap in the 1800s, until people were poisoned by it.
+nitrotoluene | - | - | Toluene with one nitro group. The T in TNT stands for three.
+chlorobenzene | - | - | Was made by the ship load for DDT, until birds stopped hatching.
+dichlorobenzene | - | - | The smell of mothballs, and of the blue block in a toilet.
+nitrochlorobenzene | - | - | A stepping stone: hardly anything is made of it, but a great deal by way of it.
+biphenyl | - | - | Oranges used to be shipped in paper soaked with it, so that they wouldn't go moldy.
+durene | - | - | Smells of camphor. In gasoline made from methanol it freezes out, and clogged the engines of the first cars that tried it.
+alkylbenzene | - | - | A long tail that likes fat. Give the ring sulfur trioxide, and it likes water too: that is laundry detergent.
+bisphenol_a | - | - | In hard clear plastic, and in the lining of cans. It acts a little like a hormone, so baby bottles have none any more.
+dichlorobenzidine | - | - | The yellow in printed magazines is made from it.
+diaminobenzidine | - | - | Becomes PBI, the fiber in the coats of firefighters.
+diphenyl_isophthalate | - | - | The other half of PBI, which doesn't burn in air and doesn't melt.
+phthalic_anhydride | - | - | In 1896 a thermometer broke in a pot at BASF. The mercury sped everything up, and indigo from a factory became cheap.
+pyromellitic_dianhydride | - | - | Half of Kapton, the golden foil around the Moon landers.
+oxydianiline | - | - | The other half of Kapton, which still bends at -269 °C and doesn't mind 400 °C.
+dinitrodiphenyl_ether | - | - | Hydrogen turns its two nitro groups around, and then it is ready for Kapton.
+ethylanthraquinone | - | - | Takes hydrogen, hands it to the oxygen in air, and is as it was. Nearly all hydrogen peroxide is made by it.
+
+# What plastics and glues are made from
+vinyl_acetate | - | - | Joined up with ethylene, it is the stick in a glue gun and the foam in the sole of a running shoe.
+caprolactam | - | - | A ring that opens and joins hands with the next. Toothbrushes, stockings and fishing line are long rows of it.
+cyclohexanone_oxime | - | - | Sulfuric acid folds it into caprolactam. Ernst Beckmann found that trick in 1886.
+dimethyldichlorosilane | - | - | All silicone begins here. It is made by cooking silicon with chloromethane, with a little copper to help.
+epoxy | - | - | Two parts that do little alone, and never let go together. Half of a Boeing 787 is carbon fiber held by it.
+diethylenetriamine | - | - | The second tube of epoxy glue: it ties the chains of the first together.
+diethylenetriamine_pentaacetonitrile | - | - | Lye turns its five arms into acids, and then it is DTPA.
+diethylenetriaminepentaacetic_acid | - | - | Wraps eight hands around a metal and doesn't let go. It carries gadolinium through your blood for an MRI scan.
+ethyl_cyanoacrylate | - | - | Found in 1942 in a search for clear gunsights, and dropped because it stuck to everything. Damp air makes it set.
+polyethyl_cyanoacrylate | - | - | Police let the fumes of the glue settle on things: it hardens on fingerprints and shows them in white.
+raw_styrene_butadiene_rubber | - | - | When Japan took the rubber plantations in 1942, America built up a whole industry for this in two years.
+
+# Oxides that are molecules
+phosphorus_pentoxide | - | - | The thirstiest powder there is: it even takes the water out of sulfuric acid.
+osmium_tetroxide | - | - | Melts at 40 °C. Its vapor settles on the eye and turns it black.
+ruthenium_tetroxide | - | - | It turns fat black, so it brings out fingerprints on nearly anything.
