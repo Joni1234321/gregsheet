@@ -31,6 +31,8 @@ object ClientRenderTooltips {
         /** An element's tile and crystal, side by side above the rows. */
         var atom: Elements.Atom? = null
         var crystal: Crystals.Piece? = null
+        /** Where it melts or boils, at the right. */
+        var thermometer: Thermometers.Thermometer? = null
         val facts = ArrayList<Pair<String, Component>>()
         var story = ""
 
@@ -61,13 +63,13 @@ object ClientRenderTooltips {
                 facts.add((if (i == 0) tr("tooltip.fact_made_of") else "") to Elements.shares(parts))
             }
             fun real(label: String, value: String?, show: (String) -> String) { if (value != null && value != "-") { fact(tr("tooltip.fact_$label"), show(value)) } }
-            real("melts", alloy?.melts ?: salt?.melts) { fmt("%,d °C", it.toInt()) }
             real("density", alloy?.density ?: salt?.density) { "$it g/cm³" }
             real("first_made", alloy?.year) { it }
             atom?.let {
-                if (it.heat.size == 2) { fact(tr("tooltip.fact_" + it.heat[0]), fmt("%,d °C", it.heat[1].toInt())) }
                 fact(tr("tooltip.fact_discovered"), if (it.year == "-") tr("tooltip.discovered_ancient") else it.year)
             } ?: (molecule?.mass ?: mix?.mass)?.let { fact(tr("tooltip.fact_molar_mass"), "$it g/mol") }
+            val heat = atom?.heat ?: listOf("melts", alloy?.melts ?: salt?.melts ?: "-")
+            if (heat.last() != "-") { thermometer = Thermometers.Thermometer(tr("tooltip.fact_" + heat[0]), heat[1].toInt()) }
             if (!stack.isFluid && molecule == null && flavour == null && model == null) return@apply
             fact(tr("tooltip.fact_state"), tr("tooltip.matter_" + if (stack.isFluid) lower(CompatPipes.matter(stack).name) else "solid"))
             if (stack.isFluid) {
@@ -580,16 +582,72 @@ object ClientRenderTooltips {
                     })
                 }
                 for ((_, draw) in things.sortedBy { it.first }) draw()
-                val name = structure.substringBefore('/')
-                val size = Math.min(0.75f, 66 * scale / font.width(name))
-                graphics.at(x + 33 * scale + 1, y + font.width(name) * size / 2, size) {
-                    graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90f))
-                    graphics.drawString(font, name, 0, 0, Theme.MUTED, false)
-                }
-                if (hardness != "-") {
-                    val mohs = tr("tooltip.mohs", hardness)
-                    graphics.at(x - font.width(mohs) * 0.375f, y + 35 * scale, 0.75f) { graphics.drawString(font, mohs, 0, 0, Theme.TEXT, false) }
-                }
+                writeUp(graphics, structure.substringBefore('/'), x + 33 * scale + 1, y, 66 * scale)
+                if (hardness != "-") { writeUnder(graphics, tr("tooltip.mohs", hardness), x, y + 35 * scale) }
+            }
+        }
+    }
+
+    /** Small grey text up the right side of a picture, its middle at y and no longer than [most]. */
+    fun writeUp(graphics: GuiGraphics, text: String, x: Float, y: Float, most: Float) {
+        val size = Math.min(0.75f, most / font.width(text))
+        graphics.at(x, y + font.width(text) * size / 2, size) {
+            graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90f))
+            graphics.drawString(font, text, 0, 0, Theme.MUTED, false)
+        }
+    }
+    /** Small text under a picture, its middle at x. */
+    fun writeUnder(graphics: GuiGraphics, text: String, x: Float, y: Float) =
+        graphics.at(x - font.width(text) * 0.375f, y, 0.75f) { graphics.drawString(font, text, 0, 0, Theme.TEXT, false) }
+
+    /** How hot something melts or boils, as a thermometer from absolute zero to 4,000 °C with a line for every 1,000 and a longer one at 0. */
+    object Thermometers {
+        const val RES = 8
+        const val W = 14
+        const val H = 52
+        /** Room for one with its texts, and the space before it. */
+        const val WIDTH = 42
+        val textures = HashMap<Int, ResourceLocation>()
+
+        /** Blue below 0 °C, then as hot metal glows: red, orange, yellow, nearly white. */
+        val COLORS = listOf(-273 to 0x4F7DF0, -1 to 0x8CC4F5, 0 to 0xC8463C, 1000 to 0xEA7036, 2000 to 0xF4B843, 4000 to 0xFFF6D8)
+        fun color(degrees: Int): Color {
+            val (from, to) = COLORS.zipWithNext().first { degrees <= it.second.first }
+            val part = (degrees - from.first) / (to.first - from.first).toFloat()
+            fun mix(shift: Int) = ((from.second shr shift and 0xFF) * (1 - part) + (to.second shr shift and 0xFF) * part).toInt()
+            return Color(mix(16), mix(8), mix(0))
+        }
+        fun level(degrees: Int) = 41 - (degrees + 273) / 4273f * 37
+
+        fun paint(degrees: Int): BufferedImage {
+            val image = BufferedImage(W * RES, H * RES, BufferedImage.TYPE_INT_ARGB)
+            val g = ClientTierLabels.smooth(image)
+            g.scale(RES.toDouble(), RES.toDouble())
+            fun shape(top: Float, half: Float, bulb: Float) = Area(RoundRectangle2D.Float(9 - half, top, 2 * half, 46 - top, 2 * half, 2 * half)).apply {
+                add(Area(Ellipse2D.Float(9 - bulb, 46.5f - bulb, 2 * bulb, 2 * bulb)))
+            }
+            val glass = shape(1f, 2.6f, 4.8f)
+            g.color = Color(255, 255, 255, 0x18)
+            g.fill(glass)
+            g.color = color(degrees)
+            g.fill(shape(level(degrees), 1.4f, 3.6f))
+            g.color = Color(255, 255, 255, 0x70)
+            g.fill(Ellipse2D.Float(6.8f, 44.2f, 1.7f, 1.7f))
+            g.stroke = BasicStroke(0.5f)
+            g.color = Color(Theme.MUTED)
+            g.draw(glass)
+            for (mark in 0..4000 step 1000) { level(mark).let { g.draw(Line2D.Float(if (mark == 0) 1f else 3f, it, 5f, it)) } }
+            g.dispose()
+            return image
+        }
+
+        class Thermometer(val label: String, val degrees: Int) {
+            /** With its left upper corner at x, y; as tall as an element's tile with the text under it. */
+            fun draw(graphics: GuiGraphics, x: Int, y: Int) {
+                val texture = textures.getOrPut(degrees) { id("gregsheet:thermometer/$degrees")!!.also { ClientGui.SmoothTexture(paint(degrees), it, 3) } }
+                graphics.picture(texture, x + 8, y, W, H)
+                writeUp(graphics, label, x + 23f, y + H / 2f, H.toFloat())
+                writeUnder(graphics, fmt("%,d °C", degrees), x + 17f, y + H + 2f)
             }
         }
     }
@@ -649,10 +707,15 @@ object ClientRenderTooltips {
             val labelW = (facts.maxOfOrNull { font.width(it.first) } ?: 0) + 8
             val atom = (lines as? Tip)?.atom
             val crystal = (lines as? Tip)?.crystal
+            val thermometer = (lines as? Tip)?.thermometer
             val tileH = if (atom == null) 0 else Elements.TILE_H + 14
-            val factsH = Math.max(tileH + facts.size * 12, picH)
-            val inner = maxOf(textW, if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { (_, value) -> value.toFlatList().sumOf { partW(graphics, it) } },
-                if (crystal == null) 0 else aside + Elements.TILE_W + 74)
+            // Above the rows beside an element's tile and crystal, else at the right of the rows.
+            val heatW = if (thermometer == null) 0 else Thermometers.WIDTH
+            val rowsW = if (atom == null) heatW else 0
+            val tilesW = if (atom == null) 0 else Elements.TILE_W + (if (crystal == null) 0 else 74)
+            val factsH = maxOf(tileH + facts.size * 12, picH, if (thermometer == null) 0 else Thermometers.H + 10)
+            val inner = maxOf(textW, aside + tilesW + heatW,
+                if (facts.isEmpty()) 0 else aside + labelW + facts.maxOf { (_, value) -> value.toFlatList().sumOf { partW(graphics, it) } } + rowsW)
             val story = font.split(Component.literal((lines as? Tip)?.story ?: ""), Math.max(inner, STORY_W))
             val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
             val textH = shown.size * 10 + (if (shown.size > 1) 9 else 7)
@@ -680,9 +743,11 @@ object ClientRenderTooltips {
                 val rowsY = top + (factsH + tileH - facts.size * 12) / 2
                 atom?.drawTile(graphics, x + 5 + aside, rowsY - tileH)
                 crystal?.draw(graphics, x + aside + Elements.TILE_W + 41f, rowsY - tileH + 26f, 0.8f)
+                if (atom == null) { thermometer?.draw(graphics, x + w - heatW, top + (factsH - Thermometers.H - 10) / 2) }
+                else { thermometer?.draw(graphics, x + aside + tilesW + 10, rowsY - tileH) }
                 facts.forEachIndexed { i, (label, value) ->
                     val rowY = rowsY + i * 12
-                    if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5, rowY, Theme.LINE) }
+                    if (i > 0 && label.isNotEmpty()) { graphics.fill(x + 5 + aside, rowY - 1, x + w - 5 - rowsW, rowY, Theme.LINE) }
                     graphics.drawString(font, label, x + 5 + aside, rowY + 1, Theme.MUTED, false)
                     drawLine(graphics, value, x + 5 + aside + labelW, rowY + 1, Theme.TEXT)
                 }
