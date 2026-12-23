@@ -132,6 +132,17 @@ object CompatPipes {
     fun formula(stack: Stack) = Reflect.call(material(stack), "getChemicalFormula")?.toString() ?: ""
     fun materialColor(stack: Stack) = Reflect.call(material(stack), "getMaterialRGB") as? Int
 
+    /** What a GregTech cable or wire carries, and the EU each amp loses per block. */
+    class Cable(val tier: Voltage, val amps: Int, val loss: Int)
+    /** Null for anything but a cable or wire. */
+    fun cable(item: Item?): Cable? {
+        val block = (item as? BlockItem)?.block
+        if (block == null || !Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.common.block.CableBlock"), block)) return null
+        val wire = Reflect.call(block, "createProperties", block.defaultBlockState(), ItemStack(item)) ?: return null
+        return Cable(Voltage.getTierForVoltage(Reflect.call(wire, "getVoltage") as Long), Reflect.call(wire, "getAmperage") as Int,
+            Reflect.call(wire, "getLossPerBlock") as Int)
+    }
+
     /** Every GregTech material with a fluid or item pipe, weakest first. Read once the game has registered them. */
     fun loadGregtech() {
         if (fluidPipes.isNotEmpty() || itemPipes.isNotEmpty()) return

@@ -8,12 +8,16 @@ import com.gregsheet.core.Numbers.formatCompactNumber
 import com.gregsheet.viewer.Viewer
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.math.Axis
+import net.minecraft.ChatFormatting
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.event.entity.player.ItemTooltipEvent
+import net.minecraftforge.eventbus.api.*
 import org.lwjgl.opengl.GL11
 import java.awt.BasicStroke
 import java.awt.Color
@@ -43,6 +47,7 @@ object ClientRenderTooltips {
         /** What a chemist would want to know. How hot a fluid is also decides which pipes can carry it. */
         fun about(stack: Stack): Tip = apply {
             fun fact(label: String, value: String) { facts.add(label to Component.literal(value)) }
+            CompatPipes.cable(item(stack.id))?.let { facts.addAll(Cables.cells(it)) }
             molecule = Molecules.of(stack)
             val flavour = Flavours.of(stack)
             story = flavour?.story ?: ""
@@ -765,6 +770,44 @@ object ClientRenderTooltips {
                 graphics.at(x + at(year) + 0.4f, y + 16.4f, 0.25f) { graphics.picture(Alloys.ball(color and 0xFFFFFF), -10, -10, 20, 20) }
                 writeUnder(graphics, text, x + inside(text, at(year), 0.75f), y.toFloat())
             }
+        }
+    }
+
+    /** A GregTech cable's tooltip in inventories, EMI and ME terminals: its name over a small table, without the lines of GregTech and other mods. */
+    object Cables {
+        /** Signs up at the first screen, like [ClientFormulas.InInventories]: a live push can bring it, and it comes after the other mods. */
+        init { MinecraftForge.EVENT_BUS.register(this) }
+        fun signUp() {}
+
+        fun cells(cable: CompatPipes.Cable): List<Pair<String, Component>> = listOf(
+            tr("tooltip.cable_tier") to Tip.colored(ClientTierLabels.bright(Color(cable.tier.color)).rgb, cable.tier.name),
+            tr("tooltip.cable_amps") to Tip.colored(Theme.TEXT, cable.amps.toString()),
+            tr("tooltip.cable_loss") to Tip.colored(Theme.TEXT, cable.loss.toString()))
+
+        /** EMI reads every tooltip for its search on another thread, and keeps finding the old words. AE2 adds what is stored after this. */
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        fun show(event: ItemTooltipEvent) {
+            if (!RenderSystem.isOnRenderThread()) return
+            val cells = cells(CompatPipes.cable(event.itemStack.item) ?: return)
+            val font = Minecraft.getInstance().font
+            /** Spaces this wide: a bold one is a pixel wider than a plain one. */
+            fun gap(pixels: Int): Component {
+                val count = pixels / font.width(" ")
+                val bold = Math.min(pixels % font.width(" "), count)
+                return Component.literal(" ".repeat(count - bold)).append(Component.literal(" ".repeat(bold)).withStyle(ChatFormatting.BOLD))
+            }
+            val labels = Component.empty()
+            val values = Component.empty()
+            cells.forEachIndexed { i, (label, value) ->
+                labels.append(Tip.colored(Theme.MUTED, label))
+                values.append(value)
+                if (i == cells.lastIndex) return@forEachIndexed
+                val w = Math.max(font.width(label), font.width(value)) + 12
+                labels.append(gap(w - font.width(label)))
+                values.append(gap(w - font.width(value)))
+            }
+            event.toolTip.subList(1, event.toolTip.size).clear()
+            event.toolTip.addAll(listOf(labels, values))
         }
     }
 
