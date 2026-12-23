@@ -84,8 +84,10 @@ object ClientRenderTooltips {
             if (heat.last() != "-") { thermometer = Thermometers.Thermometer(tr("tooltip.fact_" + heat[0]), heat[1].toInt()) }
             if (!stack.isFluid && molecule == null && flavour == null && model == null) return@apply
             if (!stack.isFluid && (crystal != null || model is Alloys.Alloy || model is Crystals.Crystal)) return@apply
-            state = States.State(if (stack.isFluid) CompatPipes.matter(stack) else null, CompatPipes.temperature(stack), alloy?.balls?.map { it.color }
-                ?: atom?.let { listOf(it.color and 0xFFFFFF) } ?: salt?.balls?.map { it.color } ?: mix?.lit?.map { it.ball } ?: listOf(States.color(stack)))
+            // Percent by weight, over what an atom weighs: how many of each there are.
+            state = States.State(if (stack.isFluid) CompatPipes.matter(stack) else null, CompatPipes.temperature(stack),
+                (alloy?.parts ?: mix?.parts)?.map { (atom, weight) -> atom.ball to weight / atom.mass.toFloat() } ?: atom?.let { listOf((it.color and 0xFFFFFF) to 1f) }
+                    ?: salt?.balls?.map { it.color to 1f } ?: listOf(States.color(stack) to 1f))
         }
 
         fun line(text: String): Tip = apply { add(Component.literal(text)) }
@@ -677,41 +679,46 @@ object ClientRenderTooltips {
         /** What a thing without known atoms looks like. */
         fun color(stack: Stack) = colors.getOrPut(stack.id.toString()) { ClientRender.Ingredients.color(stack) ?: Theme.MUTED } and 0xFFFFFF
 
-        /** [matter] is null for a solid, [colors] are those of its atoms in their shares. */
-        class State(val matter: CompatPipes.Matter?, val kelvin: Int, val colors: List<Int>) {
+        /** [matter] is null for a solid, [atoms] are the colours of its atoms and how many there are of each. */
+        class State(val matter: CompatPipes.Matter?, val kelvin: Int, atoms: List<Pair<Int, Float>>) {
+            val shares = atoms.groupBy({ it.first }, { it.second }).map { (color, counts) -> color to counts.sum() }.sortedByDescending { it.second }
             val height get() = if (matter == null) H else H + 18
 
             fun draw(graphics: GuiGraphics, x: Int, y: Int) {
                 val t = Util.getMillis() % 3_600_000 / 1000.0
                 fun ball(color: Int, left: Double, top: Double, r: Double) =
                     graphics.at((x + left).toFloat(), (y + top).toFloat(), (r / 10).toFloat()) { graphics.picture(Alloys.ball(color), -10, -10, 20, 20) }
-                /** Every fifth, so that the same ones do not end up side by side. */
-                fun nth(i: Int, count: Int) = colors[i * 5 % count * colors.size / count]
+                /** The colours of so many balls: one at least of each, the rest of the most common. Every fifth, so that the same ones do not end up side by side. */
+                fun balls(count: Int): List<Int> {
+                    val whole = shares.sumOf { it.second.toDouble() }
+                    val rarer = shares.drop(1).flatMap { (color, share) -> List(Math.max(1, Math.round(share / whole * count).toInt())) { color } }
+                    return List(count) { rarer.getOrNull(it * 5 % count) ?: shares[0].first }
+                }
                 /** To and fro between the walls. */
-                fun flying(count: Int, r: Double, speed: Double, color: (Int) -> Int) {
+                fun flying(colors: List<Int>, r: Double, speed: Double) {
                     fun bounce(way: Double, room: Double) = r + 1 + Math.abs(way % (2 * room) - room)
-                    for (i in 0 until count) {
+                    for ((i, color) in colors.withIndex()) {
                         val left = bounce(t * speed * (7 + i % 4 * 2.3) + i * 13.7, W - 2 * r - 2)
-                        ball(color(i), left, bounce(t * speed * (9 - i % 3 * 2.1) + i * 23.3, H - 2 * r - 2), r)
+                        ball(color, left, bounce(t * speed * (9 - i % 3 * 2.1) + i * 23.3, H - 2 * r - 2), r)
                     }
                 }
-                val tint = Theme.alpha(colors[0], if (matter == CompatPipes.Matter.LIQUID) 0x40 else 0x18)
+                val tint = Theme.alpha(shares[0].first, if (matter == CompatPipes.Matter.LIQUID) 0x40 else 0x18)
                 graphics.fill(x, y + (if (matter == CompatPipes.Matter.LIQUID) 17 else 0), x + W, y + H, tint)
                 graphics.renderOutline(x, y, W, H, Theme.HOVER_LINE)
                 when {
-                    matter == null -> for (i in 0 until 16) {
+                    matter == null -> for ((i, color) in balls(16).withIndex()) {
                         val left = 5.6 + i % 4 * 8.27 + 0.4 * Math.sin(t * (9 + i % 5) + i * 2.1)
-                        ball(nth(i, 16), left, 34.8 - i / 4 * 8.27 + 0.4 * Math.cos(t * (8 + i % 3) + i), 4.1)
+                        ball(color, left, 34.8 - i / 4 * 8.27 + 0.4 * Math.cos(t * (8 + i % 3) + i), 4.1)
                     }
-                    matter == CompatPipes.Matter.LIQUID -> for (i in 0 until 12) {
+                    matter == CompatPipes.Matter.LIQUID -> for ((i, color) in balls(12).withIndex()) {
                         val turn = if (i < 9) t * 0.5 + i * Math.PI / 4.5 else i * Math.PI / 1.5 - t * 0.6
                         val sway = 0.6 * Math.sin(t * (1.3 + i % 4 * 0.3) + i * 2)
-                        ball(nth(i, 12), 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
+                        ball(color, 18 + (if (i < 9) 13.0 else 5.0) * Math.cos(turn) + sway, 28 + (if (i < 9) 6.8 else 1.5) * Math.sin(turn) - sway, 3.9)
                     }
-                    matter == CompatPipes.Matter.GAS -> flying(7, 3.0, 1.0) { nth(it, 7) }
+                    matter == CompatPipes.Matter.GAS -> flying(balls(7), 3.0, 1.0)
                     else -> {
-                        flying(6, 3.0, 2.5) { nth(it, 6) }
-                        flying(11, 1.1, 6.0) { ELECTRON }
+                        flying(balls(6), 3.0, 2.5)
+                        flying(List(11) { ELECTRON }, 1.1, 6.0)
                     }
                 }
                 writeUp(graphics, tr("tooltip.matter_" + (matter?.let { lower(it.name) } ?: "solid")), x + W + 1f, y + H / 2f, H.toFloat())
