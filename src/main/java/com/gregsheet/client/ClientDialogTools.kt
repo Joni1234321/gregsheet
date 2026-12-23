@@ -91,6 +91,7 @@ class ClientDialogTools {
                 })
                 check("emi_formulas", CoreStorage.settings::emiFormulas)
                 pick("outside_card", OutsideCard.entries, CoreStorage.settings::outsideCard, { tr("outside_card." + lower(it.name)) })
+                check("small_counts", CoreStorage.settings::smallCounts)
             }
 
             /** Shown on benzene. */

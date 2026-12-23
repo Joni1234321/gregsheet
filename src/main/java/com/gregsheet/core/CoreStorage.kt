@@ -44,6 +44,7 @@ object CoreStorage {
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
     val emiFormulas get() = or(settings.emiFormulas, ON)
     val outsideCard get() = or(settings.outsideCard, OutsideCard.ALT)
+    val smallCounts get() = or(settings.smallCounts, ON)
     val molecules get() = or(settings.molecules, FlatLook.LINES)
     val molecules3d get() = or(settings.molecules3d, SolidLook.STICKS)
     /** The settings of a game this was pushed into have none yet. */
@@ -248,6 +249,7 @@ object CoreStorage {
         /** Written outside the board too: in our pop-ups and lists, on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
         var outsideCard = OutsideCard.ALT
+        var smallCounts = ON
         var molecules = FlatLook.LINES
         var molecules3d = SolidLook.STICKS
         var wireStyle = WireStyle.CURVED
@@ -270,7 +272,7 @@ object CoreStorage {
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
-            ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::cableLabels)
+            ::smallCounts, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::cableLabels)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

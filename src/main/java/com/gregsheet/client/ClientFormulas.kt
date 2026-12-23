@@ -11,6 +11,7 @@ import com.gregsheet.core.*
 import com.gregsheet.core.FormulaLook.*
 import java.awt.Color
 import kotlin.math.ceil
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -164,6 +165,22 @@ object ClientFormulas {
     }
     fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) =
         onScreen(graphics, Stack(type, id, null, 1.0, 1.0), x, y, z, high)
+
+    /**
+     * How many there are of an item, two thirds as large as Minecraft and EMI write it (Small Item Counts in Settings), so that it goes with the formula over it.
+     * Each pixel of the letters still covers whole pixels of the screen, so at GUI Scale 1 and 2 nothing changes. Our own pop-ups keep their size.
+     */
+    object Counts {
+        /** Makes what is written next on the 16x16 picture at x, y smaller, towards its bottom right corner. The mixins call it, and take it back after. */
+        fun shrink(graphics: GuiGraphics, x: Int, y: Int) {
+            graphics.pose().pushPose()
+            val mc = Minecraft.getInstance()
+            if (CoreStorage.smallCounts == OFF || mc.screen is ClientGuiScreen) return
+            val size = (ceil(mc.window.guiScale * 2 / 3) / mc.window.guiScale).toFloat()
+            graphics.pose().translate((x + 17) * (1 - size), (y + 17) * (1 - size), 0f)
+            graphics.pose().scale(size, size, 1f)
+        }
+    }
 
     /** On the items in chests, backpacks, ME terminals and the player's inventory (Formulas Outside the Board in Settings), over the amount. */
     object InInventories {
