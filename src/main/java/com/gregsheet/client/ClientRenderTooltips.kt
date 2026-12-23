@@ -613,7 +613,7 @@ object ClientRenderTooltips {
         fun signUp() {}
 
         fun cells(cable: CompatPipes.Cable): List<Pair<String, Component>> = listOf(
-            tr("tooltip.cable_tier") to if (CoreStorage.cableLabels == ON) ClientGui.TierLabel.Letters.of(cable.tier)
+            tr("tooltip.cable_tier") to if (CoreStorage.outsideLabels != OutsideLabels.OFF) ClientGui.TierLabel.Letters.of(cable.tier)
                 else Tip.colored(ClientTierLabels.bright(Color(cable.tier.color)).rgb, cable.tier.name),
             tr("tooltip.cable_amps") to Tip.colored(Theme.TEXT, cable.amps.toString()),
             tr("tooltip.cable_loss") to Tip.colored(Theme.TEXT, cable.loss.toString()))

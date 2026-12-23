@@ -22,6 +22,7 @@ import java.nio.file.*
 import java.util.OptionalDouble
 import java.util.concurrent.*
 import kotlin.math.*
+import net.minecraft.ChatFormatting
 import net.minecraft.Util
 import net.minecraft.client.*
 import net.minecraft.client.gui.Font
@@ -42,6 +43,7 @@ import net.minecraft.network.chat.Style
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.sounds.*
+import net.minecraft.util.FormattedCharSink
 import net.minecraft.util.Mth
 import net.minecraft.world.level.storage.LevelResource
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper
@@ -424,15 +426,17 @@ object ClientGui {
         object Letters : FontSet(Minecraft.getInstance().textureManager, id("gregsheet:tiers")!!) {
             val NAME = id("gregsheet:tiers")!!
             /** The first tier's; Unicode leaves these free. */
-            const val FIRST = 0xE000
+            const val FIRST = 0xF7A0
+            val STYLE = Style.EMPTY.withFont(NAME).withColor(0xFFFFFF)!!
             val drawn = HashMap<ResourceLocation, BakedGlyph>()
             val gameFonts: MutableMap<ResourceLocation, FontSet> = ObfuscationReflectionHelper.getPrivateValue(FontManager::class.java,
                 ObfuscationReflectionHelper.getPrivateValue<FontManager, Minecraft>(Minecraft::class.java, Minecraft.getInstance(), "f_91045_")!!, "f_94999_")!!
 
+            /** Again for each text, as the game drops all fonts when it reloads its resources. */
+            fun signUp() { gameFonts[NAME] = this }
             fun of(tier: Voltage): Component {
-                // Each time, as the game drops all fonts when it reloads its resources.
-                gameFonts[NAME] = this
-                return Component.literal((FIRST + tier.ordinal).toChar().toString()).withStyle { it.withFont(NAME).withColor(0xFFFFFF) }
+                signUp()
+                return Component.literal((FIRST + tier.ordinal).toChar().toString()).withStyle(STYLE)
             }
 
             object Info : GlyphInfo {
@@ -445,6 +449,36 @@ object ClientGui {
             /** As far over the capitals beside it as under them. A letter's top counts from 3 above the text's. */
             override fun getGlyph(c: Int): BakedGlyph = texture(Voltage.entries[c - FIRST], CoreStorage.tierLabels).let {
                 drawn.getOrPut(it) { BakedGlyph(GlyphRenderTypes.createForColorTexture(it), 0f, 1f, 0f, 1f, 0f, WIDTH.toFloat(), 1.5f, 1.5f + HEIGHT) }
+            }
+        }
+
+        /** The labels in place of the tiers GregTech writes in its texts, names and lang file. Only what is drawn changes, so searching still finds "LV". */
+        object InText {
+            /** Fills a label up to the length of the name it stands for, as the game breaks lines by counting letters. Not drawn. */
+            const val FILLER = '\uF7BF'
+            /** GregTech's own list, "§7LV" to "§c§lMAX", and what is drawn for each. Not read before a world is open: this object is there from the first text on. */
+            val letters by lazy { (Reflect.getStatic(Reflect.cls("com.gregtechceu.gtceu.api.GTValues"), "VNF") as? Array<*>).orEmpty().take(Voltage.entries.size)
+                .withIndex().associate { (i, it) ->
+                    val name = ChatFormatting.stripFormatting(it as String)!!
+                    it to it.removeSuffix(name) + (Letters.FIRST + i).toChar() + FILLER.toString().repeat(name.length - 1)
+                }
+            }
+            val written by lazy { Regex(letters.keys.joinToString("|", "(?:", ")(?![A-Za-z])") { Regex.escape(it) }) }
+
+            /** The same text object when it has no tier. Every text of the game comes by, also on the loading screen, when our settings can't be read yet. */
+            fun shown(text: String): String {
+                if ('§' !in text || !RenderSystem.isOnRenderThread() || Minecraft.getInstance()?.level == null) return text
+                if (CoreStorage.outsideLabels != OutsideLabels.EVERYWHERE || letters.isEmpty()) return text
+                return labelled(text).also { if (it !== text) Letters.signUp() }
+            }
+            fun labelled(text: String) = written.replace(text) { letters[it.value]!! }
+
+            fun sink(to: FormattedCharSink) = FormattedCharSink { i, style, c ->
+                when (c) {
+                    FILLER.code -> true
+                    in Letters.FIRST until FILLER.code -> to.accept(i, Letters.STYLE, c)
+                    else -> to.accept(i, style, c)
+                }
             }
         }
     }

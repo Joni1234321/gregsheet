@@ -298,6 +298,8 @@ enum class FlatLook { LINES, CIRCLES, ATOMS, NONE }
 enum class SolidLook { STICKS, BALLS, NONE }
 /** When the card of a slot's tooltip also stands in the tooltips outside the board. */
 enum class OutsideCard { ALT, ALWAYS, OFF }
+/** Where the player's tier labels also stand outside the board: in the tooltips of cables, or wherever GregTech writes a coloured tier. */
+enum class OutsideLabels { OFF, CABLES, EVERYWHERE }
 
 /** How wires are drawn: one curve, or straight pieces with 90 or 45 degree bends. */
 enum class WireStyle { CURVED, RIGHT_ANGLES, CIRCUIT }
