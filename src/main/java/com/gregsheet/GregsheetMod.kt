@@ -205,6 +205,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             Compat.NotEnoughCrashes.onScreenOpening(event.newScreen)
             ClientFormulas.InInventories.signUp()
             ClientRenderTooltips.Cables.signUp()
+            ClientRenderTooltips.Names.signUp()
             if (event.newScreen !is ClientGuiScreen) return
             welcomeMessageDelayTicks = -1
             ClientGui.Prefs.markWelcomeMessageSeen()

@@ -605,6 +605,19 @@ object ClientRenderTooltips {
         }
     }
 
+    /** The tier label in the names of GregTech's machines and tools, in every tooltip of the game. `MixinJadeName` does it in Jade's box. */
+    object Names {
+        /** Like [Cables]. */
+        init { MinecraftForge.EVENT_BUS.register(this) }
+        fun signUp() {}
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        fun show(event: ItemTooltipEvent) {
+            val lines = event.toolTip
+            if (RenderSystem.isOnRenderThread() && lines.isNotEmpty()) { lines[0] = ClientGui.TierLabel.InText.named(event.itemStack.hoverName, lines[0]) }
+        }
+    }
+
     /** In a GregTech cable's tooltip in inventories, EMI and ME terminals, a small table instead of GregTech's lines about voltage, amperage and loss. */
     object Cables {
         /** Signs up at the first screen, like [ClientFormulas.InInventories]: a live push can bring it, and it comes after the other mods. */

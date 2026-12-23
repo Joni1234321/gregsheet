@@ -40,6 +40,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.commands.*
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.sounds.*
@@ -472,6 +473,33 @@ object ClientGui {
                 return labelled(text).also { if (it !== text) Letters.signUp() }
             }
             fun labelled(text: String) = written.replace(text) { letters[it.value]!! }
+
+            /**
+             * The name of a machine or tool with its tier as a label: where it stands in the name, "§5EV Input Hatch" or "Steel Drill (LV)", else in front of
+             * a machine's, "Basic Macerator". The id has the tier. [name] is what the game calls it, [title] the same as it is shown.
+             */
+            fun named(name: Component, title: Component): Component {
+                val key = (name.contents as? TranslatableContents)?.key?.split('.') ?: return title
+                val tier = Voltage.fromName(key.last().substringBefore('_')) ?: return title
+                if (CoreStorage.outsideLabels != OutsideLabels.EVERYWHERE || letters.isEmpty()) return title
+                val coloured = letters.keys.elementAt(tier.ordinal)
+                val out = Component.empty()
+                var found = OFF
+                for (part in title.toFlatList()) part.string.split(coloured, "(${tier.name})").forEachIndexed { i, piece ->
+                    if (i > 0) {
+                        out.append(Letters.of(tier))
+                        found = ON
+                    }
+                    // What follows the tier has its colour.
+                    out.append(Component.literal(if (i > 0) coloured.removeSuffix(tier.name) + piece else piece).withStyle(part.style))
+                }
+                val isMachine = key.size == 3 && Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.api.block.IMachineBlock"), block(id(key[1] + ":" + key[2])))
+                return when {
+                    found == ON -> out
+                    isMachine -> Component.empty().append(Letters.of(tier)).append(" ").append(title)
+                    else -> title
+                }
+            }
 
             fun sink(to: FormattedCharSink) = FormattedCharSink { i, style, c ->
                 when (c) {
