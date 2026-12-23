@@ -600,6 +600,11 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 ClientRenderTooltips.Alloys.list = null
                 ClientRenderTooltips.Crystals.list = null
                 ClientRenderTooltips.Crystals.shapes = null
+                /** Recipes are grouped once per list, so a push that groups them another way would not show. */
+                CoreModelRecipe.Copies.builtFor = -1L
+                CoreModelRecipe.Families.builtFor = -1L
+                CoreModelRecipe.Makings.builtFor = -1L
+                CoreModelRecipe.Modifiers.builtFor = -1L
                 // Pages loaded before the push still hold wires the new code refuses, and double outputs.
                 for (page in CoreStorage.pageManager.pages) {
                     page.graph.dropPowerWires()
