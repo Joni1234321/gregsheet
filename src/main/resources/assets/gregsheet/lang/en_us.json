@@ -513,8 +513,6 @@
   "gui.gregsheet.tooltip.fact_discovered": "Discovered",
   "gui.gregsheet.tooltip.discovered_ancient": "in ancient times",
   "gui.gregsheet.tooltip.fact_molar_mass": "Molar mass",
-  "gui.gregsheet.tooltip.fact_state": "State",
-  "gui.gregsheet.tooltip.fact_temperature": "Temperature",
   "gui.gregsheet.tooltip.matter_solid": "Solid",
   "gui.gregsheet.tooltip.matter_liquid": "Liquid",
   "gui.gregsheet.tooltip.matter_gas": "Gas",
