@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.client.event.ScreenEvent
 import org.lwjgl.glfw.GLFW
+import org.lwjgl.opengl.GL11
 import org.lwjgl.system.MemoryUtil
 /**
  * Checks run inside the game by dev/check.ps1, from the agent's thread: each one sets up a board, takes pictures of the game window and reports what it finds.
@@ -50,7 +51,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::overlap)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -2069,6 +2070,70 @@ class ClientCheck(val name: String, val out: Path) {
             it.setPos(x, y)
             graph.addNode(it)
         }
+
+    /**
+     * What the card of a tooltip costs, in microseconds a frame with the graphics card's part: an item's tooltip without it, with the line about Alt, and with the
+     * card. Then the formulas on a full chest, what runs each tick with every screen closed, and what is only done once.
+     */
+    fun cost() {
+        val found = ArrayList<String>()
+        onPage({}) {
+            step {
+                Minecraft.getInstance().setScreen(object : Screen(Component.empty()) {
+                    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+                        // What goes wrong while drawing would take the game down.
+                        if (found.isEmpty()) { try { measure(graphics, found) } catch (e: Throwable) { found.add("WRONG: $e") } }
+                    }
+                })
+            }
+            step {}
+        }
+        found.forEach(::say)
+    }
+
+    fun measure(graphics: GuiGraphics, found: ArrayList<String>) {
+        /** The middle of seven tries. */
+        fun time(task: () -> Unit): Long {
+            repeat(100) { task() }
+            return (1..7).map {
+                GL11.glFinish()
+                val from = System.nanoTime()
+                repeat(10) { task() }
+                graphics.flush()
+                GL11.glFinish()
+                (System.nanoTime() - from) / 10_000
+            }.sorted()[3]
+        }
+        fun once(task: () -> Unit) = System.nanoTime().let { task(); (System.nanoTime() - it) / 1_000_000 }
+        val items = listOf("minecraft:bucket", "gtceu:nickel_dust", "gtceu:stainless_steel_ingot", "gtceu:calcium_chloride_dust", "gtceu:malachite_dust", "gtceu:benzene_bucket")
+        for (name in items) {
+            val item = ItemStack(item(id(name))!!)
+            val (off, alt, always) = listOf(OutsideCard.OFF, OutsideCard.ALT, OutsideCard.ALWAYS).map {
+                CoreStorage.settings.outsideCard = it
+                time { graphics.renderTooltip(Minecraft.getInstance().font, item, 0, 20) }
+            }
+            val worked = time { ClientRenderTooltips.Tip().about(Stack.item(id(name), name, 1.0)) }
+            found.add("$name: tooltip $off us, with the line about Alt +${alt - off}, with the card +${always - off}; working out what is in it $worked")
+        }
+        val slots = time {
+            graphics.drawManaged { for (i in 0 until 90) ClientFormulas.onScreen(graphics, StackType.ITEM, id(items[1 + i % 4]), i % 9 * 18, i / 9 * 18, 300f, 10.5f) }
+        }
+        found.add("formulas on 90 slots: $slots us")
+        found.add("a tick with every screen closed: ${time { ClientPinned.tick() }} us")
+        val read = once {
+            ClientRenderTooltips.Molecules.list = null
+            ClientRenderTooltips.Flavours.list = null
+            ClientRenderTooltips.Elements.list = null
+            ClientRenderTooltips.Alloys.list = null
+            ClientRenderTooltips.Crystals.list = null
+            ClientRenderTooltips.Crystals.shapes = null
+            ClientRenderTooltips.Tip().about(Stack.item(id(items[1]), "", 1.0))
+        }
+        val shown = ClientRenderTooltips.Molecules.all.values.distinct().map { it.shown }
+        found.add("once: reading the lists $read ms, painting benzene ${once { ClientRenderTooltips.Molecules.all["benzene"]!!.shown.forEach { it.picture() } }} ms")
+        val bytes = shown.flatten().sumOf { it.width.toLong() * it.height * ClientRenderTooltips.Molecules.RES * ClientRenderTooltips.Molecules.RES * 4 } * 4 / 3
+        found.add("all ${shown.size} molecules, had each been looked at: ${bytes / 1_000_000} MB")
+    }
 
     /**
      * Every molecule of `molecules.txt` belongs to a material, and its atoms add up to that material's own formula. The names in `flavour.txt` are materials too.
