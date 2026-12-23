@@ -11,6 +11,7 @@ import java.util.IdentityHashMap
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.valueproviders.IntProvider
 import net.minecraft.world.item.BucketItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Ingredient
@@ -200,6 +201,10 @@ object CompatGregtechRecipes {
             ((if (Reflect.field(target.javaClass, field) != null) Reflect.get(target, field) else member(target, methods)) as? Number)?.toDouble() ?: fallback
 
         fun convertToIngredientStack(inner: Any, chance: Double): Stack? {
+            // "12 to 16" of something counts as 14. Its items are not asked for: that rolls a number, and none at all when it rolls 0.
+            (Reflect.call(inner, "getCountProvider") as? IntProvider)?.let { range ->
+                return convertToIngredientStack(Reflect.call(inner, "getInner")!!, chance)?.withAmount((range.minValue + range.maxValue) / 2.0)
+            }
             if (inner is ItemStack) return if (inner.isEmpty) null else Stack.item(keyOf(inner.item), inner.hoverName.string, inner.count.toDouble(), chance)
             if (inner is FluidStack) return if (inner.isEmpty) null
                 else Stack.fluid(keyOf(inner.fluid), inner.displayName.string, inner.amount.toDouble(), chance)

@@ -34,6 +34,13 @@ class Templates(val source: ClientSearch.Source) {
         graph.nodes.flatMap { it.inputs }.forEach { it.selectAlternative(t.from) }
         ClientGuiActions.applyTier(graph, tier)
         ClientGuiActions.Toolbar.autoConnect(graph, ArrayList(), null, null)
+        // A Microminer comes back from every mission: each machine keeps its own, instead of all of them being wired in a ring.
+        fun keeps(node: CoreModelNode, stack: Stack) = node.inputs.any { it.id == stack.id && it.amount == stack.amount }
+        graph.removeConnectionIf { wire ->
+            val (from, to) = listOf(wire.fromNodeId, wire.toNodeId).map { graph.findNodeById(it)!! }
+            val out = from.outputs[wire.outputIndex]
+            keeps(from, out) && to.outputs.any { it.id == out.id && keeps(to, it) }
+        }
         val page = Page(null, t.name, graph)
         page.pageType = CoreStorage.PageType.MODULE
         page.note = t.note
