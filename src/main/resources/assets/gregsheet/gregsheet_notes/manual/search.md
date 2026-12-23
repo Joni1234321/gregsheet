@@ -5,7 +5,7 @@ position: 1
 
 # Recipe Search
 
-- Each recipe is named by what comes out. Under it, small, is what goes in. Time, power and the tier are at the right.
+- Each recipe is named by what comes out. Under it, small, is what goes in. In a list of what makes one item it is the other way around. Time, power and the tier are at the right.
 
 ## Drop a Wire to Search
 

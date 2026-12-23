@@ -747,23 +747,26 @@ class ClientSearchDialog(val parent: ClientGuiScreen) : ClientDialog.Modal {
         val tier = if (makesProduct) productInfo(sr).tier else names.tier
         val textX = x - 1 + maxOf(58, iconW + 4)
         val half = if (options == null) (starX - 4 - textX) / 2 else w / 3
-        /** First line: what comes out, what was looked for first like its icon, and at the right the recipe type and the tier label. */
+        /** In a list of what makes one thing every row gives the same, so there what goes in is the big line. */
+        val inputsBig = makesProduct || target?.port?.side == Side.INPUT
+        /** The machine's name for one that needs nothing (a Water Collector). */
+        val takes = inputs.joinToString(" + ").ifEmpty { sr.displayName }
+        /** What was looked for first, like its icon. A generator's fuel makes no item, so its row is named by the fuel. */
+        val gives = names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }.joinToString(" + ")
+        /** First line: what comes out (or goes in), and at the right the recipe type and the tier label. */
         val tierX = starX - 4 - ClientGui.TierLabel.WIDTH
         if (tier != null) ClientGui.TierLabel.draw(k.g, tier, tierX, y + 4)
         val typeX = k.textRight(k.fit(type, half - ClientGui.TierLabel.WIDTH - 6), tierX - 6, y + 5, Theme.MUTED)
-        val made = names.outputs.sortedByDescending { it.equals(matched?.name, ignoreCase = true) }
-        /** A generator's fuel makes no item, so its row is named by the fuel. */
-        val title = made.ifEmpty { inputs }.joinToString(" + ").ifEmpty { sr.displayName }
-        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + title, minOf(typeX, textEnd) - 8 - textX), textX, y + 5,
-            if (isDefault) Theme.SELECTED else Theme.TEXT)
-        /** Second line: what goes in, small, or the machine that needs nothing (a Water Collector), and at the right what is missing, time and power. */
+        k.text(k.fit((if (sr.isSupported == ON) "" else "[" + tr("search.badge.unsupported") + "] ") + if (inputsBig) takes else gives.ifEmpty { takes },
+            minOf(typeX, textEnd) - 8 - textX), textX, y + 5, if (isDefault) Theme.SELECTED else Theme.TEXT)
+        /** Second line: the other side, small, and at the right what is missing, time and power. */
         val noteW = minOf(half, font.width(note(k, sr, need, half)))
         renderNote(k, stats(sr), need, starX - 4 - noteW, y + 17, noteW)
-        val from = inputs.joinToString(" + ").ifEmpty { sr.displayName }
-        if (from != title) {
+        if (gives.isNotEmpty() && gives != takes) {
             val scale = ClientGui.crisp(k.g, 0.75f)
             k.g.at(textX.toFloat(), y + 24 - 7 * scale, scale) {
-                k.text(k.fit(tr("search.from", from), ((minOf(starX - 4 - noteW, textEnd) - 8 - textX) / scale).toInt()), 0, 0, Theme.MUTED)
+                k.text(k.fit(if (inputsBig) tr("search.makes", gives) else tr("search.from", takes),
+                    ((minOf(starX - 4 - noteW, textEnd) - 8 - textX) / scale).toInt()), 0, 0, Theme.MUTED)
             }
         }
         /** Favourite star at the right edge: shown when it is a favourite or the row is lit */
