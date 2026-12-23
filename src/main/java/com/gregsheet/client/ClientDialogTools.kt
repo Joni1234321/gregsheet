@@ -19,6 +19,16 @@ class ClientDialogTools {
         /** The pop-up is as high as its rows, which are counted when they are drawn. */
         val scroll = ClientDialog.Scroll().apply { total = 480 }
 
+        /** Sets the slider that the mouse holds, from where the mouse is. */
+        var sliding: ((Double) -> Unit)? = null
+
+        override fun mouseDragged(mouse: Mouse) = sliding?.let { it(mouse.x) } != null || super.mouseDragged(mouse)
+        override fun mouseReleased(mouse: Mouse): Boolean {
+            if (sliding != null) { CoreStorage.saveForCurrentContext() }
+            sliding = null
+            return super.mouseReleased(mouse)
+        }
+
         fun open() {
             scroll.toTop()
             visible = ON
@@ -93,7 +103,25 @@ class ClientDialogTools {
                 })
                 check("emi_formulas", CoreStorage.settings::emiFormulas)
                 pick("outside_card", OutsideCard.entries, CoreStorage.settings::outsideCard, { tr("outside_card." + lower(it.name)) })
-                check("small_counts", CoreStorage.settings::smallCounts)
+                countSize()
+            }
+
+            /** A slider, with a mark at each size where the letters are sharp in the game, and an item to see it on. */
+            fun countSize() {
+                val top = y
+                val left = x + w - TRACK_W - 34
+                row("count_size", null)
+                fun at(percent: Int) = left + (percent - 30) * TRACK_W / 70
+                val over = k.hit(left - 4, top, TRACK_W + 8, ROW_H) {
+                    sliding = { mouseX -> CoreStorage.settings.countSize = 30 + Math.round((mouseX - left) * 70 / TRACK_W).toInt() }
+                    sliding!!(k.mouseX.toDouble())
+                }
+                val gui = Minecraft.getInstance().window.guiScale.toInt()
+                for (n in 1..gui) if (n * 100 / gui >= 30) { at(n * 100 / gui).let { k.g.fill(it, top + 12, it + 1, top + 15, Theme.FAINT) } }
+                k.g.fill(left, top + 8, left + TRACK_W, top + 9, Theme.HOVER_LINE)
+                at(CoreStorage.settings.countSize).let { k.g.fill(it - 1, top + 4, it + 2, top + 13, if (over || sliding != null) Theme.TEXT else Theme.MUTED) }
+                ClientFormulas.Counts.sample(k.g, left - 28, top + 1)
+                k.textRight("${CoreStorage.settings.countSize}%", x + w, top + 5, Theme.TEXT)
             }
 
             /** Shown on benzene. */
@@ -112,7 +140,7 @@ class ClientDialogTools {
             }
 
             /** The name on the left. The whole row is the button, and its tooltip is there for a name that does not say it all. */
-            fun row(key: String, action: Runnable): Boolean {
+            fun row(key: String, action: Runnable?): Boolean {
                 val over = k.hit(x - 6, y, w + 12, ROW_H, action)
                 if (over) {
                     Theme.hoverBox(k.g, x - 6, y, w + 12, ROW_H)
@@ -197,6 +225,7 @@ class ClientDialogTools {
         companion object {
             const val WIDTH = 344
             const val ROW_H = 18
+            const val TRACK_W = 105
             /** What the ▾ after a value takes. */
             const val VALUE_END = 12
         }

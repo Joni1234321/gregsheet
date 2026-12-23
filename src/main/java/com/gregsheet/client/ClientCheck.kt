@@ -868,7 +868,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Chemical formulas: the list of designs in Settings, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */
+    /** Chemical formulas: Settings with the slider for item counts, its list of designs, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */
     fun formulas() {
         fun fluid(name: String) = Stack.fluid(id("gtceu:$name"), null, 1000.0)
         val card = machine("gtceu:mv_chemical_reactor", "Formulas", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:calcium_chloride_dust")
@@ -878,6 +878,14 @@ class ClientCheck(val name: String, val out: Path) {
         onPage {
             step { board.dialogManager.openSettingsDialog() }
             val settings = board.dialogManager.settingsDialog!!
+            shot("formulas-counts") {
+                val slider = settings.kit.hits.first { it.w == ClientDialogTools.Settings.TRACK_W + 8 }
+                fun mouse(percent: Int) = Mouse(slider.x + 4 + (percent - 30) * 1.5, slider.y + 5.0)
+                settings.mouseClicked(mouse(40))
+                settings.mouseDragged(mouse(80))
+                settings.mouseReleased(mouse(80))
+            }
+            expect("Item Count Size slid to", CoreStorage.settings.countSize, 80)
             shot("formulas-list") {
                 // The fifth setting's row, as wide as the page of them.
                 val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[4]

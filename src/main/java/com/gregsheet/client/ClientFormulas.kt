@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.ItemStack
 import net.minecraftforge.client.event.ContainerScreenEvent
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.eventbus.api.SubscribeEvent
@@ -166,19 +167,37 @@ object ClientFormulas {
     fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) =
         onScreen(graphics, Stack(type, id, null, 1.0, 1.0), x, y, z, high)
 
-    /**
-     * How many there are of an item, two thirds as large as Minecraft and EMI write it (Small Item Counts in Settings), so that it goes with the formula over it.
-     * Each pixel of the letters still covers whole pixels of the screen, so at GUI Scale 1 and 2 nothing changes. Our own pop-ups keep their size.
-     */
+    /** How many there are of an item, smaller than Minecraft and EMI write it (Item Count Size in Settings), so that it goes with the formula over it. */
     object Counts {
-        /** Makes what is written next on the 16x16 picture at x, y smaller, towards its bottom right corner. The mixins call it, and take it back after. */
-        fun shrink(graphics: GuiGraphics, x: Int, y: Int) {
-            graphics.pose().pushPose()
-            val mc = Minecraft.getInstance()
-            if (CoreStorage.smallCounts == OFF || mc.screen is ClientGuiScreen) return
-            val size = (ceil(mc.window.guiScale * 2 / 3) / mc.window.guiScale).toFloat()
+        /** Near a size where each pixel of the letters covers whole pixels of the screen it is that one, as they are sharp there. */
+        fun size(graphics: GuiGraphics): Float {
+            val pixels = ClientGui.pixels(graphics)
+            val wanted = pixels * CoreStorage.settings.countSize / 100
+            return ((Math.round(wanted).toDouble().takeIf { it > 0 && Math.abs(it - wanted) < 0.1 } ?: wanted) / pixels).toFloat()
+        }
+
+        /** Makes what is written next on the 16x16 picture at x, y smaller, towards its bottom right corner. */
+        fun toCorner(graphics: GuiGraphics, x: Int, y: Int) {
+            val size = size(graphics)
             graphics.pose().translate((x + 17) * (1 - size), (y + 17) * (1 - size), 0f)
             graphics.pose().scale(size, size, 1f)
+        }
+
+        /** For the mixins, which take it back after. Our own pop-ups keep their size. */
+        fun shrink(graphics: GuiGraphics, x: Int, y: Int) {
+            graphics.pose().pushPose()
+            if (Minecraft.getInstance().screen !is ClientGuiScreen) { toCorner(graphics, x, y) }
+        }
+
+        /** An item with its formula and how many there are, as in a chest. */
+        fun sample(graphics: GuiGraphics, x: Int, y: Int) {
+            val copper = ItemStack(item(id("gtceu:copper_dust"))!!, 64)
+            graphics.renderItem(copper, x, y)
+            onScreen(graphics, StackType.ITEM, id("gtceu:copper_dust"), x, y, 300f, 10.5f)
+            graphics.layer(0f) {
+                toCorner(graphics, x, y)
+                graphics.renderItemDecorations(Minecraft.getInstance().font, copper, x, y)
+            }
         }
     }
 
