@@ -48,7 +48,7 @@ object ClientRenderTooltips {
         var thermometer: Thermometers.Thermometer? = null
         /** How heavy it is, beside the thermometer. */
         var scale: Scales.Scale? = null
-        /** The elements it is made of with their percent by weight, as test tubes over the rows. */
+        /** The elements it is made of with their percent by weight, as small boxes of the periodic table over the rows. */
         var parts = listOf<Pair<Elements.Atom, Float>>()
         /** Solid, liquid or gas, where no crystal says that it is solid. */
         var state: States.State? = null
@@ -430,19 +430,17 @@ object ClientRenderTooltips {
 
             /** Its box of the periodic table: number, symbol, name and mass, the electrons of each ring at the right, and its group under it. As wide as the table. */
             fun drawTile(graphics: GuiGraphics, x: Int, y: Int) = graphics.drawManaged {
-                fun write(text: String, left: Float, top: Float, scale: Float, ink: Int = 0x1B1B1D) =
-                    graphics.at(left, top, scale) { graphics.drawString(font, Tip.colored(ink, text), 0, 0, Theme.TEXT, false) }
                 graphics.at(x + (TABLE_W - TILE_W * TILE_SIZE) / 2, y.toFloat(), TILE_SIZE) {
                     graphics.fill(0, 0, TILE_W, TILE_H, Color(color).darker().rgb)
                     graphics.fill(1, 1, TILE_W - 1, TILE_H - 1, color)
-                    write("$number", 4f, 4f, 1f)
-                    write(formula.substringBefore('-'), 4f, 12.5f, 2f)
-                    write(name, 4f, 31f, Math.min(1f, 53f / font.width(name)))
-                    write(mass, 4f, 41f, 1f)
-                    shells.forEachIndexed { i, n -> write("$n", TILE_W - 4 - font.width("$n") * 0.7f, 4 + i * 6.4f, 0.7f) }
+                    writeInk(graphics, "$number", 4f, 4f, 1f)
+                    writeInk(graphics, formula.substringBefore('-'), 4f, 12.5f, 2f)
+                    writeInk(graphics, name, 4f, 31f, Math.min(1f, 53f / font.width(name)))
+                    writeInk(graphics, mass, 4f, 41f, 1f)
+                    shells.forEachIndexed { i, n -> writeInk(graphics, "$n", TILE_W - 4 - font.width("$n") * 0.7f, 4 + i * 6.4f, 0.7f) }
                 }
                 val size = Math.min(0.7f, TABLE_W.toFloat() / font.width(group))
-                write(group, x + (TABLE_W - font.width(group) * size) / 2, y + TILE_H * TILE_SIZE + 2.5f, size, color and 0xFFFFFF)
+                writeInk(graphics, group, x + (TABLE_W - font.width(group) * size) / 2, y + TILE_H * TILE_SIZE + 2.5f, size, color and 0xFFFFFF)
             }
 
             /** Its electrons go slowly round, the inner ones faster. */
@@ -681,10 +679,10 @@ object ClientRenderTooltips {
         val sideW = if (atom == null) stateW + scaleW + heatW else 0
         val sideH = Math.max(if (thermometer == null && scale == null) 0 else Thermometers.H + 10, state?.height ?: 0)
         val tilesW = if (atom == null) 0 else atomW + stateW + (if (crystal == null) 0 else 74)
-        val aboveH = atomH + (if (parts.isEmpty()) 0 else Tubes.H)
+        val aboveH = atomH + (if (parts.isEmpty()) 0 else Shares.H)
         val rowsH = aboveH + facts.size * 12 + (if (timeline == null) 0 else Timelines.H)
         val factsH = maxOf(rowsH, picH, sideH)
-        val inner = maxOf(least, aside + tilesW + heatW + scaleW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W, Tubes.width(parts),
+        val inner = maxOf(least, aside + tilesW + heatW + scaleW, aside + sideW + maxOf(if (timeline == null) 0 else Timelines.LEAST_W, Shares.width(parts),
             labelW + (facts.maxOfOrNull { (_, value) -> value.toFlatList().sumOf { Board.partW(measure, it) } } ?: 0)))
         val story = font.split(Component.literal(tip.story), Math.max(inner, Board.STORY_W))
         val w = Math.max(inner, story.maxOfOrNull { font.width(it) } ?: 0) + 10
@@ -723,7 +721,7 @@ object ClientRenderTooltips {
                 thermometer?.draw(graphics, x + aside + tilesW + 10, atomY)
                 scale?.draw(graphics, x + aside + tilesW + heatW + 10, atomY)
             }
-            if (parts.isNotEmpty()) { Tubes.draw(graphics, parts, x + 5 + aside, atomY + atomH) }
+            if (parts.isNotEmpty()) { Shares.draw(graphics, parts, x + 5 + aside, atomY + atomH) }
             timeline?.draw(graphics, x + 5 + aside, rowsY + facts.size * 12 + 2, w - 10 - aside - sideW)
             facts.forEachIndexed { i, (label, value) ->
                 val rowY = rowsY + i * 12

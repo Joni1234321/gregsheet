@@ -30,6 +30,10 @@ fun writeUp(graphics: GuiGraphics, text: String, x: Float, y: Float, most: Float
 fun writeUnder(graphics: GuiGraphics, text: String, x: Float, y: Float) =
     graphics.at(x - font.width(text) * 0.375f, y, 0.75f) { graphics.drawString(font, text, 0, 0, Theme.TEXT, false) }
 
+/** Dark text on a box of the periodic table. */
+fun writeInk(graphics: GuiGraphics, text: String, x: Float, y: Float, scale: Float, ink: Int = 0x1B1B1D) =
+    graphics.at(x, y, scale) { graphics.drawString(font, Tip.colored(ink, text), 0, 0, Theme.TEXT, false) }
+
 /** How hot something melts or boils, as a thermometer from absolute zero to 4,000 °C with a line for every 1,000 and a longer one at 0. */
 object Thermometers {
     const val W = 14
@@ -136,49 +140,35 @@ class Balls(val graphics: GuiGraphics, colors: List<Int>) {
     }
 }
 
-/** What something is made of: a test tube for each element, filled as high as its percent by weight, the symbol and the number under it. */
-object Tubes {
-    const val W = 10
-    const val TUBE_H = 22
-    /** With the texts, and the space under them. */
-    const val H = 42
-    /** From one tube to the next. */
-    const val STEP = 24
-    fun width(parts: List<Pair<Elements.Atom, Float>>) = if (parts.isEmpty()) 0 else parts.size * STEP + 7
-
-    fun paint(g: Graphics2D, color: Color, share: Float) {
-        fun tube(top: Float, side: Float) = Area(RoundRectangle2D.Float(side, -W.toFloat(), W - 2 * side, TUBE_H + W - side, W - 2 * side, W - 2 * side))
-            .apply { intersect(Area(Rectangle2D.Float(0f, top, W.toFloat(), TUBE_H.toFloat()))) }
-        g.color = Color(255, 255, 255, 0x18)
-        g.fill(tube(1f, 1.3f))
-        g.color = color
-        // One percent still shows.
-        g.fill(tube(TUBE_H - 2f - Math.max(1f, share / 100 * (TUBE_H - 4)), 2f))
-        g.color = Color(255, 255, 255, 0x50)
-        g.fill(RoundRectangle2D.Float(3f, 4f, 0.9f, 13f, 0.9f, 0.9f))
-        g.stroke = BasicStroke(0.5f)
-        g.color = Color(Theme.MUTED)
-        val glass = Path2D.Float()
-        glass.moveTo(0.4f, 1f)
-        glass.lineTo(1.3f, 1f)
-        glass.lineTo(1.3f, TUBE_H - 5f)
-        glass.curveTo(1.3f, TUBE_H - 0.2f, W - 1.3f, TUBE_H - 0.2f, W - 1.3f, TUBE_H - 5f)
-        glass.lineTo(W - 1.3f, 1f)
-        glass.lineTo(W - 0.4f, 1f)
-        g.draw(glass)
-    }
+/**
+ * What something is made of: a small box of the periodic table for each element, with its percent by weight where the large one ([Elements.Atom.drawTile]) has
+ * name and mass. The ball in its corner is what its atoms look like in the crystal or state box beside it.
+ */
+object Shares {
+    const val W = 24
+    const val BOX_H = 28
+    /** With the space under them. */
+    const val H = BOX_H + 5
+    /** From one box to the next. */
+    const val STEP = W + 2
+    fun width(parts: List<Pair<Elements.Atom, Float>>) = if (parts.isEmpty()) 0 else parts.size * STEP + 8
 
     fun draw(graphics: GuiGraphics, parts: List<Pair<Elements.Atom, Float>>, x: Int, y: Int) {
-        parts.forEachIndexed { i, (atom, share) ->
-            val middle = x + i * STEP + 10
-            val color = ClientTierLabels.bright(Color(atom.ball))
-            val name = "tube/" + fmt("%06x", atom.ball) + "_$share"
-            graphics.picture(Painted.texture(name, W, TUBE_H) { paint(it, color, share) }, middle - W / 2, y, W, TUBE_H)
-            val symbol = Tip.colored(color.rgb and 0xFFFFFF, atom.formula)
-            graphics.at(middle - font.width(symbol) / 2f, y + TUBE_H + 1.5f, 1f) { graphics.drawString(font, symbol, 0, 0, Theme.TEXT, false) }
-            writeUnder(graphics, share.toString().removeSuffix(".0") + "%", middle.toFloat(), y + TUBE_H + 11f)
+        graphics.drawManaged {
+            parts.forEachIndexed { i, (atom, _) ->
+                graphics.fill(x + i * STEP, y, x + i * STEP + W, y + BOX_H, Color(atom.color).darker().rgb)
+                graphics.fill(x + i * STEP + 1, y + 1, x + i * STEP + W - 1, y + BOX_H - 1, atom.color)
+            }
+            parts.forEachIndexed { i, (atom, share) ->
+                fun write(text: String, top: Float, most: Float) =
+                    writeInk(graphics, text, x + i * STEP + 3f, y + top, Math.min(most, (W - 5f) / font.width(text)))
+                write("${atom.number}", 3f, 0.6f)
+                write(atom.formula.substringBefore('-'), 8.5f, 1.4f)
+                write(share.toString().removeSuffix(".0") + "%", 20.5f, 0.7f)
+            }
         }
-        writeUp(graphics, tr("tooltip.fact_made_of"), x + parts.size * STEP - 1f, y + TUBE_H / 2f, TUBE_H + 8f)
+        graphics.balls(parts.map { it.first.ball }) { parts.forEachIndexed { i, (atom, _) -> ball(atom.ball, x + i * STEP + W - 5f, y + 5f, 2.8f) } }
+        writeUp(graphics, tr("tooltip.fact_made_of"), x + parts.size * STEP + 1f, y + BOX_H / 2f, BOX_H.toFloat())
     }
 }
 
