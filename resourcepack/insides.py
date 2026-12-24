@@ -822,9 +822,79 @@ def solar(k):
             if R<4.7: put(i,x,y,lit(hot((255,224,110)),.35-(x-cx+y-cy)*.05))
             elif 5.6<R<9 and a<.5*(1-(R-5.6)/4) and not REST: put(i,x,y,(255,206,80))
     steam(i,7,43,27,13,t); return i
+def cell(i,x,y,w,h,q,on=0,level=None):
+    """A battery: a cap, a steel body, and a strip in it that lights up, or bars for how full it is."""
+    m=x+(w-1)/2; box(i,m-(w>4)*1.4,y-2,m+(w>4)*1.4,y,(196,204,216)); vcyl(i,x,y,x+w-1,y+h-1,(92,100,118))
+    for v in range(y+3,y+h-2):
+        c=mix((34,38,48),q,.35) if on<=0 else lit(q,.35*on)
+        if level is not None: c=q if (y+h-3-v)/(h-6)<level and (y+h-3-v)%4!=3 else (34,38,48)
+        for u in range(x+2,x+w-2) if w>4 else (x+1,): put(i,u,v,c)
+    ln(i,x,y+h-1,x+w-1,y+h-1,(54,58,70))
+def busbar(i,y,k=None):
+    """A copper bar; with k, charge runs along it to the middle."""
+    for x in range(X0,X1+1):
+        for v in range(3): put(i,x,y+v,lit(ENERGY,.35) if k is not None and (abs(x-31.5)+k*.75)%9<2.4 else lit(COPPER,(.3,-.05,-.35)[v]))
+def battery_buffer(k,w,h,cols,rows,gap):
+    """As many batteries as fit in it. GregTech never says how many there are or how full, so they light up in turn all the time."""
+    i=room(ENERGY,.12); left=round(32-(cols*w+(cols-1)*gap)/2)
+    for r in range(rows):
+        for c in range(cols): on=max(0,math.sin(TAU*(k/N-c/cols-r*.5))); x=left+c*(w+gap); y=16+r*13; cell(i,x,y,w,h,ENERGY,on); glow(i,x+w/2,y+h/2,w+2,ENERGY,.22*on)
+    busbar(i,41,k); return i
+battery_buffer_4,battery_buffer_8,battery_buffer_16=(functools.partial(battery_buffer,w=w,h=h,cols=c,rows=r,gap=g) for w,h,c,r,g in ((7,22,4,1,2),(7,10,4,2,2),(3,10,8,2,1)))
+def charger(k,full=False):
+    t=k/N; i=room((90,220,255),.12)
+    for c in range(4): cell(i,15+c*9,17,7,20,(96,226,110),level=0 if REST else 1 if full else (min(1,t/.72) if t<.84 else (1-t)/.16)*(.8+.07*c)+.1); put(i,18+c*9,40,(40,80,96) if REST or not full and (k//3+c)%4==0 else (90,220,255))
+    busbar(i,41); return i
+charger_full=functools.partial(charger,full=True)
+def transformer(k):
+    """An iron core with a thick and a thin coil; the flux runs round in the core."""
+    t=k/N; i=room((255,170,90),.10)
+    for y in range(14,44):
+        for x in range(17,47):
+            if 24<=x<=39 and 21<=y<=36: continue
+            put(i,x,y,lit((120,128,144),(.26 if y==14 or x==17 or y==37 and 24<=x<=39 or x==40 and 21<=y<=36 else -.32 if y==43 or x==46 else 0)-.14*((y if y<21 or y>36 else x)%2)))
+    path=[(x,17) for x in range(20,44)]+[(43,y) for y in range(18,41)]+[(x,40) for x in range(42,19,-1)]+[(20,y) for y in range(39,17,-1)]; half=len(path)/2
+    for n,(x,y) in enumerate(path): f=(n-k*half/N)%half; f<7 and put(i,x,y,mix(i.getpixel((x,y)),(150,210,255),.85*(1-f/7)))
+    for a,b,turn,late,q in ((14,26,4,0,(236,150,60)),(37,49,2,.4,(214,104,52))):
+        for y in range(20,38):
+            for x in range(a,b+1): m=(y-20)%turn; put(i,x,y,lit(q,(.38 if m==0 else -.34 if m==turn-1 else 0)-.06*abs(x-(a+b)/2)+.28*max(0,math.sin(TAU*(t*2-(y-20)/18-late)))))
+    return i
+def diode(k):
+    """Its symbol in glass, and the current that only gets through one way."""
+    i=room((255,110,90),.10); at=k*1.5%12
+    for x in range(X0,X1+1): [put(i,x,27+v,lit(ENERGY,.4) if (x-k*1.5)%12<4 else lit(COPPER,(.3,.1,-.1,-.35)[v])) for v in range(4)]
+    for y in range(17,41):
+        for x in range(19,45): put(i,x,y,mix(i.getpixel((x,y)),(150,190,214),.62 if x in (19,44) or y in (17,40) else .16))
+    for y in range(19,39):
+        for x in range(23,36):
+            if abs(y-28.5)<=(35.5-x)*.78: put(i,x,y,lit((228,66,54),.3-.03*(y-19)+.3*(abs(x-24-at)<2)))
+    box(i,36,18,39,39,(206,214,226)); glow(i,38,28.5,11,(255,226,130),.6*max(0,1-at/6)); [put(i,x,20,mix(i.getpixel((x,20)),WHITE,.5)) for x in range(21,34)]; return i
+ENERGY=(255,206,60); DIGITS={'1':'010110010010111','2':'111001111100111','4':'101101111001001','6':'111100111101111','8':'111101111101111'}
+def amps(o,text,way,cx,cy,r,dot):
+    """Where energy comes out a yellow disc, where it goes in a yellow ring, both with how many amps go through."""
+    p=o.load(); w=(len(text)*4-1)*dot
+    for y in range(64):
+        for x in range(64):
+            q=math.hypot(x-cx,y-cy)
+            if q<r+1.2: p[x,y]=(20,22,27,255)
+            if q<r: p[x,y]=(lit(ENERGY,.35-.4*(y-cy+r)/r) if way=='out' or q>r-2.2 else (30,33,40))+(255,)
+    for n,c in enumerate(text):
+        for b,z in enumerate(DIGITS[c]):
+            if z=='1': [p.__setitem__((round(cx-w/2+.5)+n*4*dot+b%3*dot+u,round(cy-2.5*dot+.1)+b//3*dot+v),((26,28,34) if way=='out' else ENERGY)+(255,)) for u in range(dot) for v in range(dot)]
+    return o
+badge=lambda text,way:amps(new(),text,way,49,49,8.5,1)   # small, over the corner of the window
+def socket(text,way):
+    """For the other sides, where cables connect: a steel ring with four bolts around the contact. As the wall and what glows on it."""
+    o=new(); p=o.load(); c=31.5
+    for y in range(64):
+        for x in range(64):
+            u,v=x-c,y-c; q=math.hypot(u,v)
+            if q<17.5: p[x,y]=lit((112,120,136),-.5 if q>16.4 else -(u+v)/(q+1)*.3)+(255,)
+    for a in (45,135,225,315): x,y=(round(c+f(math.radians(a))*14.6) for f in (math.cos,math.sin)); p[x,y]=(214,220,230,255); p[x+1,y+1]=(50,54,64,255)
+    g=amps(new(),text,way,c,c,11.4,2); o.alpha_composite(g); return o,g
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
 SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
-AT=dict(freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
+AT=dict(charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
 def icon(name): return picture(name,{**AT,'combustion':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
 def still(name):

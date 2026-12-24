@@ -618,14 +618,15 @@ def pack(name,text):
         l=[draw(on) for on in ('','LR','TB','C')]; joined=[Image.new('RGBA',(64,64)) for _ in l[0]]; f=p if p.startswith('assets/') else P+p
         for k,o in enumerate(joined): [o.paste(x[k],(n%2*32,n//2*32)) for n,x in enumerate(l)]
         put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
+    led=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]
+    bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # of a window: the room is lit, its frame is not
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
         In the inventory they show it at work but still, for at rest it is too dull to tell apart at that size. What else GregTech has there is left out."""
         a=f'{folder}/overlay_{face}'; dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
-        lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
         i=insides.icon(name); q=f'{folder}/icon'+'_top'*(face=='top'); put(q+'.png',i); put(q+'_emissive.png',bright(i))
-        rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
-        for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
+        rest=insides.still(name); idle,run=led(rest.copy(),OFFC),[led(insides.picture(name,k),LAMP) for k in range(insides.N)]
+        for q,i,g in (('',idle,bright(idle)),('_paused',each(led(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
         put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
         if folder in WINDOWS:
             a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; stop=window(name,'pause')
@@ -701,6 +702,18 @@ def pack(name,text):
             i=shade(over(*hatch((0,0,0),('energy' if side=='in' else 'energy_out')+(amp!='1a')*' amps')),.8)
             if amp!='1a': number(i,amp[:-1],*((YELLOW,16,16,None) if side=='in' else (K_,16,16,None)),True)
             put(H+f'energy_{amp}_{side}.png',i); put(H+f'energy_{amp}_{side}_emissive.png',i)
+    # battery buffers, chargers, transformers and diodes: the inside in the front, with how many amps go through in its corner, and sockets on the other sides
+    W='machines/power/'; rounds=lambda n:[insides.picture(n,k) for k in range(insides.N)]
+    def power(n,l,amps='',way='out'):
+        b=insides.badge(amps,way) if amps else insides.new(); put(W+n+'.png',over(l[0],b)); put(W+n+'_emissive.png',film([over(bright(i),b) for i in l]),moves(2) if len(l)>1 else None)
+    for a in ('4','8','16'): n='battery_buffer_'+a; power(n,rounds(n),a); power(n+'_icon',[insides.icon(n)],a)
+    for n,amps in (('transformer',('1','2','4','16')),('diode',('1','2','4','8','16'))):
+        for a in amps:
+            power(f'{n}_{a}_in',rounds(n),a,'in'); power(f'{n}_{a}_icon',[insides.icon(n)],a,'in')
+            if n=='transformer': power(f'{n}_{a}_out',rounds(n)[::-1],a)   # turned round with a wrench, the flux runs the other way too
+    for n,l in dict(idle=[led(insides.still('charger'),OFFC)],running=[led(i,LAMP) for i in rounds('charger')],finished=[led(insides.picture('charger_full',0),LAMP)],icon=[insides.icon('charger')]).items(): power('charger_'+n,l)
+    for a,way in (('','in'),*((a,way) for a in ('1','2','4','8','16','64') for way in ('in','out'))):
+        for q,i in zip(('','_emissive'),insides.socket(a,way)): put(f'{W}socket_{a}{way}{q}.png',i)
     wrench=base('maintenance'); put(H+'maintenance.png',wrench); put(H+'maintenance_configurable.png',wrench); put(H+'muffler.png',base('muffler'))
     lamp=none(); ImageDraw.Draw(lamp).rectangle((5,5,9,9),fill=LAMP+(255,)); lamp=shade(lamp); put(H+'maintenance_full_auto.png',over(wrench,lamp)); put(H+'maintenance_full_auto_emissive.png',lamp)
     tape=wrench.copy(); d=ImageDraw.Draw(tape); [d.line((4,9+y,27,18+y),fill=c) for y,c in ((0,(250,232,180)),(1,(232,204,140)),(2,(232,204,140)),(3,(232,204,140)),(4,(232,204,140)),(5,(168,138,82)))]; put(H+'maintenance_taped.png',tape); put(H+'maintenance_cleaning.png',lay(wrench.copy(),mark('pump').crop((3,1,13,14)),(19,17))); put(H+'maintenance_cleaning_emissive.png',clear)
@@ -755,7 +768,7 @@ def pack(name,text):
         m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',n)
         if m and shape(m[1]).getbbox(): put(f'{I_}{m[1]}_{m[2]}_mold.png',mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))
     put(I_+'empty_mold.png',mold('',(140,146,156)))
-    # models: the arrows of hatches and the rings of transformers and battery buffers glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
+    # models: the arrows of hatches and the rings of energy converters glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
     M='assets/gtceu/models/block/machine/'
     for n in ('part/hatch_machine_emissive','part/hatch_machine_emissive_color_ring','part/hatch_machine','part/hatch_machine_color_ring','transformer_like_machine'):
         j=json.loads(G.read(M+f'template/{n}.json'))
@@ -798,6 +811,27 @@ def pack(name,text):
                     if at and not any(f['texture']=='#lines' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e[at[-1]+1:at[-1]+1]=around(e); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
                 if lit[parent]!=parent: m['parent']=lit[parent]; m['textures']['lines']=f'{root}{x[1]}/lines'; found=True
         return found
+    def dress(q,body,run=False):
+        """The better surface of single machines, their roof and what their tier brings, in a model's pictures."""
+        for s,x in dict(side='side_machine',bottom='bottom_machine',front='front_machine',top='top_machine',lines='lines_side',lines_front='lines_front',lines_top='lines_top').items():
+            if body+x+'.png' in done: q[s]=root+body+x+('_active' if run and body+x+'_active.png' in done else '')
+    for n in ns:
+        m=re.fullmatch(M+rf"({'|'.join(TIERS).lower()})_(battery_buffer|charger|transformer|diode)(?:_(\d+)[ax])?\.json",n)
+        if not m: continue
+        j=json.loads(G.read(n)); t,kind,a=m.groups(); body=f'casings/voltage/{t}'
+        for k,v in j['variants'].items():
+            if kind=='battery_buffer': face,plug=a,'in'   # energy goes in everywhere but in the front: GregTech's "out" there is only what its template says when nobody asks
+            elif kind=='charger': face,plug=k.split('=')[1],''
+            elif kind=='transformer': up='true' in k; face,plug=f"{a}_{'out' if up else 'in'}",f"{int(a)*4}{'in' if up else 'out'}"
+            else: a=re.search(r'amp_mode=(\d+)a',k)[1]; face,plug=a+'_in',a+'out'
+            q={x:v['model']['textures'][x] for x in ('side','top','bottom')}; run=face=='running'; inside=f'{root}{W}{kind}_{face}'
+            for side in ('back','side','top','bottom') if plug else (): q['overlay_'+side]=f'{root}{W}socket_{plug}'; q[f'overlay_{side}_emissive']=f'{root}{W}socket_{plug}_emissive'
+            if 'is_formed=true' in k: parent=light(root+'machine/template/sided/sided',HATCH_LIGHT)   # a diode in the wall of a cleanroom looks like the wall
+            else: parent=light(root+body,RUN_LIGHT if run else IDLE_LIGHT if face=='idle' else HATCH_LIGHT); dress(q,body+'/',run)
+            v['model']={'parent':parent,'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}
+            if k in ('','charger_state=idle','transform_up=false','amp_mode=1a,is_formed=false'):
+                inside=f"{root}{W}{kind}_{'icon' if kind=='charger' else a+'_icon'}"; z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}))
+        z.writestr(n,json.dumps(j))
     # hatches that share one picture in GregTech get one each, and all glow alike
     for k in ('input','output'):
         for amp in ('','_4a','_16a','_64a'):
@@ -839,8 +873,7 @@ def pack(name,text):
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()):
                     run='_active' in json.dumps(q); v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if run else IDLE_LIGHT)
-                    for s,x in dict(side='side_machine',bottom='bottom_machine',front='front_machine',top='top_machine',lines='lines_side',lines_front='lines_front',lines_top='lines_top').items():
-                        if body+x+'.png' in done: q[s]=root+body+x+('_active' if run and body+x+'_active.png' in done else '')
+                    dress(q,body,run)
                 for f in {*FRONTS,*SIDES,*TOP} if 'idle' in k else ():
                     held=n.replace('/block/machine/','/item/'); faces={f'{root}{f}/overlay_{side}':f'{root}{f}/{i}' for l,side,i in ((FRONTS,'front','icon'),(SIDES,'side','icon'),(TOP,'top','icon_top')) if f in l}
                     if any(x.startswith(tuple(faces)) for x in q.values()) and held in have and held not in z.NameToInfo:
