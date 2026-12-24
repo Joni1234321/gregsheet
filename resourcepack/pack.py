@@ -195,6 +195,15 @@ def armour(i,c,t,q,low=28):
         for x,y,u,v in l: d.line((x+(x==u),y+(y==v),u+(x==u),v+(y==v)),fill=mix(c,K,.3))
         for x,y,u,v in l: d.line((x,y,u,v),fill=mix(shine(q),K,.12)); e.line((x,y,u,v),fill=shine(q))
     return i,g
+LETTERS=dict(L='18181818181F1F',V='33333333331E0C',U='33333333333F1E',M='63777F6B636363',H='33333F3F333333',E='1F18181E18181F',I='03030303030303',u='00001B1B1B1F0F',Z='3F3F060C183F3F',P='3E33333E303030',X='33331E0C1E3333',O='1E33333333331E',p='00001E1B1B1E18',A='1E33333F333333')
+def sign_plate(i,t,c):
+    """The name of the tier under the window of a single machine or generator, like a rating plate in real life: the hull's colour and the strip alone did not tell, LV is grey on grey (the user missed it). It looks like the tier's label, with dark letters on light colours.
+    Gives the side at 64 x 64, where letters of 7 pixels fit, and where the plate is."""
+    i=i.resize((64,64),0); d=ImageDraw.Draw(i); W,K=(255,255,255),(0,0,0); ink=(20,20,22) if .299*c[0]+.587*c[1]+.114*c[2]>140 else W
+    rows=[bytes.fromhex(LETTERS[k]) for k in t]; wide=[max(q).bit_length() for q in rows]; w=sum(wide)+len(t)-1; x=32-w//2; box=(x-3,52,x+w+2,62)
+    d.rectangle(box,fill=(24,26,31)); d.rectangle((x-2,53,x+w+1,61),fill=c); d.line((x-2,53,x+w+1,53),fill=mix(c,W,.3)); d.line((x-2,61,x+w+1,61),fill=mix(c,K,.25))
+    for q,n in zip(rows,wide): [d.point((x+a,54+y),fill=ink) for y in range(7) for a in range(n) if q[y]>>(n-1-a)&1]; x+=n+1
+    return i,box
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
     inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
@@ -847,8 +856,9 @@ def pack(name,text):
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
         w=hull(t); top,shining=armour(skin(w),w,t,c); side,lines=armour(skin(w),w,t,c,25)
-        for n,i in (('top',top),('bottom',top),('side',strip(side,c)),('side_machine',strip(armour(panels(skin(w)),w,t,c,25)[0],c))): put(f+n+'.png',i)
-        if t in SHINING: put(f+'lines_top.png',shining); put(f+'lines_side.png',lines)
+        machine,box=sign_plate(strip(armour(panels(skin(w)),w,t,c,25)[0],c),t,c)
+        for n,i in (('top',top),('bottom',top),('side',strip(side,c)),('side_machine',machine)): put(f+n+'.png',i)
+        if t in SHINING: put(f+'lines_top.png',shining); put(f+'lines_side.png',lines); lines=lines.resize((64,64),0); ImageDraw.Draw(lines).rectangle(box,fill=(0,0,0,0)); put(f+'lines_side_machine.png',lines)
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -1022,10 +1032,11 @@ def pack(name,text):
                     if body+'.png' in done: q['side']=root+body
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
+                if body[16:-13] in map(str.lower,SHINING) and q.get('side')==root+body: q['lines_side']=root+body[:-12]+'lines_side_machine'   # they stop at the plate with the tier
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
                 for f in (*WINDOWS,*SIDES) if 'idle' in k else ():
                     face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'front'}",n.replace('/block/machine/','/item/')
-                    if face in q.values() and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:x.replace(face,f'{root}{f}/icon') for s,x in q.items()}}))
+                    if face in q.values() and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:re.sub(r'(voltage/.*)_machine$',r'\1',x.replace(face,f'{root}{f}/icon')) for s,x in q.items()}}))   # without the plate with the tier, which the icon would cover by half
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     for q in (G,MONI,*MUTILS):
         for n in q.namelist():
