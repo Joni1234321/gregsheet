@@ -912,13 +912,13 @@ def pack(name,text):
         m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',n)
         if m and shape(m[1]).getbbox(): put(f'{I_}{m[1]}_{m[2]}_mold.png',mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))
     put(I_+'empty_mold.png',mold('',(140,146,156)))
-    # models: the arrows of hatches glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
+    # models: the arrows of hatches and the rings of transformers and battery buffers glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
     M='assets/gtceu/models/block/machine/'
-    for n in ('hatch_machine_emissive','hatch_machine_emissive_color_ring','hatch_machine','hatch_machine_color_ring'):
-        j=json.loads(G.read(M+f'template/part/{n}.json'))
+    for n in ('part/hatch_machine_emissive','part/hatch_machine_emissive_color_ring','part/hatch_machine','part/hatch_machine_color_ring','transformer_like_machine'):
+        j=json.loads(G.read(M+f'template/{n}.json'))
         for e in j['elements']:
-            if any(f['texture'] in('#overlay','#overlay_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
-        z.writestr(M+f'template/part/{n}.json',json.dumps(j))
+            if any(f['texture'] in('#overlay','#overlay_emissive','#overlay_in_io_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
+        z.writestr(M+f'template/{n}.json',json.dumps(j))
     models=0; root='gtceu:block/'; lit={}
     # the lines on machines from ZPM up: a layer of their own between the casing and the picture, soft at rest and brighter while the machine runs
     lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines_top' if f in ('up','down') else '#lines_side','cullface':f} for f in ('north','south','west','east','up','down')}}
