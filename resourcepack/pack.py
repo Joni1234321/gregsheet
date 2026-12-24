@@ -889,6 +889,32 @@ def pack(name,text):
     for t in TIERS[1:14]:   # the sides of Super and Quantum Chests and Tanks, and the top of Item Collectors
         for n in ('chest','tank'): i,g=goods.vault(t,LABEL[t],n=='tank'); put(f'machines/vault/{n}_{t}.png'.lower(),i); TIERS.index(t)>4 and put(f'machines/vault/{n}_{t}_emissive.png'.lower(),g)
         if TIERS.index(t)<5: f=f'machines/item_collector/{t}'.lower(); l=[goods.radar(t,k) for k in range(16)]; put(f+'.png',goods.radar(t)); put(f+'_emissive.png',film(l),moves(2)); put(f+'_icon.png',l[3])
+    # the tables of Extended Crafting, each with its own edge, and their parts
+    mods=os.path.dirname(sys.argv[2]); X=zipfile.ZipFile(glob.glob(os.path.join(mods,'ExtendedCrafting-*.jar'))[0]); E='extendedcrafting:block/'; iron=skin(goods.IRON,0,.05).resize((64,64),Image.NEAREST); put(item_at(E+'table_iron'),iron)
+    for n in goods.TABLES:
+        put(item_at(f'{E}{n}_table_top'),film([goods.table_top(n,iron,f) for f in (0,.22)]),moves(30,True)); put(item_at(f'{E}{n}_table_edge'),goods.table_side(n,iron))
+        for f in (f'assets/extendedcrafting/models/block/{n}_{k}table.json' for k in ('','auto_')): j=json.loads(X.read(f)); j['textures'].update({'0':E+'table_iron','2':f'{E}{n}_table_edge','3':f'{E}{n}_table_edge','particle':E+'table_iron'}); z.writestr(f,json.dumps(j))
+    for n in goods.PARTS: put(item_at(f'extendedcrafting:item/{n}_component'),goods.component(n)); put(item_at(f'extendedcrafting:item/{n}_catalyst'),goods.catalyst(n))
+    # the parts of a high-performance computer, in the world and in its window
+    H='overlay/machine/hpca/'; small='assets/gtceu/textures/gui/widget/hpca/{}_component.png'
+    for n in ('computation','advanced_computation','active_cooler','bridge','heat_sink','empty'):
+        run=[goods.rack(n,k) for k in range(8)]; put(f'{H}{n}.png',goods.rack(n)[0]); put(small.format(n),over(*run[0]).crop((5,5,59,59)))
+        if n not in ('heat_sink','empty'): put(f'{H}{n}_active.png',run[0][0]); put(f'{H}{n}_active_emissive.png',film([g for _,g in run]),moves({'active_cooler':1,'bridge':3}.get(n,5)))
+        if n in goods.BOARDS:
+            b,l='damaged'+'_advanced'*(n[0]=='a'),[goods.rack(n,k,True) for k in (0,4)]; put(small.format('damaged_'+n),over(*l[0]).crop((5,5,59,59)))
+            for q in ('','_active'): put(f'{H}{b}{q}.png',l[1][0]); put(f'{H}{b}{q}_emissive.png',film([g for _,g in l]),moves(10))
+    # capacitors, heavy plating, energy cores, rocket parts and upgrades
+    for k,n in enumerate(('enderio:item/basic_capacitor','enderio:item/double_layer_capacitor','enderio:item/octadic_capacitor','kubejs:item/mod/enderio/compressed_octadic_capacitor','kubejs:item/mod/enderio/double_compressed_octadic_capacitor')): put(item_at(n),goods.capacitor(k))
+    for n in goods.PLATING: put(item_at('kubejs:item/heavy_plating/'+n),film([goods.plating(n,k) for k in range(12)]),moves(4 if n=='infinity' else 6))
+    for n in goods.CORES:   # GregTech's lightning is one for all; ours has the arms of its core
+        f=f'kubejs:item/sculk/core/{n}_energy_core'; put(item_at(f),goods.core(n)); put(item_at(f+'_lit'),film([goods.core(n,k) for k in range(8)]),moves(3)); z.writestr(f'assets/kubejs/models/item/{n}_energy_core.json',json.dumps({'parent':'minecraft:item/generated','textures':{'layer0':f,'layer1':f+'_lit'}}))
+    for n in goods.ROCKET: put(item_at(f'ad_astra:item/{n}_engine'),goods.engine(n)); put(item_at(f'ad_astra:item/{n}_tank'),goods.rocket_tank(n))
+    for k,n in enumerate(('basic','improved','advanced','ultimate')): put(item_at(f'pipez:item/{n}_upgrade'),goods.pipe_upgrade(k)); put(item_at(f'pipez:item/{n}_upgrade_overlay'),clear)
+    for n in goods.STACKS:
+        for m in ('backpacks','storage'):
+            if n not in (('tier_1_plus','tier_5') if m=='backpacks' else ('starter_tier',)): put(item_at(f'sophisticated{m}:item/stack_upgrade_{n}'),goods.stack_upgrade(n,m=='storage'))
+    for k in range(4): f=item_at(f'thermal:item/augments/upgrade_augment_{k+1}')[:-4]; put(f+'.png',goods.augment(k)); put(f+'_lights.png',film([goods.augment(k,m) for m in range(max(2,k+1))]),moves(8))
+    put(item_at('thermal:item/augments/upgrade_augment_anim'),clear)
     # batteries by their charge, their hulls, and the chips with the wafers they are cut from
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
@@ -945,6 +971,7 @@ def pack(name,text):
         for e in j['elements']:
             if any(f['texture'] in('#overlay','#overlay_emissive','#overlay_in_io_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
         z.writestr(M+f'template/{n}.json',json.dumps(j))
+    j=json.loads(G.read(M+'template/part/hpca_part_machine.json')); j['elements'][-1].update(forge_data={'block_light':RUN_LIGHT,'sky_light':0}); z.writestr(M+'template/part/hpca_part_machine.json',json.dumps(j))   # what glows on a computer's parts
     models=0; root='gtceu:block/'; lit={}
     # the lines on machines from ZPM up: a layer of their own between the casing and the picture, soft at rest and brighter while the machine runs
     lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines','cullface':f} for f in ('north','south','west','east','up','down')}}
