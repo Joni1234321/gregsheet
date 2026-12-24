@@ -915,6 +915,7 @@ def pack(name,text):
         i=materials.material(m[1],m[2])
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
         else: put(n,i)
+    for n,i in materials.own().items(): put(n,i)
     put(I_+'material_sets/magic/ingot_hot_overlay.png',Image.open(io.BytesIO(G.read(I_+'material_sets/metallic/ingot_hot_overlay.png'))))   # Monifactory's own ingot, made for GregTech's glow
     f='assets/gtceu/models/item/material_sets/magic/ingot_hot.json'; z.writestr(f,open(os.path.join(KUBE,f[7:]),encoding='utf8').read().replace('metallic/ingot_hot_overlay','magic/ingot_hot_overlay'))
     z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))

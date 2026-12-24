@@ -1,40 +1,250 @@
-"""What is made of a material: ingots, plates, dusts, gems, rods and gears, 32 x 32, and the ores in the ground. The game tints them, so one drawing does for every material.
-A shape is a dict (x,y) -> how light that pixel is, from -1 to 1, and is drawn once. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
+"""What is made of a material: ingots, plates, dusts, gems, rods and gears, and the ores in the ground. The game tints them, so one drawing does for every material.
+Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge.
+A shape is a dict of fine points, 160 x 160, -> how light each is, from -1 to 1, and is drawn once; places and sizes are in units, 32 to a picture. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
 from PIL import Image,ImageDraw,ImageFilter
 import math,random,colorsys,functools
 from insides import mix,lit,WHITE,BLACK,TAU
-ORDER=((-1,0),(1,0),(0,-1),(0,1))
+N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
+PTS=[(i,(i+.5)/K) for i in range(ALL)]
 #       how strong light and shadow are, how uneven the surface is
-LOOK=dict(dull=(.75,0),metallic=(1,0),shiny=(1.3,0),bright=(1.55,0),radioactive=(.9,0),magnetic=(1,0),rough=(.9,.2),sand=(.8,.26),fine=(.9,.08),quartz=(1.25,.1),wood=(.8,.05),glass=(1.5,0))
+LOOK=dict(dull=(.72,0),metallic=(1,0),shiny=(1.25,0),bright=(1.4,0),radioactive=(.9,0),magnetic=(1,0),rough=(.85,.2),sand=(.8,.24),fine=(.85,.1),quartz=(1.15,.08),wood=(.8,.05),glass=(1.4,0))
+canvas=lambda:Image.new('RGBA',(ALL,ALL)); small=lambda i:i.resize((N,N),Image.BOX)
+def mask(s): m=Image.new('L',(ALL,ALL)); p=m.load(); [p.__setitem__(q,255) for q in s]; return m
+def over(s,f):
+    """A picture of a shape: f(x, y, light) gives the colour of a point."""
+    o=canvas(); p=o.load()
+    for (i,j),v in s.items():
+        if c:=f(i/K,j/K,v): p[i,j]=c
+    return small(o)
 def layers(s,look='metallic'):
-    strong,uneven=LOOK.get(look,(1.15,0)); r=random.Random(3); a,b,c=(Image.new('RGBA',(32,32)) for _ in range(3)); A,B,C=a.load(),b.load(),c.load()
-    for (x,y),f in s.items():
-        if look=='wood': f+=.22*math.sin((x+y)*1.3+math.sin(x*.5)*1.5)-.05
-        f=f*strong+r.uniform(-uneven,uneven); v=round(255*max(0,min(1,.74+(.26 if f>0 else .46)*f))); A[x,y]=(v,v,v,255)
-        if f<-.1: B[x,y]=(150,150,150,round(255*min(.6,-f*.62)))
-        if f>.34: C[x,y]=(255,255,255,round(255*min(.9,(f-.34)*1.05)))
-    for x in range(32):
-        for y in range(32):
-            if (x,y) not in s and any((x+u,y+v) in s for u,v in ORDER): A[x,y]=(58,58,58,255); B[x,y]=(255,255,255,215) if look=='radioactive' else (40,40,40,150)   # the dark edge of an item; what is radioactive glows around it
-    return a,b,c
+    strong,uneven=LOOK.get(look,(1.1,0)); r=random.Random(3); a,b,c=canvas(),canvas(),canvas(); A,B,C=a.load(),b.load(),c.load()
+    grain=[r.uniform(-uneven,uneven) for _ in range(N*N)]; m=mask(s); near=m.filter(ImageFilter.GaussianBlur(2.4)).load()
+    glow=m.filter(ImageFilter.GaussianBlur(7)).load() if look=='radioactive' else None
+    for i in range(ALL):
+        for j in range(ALL):
+            if (f:=s.get((i,j))) is None:   # the dark edge of an item; what is radioactive glows around it
+                if near[i,j]>10: A[i,j]=(44,44,44,255); B[i,j]=(40,40,40,150)
+                if glow and glow[i,j]>6: B[i,j]=(255,255,255,min(235,round(glow[i,j]*2.1)))
+                continue
+            if look=='wood': f+=.2*math.sin((i+j)*.26+math.sin(i*.1)*1.5)-.05
+            f=f*strong+grain[(j>>1)*N+(i>>1)]; v=round(255*max(0,min(1,.82+(.18 if f>0 else .55)*f))); A[i,j]=(v,v,v,255)
+            if f<.14: B[i,j]=(150,150,150,round(255*min(.62,(.14-f)*.68)))
+            if f>.36: C[i,j]=(255,255,255,round(255*min(.9,(f-.36)*.95)))
+    return small(a),small(b),small(c)
+def tint(l,c1,c2):
+    """The layers in the colours of a material, for what is no item of GregTech."""
+    o=Image.new('RGBA',(N,N))
+    for i,k in zip(l,(c1,c2,WHITE)): *z,al=i.split(); o.alpha_composite(Image.merge('RGBA',[q.point(lambda v,m=m:v*m//255) for q,m in zip(z,k)]+[al]))
+    return o
+def light(x,y,z):
+    """How light a surface is that faces right, up and towards you by this much: the lamp is up on the left, and metal shows a spot of it."""
+    n=math.sqrt(x*x+y*y+z*z) or 1; h=(-.257*x+.429*y+.866*z)/n
+    return .88*(-.444*x+.741*y+.494*z)/n-.27+(.85*h**26 if h>.6 else 0)
+FLAT=light(0,0,1)
 def poly(s,p,f):
-    m=Image.new('L',(32,32)); ImageDraw.Draw(m).polygon(p,fill=255); m=m.load(); s.update({(x,y):f(x,y) if callable(f) else f for y in range(32) for x in range(32) if m[x,y]})
-def line(s,p,f):
-    m=Image.new('L',(32,32)); ImageDraw.Draw(m).line(p,fill=255); m=m.load(); s.update({q:f for q in s if m[q]})
-def bar(s,x,y,u,v,w,caps=True,f=lambda t,l:0):
-    """A round bar from one point to another, w wide; f(across, along) adds to its light."""
-    L=math.hypot(u-x,v-y); X,Y=(u-x)/L,(v-y)/L
-    for b in range(32):
-        for a in range(32):
-            l=(a-x)*X+(b-y)*Y; t=(a-x)*-Y+(b-y)*X
-            if -.4<=l<=L+.4 and abs(t)<=w/2: q=2*t/w; s[a,b]=max(-1,min(1,.62*math.cos((q+.42)*2.1)-.05+(-.35 if q>.6 else 0)+f(q,l)))+(.25 if caps and l>L-1.2 else 0)
+    m=Image.new('L',(ALL,ALL)); ImageDraw.Draw(m).polygon([((x+.5)*K,(y+.5)*K) for x,y in p],fill=255); x,y,u,v=m.getbbox(); m=m.load()
+    s.update({(i,j):f(i/K-.4,j/K-.4) if callable(f) else f for j in range(y,v) for i in range(x,u) if m[i,j]})
+def line(s,p,f,w=.7):
+    m=Image.new('L',(ALL,ALL)); ImageDraw.Draw(m).line([((x+.5)*K,(y+.5)*K) for x,y in p],fill=255,width=round(w*K),joint='curve'); m=m.load(); s.update({q:f for q in s if m[q]})
+def relief(s,r=.8,much=1.0):
+    """Rounds the edge of a flat shape, so that it catches the light."""
+    m=Image.new('L',(ALL+20,ALL+20)); m.paste(mask(s),(10,10)); b=m.filter(ImageFilter.GaussianBlur(r*K)).load(); top=255/(r*K*2.5)*2
+    for (i,j),f in s.items():
+        x,y=b[i+11,j+10]-b[i+9,j+10],b[i+10,j+11]-b[i+10,j+9]
+        if x or y: k=min(1,math.hypot(x,y)/top*1.25)/math.hypot(x,y); s[i,j]=f+(light(-x*k,y*k,1-.55*k*math.hypot(x,y))-FLAT)*much
+def thick(s,x,y,f=-.75):
+    """The side of a flat shape, that many units down to the right."""
+    n=round(max(abs(x),abs(y))*K); s.update({q:f+.25*k/n for k in range(n,0,-1) for i,j in list(s) if (q:=(i+round(x*K*k/n),j+round(y*K*k/n))) not in s})
+def bar(s,x,y,u,v,w,cap=True,f=None,face=None,k=.4):
+    """What a lathe makes, from one point to another, w wide, or w(along) where that changes; f(across, along) adds to its light. Its end is seen a little: face(from the middle, angle) gives the light there."""
+    x+=.5; y+=.5; u+=.5; v+=.5; L=math.hypot(u-x,v-y); X,Y=(u-x)/L,(v-y)/L; W=w if callable(w) else lambda l:w; e=light(X*.8,-Y*.8,.6)+.12
+    for j,b in PTS:
+        for i,a in PTS:
+            l=(a-x)*X+(b-y)*Y; t=(a-x)*-Y+(b-y)*X; R=W(max(0,min(L,l)))/2
+            if abs(t)>=R or not -R*k<l<L+R*k: continue
+            q=t/R; z=math.sqrt(1-q*q)
+            if cap and ((l-L)/(R*k))**2+q*q<=1: m=math.hypot((l-L)/(R*k),q); s[i,j]=face(m,math.atan2(q,(l-L)/(R*k))/TAU%1) if face else e+(.35 if m>.8 else 0)
+            elif -R*k*z<=l<=L+(0 if cap else R*k*z): d=(W(min(L,l+.2))-W(max(0,l-.2)))/.8; s[i,j]=light(-Y*q-X*d,-X*q+Y*d,z)+(f(q,l) if f else 0)
 def disc(s,x,y,r,f,hole=0,flat=1.0):
     """f(distance, angle from 0 to 1, way to the light) gives the light, or None for a gap."""
-    for b in range(32):
-        for a in range(32):
-            u,v=a+.5-x,(b+.5-y)/flat; m=math.hypot(u,v)
-            if hole<=m<r and (q:=f(m,math.atan2(v,u)/TAU%1,-(u+v)/(m*1.42+.01))) is not None: s[a,b]=q
-def stone(s,x,y,R,sides,r,flat=1.0,cut=False,wrap=False,turn=0.0):
+    for j,b in PTS:
+        for i,a in PTS:
+            u,v=a-x,(b-y)/flat; m=math.hypot(u,v)
+            if hole<=m<r and (q:=f(m,math.atan2(v,u)/TAU%1,-(u+v)/(m*1.42+.01))) is not None: s[i,j]=q
+def view(turn,up):
+    """Where right, up and towards you are, for something seen from this side and this high."""
+    c,n,C,S=math.cos(turn),math.sin(turn),math.cos(up),math.sin(up); return (n,-c,0),(-c*S,-n*S,C),(c*C,n*C,S)
+dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+ISO=view(TAU*3/8,TAU/12); LEVEL=((1,0,0),(0,1,0),(0,0,1))
+def solid(s,x,y,sides,see=ISO,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0):
+    """A body with flat sides, each a direction and how far it is from the middle. Its edges are rounded by edge; look(side, place, light) changes the light; its edges shine; a gem shows its far sides through the near ones."""
+    P=[(dot(n,see[0]),dot(n,see[1]),dot(n,see[2]),d) for n,d in ((tuple(q/math.hypot(*n) for q in n),d) for n,d in sides)]; back=[light(-a,b,c*.4+.5) for a,b,c,_ in P]
+    for j,b in PTS:
+        for i,a in PTS:
+            u,v=a-x,y-b; near,far,at,behind,E=99,-99,0,0,[]
+            for n,(X,Y,Z,d) in enumerate(P):
+                e=d-u*X-v*Y; E.append(e)
+                if Z>1e-6:
+                    if (t:=e/Z)<near: near,at=t,n
+                elif Z<-1e-6:
+                    if (t:=e/Z)>far: far,behind=t,n
+                elif e<0: far=99
+                if near<far: break
+            if near<far or near==99: continue
+            nx=ny=nz=0
+            for (X,Y,Z,_),e in zip(P,E):
+                if (h:=1-(e-near*Z)/edge)>0: h*=h; nx+=X*h; ny+=Y*h; nz+=Z*h
+            f=light(nx,ny,nz)-dark
+            if shine and (h:=1-sorted(e-near*Z for (_,_,Z,_),e in zip(P,E) if Z>0)[1]/edge)>0: f+=shine*h   # the edge between two near sides
+            if gem: f=f*(1-gem*.3)+gem*(back[behind]*.55+.2*(at*7%5-2)/2+.2)   # every facet has its own glint
+            if look: f=look(at,tuple(u*see[0][q]+v*see[1][q]+near*see[2][q] for q in (0,1,2)),f)
+            s[i,j]=f
+def block(a,b,h,slope=0.0,z=0.0):
+    """The sides of a box, a long, b wide and h high, that gets slope narrower on each side towards its top: top, bottom, the two ends, the two long sides."""
+    n=math.hypot(h,slope); return [((0,0,1),z+h),((0,0,-1),-z)]+[((X*h,Y*h,slope),(w/2*h+z*slope)/n) for X,Y,w in ((-1,0,a),(1,0,a),(0,1,b),(0,-1,b))]
+def ingot(s,y=19.6,stamp=True,dark=0.0):
+    def look(n,p,f):
+        if n==3: return f-.12-.03*(8-p[2])   # darker towards the ground
+        if n!=0: return f-.035*(8-p[2])
+        d=max(abs(p[0])-6.8,abs(p[1])-2.4); wide=abs(p[1])-2.4==d
+        if stamp and -1<d<0: return (.8 if p[1]>0 else -.62) if wide else (-.5 if p[0]<0 else .7)   # the hollow in its top
+        return f-(.26 if stamp and d<=-1 else 0)+.012*(p[0]-p[1])
+    solid(s,16,y,block(25.4,13.8,8.4,2.8),edge=.75,look=look,dark=dark,shine=.6)
+def slab(s,y,h,bands=0):
+    def look(n,p,f):
+        if n==0: q=(p[0]*.72+p[1]*.9+20)%17; return f-.16+(.4 if 3<q<6.4 else .2 if 7.5<q<8.4 else 0)+.01*(p[0]-p[1])
+        return f-(.55 if bands and abs((p[2]/h*(bands+1)+.5)%1-.5)<.09 and .1<p[2]/h<.9 else 0)
+    solid(s,16,y,block(20.6,18.6,h),edge=.55,look=look,shine=.55)
+def gear(s,n,R,r,hole,spokes=0,sharp=0):
+    def f(m,a,w):
+        if m>r: return None if ((a*n%1)*(R-r)>R-m if sharp else abs((a*n)%1-.5)*2>.64-.16*(m-r)/(R-r)) else .16
+        if spokes and hole+2.4<m<r-2.2 and abs((a*spokes)%1-.5)*TAU*m/spokes>1.5: return None
+        return .16+.1*w
+    disc(s,15.4,15.4,R,f,hole); relief(s,.55); thick(s,1.3,1.5)
+def cone(m,h): return lambda u:h*(1-abs(u)**m)
+def heap(s,low,w,h,seed,size=.62):
+    """Dust: grains, each a tiny ball, laid on a heap from the back to the front."""
+    r=random.Random(seed); top=cone(1.5,h); grains=[]
+    def shine(x,y):   # the light on the heap itself, a cone
+        k=max(.02,min(1,(low-y)/h)); q=max(-1,min(1,(x-16)/(w*(1-k)**.667+1.2))); return .3-.62*q*(1 if q>0 else .45)+.16*(k-.4)
+    for j,y in PTS:
+        for i,x in PTS:
+            u=(x-16)/w
+            if abs(u)<1 and low-top(u)<=y<=low+2.6*math.sqrt(1-u*u): s[i,j]=shine(x,min(y,low))-.35
+    for _ in range(round(w*h*7/size)):
+        u=r.uniform(-1,1); y=r.uniform(low-top(u),low+2.6*math.sqrt(1-u*u)); grains.append((y,16+u*w,size*r.uniform(.7,1.35),r.uniform(-.27,.27)+(.5 if r.random()<.05 else 0)))
+    for y,x,R,f in sorted(grains):
+        g=shine(x,min(y,low))*.85+f-.1-(.22 if y>low else 0); n=math.ceil(R*K)
+        for a in range(-n,n+1):
+            for b in range(-n,n+1):
+                if (m:=(a*a+b*b)/(R*K)**2)<1: q=(int(x*K)+a,int(y*K)+b); s[q]=g+.42*light(a/R/K,-b/R/K,math.sqrt(1-m))
+def spring(s,n,w,x0,y0,step,r=1.05):
+    pts=[(k/70*TAU,k/70) for k in range(n*70)]
+    for front in (False,True):
+        for a,t in pts:
+            if (math.sin(a)>0)!=front: continue
+            at=lambda a,t:(x0+t*step+math.cos(a)*w*.71+math.sin(a)*1.7,y0-t*step*.95+math.cos(a)*w*.71-math.sin(a)*1.7); x,y=at(a,t); u,v=at(a+.05,t+.05/TAU); m=math.hypot(u-x,v-y); X,Y=(u-x)/m,(v-y)/m
+            for i in range(-6,7):
+                for j in range(-6,7):
+                    if i*i+j*j<(r*K)**2: q=(-i*Y+j*X)/r/K; s[int(x*K)+i,int(y*K)+j]=light(-Y*q,-X*q,math.sqrt(1-q*q))-(0 if front else .5)
+def rotor(s,R=14.4):
+    disc(s,15.6,15.6,R,lambda m,a,w:None if m<3 or (q:=(a*5+m*.028)%1)>.68 else .5-q*1.3); relief(s,.45); thick(s,.9,1.1); disc(s,15.6,15.6,4.6,lambda m,a,w:light(-.7*w*(m/4.6)**2,.7*w*(m/4.6)**2,1)+.2 if m>1.8 else -.75)
+thread=dict(f=lambda q,l:.55*math.sin(l*TAU/1.9+q*1.1)-.1); worn=lambda w:lambda l:w+.45*math.sin(l*TAU/1.9)
+def foil(s):
+    poly(s,[(10,6),(24,3),(29,17),(18,24)],lambda x,y:.12+.42*math.sin((x*.34+y*.94)*.8)); relief(s,.4)
+    bar(s,8,9,16,23,9,face=lambda m,a:-.7 if m<.22 else .34 if (m*3.4+a)%1>.38 else -.45)
+def screw(s): bar(s,6,26,19,13,worn(4.4),False,**thread); bar(s,17.5,14.5,20.5,11.5,lambda l:5+l*1.7,face=lambda m,a:-.75 if m<.68 and min(abs((a*4+.5)%1-.5),1)*m<.13 else .5 if m<.85 else .8,k=.62)
+def bolt(s):
+    bar(s,8.5,23.5,18,14,worn(4.8),False,**thread); A=(.62,.62,.48); B=(-.707,.707,0); C=(-.34,-.34,.877)
+    solid(s,21,12,[(A,1.9),(tuple(-q for q in A),1.9)]+[(tuple(B[q]*math.cos(t)+C[q]*math.sin(t) for q in (0,1,2)),5) for t in (TAU*k/6 for k in range(6))],LEVEL,.6)
+def blade(s): poly(s,[(8,28),(4,24),(18,5),(26,2),(29,6),(24,15)],lambda x,y:max(-.75,min(.8,.62-.1*((x-6)*.68+(y-24)*.73+2)))); relief(s,.7); poly(s,[(3,24),(8,29),(6,31),(1,26)],-.2); line(s,[(3,24),(8,29)],.5,.5)
+def rock(s,x,y,R,seed,n=15,flat=.9,edge=.5,gem=0.0):
+    r=random.Random(seed); d=[]
+    for k in range(n): z=1-2*(k+.5)/n; a=k*2.4+r.uniform(-.5,.5); q=math.sqrt(1-z*z); d.append(((q*math.cos(a),q*math.sin(a)*flat,z+r.uniform(-.2,.2)),R*r.uniform(.8,1)*(flat+(1-flat)*abs(math.cos(a)))))
+    solid(s,x,y,d,LEVEL,edge,gem=gem)
+def rocks(s,l,seed,**k): [rock(s,x,y,R,seed*31+n,**k) for n,(x,y,R) in enumerate(l)]
+ring=lambda n,turn=0.0:[TAU*(k+turn)/n for k in range(n)]
+def cut(s,n,R,stretch=1.0,turn=.5,table=.46,twist=.5,x=16,y=16):
+    """A cut gem from above: a table, and two rows of facets around it, the outer one turned by twist."""
+    side=lambda a,z,d:((math.cos(a)*stretch,math.sin(a),z),d/math.hypot(math.cos(a)*stretch,math.sin(a),z)); deep=R*.42
+    solid(s,x,y,[((0,0,1),deep)]+[side(a,.85,R*table+.85*deep) for a in ring(n,turn)]+[side(a,.42,R*.9) for a in ring(n,turn+twist)]+[side(a,0,R) for a in ring(n,turn)]+[side(a,-.9,R*.95) for a in ring(n,turn+twist/2)],LEVEL,.4,gem=1.0,shine=.3)
+def step(s,a,b,x=16,y=16):
+    """An emerald cut: long steps around a table."""
+    A=((1,0,a),(-1,0,a),(0,1,b),(0,-1,b),(.71,.71,(a+b)*.6),(-.71,.71,(a+b)*.6),(.71,-.71,(a+b)*.6),(-.71,-.71,(a+b)*.6)); side=lambda X,Y,z,d:((X,Y,z),d/math.hypot(X,Y,z))
+    solid(s,x,y,[((0,0,1),4)]+[side(X,Y,.9,d-3.6+.9*3.4) for X,Y,d in A]+[side(X,Y,.4,d-.6) for X,Y,d in A]+[side(X,Y,0,d) for X,Y,d in A]+[side(X,Y,-.8,d) for X,Y,d in A],LEVEL,.4,gem=1.0,shine=.3)
+def brilliant(s,R,y,see=.2):
+    """A cut gem from its side: the crown above, and below it facets that run together in the point."""
+    side=lambda a,z,d:((math.cos(a),math.sin(a),z),d/math.hypot(1,z))
+    solid(s,16,y,[((0,0,1),R*.42)]+[side(a,1.35,R+.05) for a in ring(8,.2)]+[side(a,.95,R*1.03) for a in ring(8,.7)]+[side(a,-.82,R) for a in ring(8,.2)]+[side(a,-.66,R*1.01) for a in ring(8,.7)],view(TAU*.7,see),.3,gem=1.0,dark=-.24,shine=.25)
+def crystal(s,x,y,u,v,w):
+    """A six-sided crystal that ends in a point."""
+    x+=.5; y+=.5; u+=.5; v+=.5; L=math.hypot(u-x,v-y); X,Y=(u-x)/L,(y-v)/L; T=(-Y,X,0)
+    turned=lambda a,up:(T[0]*math.cos(a)+X*up,T[1]*math.cos(a)+Y*up,math.sin(a)); far=L/2
+    solid(s,(x+u)/2,(y+v)/2,[(turned(a,0),w) for a in ring(6,.2)]+[(turned(a,.62),(w*.12+far*.62)/math.hypot(1,.62)) for a in ring(6,.2)]+[((-X,-Y,0),far)],LEVEL,.4,gem=.7,shine=.35)
+def star(s):
+    for a in range(4):
+        for k,f in ((1,-.25),(-1,.45)):
+            b=TAU*a/4; poly(s,[(15.5,15.5),(15.5+14*math.cos(b),15.5+14*math.sin(b)),(15.5+4.8*math.cos(b+k*TAU/8),15.5+4.8*math.sin(b+k*TAU/8))],f+.25*(a in (2,3)))
+    relief(s,.5)
+GEMS=dict(dull=lambda s:cut(s,8,12.4),fine=lambda s:cut(s,10,12,table=.6),diamond=lambda s:brilliant(s,13.6,12),ruby=lambda s:cut(s,6,11.8,.95,twist=0),emerald=lambda s:step(s,10,13.4),certus=lambda s:crystal(s,8,28,23,3,5.2),
+    gem_vertical=lambda s:(crystal(s,9,28,7,12,3.6),crystal(s,23,28,25,10,3.8),crystal(s,16,29,16,2,5)),gem_horizontal=lambda s:cut(s,6,9.4,.72,twist=0),quartz=lambda s:(crystal(s,9,27,4,12,3.4),crystal(s,22,27,27,11,3.6),crystal(s,19,28,21,7,4),crystal(s,13,29,12,3,4.4)),
+    lapis=lambda s:rocks(s,((11,11,7.4),(22,13,6.8),(23,23,4.8),(13,22,7.4)),5),lignite=lambda s:rocks(s,((12,12,8.8),(21.5,18,8),(10,22.5,6)),8,edge=.25),flint=lambda s:(poly(s,[(15,2),(24,9),(26,19),(18,29),(8,25),(6,13)],-.1),poly(s,[(15,2),(6,13),(8,25),(13,17)],.3),poly(s,[(15,2),(24,9),(17,15),(13,17)],.6),poly(s,[(17,15),(26,19),(18,29),(13,17)],-.5),relief(s,.5,.7)),netherstar=star)
+def shards(s,l,seed): rocks(s,l,seed,n=14,edge=.3,gem=.8)
+def spool(s): bar(s,15.5,23.5,15.5,8.5,20,False,lambda q,l:.5*math.sin(l*TAU/1.55)-.12,k=.24)
+def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875+.5)%1-.5)*TAU*m<3.1 else .16)
+SHAPES=dict(ingot=ingot,ingot_double=lambda s:(ingot(s,24.6,False,.12),ingot(s,14.4)),ingot_hot=ingot,nugget=lambda s:rock(s,16,17.5,7.4,29,24,.8,1.6),plate=lambda s:slab(s,17.8,2.6),plate_double=lambda s:(slab(s,21.6,2.6),slab(s,15.4,2.6)),plate_dense=lambda s:slab(s,20.6,9,2),foil=foil,
+    rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
+    spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,10,14.3,11,3.2,5),gear_small=lambda s:gear(s,8,10.4,7.6,2.6),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
+    dust=lambda s:heap(s,24.4,13.4,15.4,3),dust_impure=lambda s:heap(s,24.4,13.4,14.4,6,.95),dust_pure=lambda s:heap(s,24.4,13.4,16.4,7,.46),dust_small=lambda s:heap(s,23,10,10.5,4),dust_tiny=lambda s:heap(s,22,7,6.6,5),
+    crushed=lambda s:rocks(s,((16,9.5,4.8),(10.6,15.4,5.2),(21.4,14.8,5.4),(7.6,22.4,5),(24.4,22.2,5.2),(16,23,5.6)),2),crushed_purified=lambda s:rocks(s,((16,8.4,4.2),(11,14.6,4.8),(21,14,5),(7.6,22.2,4.8),(24.4,22,5),(16,22.6,5.4)),6,edge=.25),
+    crushed_refined=lambda s:rocks(s,((16,8,3.2),(12,13,3.5),(20,13,3.6),(8.6,18.6,3.6),(16,18.6,3.9),(23.4,18.6,3.6),(5.6,24.2,3.4),(12.2,24.6,3.7),(19.4,24.6,3.7),(26.4,24.2,3.4)),9,edge=.25),raw_ore=lambda s:rocks(s,((20.6,10.8,8.4),(22.4,22.6,6.8),(10.4,19,8.6)),11,edge=.8),
+    lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
+    gem_flawed=lambda s:(cut(s,7,11.6),line(s,[(13,5),(16,13),(13,18),(19,26)],-.8,.5),line(s,[(16,13),(22,16)],-.7,.4)),gem_flawless=lambda s:brilliant(s,12,12.4),gem_exquisite=lambda s:brilliant(s,14.8,11.4,.28),wire_fine=spool,
+    tool_head_buzz_saw=lambda s:gear(s,16,14.4,11.8,2.6,sharp=1),tool_head_chainsaw=lambda s:(bar(s,8,24,25,7,lambda l:11+1.3*(l%3<1.4),False,lambda q,l:-.5 if abs(q)>.7 else 0),bar(s,10,22,23,9,1.6,False,lambda q,l:-.9)),tool_head_drill=lambda s:(bar(s,6,26,12,20,7,False),bar(s,11,21,29.5,2.5,lambda l:max(.5,15-l*.56),False,lambda q,l:.75*math.sin((l+q*2.4)*TAU/4.6)-.1)),
+    tool_head_screwdriver=lambda s:(bar(s,5,27,24,8,3.6,False),poly(s,[(22,7),(27,2),(30,5),(25,10)],.3)),tool_head_wirecutter=lambda s:(poly(s,[(12,18),(19,5),(23,1),(24,6),(18,20)],.35),poly(s,[(14,21),(27,14),(31,10),(26,9),(13,15)],-.05),relief(s,.5),disc(s,14.5,18.5,4.4,lambda m,a,w:-.7 if m<1.4 else .3+.4*w)),
+    tool_head_wrench=lambda s:(bar(s,6,26,17,15,5.6,False),(h:={}),crescent(h),relief(h,.7),s.update(h)))
+@functools.lru_cache(None)
+def shape(name,look):
+    s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<ALL and 0<=q[1]<ALL}
+@functools.lru_cache(None)
+def looks(name,look): return layers(shape(name,'ruby' if look=='opal' else look),look)
+def dirt(s,seed):
+    """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
+    r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (13,34)))]; low=max(y for _,y in s)/K
+    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1+.3*((v&15)/15-.5))+(238,) if (v:=n[round(y*K)*ALL+round(x*K)])>395-9*max(0,y-low+13) else None)
+def sparkle(o,x,y,r,c=(170,240,255)):
+    """A star of light, with four thin points."""
+    i=canvas(); p=i.load()
+    for b,v in PTS:
+        for a,u in PTS:
+            if (d:=(math.sqrt(abs(u-x))+math.sqrt(abs(v-y)))/math.sqrt(r))<1: p[a,b]=mix(WHITE,c,d)+(round(255*min(1,(1-d)*2.6)),)
+    o.alpha_composite(small(i))
+def magnet(o):
+    """A horseshoe magnet in the corner under the item, for what is magnetic: the formula stands in the one above it."""
+    i=canvas(); d=ImageDraw.Draw(i)
+    for g,c,tip in ((4,(16,18,22),(16,18,22)),(0,(222,54,50),(232,236,242))): d.arc((10-g,104-g,52+g,146+g),180,360,fill=c,width=14+2*g); [(d.rectangle((x-g,124,x+13+g,152+g),fill=c),d.rectangle((x-g,142-g,x+13+g,152+g),fill=tip)) for x in (10,39)]
+    d.arc((13,107,49,143),200,275,fill=(255,160,150),width=3); o.alpha_composite(small(i))
+def reel(o,s):
+    """The dark spool of a fine wire: its lower rim behind the wire, its upper one before it."""
+    e={}; bar(e,15.5,27,15.5,24.5,27,k=.24,face=lambda m,a:.05); [e.pop(q) for q in s if q in e]; t={}; bar(t,15.5,8.5,15.5,6,27,k=.24,face=lambda m,a:-.8 if m<.3 else .1 if m<.9 else .5)
+    for i in (e,t): o.alpha_composite(tint(layers(i),(98,104,118),(40,44,54)))
+def material(look,name):
+    """One picture of a set, by its name in GregTech: a shape, or its _secondary or _overlay."""
+    name,_,part=name.partition('_secondary'); part='secondary' if _ else ''; upper=name.endswith('_overlay'); name=name.removesuffix('_overlay')
+    if name=='magnetic': o=Image.new('RGBA',(N,N)); magnet(o); return o
+    s=shape(name,'ruby' if look=='opal' else look); a,b,c=(i.copy() for i in looks(name,look))
+    if name=='lens': a.putalpha(a.getchannel('A').point(lambda v:v*200//255))
+    if not upper: return b if part else a
+    if look=='opal': c.alpha_composite(over(s,lambda x,y,f:tuple(round(v*255) for v in colorsys.hsv_to_rgb((x*.7+y+4*math.sin(x*.4))/30%1,.75,1))+(150 if f>0 else 110,)))   # goes round the rainbow
+    if name in ('crushed','dust_impure'): c.alpha_composite(dirt(s,4))
+    if name in ('crushed_refined','dust_pure') and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
+    if name=='wire_fine': reel(c,s)
+    if name=='ingot_hot':   # white where it is hottest
+        def hot(x,y,f): h=max(0,min(1,.6+(x-16)*.025-(y-15)*.025+.3*f)); return (mix((255,150,40),(255,246,200),(h-.55)/.45) if h>.55 else mix((150,30,16),(255,150,40),h/.55))+(235,)
+        c=over(s,hot)
+    if look=='magnetic': magnet(c)
+    return c
+def lump(s,x,y,R,sides,r,flat=1.0,cut=False,turn=0.0):
     """A lump with flat sides, each lit by the way it faces; cut like a gem, it has a bright table in the middle."""
     p=[(x+R*r.uniform(.78,1.1)*math.cos(TAU*k/sides+turn),y+flat*R*r.uniform(.78,1.1)*math.sin(TAU*k/sides+turn)) for k in range(sides)]
     for b in range(int(y-R*1.3)-1,int(y+R*1.3)+2):
@@ -44,124 +254,14 @@ def stone(s,x,y,R,sides,r,flat=1.0,cut=False,wrap=False,turn=0.0):
                 if min(o,q,w)>=0 or max(o,q,w)<=0:
                     X,Y=(i+u)/2-x,(j+v)/2-y; l=-(X+Y)/(math.hypot(X,Y)*1.42+.01); d=math.hypot(a+.5-x,(b+.5-y)/flat)/R
                     f=(.75*l+.05 if d>.42 else .62) if cut else .45*l*d+.18+(.4 if d<.3 else 0)+r.uniform(-.12,.12)
-                    if wrap or 0<=a<32 and 0<=b<32: s[a%32,b%32]=f
+                    s[a%32,b%32]=f
                     break
-def ingot(s,dy=0,stamp=True):
-    P=lambda *q:[(x,y+dy) for x,y in q]
-    poly(s,P((2,18),(6,12),(13,16),(13,24)),lambda x,y:.02-.03*(y-dy-14)); poly(s,P((13,16),(26,9),(30,14),(13,24)),lambda x,y:-.38-.03*(y-dy-14)); poly(s,P((6,12),(19,5),(26,9),(13,16)),lambda x,y:.42+.02*(x-16))
-    line(s,P((6,12),(19,5)),.95); line(s,P((6,12),(13,16),(26,9)),.8); line(s,P((13,17),(13,23)),.35)
-    if stamp: poly(s,P((11,12),(18,8),(21,10),(14,13)),.1); line(s,P((11,12),(18,8)),-.25); line(s,P((14,14),(21,10)),.8)
-def slab(s,y,h,bands=0):
-    poly(s,[(2,y),(14,y+7),(14,y+7+h),(2,y+h)],-.08); poly(s,[(14,y+7),(29,y-1),(29,y-1+h),(14,y+7+h)],-.5); poly(s,[(2,y),(17,y-8),(29,y-1),(14,y+7)],lambda a,b:.34+(.32 if (a+2*b)%23<4 else .18 if (a+2*b)%23==6 else 0))
-    line(s,[(2,y),(17,y-8)],.8); line(s,[(2,y),(14,y+7),(29,y-1)],.75); [line(s,[(2,y+4+k*4),(14,y+11+k*4),(29,y+3+k*4)],-.9) for k in range(bands)]
-def gear(s,n,R,r,hole,spokes=0,sharp=0):
-    def f(m,a,w):
-        if m>r: return None if (a*n%1*(R-r)>R-m if sharp else abs((a*n)%1-.5)*2>.62-.12*(m-r)/(R-r)) else .30+.45*w
-        if m>r-1.3: return .55*w+.1
-        if spokes and hole+2.6<m<r-2.4 and abs((a*spokes)%1-.5)*TAU*m/spokes>1.5: return None
-        return -.7*w-.1 if m<hole+1.4 else .3+.12*w
-    disc(s,16,16,R,f,hole)
-def heap(s,cx,low,w,h,seed,n,grain=.34):
-    r=random.Random(seed)
-    for y in range(low-h,low+3):
-        for x in range(cx-w,cx+w+1):
-            u=(x-cx)/w; top=low-h*(1-abs(u)**1.45)+r.uniform(-.6,.6)
-            if top<=y<=low+2.4*math.sqrt(max(0,1-u*u)): s[x,y]=max(-1,min(1,.42-.85*(x-cx+w)/(2*w)+r.uniform(-grain,grain)+(.25 if y<top+2 else 0)-.25*(y>low)))
-    for _ in range(n):
-        x,y=r.randint(cx-w+2,cx+w-2),r.randint(low-h//2,low)
-        if (x,y) in s and (x+1,y+1) in s: s.update({(x,y):.95,(x+1,y):.4,(x,y+1):-.7})
-def spring(s,n,w,x0,y0,step):
-    for k in range(n):
-        x,y=x0+k*step,y0-k*step*.95
-        for t in range(90):
-            a=t/90*TAU; p=round(x+(math.cos(a)*w+math.sin(a)*2.8)*.71),round(y+(math.cos(a)*w-math.sin(a)*2.8)*.71)
-            for i in (0,1): q=(p[0],p[1]+i); s[q]=(.75 if i==0 else -.05) if math.sin(a)>0 else max(-.75,min(s.get(q,-.75),-.55))
-def rotor(s,R=14.6): disc(s,16,16,R,lambda m,a,w:None if m<3 or (q:=(a*5+m*.028)%1)>.66 else .75 if q<.10 else .42-q*1.25); disc(s,16,16,4.8,lambda m,a,w:.8*w+.1 if m>3.4 else -.75 if m<1.7 else .35)
-thread=lambda q,l:.42 if int(l)%3==0 else -.42 if int(l)%3==2 else 0
-def foil(s): poly(s,[(9,6),(23,3),(28,17),(17,23)],lambda x,y:.18+.42*math.sin((x*.34+y*.94)*.8)); bar(s,8,10,17,24,9,False); disc(s,17.5,24,4.6,lambda m,a,w:-.75 if m<1.3 else .5 if int(m*1.25)%2 else -.3)
-def screw(s): bar(s,6,26,18,14,4.2,False,thread); bar(s,18,14,21,11,10); disc(s,22,10,4.6,lambda m,a,w:-.8 if abs((a-.125)%.5)*m<.55 or abs((a-.125)%.5-.5)*m<.4 else .55+.2*w)
-def turbine_blade(s): poly(s,[(8,28),(4,24),(18,5),(26,2),(29,6),(24,15)],lambda x,y:max(-.7,min(.9,.55-.09*((x-6)*.68+(y-24)*.73+2)))); poly(s,[(3,24),(8,29),(6,31),(1,26)],-.2); line(s,[(5,23),(18,5),(26,2)],.95)
-def chips(s,l,cut,seed): r=random.Random(seed); [stone(s,x,y,R,r.choice((5,6)),r,.85,cut,turn=r.uniform(0,1)) for x,y,R in l]
-def brilliant(s,w,h,top):
-    """A cut gem from its side: the crown above, and below it facets that run together in the point."""
-    c=16; m=top+round(h*.32); T=[c-w*.55,c-w*.2,c+w*.2,c+w*.55]; G=[c-w,c-w*.45,c,c+w*.45,c+w]
-    for k,f in enumerate((.35,.8,.55,.1)): poly(s,[(G[k],m),(T[min(3,k)],top),(T[min(3,k+1)],top),(G[k+1],m)],f)
-    poly(s,[(T[0],top),(T[3],top),(c+w*.28,m-1),(c-w*.28,m-1)],.62)
-    for k,f in enumerate((.42,-.05,-.3,-.62)): poly(s,[(G[k],m),(G[k+1],m),(c,top+h)],f)
-    poly(s,[(c-w*.45,m),(c+w*.12,m),(c,top+h-4)],.7); line(s,[(c-w,m),(c+w,m)],-.35)
-def cut(s,p,k=.55,flat=1.0):
-    """A cut gem from above: facets around a table that is k as large."""
-    c=(sum(x for x,_ in p)/len(p),sum(y for _,y in p)/len(p)); q=[(c[0]+(x-c[0])*k,c[1]+(y-c[1])*k) for x,y in p]
-    for n in range(len(p)): a,b=p[n],p[(n+1)%len(p)]; X,Y=(a[0]+b[0])/2-c[0],(a[1]+b[1])/2-c[1]; poly(s,[a,b,q[(n+1)%len(p)],q[n]],max(-.8,min(.9,-(X+Y)/(math.hypot(X,Y)*1.42)*.8+(.12 if n%2 else -.08))))
-    poly(s,q,lambda x,y:.75 if 0<(x-c[0])+(y-c[1])+4<4 else .34)
-ring=lambda n,r,x=16,y=16,flat=1,turn=.5:[(x+r*math.cos(TAU*(k+turn)/n),y+r*flat*math.sin(TAU*(k+turn)/n)) for k in range(n)]
-def prism(s,x,y,u,v,w):
-    """A crystal: a six-sided rod with a point at its end."""
-    L=math.hypot(u-x,v-y); X,Y=(u-x)/L,(v-y)/L; at=lambda l,t:(x+X*l-Y*t,y+Y*l+X*t); e=L-w*1.1
-    for a,b,f in ((-w,-w*.35,.75),(-w*.35,w*.4,.3),(w*.4,w,-.42)): poly(s,[at(0,a),at(0,b),at(e,b),at(e,a)],f); poly(s,[at(e,a),at(e,b),at(L,0)],f+.18)
-GEMS=dict(dull=lambda s:cut(s,ring(8,12)),fine=lambda s:cut(s,ring(10,11.5),.6),diamond=lambda s:brilliant(s,13,23,5),ruby=lambda s:cut(s,ring(6,13.5,flat=.92,turn=0),.5),emerald=lambda s:cut(s,[(10,3),(22,3),(26,8),(26,24),(22,29),(10,29),(6,24),(6,8)],.52),
-    certus=lambda s:prism(s,8,27,24,4,6),gem_vertical=lambda s:(prism(s,10,28,8,12,3.4),prism(s,22,28,24,10,3.6),prism(s,16,29,16,3,5)),gem_horizontal=lambda s:cut(s,[(3,17),(10,8),(23,7),(29,14),(23,24),(9,25)],.5),
-    quartz=lambda s:(prism(s,10,27,5,11,3.4),prism(s,22,27,27,12,3.6),prism(s,13,28,12,5,4),prism(s,19,28,20,7,3.8)),lapis=lambda s:chips(s,((11,12,7.5),(21,14,6.8),(14,22,7.6),(23,23,4.6)),False,5),lignite=lambda s:chips(s,((13,13,9.6),(21,20,8.6),(10,22,5.6)),True,8),
-    flint=lambda s:(poly(s,[(15,2),(24,9),(26,19),(18,29),(8,25),(6,13)],-.1),poly(s,[(15,2),(6,13),(8,25),(13,17)],.4),poly(s,[(15,2),(24,9),(17,15),(13,17)],.75),poly(s,[(17,15),(26,19),(18,29),(13,17)],-.5)),
-    netherstar=lambda s:[poly(s,[(16,16),(16+13*math.cos(a),16+13*math.sin(a)),(16+4.6*math.cos(a+d*TAU/8),16+4.6*math.sin(a+d*TAU/8))],f+.25*(k in (2,3))) for k in range(4) for a in (TAU*k/4,) for d,f in ((1,-.1),(-1,.6))])
-def cone(s,x,y,u,v,w):
-    """A drill: a cone with a groove winding up it."""
-    L=math.hypot(u-x,v-y); X,Y=(u-x)/L,(v-y)/L
-    for b in range(32):
-        for a in range(32):
-            l=(a-x)*X+(b-y)*Y; t=(a-x)*-Y+(b-y)*X; r=max(.7,w*(1-l/L))
-            if 0<=l<=L and abs(t)<=r: q=(l+t*.45)%4; s[a,b]=.78 if q<1 else -.62 if q>=3 else .32-.5*t/r
-def blade(s,p,f=.34,edge=.95): poly(s,p,lambda x,y:f-.04*((x+y)%3)); line(s,p[:2],edge)
-SHAPES=dict(ingot=ingot,ingot_double=lambda s:(ingot(s,6,False),ingot(s,-3)),ingot_hot=ingot,nugget=lambda s:chips(s,((16,17,7.6),),False,4),plate=lambda s:slab(s,16,2),plate_double=lambda s:(slab(s,20,2),slab(s,14,2)),plate_dense=lambda s:slab(s,12,10,2),foil=foil,
-    rod=lambda s:bar(s,7,25,24,8,4.6),rod_long=lambda s:bar(s,3,29,28,4,3.8),bolt=lambda s:(bar(s,10,22,18,14,4.6,False,thread),bar(s,17,15,21,11,9)),screw=screw,ring=lambda s:disc(s,16,16,9.5,lambda m,a,w:.75*w if m>7.6 else -.7*w if m<5.8 else .45,4.4),
-    spring=lambda s:spring(s,5,6.2,9,23,4.1),spring_small=lambda s:spring(s,4,4.2,11,21,3.4),gear=lambda s:gear(s,10,14.5,11.2,3.2,5),gear_small=lambda s:gear(s,7,10.6,7.6,2.6),rotor=rotor,round=lambda s:disc(s,16,16,6.6,lambda m,a,w:1 if math.hypot(m*math.cos(a*TAU)+2.4,m*math.sin(a*TAU)+2.6)<1.5 else .5*w*m/6.6+.18*(1-m/6.6)),turbine_blade=turbine_blade,
-    dust=lambda s:heap(s,16,24,13,15,3,7),dust_impure=lambda s:heap(s,16,24,13,14,6,2,.42),dust_pure=lambda s:heap(s,16,24,13,16,7,9,.24),dust_small=lambda s:heap(s,16,23,10,10,4,4),dust_tiny=lambda s:heap(s,16,22,7,6,5,2),
-    crushed=lambda s:chips(s,((8,22,5),(24,22,5.2),(16,24,5.4),(11,16,5),(21,15,5.4),(16,10,4.6)),False,2),crushed_purified=lambda s:chips(s,((8,22,4.8),(24,22,5),(16,23,5.2),(12,15,4.8),(21,14,5),(16,8,4)),True,6),crushed_refined=lambda s:chips(s,((6,24,3.4),(12,25,3.6),(19,25,3.6),(26,24,3.4),(9,19,3.5),(16,19,3.8),(23,19,3.5),(12,13,3.4),(19,13,3.5),(16,8,3)),True,9),
-    raw_ore=lambda s:chips(s,((20,11,8.6),(10,19,8.2),(22,23,6.8)),False,11),lens=lambda s:disc(s,16,16,13,lambda m,a,w:.75*w if m>11.4 else -.5*w if m>10.4 else .5 if .02<(m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8<.5 else .2-.12*w*m/10),
-    gem_chipped=lambda s:chips(s,((9,11,5.6),(22,10,4.8),(20,22,6),(9,23,4)),True,13),gem_flawed=lambda s:(cut(s,ring(7,11.5),.5),line(s,[(13,5),(16,13),(13,18),(19,26)],-.95),line(s,[(16,13),(22,16)],-.8)),gem_flawless=lambda s:brilliant(s,12,20,7),gem_exquisite=lambda s:brilliant(s,15,27,3),
-    wire_fine=lambda s:s.update({(x,y):(.55 if y%2 else -.35)+.35*math.cos((x-11)/5.2)-.35 for y in range(10,23) for x in range(6,26)}),
-    tool_head_buzz_saw=lambda s:gear(s,14,14.8,11.6,2.6,sharp=1),tool_head_chainsaw=lambda s:(bar(s,8,24,25,7,11,False,lambda t,l:(-.9 if int(l)%3==0 else .3) if abs(t)>.72 else -.05),bar(s,9,23,23,9,1.6,False,lambda t,l:-.9)),tool_head_drill=lambda s:(cone(s,12,20,29,3,8.5),bar(s,6,26,13,19,7)),
-    tool_head_screwdriver=lambda s:(bar(s,5,27,25,7,3.4),blade(s,[(23,6),(28,2),(30,4),(26,9)],.5)),tool_head_wirecutter=lambda s:(poly(s,[(13,17),(20,4),(24,2),(24,8),(18,19)],.5),poly(s,[(15,20),(29,13),(31,8),(25,8),(14,16)],-.1),disc(s,14.5,18.5,4,lambda m,a,w:-.7 if m<1.4 else .6*w)),
-    tool_head_wrench=lambda s:(bar(s,6,26,18,14,5.4),disc(s,21.5,10.5,8.4,lambda m,a,w:None if m>1.4 and abs((a-.875+.5)%1-.5)*TAU*m<3 else .55*w+.15)))
-@functools.lru_cache(None)
-def shape(name,look):
-    s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<32 and 0<=q[1]<32}
-def dirt(o,s,seed):
-    """The rock that still sticks to an ore, in its own brown."""
-    r=random.Random(seed); low=max(y for _,y in s)
-    for x,y in s:
-        if r.random()<.10+.5*max(0,(y-low+13)/13)**2: o.putpixel((x,y),lit(r.choice(((112,82,58),(136,98,64),(92,72,56))),r.uniform(-.25,.2))+(235,))
-def sparkle(o,x,y,r,c=(150,240,255)): p=o.load(); [p.__setitem__((x+u,y+v),mix(WHITE,c,min(1,(abs(u)+abs(v))/r))+(round(255*(1-.55*(abs(u)+abs(v))/(r+1))),)) for u in range(-r,r+1) for v in range(-r,r+1) if (u==0 or v==0 or abs(u)==abs(v)==1) and 0<=x+u<32 and 0<=y+v<32]
-def magnet(o):
-    """A horseshoe magnet in the corner, for what is magnetic."""
-    d=ImageDraw.Draw(o); d.rounded_rectangle((0,0,10,11),4,fill=(16,18,22)); d.rounded_rectangle((1,1,9,12),4,fill=(220,52,48)); d.rectangle((4,4,6,12),fill=(16,18,22)); d.rectangle((1,9,3,11),fill=(226,230,238)); d.rectangle((7,9,9,11),fill=(226,230,238)); d.rectangle((0,12,10,12),fill=(16,18,22)); d.rectangle((5,5,5,12),fill=(0,0,0,0)); d.line((2,3,4,1),fill=(255,150,140))
-def spool(o,wire):
-    """The dark spool of a fine wire."""
-    d=ImageDraw.Draw(o)
-    for y in (22,6): d.ellipse((3,y,28,y+6),fill=(26,28,34)); d.ellipse((4,y,27,y+4),fill=(84,90,102) if y==6 else (60,65,75))
-    d.ellipse((12,7,19,9),fill=(20,22,27)); [o.putpixel((x,y),wire.getpixel((x,y))) for x in range(6,26) for y in range(20,23) if wire.getpixel((x,y))[3]]
-def material(look,name):
-    """One picture of a set, by its name in GregTech: a shape, or its _secondary or _overlay."""
-    name,_,part=name.partition('_secondary'); part='secondary' if _ else ''; over=name.endswith('_overlay'); name=name.removesuffix('_overlay')
-    if name=='magnetic': o=Image.new('RGBA',(32,32)); magnet(o); return o
-    s=shape(name,'ruby' if look=='opal' else look); a,b,c=layers(s,look)
-    if name=='lens': a.putalpha(a.getchannel('A').point(lambda v:v*200//255))
-    if not over: return b if part else a
-    if look=='opal':   # goes round the rainbow
-        for x,y in s: c.putpixel((x,y),tuple(round(v*255) for v in colorsys.hsv_to_rgb((x*.7+y+4*math.sin(x*.4))/30%1,.75,1))+(170 if s[x,y]>0 else 120,))
-    if name in ('crushed','dust_impure'): dirt(c,s,4)
-    if name in ('crushed_refined','dust_pure') and look!='magnetic': sparkle(c,22,9,4); sparkle(c,10,17,2)
-    if name=='wire_fine': spool(c,c.copy())
-    if name=='ingot_hot':   # white where it is hottest
-        for x,y in s: h=max(0,min(1,.62+(x-16)*.03-(y-14)*.03+.25*s[x,y])); c.putpixel((x,y),(mix((255,150,40),(255,246,200),(h-.55)/.45) if h>.55 else mix((150,30,16),(255,150,40),h/.55))+(235,))
-    if look=='magnetic': magnet(c)
-    return c
 def ore(kind,seed):
     """An ore in its rock, for any kind of stone: lumps of metal, cut gems, seams, shards or loose dust. As its first and second layer, with a shadow around it."""
     s={}; r=random.Random(seed); at=[(x+r.uniform(-2.6,2.6),y+r.uniform(-2.6,2.6),k*r.uniform(.85,1.15)) for x,y,k in ((7,7,1),(22,5,.7),(15,15,1.1),(27,17,.85),(5,22,.8),(19,26,1),(29,28,.55),(11,29,.5),(30,8,.45),(2,14,.45))]
     put=lambda x,y,f:s.__setitem__((round(x)%32,round(y)%32),f)
-    if kind=='metal': [stone(s,x,y,4.2*k,6,r,.86,wrap=True) for x,y,k in at]
-    elif kind=='gem': [stone(s,x,y,4.4*k,6,r,cut=True,wrap=True,turn=TAU/12) for x,y,k in at]
+    if kind=='metal': [lump(s,x,y,4.2*k,6,r,.86) for x,y,k in at]
+    elif kind=='gem': [lump(s,x,y,4.4*k,6,r,cut=True,turn=TAU/12) for x,y,k in at]
     elif kind=='shard':
         for x,y,k in at[:8]:
             t=r.uniform(-.5,.5)
@@ -181,3 +281,11 @@ def ore(kind,seed):
 ORES=dict(dull='metal',rough='metal',diamond='gem',quartz='shard',lignite='seam',flint='shard',lapis='dust',fine='dust',powder='dust',paper='dust')
 SETS={*LOOK,*GEMS,'opal'}
 def has(n): return n.replace('_secondary','').removesuffix('_overlay') in ('gem','magnetic',*SHAPES)
+#  Minecraft's and AE2's own of these, which stand beside GregTech's in every chest: a shape, its look and the two colours GregTech gives the material
+OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
+        iron_nugget=('nugget','metallic',(232,234,238),(120,126,142)),gold_nugget=('nugget','shiny',(253,228,82),(224,96,34)),raw_iron=('raw_ore','rough',(222,180,150),(140,90,66)),raw_gold=('raw_ore','shiny',(250,206,74),(206,104,30)),raw_copper=('raw_ore','rough',(222,122,88),(74,132,104)),
+        redstone=('dust','shiny',(232,22,14),(92,0,4)),glowstone_dust=('dust','shiny',(255,204,96),(206,117,51)),gunpowder=('dust','dull',(126,126,130),(56,56,62)),sugar=('dust','fine',(246,248,252),(170,178,196)),blaze_powder=('dust','shiny',(255,190,40),(226,90,10)),bone_meal=('dust','fine',(240,238,222),(168,160,136)),
+        diamond=('gem','diamond',(150,244,236),(30,150,170)),emerald=('gem','emerald',(40,226,106),(0,96,40)),quartz=('gem','quartz',(244,236,228),(196,160,150)),amethyst_shard=('gem','certus',(192,140,244),(104,60,170)),lapis_lazuli=('gem','lapis',(62,104,226),(20,44,140)),coal=('gem','lignite',(76,80,90),(18,18,24)),charcoal=('gem','lignite',(104,92,76),(34,28,20)),flint=('gem','flint',(88,90,96),(30,30,36)),
+        blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
+    'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
+def own(): return {f'assets/{m}/textures/item/{n}.png':tint([material(look,k) for k in (shape,shape+'_secondary',shape+'_overlay')],c1,c2) for m,l in OWN.items() for n,(shape,look,c1,c2) in l.items()}
