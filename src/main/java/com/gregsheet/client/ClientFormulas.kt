@@ -430,7 +430,7 @@ object ClientItemMarks {
         val low = mark.low == ON
         mark.tier?.let { drawTier(graphics, it, x, if (low) y + 16 - labelH else y, z) }
         if (mark.text.isEmpty()) return
-        // In the top corner, under a label there, or in the bottom right one. A size with no room, 15×15×3, is only the floor: 15×15.
+        // In the top corner, under a label there, or in the bottom right one. A size with no room, 31×31×37, is only the floor: 31×31.
         fun write(text: String) =
             ClientFormulas.onItem(graphics, text, x, if (!low && mark.tier != null && high < 16) y + labelH else y, if (low) 10.5f else high)
         graphics.layer(z) { if (!write(mark.text)) { write(mark.text.substringBeforeLast('×')) } }
