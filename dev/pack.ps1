@@ -1,16 +1,16 @@
-# The resource pack Greg Pictures. With -Draw: draws its zip again from pack.py, in this work folder, to commit with it.
-# Without: puts the zip into the game, as the folder resourcepacks\Greg Pictures. The game keeps a zip open but not a folder, so this works while it runs; F3+T shows it.
+# Draws the resource pack Greg Pictures with pack.py and puts it into the game, as the folder resourcepacks\Greg Pictures.
+# The game keeps a zip open but not a folder, so this works while it runs; F3+T shows it.
+# With -Draw: only draws the zip beside pack.py (git ignores it), to look at the pictures from a work folder.
 param([switch]$Draw)
 $ErrorActionPreference = 'Stop'
 # Not from common.ps1, which stops in a work folder because the Java kit is not there.
 $Game = if ($env:MONIFACTORY_DIR) { $env:MONIFACTORY_DIR.TrimEnd('\') } else { Join-Path $env:USERPROFILE 'curseforge\minecraft\Instances\Monifactory' }
 
 $source = Join-Path (Split-Path $PSScriptRoot) 'resourcepack'
-if ($Draw) {
-    $jar = { param($name) (Get-ChildItem (Join-Path $Game 'mods') -Filter $name | Select-Object -First 1).FullName }
-    & python (Join-Path $source 'pack.py') $source (& $jar 'gtceu-*.jar') (Join-Path $Game 'kubejs\assets') (& $jar 'monilabs-*.jar')
-    exit $LASTEXITCODE
-}
+$jar = { param($name) (Get-ChildItem (Join-Path $Game 'mods') -Filter $name | Select-Object -First 1).FullName }
+& python (Join-Path $source 'pack.py') $source (& $jar 'gtceu-*.jar') (Join-Path $Game 'kubejs\assets') (& $jar 'monilabs-*.jar')
+if ($LASTEXITCODE -ne 0) { throw 'pack.py failed, so the game keeps the pictures it had.' }
+if ($Draw) { exit }
 
 $pack = Join-Path $Game 'resourcepacks\Greg Pictures'
 $fresh = Join-Path ([IO.Path]::GetTempPath()) "greg-pictures-$PID"

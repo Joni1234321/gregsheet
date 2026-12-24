@@ -44,6 +44,9 @@ usercache.json
 *.log
 hs_err_pid*
 
+# Drawn by dev/pack.ps1
+/resourcepack/*.zip
+
 # Python cache
 __pycache__/
 *.pyc
