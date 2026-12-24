@@ -244,7 +244,7 @@ object ClientFormulas {
             if (held == null || held.isEmpty) return
             if (CoreStorage.emiFormulas == ON) {
                 val labelled = CoreStorage.itemLabels == ON && ClientItemMarks.of(id).tier != null
-                graphics.layer(z) { onItem(graphics, of(Stack.fluid(keyOf(held.fluid)!!, null, 1.0)).text, x, if (labelled) y + 5 else y, 10.5f) }
+                graphics.layer(z) { onItem(graphics, of(Stack.fluid(keyOf(held.fluid)!!, null, 1.0)).text, x, if (labelled) y + ClientItemMarks.labelH else y, 10.5f) }
             }
             if (counted == OFF && item.count == 1 && item.item !is BucketItem && item.item !is PotionItem) {
                 Counts.write(graphics, ClientGuiFormat.formatRecipeBatchAmount(held.amount.toDouble(), StackType.FLUID).replace(" ", ""), x, y, z)
@@ -370,7 +370,10 @@ object ClientItemMarks {
         mark.tier?.let { drawTier(graphics, it, x, y, z) }
         if (mark.text.isEmpty()) return
         // Under the label, or in the other corner.
-        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (mark.tier != null && high < 16) y + 5 else y, high) }
+        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (mark.tier != null && high < 16) y + labelH else y, high) }
     }
-    fun drawTier(graphics: GuiGraphics, tier: Voltage, x: Int, y: Int, z: Float) = graphics.at(x, y, 0.5f, z) { ClientGui.TierLabel.draw(graphics, tier, 0, 0) }
+    /** Item Label Size in Settings: at 100% the label is half as large as on the board. */
+    val scale get() = CoreStorage.settings.itemLabelSize / 200f
+    val labelH get() = Math.round(ClientGui.TierLabel.HEIGHT * scale)
+    fun drawTier(graphics: GuiGraphics, tier: Voltage, x: Int, y: Int, z: Float) = graphics.at(x, y, scale, z) { ClientGui.TierLabel.draw(graphics, tier, 0, 0) }
 }

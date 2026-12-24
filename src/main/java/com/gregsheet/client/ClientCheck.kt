@@ -911,7 +911,7 @@ class ClientCheck(val name: String, val out: Path) {
             step { board.dialogManager.openSettingsDialog() }
             val settings = board.dialogManager.settingsDialog!!
             shot("formulas-counts") {
-                val slider = settings.kit.hits.first { it.w == ClientDialogTools.Settings.TRACK_W + 8 }
+                val slider = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.TRACK_W + 8 }[1]
                 fun mouse(percent: Int) = Mouse(slider.x + 4 + (percent - 30) * 1.5, slider.y + 5.0)
                 settings.mouseClicked(mouse(40))
                 settings.mouseDragged(mouse(80))
@@ -919,8 +919,8 @@ class ClientCheck(val name: String, val out: Path) {
             }
             expect("Item Count Size slid to", CoreStorage.settings.countSize, 80)
             shot("formulas-list") {
-                // The fifth setting's row, as wide as the page of them.
-                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[4]
+                // The eighth setting's row, as wide as the page of them.
+                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[7]
                 click(row.x + 20.0, row.y + 5.0)
             }
             onGame { settings.close() }

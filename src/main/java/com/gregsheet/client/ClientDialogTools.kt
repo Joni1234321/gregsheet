@@ -8,6 +8,7 @@ import java.util.function.Consumer
 import kotlin.reflect.KMutableProperty0
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -19,10 +20,11 @@ class ClientDialogTools {
         /** The pop-up is as high as its rows, which are counted when they are drawn. */
         val scroll = ClientDialog.Scroll().apply { total = 480 }
 
-        /** Sets the slider that the mouse holds, from where the mouse is. */
-        var sliding: ((Double) -> Unit)? = null
+        /** The slider that the mouse holds: [move] sets it from where the mouse is. */
+        class Slide(val key: String, val move: (Double) -> Unit)
+        var sliding: Slide? = null
 
-        override fun mouseDragged(mouse: Mouse) = sliding?.let { it(mouse.x) } != null || super.mouseDragged(mouse)
+        override fun mouseDragged(mouse: Mouse) = sliding?.move(mouse.x) != null || super.mouseDragged(mouse)
         override fun mouseReleased(mouse: Mouse): Boolean {
             if (sliding != null) { CoreStorage.saveForCurrentContext() }
             sliding = null
@@ -97,6 +99,10 @@ class ClientDialogTools {
             fun outsideLabels() {
                 pick("outside_labels", OutsideLabels.entries, CoreStorage.settings::outsideLabels, { tr("outside_labels." + lower(it.name)) })
                 check("item_labels", CoreStorage.settings::itemLabels)
+                slider("item_label_size", CoreStorage.settings::itemLabelSize) { g, x, y ->
+                    g.renderItem(ItemStack(item(id("gtceu:lv_electric_motor"))!!), x, y)
+                    ClientItemMarks.drawTier(g, Voltage.LV, x, y, 300f)
+                }
                 check("front_icons", CoreStorage.settings::frontIcons)
             }
             fun formulas() {
@@ -105,25 +111,26 @@ class ClientDialogTools {
                 })
                 check("emi_formulas", CoreStorage.settings::emiFormulas)
                 pick("outside_card", OutsideCard.entries, CoreStorage.settings::outsideCard, { tr("outside_card." + lower(it.name)) })
-                countSize()
+                // A mark at each size where the letters are sharp in the game.
+                val gui = Minecraft.getInstance().window.guiScale.toInt()
+                slider("count_size", CoreStorage.settings::countSize, (1..gui).map { it * 100 / gui }.filter { it >= 30 }, ClientFormulas.Counts::sample)
             }
 
-            /** A slider, with a mark at each size where the letters are sharp in the game, and an item to see it on. */
-            fun countSize() {
+            /** From 30 to 100 percent, with an item to see it on. */
+            fun slider(key: String, setting: KMutableProperty0<Int>, marks: List<Int> = emptyList(), sample: (GuiGraphics, Int, Int) -> Unit) {
                 val top = y
                 val left = x + w - TRACK_W - 34
-                row("count_size", null)
+                row(key, null)
                 fun at(percent: Int) = left + (percent - 30) * TRACK_W / 70
                 val over = k.hit(left - 4, top, TRACK_W + 8, ROW_H) {
-                    sliding = { mouseX -> CoreStorage.settings.countSize = 30 + Math.round((mouseX - left) * 70 / TRACK_W).toInt() }
-                    sliding!!(k.mouseX.toDouble())
+                    sliding = Slide(key) { mouseX -> setting.set(30 + Math.round((mouseX - left) * 70 / TRACK_W).toInt()) }
+                    sliding!!.move(k.mouseX.toDouble())
                 }
-                val gui = Minecraft.getInstance().window.guiScale.toInt()
-                for (n in 1..gui) if (n * 100 / gui >= 30) { at(n * 100 / gui).let { k.g.fill(it, top + 12, it + 1, top + 15, Theme.FAINT) } }
+                for (mark in marks) at(mark).let { k.g.fill(it, top + 12, it + 1, top + 15, Theme.FAINT) }
                 k.g.fill(left, top + 8, left + TRACK_W, top + 9, Theme.HOVER_LINE)
-                at(CoreStorage.settings.countSize).let { k.g.fill(it - 1, top + 4, it + 2, top + 13, if (over || sliding != null) Theme.TEXT else Theme.MUTED) }
-                ClientFormulas.Counts.sample(k.g, left - 28, top + 1)
-                k.textRight("${CoreStorage.settings.countSize}%", x + w, top + 5, Theme.TEXT)
+                at(setting.get()).let { k.g.fill(it - 1, top + 4, it + 2, top + 13, if (over || sliding?.key == key) Theme.TEXT else Theme.MUTED) }
+                sample(k.g, left - 28, top + 1)
+                k.textRight("${setting.get()}%", x + w, top + 5, Theme.TEXT)
             }
 
             /** Shown on benzene. */

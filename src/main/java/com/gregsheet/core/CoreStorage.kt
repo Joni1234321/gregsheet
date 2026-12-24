@@ -248,6 +248,10 @@ object CoreStorage {
         /** In slots outside the board: machines from the front, and what the picture of an item doesn't tell ([com.gregsheet.client.ClientItemMarks]). */
         var frontIcons = ON
         var itemLabels = ON
+        /** Of the tier labels on items, in percent of half their size on the board. */
+        var itemLabelSize = 70
+            set(value) { field = clamp(value, 30, 100) }
+
         var formulas = FormulaLook.PICTURE
         /** Written outside the board too: in our pop-ups and lists, on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
@@ -278,7 +282,8 @@ object CoreStorage {
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
-            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::frontIcons, ::itemLabels)
+            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::frontIcons, ::itemLabels,
+            ::itemLabelSize)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

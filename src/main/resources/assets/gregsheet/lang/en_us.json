@@ -1194,6 +1194,8 @@
   "gui.gregsheet.outside_labels.everywhere": "Everywhere",
   "gui.gregsheet.settings.item_labels": "Labels on Items",
   "gui.gregsheet.settings.item_labels.tip": "In your inventory, chests, machine windows and EMI: the tier of machines, hatches, circuits and parts, and what a chip, wafer, board or mold is",
+  "gui.gregsheet.settings.item_label_size": "Item Label Size",
+  "gui.gregsheet.settings.item_label_size.tip": "The tier labels on items in your inventory, chests, machine windows and EMI",
   "gui.gregsheet.settings.front_icons": "Machines from the Front",
   "gui.gregsheet.settings.front_icons.tip": "GregTech's machines and hatches show their front in slots, not a tilted cube",
   "gui.gregsheet.settings.formulas": "Chemical Formulas",
