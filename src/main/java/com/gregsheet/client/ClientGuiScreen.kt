@@ -209,7 +209,8 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
         renderTopOverlays(graphics, localMouseX, localMouseY, partialTicks)
         if (showDebug) {
             Profiler.endSection()
-            Profiler.render(graphics, width, height)
+            // It would hide a part of Settings, so there it shows while the mouse is on its own row.
+            if (dialogManager.settingsDialog.let { it?.isVisible != true || it.lit == "developer" }) { Profiler.render(graphics, width, height) }
             Profiler.endFrame()
         }
         graphics.pose().popPose()

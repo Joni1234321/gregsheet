@@ -41,8 +41,12 @@ class ClientCheck(val name: String, val out: Path) {
 
         fun run(name: String, out: Path) = ClientCheck(name, out).run()
 
-        fun <T> get(task: () -> T): T =
-            try { Minecraft.getInstance().submit(Supplier { task() }).get(20, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw e.cause as? Exception ?: e }
+        /** What the task gives, on the game's main thread. Already there it runs at once: the game would wait for itself. */
+        fun <T> get(task: () -> T): T {
+            val mc = Minecraft.getInstance()
+            if (mc.isSameThread) { return task() }
+            return try { mc.submit(Supplier { task() }).get(20, TimeUnit.SECONDS) } catch (e: ExecutionException) { throw e.cause as? Exception ?: e }
+        }
         /** Runs on the game's main thread and waits for it. */
         fun onGame(action: () -> Unit) { get(action) }
     }
@@ -964,6 +968,9 @@ class ClientCheck(val name: String, val out: Path) {
                 pointTo(mouse(100).x, mouse(100).y)
             }
             expect("Count Size slid to", kept.countSize, 100)
+            onGame { kept.showDebugInfo = ON }
+            Thread.sleep(3000)
+            say(get { fmt("With its samples it takes %.1f ms to draw", ClientGui.Profiler.timers.getValue("Overlays / Modals").emaDurationMs) })
             shot("settings-end") { dialog.scroll.offset = 9999 }
         }
     }

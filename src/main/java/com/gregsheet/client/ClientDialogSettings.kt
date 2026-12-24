@@ -398,7 +398,17 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                 }
             }
             val underY = top + (cards.maxOf { it.layoutBounds.cardBounds.let { b -> b.y + b.height } } * zoom).toInt() + 8
-            val tip = Hanging(g, left, underY, (box.width - 20) * 3 / 5, box.y + box.height - 6 - underY, 1f, listOf(Component.literal(benzene.displayName)),
+            // A recipe in the search, as its power is also written there. The molecules have the room beside it.
+            val phenol = cards[1].node
+            val stats = listOf(phenol.name!!, fmt("%.2f s", phenol.baseDurationTicks / TICKS_PER_SECOND),
+                ChatFormatting.stripFormatting(CoreStorage.settings.powerDisplayMode.formatNodePower(phenol))!!)
+            val recipeW = stats.maxOf { font.width(it) } + 10
+            val recipe = Box(box.x + box.width - 10 - recipeW, underY, recipeW, 39)
+            g.fill(recipe, Theme.PANEL)
+            g.outline(recipe, Theme.LINE)
+            stats.forEachIndexed { i, line -> g.drawString(font, line, recipe.x + 5, recipe.y + 5 + i * 11, if (i == 0) Theme.TEXT else Theme.MUTED, false) }
+            marks.add(recipe to "power")
+            val tip = Hanging(g, left, underY, recipe.x - 8 - left, box.y + box.height - 6 - underY, 1f, listOf(Component.literal(benzene.displayName)),
                 Tip().about(benzene), font)
             // The two molecules stand side by side at its left; one that is off has the whole tooltip.
             var at = 5
@@ -408,16 +418,6 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                 mark(left, underY, tip.scale, part, key)
                 if (on) { at += part.width + 10 }
             }
-            // A recipe in the search, as its power is also written there.
-            val phenol = cards[1].node
-            val power = ChatFormatting.stripFormatting(CoreStorage.settings.powerDisplayMode.formatNodePower(phenol))!!
-            val stats = fmt("%.2f s", phenol.baseDurationTicks / TICKS_PER_SECOND) + " · " + power
-            val recipe = Box(box.x + box.width - 20 - font.width(stats), underY, font.width(stats) + 10, 28)
-            g.fill(recipe, Theme.PANEL)
-            g.outline(recipe, Theme.LINE)
-            g.drawString(font, phenol.name!!, recipe.x + 5, recipe.y + 5, Theme.TEXT, false)
-            g.drawString(font, stats, recipe.x + 5, recipe.y + 16, Theme.MUTED, false)
-            marks.add(recipe to "power")
         }
 
         fun drawInventory(g: GuiGraphics, box: Box) {
