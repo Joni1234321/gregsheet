@@ -2190,7 +2190,7 @@ class ClientCheck(val name: String, val out: Path) {
         found.forEach(::say)
     }
 
-    /** What the lines on cables and wires cost in the player's own base, for 30 seconds from where they stand, and what they look at. */
+    /** What the lines on cables and wires and the lights on pipes cost in the player's own base, for 30 seconds from where they stand, and what they look at. */
     fun cables() {
         // Paused, no power flows and FPS Reducer holds the frames down.
         if (get { Minecraft.getInstance().isPaused }) { return say("WRONG: the game is paused, so there is nothing to measure") }
@@ -2203,7 +2203,11 @@ class ClientCheck(val name: String, val out: Path) {
             Thread.sleep(1000)
             get { Minecraft.getInstance().fps }
         }
-        say("Cables and wires that carry something: " + get { loads.seen.values.groupingBy { it.load }.eachCount().toSortedMap() })
+        // Only fluids have a colour of their own.
+        val (pipes, cables) = get { loads.seen.values.partition { it.fluid != 0 } }
+        say("Cables and wires that carry something: ${cables.groupingBy { it.load }.eachCount().toSortedMap()}")
+        say("Fluid pipes with something in them: ${pipes.groupingBy { it.load }.eachCount().toSortedMap()}")
+        say("Their colours: ${pipes.map { fmt("%06X", it.fluid and 0xFFFFFF) }.toSortedSet()}")
         say(get { fmt("%d looks, %.2f ms each, on the server's thread", loads.looks - looks, (loads.nanos - nanos) / 1e6 / maxOf(1, loads.looks - looks)) })
         say("Parts of the world drawn again in 30 seconds: ${get { loads.redrawn } - redrawn}")
         say("Frames a second: ${frames.min()} to ${frames.max()}, ${frames.average().toInt()} on average")
