@@ -349,10 +349,9 @@ def wall(c,parts,inner,turn=0,on=ALL):
         if not b: d.line((2*l,31,31-2*r,31),fill=mix(i.getpixel((15,31))[:3],(0,0,0),.10))
     return i
 
-PH=0.0   # where in its round a running machine is, 0 to 1; standing still is 0
 def pic2(m):
-    """Every machine's picture, 16 x 16: steel in greys, and what it works on in its own colour. Running it moves, but keeps its shape, so that it can be told at any moment."""
-    t=PH; K=int(t*8+.001); i=Image.new('RGBA',(16,16),(0,0,0,0)); d=ImageDraw.Draw(i); R=lambda c,*q:d.rectangle(q,fill=c); E=lambda c,*q:d.ellipse(q,fill=c); T=lambda c,*q:d.polygon(q,fill=c); Ln=lambda c,w,*q:d.line(q,fill=c,width=w)
+    """Every machine's picture, 16 x 16: steel in greys, and what it works on in its own colour. It is what the machine looks like in the inventory; at work it shows its inside instead (insides.py)."""
+    t=K=0; i=Image.new('RGBA',(16,16),(0,0,0,0)); d=ImageDraw.Draw(i); R=lambda c,*q:d.rectangle(q,fill=c); E=lambda c,*q:d.ellipse(q,fill=c); T=lambda c,*q:d.polygon(q,fill=c); Ln=lambda c,w,*q:d.line(q,fill=c,width=w)
     hi=lambda c:mix(c,(255,255,255),.5); lo=lambda c:mix(c,(0,0,0),.35); down=lambda k:round(k*(1-math.cos(2*math.pi*t))/2); at=lambda r,a,x=7.5,y=7.5:(x+r*math.cos(math.radians(a)),y+r*math.sin(math.radians(a)))
     F1,F2,F3=(255,122,30),(255,214,70),(255,246,214); BLUE_,GREEN_,RED_,PINK,TEAL,GOLD,COPPER,WOOD,BRICK,STONE=(70,160,255),(70,222,104),(255,86,70),(236,104,255),(40,206,190),(255,206,72),(236,134,84),(176,122,70),(196,96,72),(140,146,156); PIT=(58,40,70)
     def flame(x,y,big=1):
@@ -507,12 +506,6 @@ def pic2(m):
     elif m=='gear': cog(S_,7.5,7.5,6); E((40,44,54),4,4,11,11); E(BLUE_,6,6,9,9)
     else: raise KeyError(m)
     return i
-def frames(name,n=8):
-    """A running machine: every frame with its own shadow, the lamp green."""
-    global PH; out=[]
-    for k in range(n):
-        PH=k/n; s=shade(pic2(name)); a=s.getchannel('A').point(lambda v:255*(v>0)); g=none(); g.paste(Image.new('RGBA',(16,16),(14,15,19,255)),(9,9),a); g.alpha_composite(calm(s),(8,8)); ImageDraw.Draw(g).rectangle((24,6,25,7),fill=LAMP); out.append(g)
-    PH=0.0; return out
 def calm(i):
     """Glowing pictures: white steel a little darker, or shaders turn it into one white spot."""
     o=i.copy(); p=o.load()
@@ -660,10 +653,9 @@ def boxed(pic,colour=None,frame=LIGHTG,fill=DARKG):
     for side,c,way in colour or (): points(i,c,way,1,side)
     return i
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
-flat=lambda:plated(None)[0]
 # How bright the pictures glow, of 15. Shaders make full light about twice as bright as the picture itself: colours turn white, and idle machines shone like running ones.
 RUN_LIGHT,IDLE_LIGHT,HATCH_LIGHT=11,7,9
-SPEED=dict(centrifuge=1,cutter=1,mixer=2,thermal_centrifuge=1,forge_hammer=2,lathe=2,autoclave=4,canner=4,chemical_bath=4,ore_washer=4,solar=5)
+SPEED=dict(centrifuge=1,cutter=1,mixer=2,thermal_centrifuge=1,forge_hammer=2,lathe=2,autoclave=4,canner=4,chemical_bath=4,ore_washer=4)
 SAME='alloy_smelter arc_furnace assembler autoclave bender block_breaker brewery canner centrifuge chemical_bath chemical_reactor circuit_assembler compressor cutter distillery electric_furnace electrolyzer electromagnetic_separator extractor extruder fermenter fluid_heater fluid_solidifier forge_hammer forming_press gas_collector air_scrubber laser_engraver lathe macerator miner mixer ore_washer packer polarizer rock_crusher scanner sifter thermal_centrifuge wiremill'.split()
 FRONTS={'machines/'+m:m for m in SAME}
 FRONTS.update({'machines/furnace':'electric_furnace','machines/steam_miner':'miner','machines/high_pressure_steam_miner':'miner','generators/boiler/coal':'coal','generators/boiler/lava':'lava'})
@@ -678,7 +670,7 @@ FRONTS.update({'multiblock/generator/'+a:b for a,b in dict(extreme_combustion_en
     large_steel_boiler='boiler',large_titanium_boiler='boiler',large_tungstensteel_boiler='boiler').items()})
 WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers: with coloured glass on their sides
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
-SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}
+SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}; TOP={'generators/boiler/solar':'solar'}
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
@@ -796,20 +788,14 @@ def pack(name,text):
         for k,o in enumerate(joined): [o.paste(x[k],(n%2*32,n//2*32)) for n,x in enumerate(l)]
         put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
     def fronts(folder,name,face='front'):
-        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too. Only the solar boiler has a picture on a plate.
+        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
         In the inventory they keep their picture, which is easier to tell at that size. What else GregTech has there is left out."""
-        a=f'{folder}/overlay_{face}'; i,g=plated(name); shown=lambda c:each(g,lambda q:c if q==LAMP else q); idle=shown(OFFC); dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
-        if name!='solar':
-            put(f'{folder}/icon.png',over(i,idle)); put(f'{folder}/icon_emissive.png',idle)
-            lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
-            rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
-            for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
-            put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
-        else:
-            f=frames(name)
-            put(a+'.png',over(i,idle)); put(a+'_emissive.png',idle)
-            for q,x in (('_active',[over(flat(),x) for x in f]),('_active_emissive',f)): put(a+q+'.png',film(x),moves(SPEED.get(name,3)))
-            put(a+'_paused.png',over(i,each(shown(RED),dull))); put(a+'_paused_emissive.png',clear)
+        a=f'{folder}/overlay_{face}'; i,g=plated(name); idle=each(g,lambda q:OFFC if q==LAMP else q); dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
+        put(f'{folder}/icon.png',over(i,idle)); put(f'{folder}/icon_emissive.png',idle)
+        lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
+        rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
+        for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
+        put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
         if folder in WINDOWS:
             a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; stop=window(name,'pause')
             put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film([x for _,x in f]),moves(SPEED.get(name,3))); put(a+'_paused.png',stop[0]); put(a+'_paused_emissive.png',stop[1])
@@ -818,7 +804,7 @@ def pack(name,text):
     for folder,m in FRONTS.items():
         if any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
     for folder,m in SIDES.items(): fronts(folder,m,'side')
-    fronts('generators/boiler/solar','solar','top')
+    for folder,m in TOP.items(): fronts(folder,m,'top')
     # casings: the tiers with bolts (their colour alone says which it is: the user wants no strip in the label's colour and no plate with the name), steam machines with bolts, and multiblocks each with its own shapes
     def hull(t): f=f'casings/voltage/{t.lower()}/top.png'; k=os.path.join(KUBE,'gtceu/textures/block',f); return TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f)),1.4,1.1)
     for t,c in LABEL.items():
@@ -984,7 +970,7 @@ def pack(name,text):
     for n in ns:
         if not n.startswith(M) or not n.endswith('.json') or '/template/' in n: continue
         t=G.read(n).decode()
-        if not any(f'{root}{f}/overlay_' in t for f in (*FRONTS,*SIDES,'generators/boiler/solar')): continue
+        if not any(f'{root}{f}/overlay_' in t for f in (*FRONTS,*SIDES,*TOP)): continue
         j=json.loads(t); before=json.dumps(j)
         # steam machines are built from parts, each with its own condition
         for k,v in [*j.get('variants',{}).items(),*((json.dumps(p.get('when','')),p.get('apply')) for p in j.get('multipart',[]))]:
@@ -994,16 +980,16 @@ def pack(name,text):
                 body=v['model']['parent'][len(root):]+'/side_machine' if q else ''   # only machines have the plates, not hulls and hatches
                 for side in ('front','top','side'):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
-                    if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f=='generators/boiler/solar'): continue
+                    if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f in TOP): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
                     elif f in ALIVE and 'is_formed=false' not in k: x=f'{root}{f}/overlay_front_active'
                     if f in SIDES: q['side']+='_machine'; x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
                     if body+'.png' in done: q['side']=root+body
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
-                if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
-                for f in (*FRONTS,*SIDES) if 'idle' in k else ():
-                    face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'front'}",n.replace('/block/machine/','/item/')
+                if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
+                for f in (*FRONTS,*SIDES,*TOP) if 'idle' in k else ():
+                    face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'top' if f in TOP else 'front'}",n.replace('/block/machine/','/item/')
                     if any(x.startswith(face) for x in q.values()) and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:x.replace(face,f'{root}{f}/icon').replace('icon_active','icon') for s,x in q.items()}}))
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     for q in (G,MONI,*MUTILS):

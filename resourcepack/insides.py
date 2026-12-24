@@ -770,8 +770,28 @@ def boiler(k):
     t=k/N; q=(80,170,246); i=room((255,140,50),.18); [flame(i,x,45,5,h,t,s) for x,h,s in ((19,13,.1),(27,16,.4),(36,16,.7),(44,13,.95))]
     for x in (17,24,31,38,45): [put(i,x+u,y,(176,150,120) if u==-1 else (96,80,70) if u==2 else lit(q,.55 if (y+k+x)%7<2 and not REST else 0)) for u in (-1,0,1,2) for y in range(24,42)]
     [put(i,x,42,(150,126,100)) for x in range(16,48)]; vessel(i,15,14,48,24,18,q,t); rise(i,10,17,46,19,23,q,t); rim(i,15,14,48,24); vcyl(i,29,12,34,14,IRON); steam(i,8,31,18,12,t); steam(i,6,22,18,14,t,seed=9); return i
+def solar(k):
+    """Seen from above, for its window is in its top."""
+    t=k/N; q=(255,214,90); i=room(q,.20); cx,cy=31.5,20
+    for y in range(20,45) if not REST else ():
+        for x in range(X0,X1+1):
+            w=4+(y-19)*.75
+            if abs(x-cx)<w: put(i,x,y,mix(i.getpixel((x,y)),q,.34*(1-abs(x-cx)/w)*(.8+.2*math.sin(TAU*t+x*.5))))
+    for x in range(X0,X1+1):
+        s=round(40-abs(x-cx)/17.5*6)
+        for y in range(s,s+6): put(i,x,y,lit((58,108,214),.45 if y==s else .55 if (x+y-int(k*1.5))%36<3 and not REST else -.35 if (x-14)%6==5 or y==s+3 else .05))
+    for x in range(X0,X1+1):
+        for y in range(28,34): put(i,x,y,lit(mix((70,160,250),(255,110,50),0 if REST else (x-14)/35),.42-1.05*abs((y-27.5)/6-.3)+(.22 if (x-k)%6==0 else 0)))
+    for x in (14,47): box(i,x,26,x+2,35,IRON)
+    glow(i,cx,cy,13,q,.45)
+    for y in range(Y0,28):
+        for x in range(20,44):
+            R=math.hypot(x-cx,y-cy); a=((math.atan2(y-cy,x-cx)/TAU-t/8)*8)%1
+            if R<4.7: put(i,x,y,lit(hot((255,224,110)),.35-(x-cx+y-cy)*.05))
+            elif 5.6<R<9 and a<.5*(1-(R-5.6)/4) and not REST: put(i,x,y,(255,206,80))
+    steam(i,7,43,27,13,t); return i
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
-SLOW=set('assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
+SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
 AT=dict(freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
 def still(name):
