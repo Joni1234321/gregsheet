@@ -367,7 +367,7 @@ def calm(i):
     return o
 
 # the colour of the glass in the sides of each single machine
-PANE=dict(air_scrubber=(70,222,104),alloy_smelter=(255,206,72),arc_furnace=(255,122,30),assembler=(92,140,255),autoclave=(236,104,255),bender=(255,208,56),block_breaker=(130,190,235),brewery=(214,140,255),canner=(70,222,104),centrifuge=(236,104,255),chemical_bath=(70,160,255),chemical_reactor=(70,222,104),circuit_assembler=(38,160,92),coal=(255,122,30),compressor=(255,164,52),cutter=(176,122,70),distillery=(70,160,255),electric_furnace=(255,122,30),electrolyzer=(255,214,56),electromagnetic_separator=(255,86,70),extractor=(60,190,255),extruder=(255,122,30),fermenter=(150,200,60),fluid_heater=(70,160,255),fluid_solidifier=(120,216,255),forge_hammer=(255,122,30),forming_press=(255,206,72),gas_collector=(70,160,255),laser_engraver=(130,150,220),lathe=(220,238,162),lava=(255,122,30),macerator=(255,86,70),miner=(255,206,72),mixer=(40,206,190),ore_washer=(70,160,255),packer=(176,122,70),polarizer=(70,160,255),rock_crusher=(70,160,255),scanner=(40,206,190),sifter=(236,134,84),thermal_centrifuge=(255,122,30),wiremill=(236,134,84))
+PANE=dict(reconstructor=(110,150,255),air_scrubber=(70,222,104),alloy_smelter=(255,206,72),arc_furnace=(255,122,30),assembler=(92,140,255),autoclave=(236,104,255),bender=(255,208,56),block_breaker=(130,190,235),brewery=(214,140,255),canner=(70,222,104),centrifuge=(236,104,255),chemical_bath=(70,160,255),chemical_reactor=(70,222,104),circuit_assembler=(38,160,92),coal=(255,122,30),compressor=(255,164,52),cutter=(176,122,70),distillery=(70,160,255),electric_furnace=(255,122,30),electrolyzer=(255,214,56),electromagnetic_separator=(255,86,70),extractor=(60,190,255),extruder=(255,122,30),fermenter=(150,200,60),fluid_heater=(70,160,255),fluid_solidifier=(120,216,255),forge_hammer=(255,122,30),forming_press=(255,206,72),gas_collector=(70,160,255),laser_engraver=(130,150,220),lathe=(220,238,162),lava=(255,122,30),macerator=(255,86,70),miner=(255,206,72),mixer=(40,206,190),ore_washer=(70,160,255),packer=(176,122,70),polarizer=(70,160,255),rock_crusher=(70,160,255),scanner=(40,206,190),sifter=(236,134,84),thermal_centrifuge=(255,122,30),wiremill=(236,134,84))
 def window(name,state,k=0):
     """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, and with a rim in the colour of its sign when it is stuck (STUCK).
     The user picked this over two others that also work, and for the front the machine's inside (insides.py): the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
@@ -534,9 +534,33 @@ FRONTS.update({'multiblock/gcym/'+a:b for a,b in dict(blast_alloy_smelter='alloy
     large_material_press='forming_press',large_mixer='mixer',large_packer='packer',large_sifting_funnel='sifter',large_solidifier='fluid_solidifier',large_wiremill='wiremill',mega_blast_furnace='ebf',mega_vacuum_freezer='freezer').items()})
 FRONTS.update({'multiblock/generator/'+a:b for a,b in dict(extreme_combustion_engine='combustion',large_combustion_engine='combustion',large_gas_turbine='gas_turbine',large_plasma_turbine='plasma_turbine',large_steam_turbine='steam_turbine',large_bronze_boiler='boiler',
     large_steel_boiler='boiler',large_titanium_boiler='boiler',large_tungstensteel_boiler='boiler').items()})
+# Monifactory's own multiblocks: casing, folder of the pictures and what is inside. There they show pictures of Monifactory's, or of a machine of GregTech's that often has little to do with them (a Greenhouse that implodes).
+STEEL_,GCYM_,NETHERITE_='gtceu:block/casings/solid/machine_casing_solid_steel','gtceu:block/casings/gcym/','monilabs:block/casing/netherite'; DARK_='kubejs:block/casing/dark_steel/casing'
+MULTIS=dict(simulation_supercomputer=(DARK_,'simulation_chamber','simulation'),simulation_quantumcomputer=(DARK_,'simulation_chamber','simulation'),loot_superfabricator=(DARK_,'loot_fabricator','loot'),loot_quantumfabricator=(DARK_,'loot_fabricator','loot'),
+    matter_alterator=(GCYM_+'laser_safe_engraving_casing','matter_alterator','reconstructor'),antimatter_collider=(NETHERITE_,'generator/antimatter_collider','collider'),greenhouse=(STEEL_,'greenhouse','greenhouse'),
+    naquadah_reactor=(GCYM_+'reaction_safe_mixing_casing','generator/naquadah_reactor','naquadah_reactor'),large_naquadah_reactor=(GCYM_+'atomic_casing','generator/naquadah_reactor','naquadah_reactor'),
+    naquadah_refinery=(GCYM_+'stress_proof_casing','naquadah_refinery','naquadah_refinery'),quintessence_infuser=('kubejs:block/casing/soularium/casing','quintessence_infuser','quintessence'),discharger=('monilabs:block/casing/cryolobus','discharger','discharger'),
+    omnic_synthesizer=(GCYM_+'atomic_casing','omnic_synthesizer','omnic'),antimatter_manipulator=(NETHERITE_,'antimatter_manipulator','manipulator'),dimensional_superassembler=(NETHERITE_,'dimensional_superassembler','superassembler'),
+    rock_cycle_simulator=(GCYM_+'high_temperature_smelting_casing','rock_cycle_simulator','rock_crusher'),atmospheric_accumulator=(GCYM_+'corrosion_proof_casing','atmospheric_accumulator','gas_collector'),
+    implosion_collider=(STEEL_,'implosion_compressor','implosion_compressor'),mega_alloy_blast_smelter=(GCYM_+'high_temperature_smelting_casing','gcym/blast_alloy_smelter','alloy_smelter'))
+NEW={**{'multiblock/'+f:m for _,f,m in MULTIS.values()},'multiblock/prismatic_crucible':'prism','multiblock/sculk_vat':'sculk_vat','multiblock/generator/lapotronic':'lapotronic','machines/reconstructor':'reconstructor'}; FRONTS.update(NEW)
+def made():
+    """The models that are in no file of GregTech's: Monifactory's are made while the game starts, after those of the Vacuum Freezer and the Centrifuge, and MoniLabs' get folders of their own for their pictures."""
+    o={}; at='assets/gtceu/models/block/machine/'; root='gtceu:block/'
+    for n,(casing,f,_) in MULTIS.items():
+        j=json.loads(G.read(at+'vacuum_freezer.json').decode().replace('gtceu:vacuum_freezer','gtceu:'+n).replace(root+'casings/solid/machine_casing_frost_proof',casing).replace('multiblock/vacuum_freezer/','multiblock/'+f+'/'))
+        if n=='greenhouse': j['dynamic_renders']=[{'type':'gtceu:growing_plant','offsets':[[x,1,z] for z in (-1,-3,-5) for x in (-1,1)]}]
+        o[at+n+'.json']=j
+    for t in map(str.lower,TIERS[1:11]):
+        j=json.loads(G.read(at+'lv_centrifuge.json').decode().replace('gtceu:lv_centrifuge',f'gtceu:{t}_atomic_reconstructor').replace('voltage/lv',f'voltage/{t}').replace('machines/centrifuge/','machines/reconstructor/')); o[f'{at}{t}_atomic_reconstructor.json']=j
+    for n in ('mv_lapotronic','hv_lapotronic','large_lapotronic_generator','extreme_lapotronic_generator','prismatic_crucible','sculk_vat'):
+        f=f'assets/monilabs/models/block/machine/{n}.json'; o[f]=json.loads(MONI.read(f).decode().replace('monilabs:block/overlay/machine/lapotronic_multi/',root+'multiblock/generator/lapotronic/').replace('monilabs:block/overlay/machine/lapotronic/',root+'generators/lapotronic/').replace('multiblock/processing_array/','multiblock/prismatic_crucible/').replace('machines/fermenter/','multiblock/sculk_vat/'))
+    for n,j in o.items():
+        for v in j['variants'].values(): v['model']['textures']={k:x for k,x in v['model']['textures'].items() if not (k.startswith(('overlay_side','overlay_back','overlay_top')) and 'lapotronic/' not in x)}
+    return {n:json.dumps(j) for n,j in o.items()}
 WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers: with coloured glass on their sides
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
-SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine_side','generators/gas_turbine':'gas_turbine_side'}; TOP={'generators/boiler/solar':'solar','generators/combustion':'combustion_top','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}   # generators stand upright, so their top shows something else than their sides: the wheel of a turbine and its shaft, an engine's cylinder from above (the user found the same picture all round unreal)
+SIDES={'generators/lapotronic':'lapotronic','generators/combustion':'combustion','generators/steam_turbine':'steam_turbine_side','generators/gas_turbine':'gas_turbine_side'}; TOP={'generators/lapotronic':'lapotronic_top','generators/boiler/solar':'solar','generators/combustion':'combustion_top','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}   # generators stand upright, so their top shows something else than their sides: the wheel of a turbine and its shaft, an engine's cylinder from above (the user found the same picture all round unreal)
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); OFFC=(92,99,109); clear=none()
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
@@ -700,7 +724,7 @@ def pack(name,text):
         for n in ns:
             if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done and not ('/overlay_top' in n and folder in TOP and face!='top'): put(n[len(P):],clear)
     for folder,m in FRONTS.items():
-        if any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
+        if folder in NEW or any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
     for folder,m in SIDES.items(): fronts(folder,m,'side')
     for folder,m in TOP.items(): fronts(folder,m,'top')
     # casings: the tiers with bolts (their colour alone says which it is: the user wants no strip in the label's colour and no plate with the name), steam machines with bolts, and multiblocks each with its own shapes
@@ -1092,9 +1116,10 @@ def pack(name,text):
     for n in ('bus','hatch'): swap(f'me_stocking_input_{n}',overlay=A+f'stocking_input_{n}')
     for n,q in (('data_receiver','optical_in'),('data_transmitter','optical_out'),('computation_receiver','computation_in'),('computation_transmitter','computation_out')): swap(n+'_hatch',overlay=H+q,overlay_emissive=H+q+'_emissive')
     z.writestr(M+'steam_input_hatch.json',G.read(M+'steam_input_hatch.json').decode().replace('cover/pump"','cover/pump_inverted"'))   # its arrows point in
-    for n in ns:
-        if not n.startswith(M) or not n.endswith('.json') or '/template/' in n: continue
-        t=G.read(n).decode()
+    more=made(); have|={n.replace('/block/machine/','/item/') for n in more}
+    for n in (*ns,*more):
+        if n not in more and (not n.startswith(M) or not n.endswith('.json') or '/template/' in n): continue
+        t=more.get(n) or G.read(n).decode()
         if not any(f'{root}{f}/overlay_' in t for f in (*FRONTS,*SIDES,*TOP)): continue
         j=json.loads(t); before=json.dumps(j)
         # steam machines are built from parts, each with its own condition

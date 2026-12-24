@@ -2,7 +2,7 @@
 picture(name,k) is one of the N pictures of a round, still(name) the machine at rest: no fire, sparks, bubbles or beams, and what is hot has gone dull.
 A drawing is a function named as the machine, which gets k from 0 to N-1; whatever moves must be back where it was at N, or the picture jumps once a round."""
 from PIL import Image,ImageChops,ImageDraw
-import math,random,functools
+import colorsys,math,random,functools
 N=24
 X0,Y0,X1,Y1=14,12,49,45   # the opening; put() draws nothing outside it
 x0,y0,x1,y1=20,17,43,39   # the back wall, further away
@@ -925,9 +925,235 @@ def socket(text,way):
             if q<17.5: p[x,y]=lit((112,120,136),-.5 if q>16.4 else -(u+v)/(q+1)*.3)+(255,)
     for a in (45,135,225,315): x,y=(round(c+f(math.radians(a))*14.6) for f in (math.cos,math.sin)); p[x,y]=(214,220,230,255); p[x+1,y+1]=(50,54,64,255)
     g=amps(new(),text,way,c,c,11.4,2); o.alpha_composite(g); return o,g
+# Monifactory's own multiblocks, and the machines of MoniLabs
+def hue(h,l=1.0): return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h%1,.62*min(1,2-l),1 if l>=1 else l))
+def ring(i,cx,cy,rx,ry,c,wide=1.0,f=1.0):
+    """An ellipse this wide, over what is there."""
+    for y in range(int(cy-ry-3),int(cy+ry+4)):
+        for x in range(int(cx-rx-3),int(cx+rx+4)):
+            if X0<=x<=X1 and Y0<=y<=Y1:
+                q=math.hypot((x-cx)/rx,(y-cy)/ry); m=1-abs(q-1)*min(rx,ry)/wide
+                if m>0: put(i,x,y,mix(i.getpixel((x,y)),c,min(1,f*m*1.5)))
+FACES=dict(creeper=('........','........','.##..##.','.##..##.','...##...','..####..','..####..','..#..#..'),skull=('........','........','........','.##..##.','.##..##.','...##...','........','.######.'),ender=('........','........','........','........','###..###','........','........','........'))
+def simulation(k):
+    """A mob as a hologram, the next one after half a round."""
+    t=k/N; q=(70,236,222); i=room(q,.16); face=FACES['creeper' if t<.5 else 'skull']; swap=k%(N//2) in (0,N//2-1); r=random.Random(k)
+    for x in (15,46): [put(i,x+u,y,lit(q,.3) if r.random()<.45 and not REST else (34,78,80)) for y in range(15,38,3) for u in (0,1,2)]
+    box(i,20,42,43,45,DARK); box(i,24,40,39,42,(104,112,126)); [put(i,x,40,hot(lit(q,.6))) for x in range(27,37)]
+    if REST: return i
+    for y in range(33,40): w=4+(40-y)*.8; [put(i,x,y,mix(i.getpixel((x,y)),q,.10+.03*(y-32))) for x in range(round(31.5-w),round(32.5+w))]
+    line=14+(t*2%1)*20
+    for y in range(18):
+        o=r.randint(-3,3) if swap else 0; near=max(0,1-abs(14+y-line)/2.5)
+        for x in range(18):
+            X,Y=23+x+o,14+y; dark=face[min(7,y*8//18)][min(7,x*8//18)]=='#'; edge=x in (0,17) or y in (0,17)
+            if X0<=X<=X1: put(i,X,Y,mix(i.getpixel((X,Y)),(6,34,38) if dark else lit(q,.55*near),.88 if dark else min(1,(.72 if edge else .50 if y%2 else .36)+.4*near)))
+    glow(i,31.5,23,17,q,.16); return i
+def loot(k):
+    """A printer that builds its loot from the bottom up, line by line."""
+    t=k/N; q=(255,150,50); i=room(q,.14); up=min(1,t/.75); done=max(0,(t-.75)/.25); low=39; high=round(low-21*up); X=round(31.5+11*math.sin(TAU*t*3))
+    box(i,18,40,45,42,(104,110,124)); box(i,21,42,42,45,DARK); [vcyl(i,x,14,x+1,40,(118,124,138)) for x in (16,46)]
+    for y in range(17,40):
+        for x in range(18,46):
+            u,v=abs(x-31.5)/11,abs(y-28)/11.5; s=u**.62+v**.62
+            if s<1 and (y>=high or REST and y>30): put(i,x,y,lit((250,240,196) if s<.62 else (236,206,120),(.35 if x+y<59 else -.16)+(.35*math.sin(done*math.pi) if done else 0)))
+            elif s<1 and (x+y)%4==0 and not REST: put(i,x,y,mix(i.getpixel((x,y)),q,.35))
+    Y=max(16,high-5) if not REST and up<1 else 15
+    box(i,14,Y-2,49,Y-1,(120,126,140)); box(i,X-3,Y-3,X+3,Y,(156,162,176)); box(i,X-1,Y+1,X+1,Y+2,DARK)
+    if up<1 and not REST: [put(i,x,high,lit(q,.5 if abs(x-X)<3 else 0)) for x in range(21,43) if (abs(x-31.5)/11)**.62+(abs(high-28)/11.5)**.62<1.1]; ln(i,X,Y+3,X,high,(255,230,170)); glow(i,X,high,8,q,.6)
+    elif done: glow(i,31.5,28,18*done+4,(255,236,170),.55*math.sin(done*math.pi))
+    return i
+def reconstructor(k):
+    """Two beams that turn round each other make another material of what is between them."""
+    t=k/N; a,b=(226,58,50),(96,206,255); i=room((110,130,255),.12); f=min(1,max(0,(t-.15)/.6)); c=mix(a,b,f); on=.08<t<.86 and not REST; o=slide(t,.86); belt(i,41,o,1)
+    for s in (1,-1):
+        e=31.5-s*17.5; box(i,min(e,e+s*6),21,max(e,e+s*6),35,(112,118,134)); [box(i,min(e+s*u,e+s*(u+1)),19,max(e+s*u,e+s*(u+1)),37,hot((90,140,255))) for u in (1,4)]; x=round(e+s*7); box(i,min(x,x+s),26,max(x,x+s),30,(214,222,236))
+    if on:
+        for x in [*range(23,28),*range(37,41)]:
+            for n,q in enumerate(((120,170,255),(255,110,190))): y=28+2.6*math.sin(TAU*(t*3+x*.07+n/2)); put(i,x,round(y),lit(q,.35)); put(i,x,round(y)+1,q)
+            put(i,x,28,WHITE)
+    for x,q in ((31.5+o,c if o==0 else b),(31.5-36+o,a)):
+        for y in range(19,38):
+            for X in range(math.floor(x-7),math.ceil(x+7)+1):
+                u,v=X-x,y-28; d=abs(u)/(6.2-.3*max(0,v))+max(0,abs(v)-4)/5.2
+                if d<=1: put(i,X,y,lit(q,(.42 if u+v*.4<-1.5 else -.24 if u>2.5 else .06)+(.25 if abs(u+1.5)<.8 else 0)))
+    if on: glow(i,31.5,28,13,mix(c,WHITE,.4),.35+.2*math.sin(TAU*t*3))
+    if o: [box(i,31.5-s*17.5 if s>0 else 43,21,20 if s>0 else 49,35,(112,118,134)) for s in (1,-1)]; [box(i,x,19,x+1,37,(90,140,255)) for x in (15,18,44,47)]
+    return i
+def collider(k):
+    """Matter and antimatter run round a ring against each other and meet in front, twice a round."""
+    t=k/N; p=(t*2)%1; q=(206,96,255); i=room(q,.12); cx,cy,rx,ry=31.5,27.5,14.5,9
+    ring(i,cx,cy+2.5,rx,ry,(20,22,28),3.4); ring(i,cx,cy,rx,ry,(118,124,140),3.0); ring(i,cx,cy-.6,rx,ry,(46,42,66),1.5)
+    for n in range(10):
+        a=TAU*(n+.5)/10; x,y=cx+math.cos(a)*rx,cy+math.sin(a)*ry; box(i,x-1.5,y-3,x+1.5,y+2,(196,72,60) if n%2 else (74,104,206))
+    for s,c in ((1,(150,226,255)),(-1,q)):
+        for n in range(7): a=math.pi/2+s*TAU*(p-n*.022)/1; spark(i,cx+math.cos(a)*rx,cy-.6+math.sin(a)*ry,lit(c,.8-n*.13)); n<3 and spark(i,cx+math.cos(a)*rx,cy+.4+math.sin(a)*ry,lit(c,.5-n*.1))
+    f=max(0,1-min(p,1-p)*5); X,Y=cx,cy+ry
+    if f>0 and not REST:
+        glow(i,X,Y,16*f+3,(240,190,255),.85*f); r=random.Random(k)
+        for n in range(11): a=TAU*n/11+r.random()*.4; l=(4+r.random()*8)*(1.2-f*.5); ln(i,X+math.cos(a)*2,Y+math.sin(a)*2,X+math.cos(a)*l,Y+math.sin(a)*l*.8,WHITE if n%3==0 else q if n%2 else (150,226,255))
+    box(i,29,14,34,18,(104,110,126)); put(i,31,16,hot(q)); put(i,32,16,hot(q)); return i
+def greenhouse(k):
+    """What grows under the lamp is cut and grows again."""
+    t=k/N; i=room((206,120,255),.12); g=min(1,t/.78); cut=max(0,(t-.80)/.20)
+    for y in range(Y0,40): [put(i,x,y,mix(i.getpixel((x,y)),(150,196,206),.16)) for x in range(X0,X1+1)]
+    box(i,16,12,47,14,(96,102,116)); [put(i,x,15,hot((236,176,255)) if not REST else (92,84,104)) for x in range(18,46)]
+    if not REST:
+        for y in range(16,40): [put(i,x,y,mix(i.getpixel((x,y)),(216,120,255),.20*(1-(y-16)/30))) for x in range(X0+max(0,3-(y-16)//4),X1-max(0,3-(y-16)//4)+1)]
+    box(i,15,39,48,45,(134,92,60)); [put(i,x,y,lit((78,52,38),.2*((x*5+y*3)%4-1.5)/1.5)) for x in range(16,48) for y in (39,40)]
+    for n,(x,c) in enumerate(((20,(255,206,72)),(28,(236,74,66)),(36,(255,206,72)),(44,(236,74,66)))):
+        h=(18*g*(.86+.14*((n*7)%3)/2) if not cut else 2) if not REST else 9; sway=math.sin(TAU*t+n)*.8 if not REST else 0
+        for v in range(round(h)): X=round(x+sway*v/18); put(i,X,38-v,(72,170,62)); put(i,X+1,38-v,(44,120,46))
+        for v in range(3,round(h)-1,4): X=round(x+sway*v/18); [put(i,X+s*u+(s>0),38-v-(u>2),lit((96,204,74),.2 if s<0 else -.15)) for s in (1,-1) for u in range(1,1+round(min(3,(h-v)*.5)))]
+        if h>11: X=round(x+sway); [put(i,X+u,38-round(h)-w,lit(c,.4 if u+w<1 else -.1)) for u in (-1,0,1,2) for w in (-1,0,1,2) if (u,w) not in ((-1,-1),(2,-1),(-1,2),(2,2))]
+        if cut and not REST: Y=22-round(9*cut); [put(i,x+u,Y+w,lit(c,.4 if u+w<1 else -.1)) for u in (-1,0,1,2) for w in (-1,0,1,2)]; ln(i,x-3,36,x+4,36,mix((255,255,255),(150,200,255),cut)) if cut<.4 else None
+    r=random.Random(3); [spark(i,r.uniform(16,47),16+((t*2+r.random())%1)*21,(130,200,255)) for _ in range(9)]; return i
+def naquadah_reactor(k):
+    """Fuel rods in a pool that shines by itself; they go up and down in turn."""
+    t=k/N; q=(126,255,120); i=room(q,.22); fluid(i,X0,21,X1,Y1,(22,92,62) if not REST else (26,58,50),t)
+    for n,x in enumerate((18,25,32,39)):
+        d=round(2.5*math.sin(TAU*(t+n/4))) if not REST else 0; hcyl(i,x+1,12,x+4,14+d,(120,126,140)); vcyl(i,x,15+d,x+5,18+d,(150,156,170))
+        for y in range(19+d,42+d):
+            for X in range(x+1,x+5): e=.5+.5*math.sin(TAU*(t*2+n*.31)-y*.35); put(i,X,y,mix((44,58,54),lit(q,.5 if X in (x+2,x+3) else 0),.45+.5*e) if not REST else lit((58,74,68),.2 if X==x+2 else -.1))
+        [box(i,x,y+d,x+5,y+1+d,(74,80,90)) for y in (25,33)]
+    if not REST:
+        for y in range(21,Y1+1): [put(i,x,y,mix(i.getpixel((x,y)),(120,255,190),.10+.10*math.sin(x*.5+TAU*t+y*.3))) for x in range(X0,X1+1)]
+        [glow(i,x+2.5,30,9,q,.30) for x in (18,25,32,39)]
+    rise(i,12,X0,X1,22,44,(170,255,200),t,seed=5); return i
+def naquadah_refinery(k):
+    """Two fractions run from their tanks into one vessel, where they are stirred into fuel."""
+    t=k/N; a,b,c=(126,190,78),(66,116,104),(196,255,96); i=room(c,.12)
+    for x,q,l in ((15,a,16),(39,b,18)): vessel(i,x,14,x+9,24,l+round(math.sin(TAU*t)*.8),q,t); rim(i,x,14,x+9,24); vcyl(i,x+4,27,x+5,30,IRON); s=1 if x<30 else -1; hcyl(i,min(x+4,x+4+s*8),30,max(x+5,x+5+s*8),31,IRON)
+    for x,q in ((22,a),(41-1,b)): [spark(i,x+(1 if x<30 else -1)*4,31+((t*3+n/3)%1)*4,q) for n in range(3)]
+    for y in range(29,45):
+        for x in range(20,44):
+            u,v=(x-31.5)/11.5,(y-37)/8.2; R=math.hypot(u,v)
+            if R>1: continue
+            if R>.84: put(i,x,y,lit((140,146,160),-(u+v)*.35)); continue
+            w=.5+.5*math.sin(math.atan2(v,u)*2-TAU*t*2+R*5); put(i,x,y,mix(mix((40,66,44),b,.4),hot(c) if not REST else (92,110,70),w*(1-R*.5)))
+    glow(i,31.5,37,9,c,.35); box(i,30,25,33,33,(150,156,170)); put(i,31,28,hot(c)); put(i,32,28,hot(c)); return i
+def quintessence(k):
+    """Souls and experience whirl into what stands in the middle."""
+    t=k/N; q=(156,255,84); i=room((120,236,190),.14); cx,cy=31.5,28.5
+    for y in range(Y0,Y1+1):
+        for x in range(X0,X1+1):
+            u,v=x-cx,y-cy; R=math.hypot(u,v)
+            if 15<R<17.4: put(i,x,y,lit((128,112,96) if (math.atan2(v,u)/TAU*12-t*3)%1<.6 else (62,54,52),-(u+v)/(R+1)*.35))
+            elif R<15 and not REST: s=.5+.5*math.sin(math.atan2(v,u)*3+R*.55+TAU*t*2); put(i,x,y,mix(i.getpixel((x,y)),mix((40,150,140),q,s),.30*s))
+    for n in range(14):
+        p=(t+n/14)%1; a=TAU*(n*.27+p*1.6); R=14*(1-p)+3; x,y=cx+math.cos(a)*R,cy+math.sin(a)*R; c=q if n%3 else (120,236,255)
+        if p<.93: spark(i,x,y,lit(c,.6)); spark(i,x+1,y,c); spark(i,x,y+1,c); spark(i,x+1,y+1,lit(c,-.35))
+    for y in range(21,37):
+        for x in range(27,37):
+            u,v=abs(x-31.5),y-21; w=1.6 if v<3 else 2+min(2.4,(v-3)*.8) if v<12 else 4.4
+            if u<=w: put(i,x,y,(150,104,66) if v<2 else mix((52,120,116),lit(q,.25),.35+.4*wave(t*2,y*.06) if not REST else .1) if v>5 else (176,206,214)); u>w-1 and v>2 and put(i,x,y,(186,216,222) if x<31 else (112,140,150))
+    glow(i,cx,cy,11,q,.38); return i
+def discharger(k):
+    """Two towers charge up, then let go of everything at once."""
+    t=k/N; q=(120,190,255); i=room(q,.10+.25*max(0,1-abs(t-.8)*8)); e=min(1,t/.7); big=.72<t<.92 and not REST; box(i,14,43,49,45,(84,90,104))
+    for x in (19,44):
+        vcyl(i,x-2,24,x+2,42,(120,84,62)); [ln(i,x-3,y,x+3,y+1,mix((150,90,60),hot((150,220,255)),1 if not REST and (42-y)/18<e else 0)) for y in range(26,42,3)]
+        wheel(i,x-.5 if x>30 else x,19.5,5,mix((168,176,192),q,.5*e if not REST else 0),0,hub=0); glow(i,x,19.5,9,q,.5*e)
+    c=(255,214,120) if big else mix((70,76,92),q,.3+.3*e if not REST else 0); box(i,27,32,36,41,(104,110,126)); box(i,29,34,34,39,c); box(i,30,41,33,43,DARK)
+    if big: [arc(i,x,20,31+s,33,k*5+x+s,(150,200,255)) for x in (22,41) for s in (-1,1)]; arc(i,24,18,39,18,k*7,(220,200,255)); glow(i,31.5,35,15,(200,226,255),.75)
+    elif e>.2 and not REST: [arc(i,x,18,x+(-3 if x>30 else 3)*e,26+k%3,k*3+x) for x in (19,44) if (k+x)%2]
+    return i
+def omnic(k):
+    """All elements at once: eight colours whirl together into one nugget."""
+    t=k/N; i=room((230,226,255),.10); cx,cy=31.5,28.5; R=14 if t<.35 else 14*(1-((t-.35)/.4)**2) if t<.75 else 0; f=max(0,1-abs(t-.77)*9)
+    for n in range(8): a=TAU*n/8; x,y=cx+math.cos(a)*15,cy+math.sin(a)*15; ln(i,cx+math.cos(a)*12,cy+math.sin(a)*12,x,y,(74,80,96)); box(i,x-1.5,y-1.5,x+1.5,y+1.5,(112,118,134))
+    c=WHITE if t>.72 else (120,126,142)
+    for n in range(8):
+        a=TAU*(n/8+t*1.5+(.9*((t-.35)/.4)**2 if .35<t<.75 else 0)); q=hue(n/8)
+        if REST: x,y=cx+math.cos(TAU*n/8)*10,cy+math.sin(TAU*n/8)*10; lump(i,x-1.5,y-1.5,mix(q,(90,92,100),.5),4)
+        elif R>2: x,y=cx+math.cos(a)*R*.76,cy+math.sin(a)*R*.76; [spark(i,cx+math.cos(a-s*.13)*R*.76,cy+math.sin(a-s*.13)*R*.76,lit(q,-.12*s)) for s in range(1,5)]; lump(i,x-1.5,y-1.5,q,4)
+    if t>=.72 and not REST:
+        for y in range(23,35):
+            for x in range(24,40):
+                u,v=(x-cx)/7,(y-cy)/5
+                if abs(u)**2.4+abs(v)**2.4<1: put(i,x,y,lit(hue((x+y)/30-t*2),(.45 if u+v<-.4 else -.2 if u+v>.7 else .12)+.5*f))
+        glow(i,cx,cy,8+14*f,WHITE,.25+.6*f)
+    else: glow(i,cx,cy,8,WHITE,.25+.3*t)
+    return i
+def manipulator(k):
+    """A drop of antimatter that no wall may touch, held by magnets; it comes apart and together."""
+    t=k/N; q=(196,70,255); i=room(q,.14); cx,cy=31.5,28.5; d=5.2*wave(t) if not REST else 0
+    for s,c in ((1,(214,64,58)),(-1,(70,110,224))):
+        y=cy-s*13; box(i,24,min(y,y+s*4),39,max(y,y+s*4),(108,114,130)); box(i,27,min(y+s*3,y+s*6),36,max(y+s*3,y+s*6),c); x=cx-s*15; box(i,min(x,x+s*3),24,max(x,x+s*3),33,(108,114,130)); box(i,min(x+s*3,x+s*4),26,max(x+s*3,x+s*4),31,c)
+    for n in range(3): ring(i,cx,cy,10.5-n*2.4,5.6+n*.9,mix(q,WHITE,.2),.9,(.35+.35*math.sin(TAU*(t*2-n/3))) if not REST else .12)
+    for y in range(20,38):
+        for x in range(20,45):
+            m=sum(1/(1e-3+((x-cx-s*d)/4.6)**2+((y-cy-math.sin(TAU*t+s)*.8)/4.6)**2) for s in (1,-1))/2*(1.35 if d>2 else 1.0)
+            if m>1: put(i,x,y,(8,4,14) if m>1.9 else mix((60,16,96),lit(q,.4),min(1,(1.9-m)*1.3)) if not REST else (52,44,64))
+    for s in (1,-1): glow(i,cx+s*d,cy,9,q,.42); spark(i,cx+s*d-1,cy-2,(236,200,255))
+    r=random.Random(8); [spark(i,cx+math.cos(a)*R,cy+math.sin(a)*R*.7,lit(q,.4)) for n in range(9) for a,R in ((TAU*(r.random()+t*r.choice((1,-1))),r.uniform(6,11)),)]; return i
+def superassembler(k):
+    """Its line comes out of one gate and goes into the other."""
+    t=k/N; i=room((120,110,255),.12); belt(i,38,k,.75); q=(230,190,90)
+    for n in range(3):
+        x=X0-4+(n+t)*15; done=x>32; box(i,x-5,34,x+4,37,(48,108,74)); box(i,x-2,32,x+1,34,(52,56,68) if done else (168,174,188)); done and not REST and put(i,round(x-1),32,(110,240,255))
+    d=3*press((t+.65)%1); vcyl(i,30,12,33,18+round(d),(130,136,150)); box(i,27,18+d,36,22+d,(168,174,190)); box(i,30,23+d,33,25+d,q); [spark(i,31.5+math.cos(a)*s,30+math.sin(a)*s*.6,(255,232,150)) for n in range(6) for a,s in ((n*1.05+k,1+k%4*1.6),)] if d>1.8 else None
+    for c,s in ((X0+2.5,1),(X1-2.5,-1)):
+        for y in range(16,45):
+            for x in range(int(c-7),int(c+8)):
+                u,v=(x-c)/5.4,(y-30)/14; R=math.hypot(u,v)
+                if R>1: continue
+                w=.5+.5*math.sin(math.atan2(v,u)*2-s*TAU*t*2+R*6); put(i,x,y,lit((116,122,140),.2 if u*s<0 else -.25) if R>.84 else mix((34,18,72),(150,110,255) if s>0 else (90,190,255),w*(1.1-R)) if not REST else lit((46,42,62),w*.12))
+        glow(i,c,30,11,(140,110,255) if s>0 else (90,180,255),.40)
+    return i
+def prism(k):
+    """White light goes in, and every colour comes out."""
+    t=k/N; i=room((236,230,255),.08); tri=lambda x,y:17<=y<=38 and abs(x-31.5)<=(y-16)*.56
+    if not REST:
+        for x in range(X0,30): y=34-(x-X0)*.26; [put(i,x,round(y)+v,mix(i.getpixel((x,max(Y0,min(Y1,round(y)+v)))),WHITE,.95 if v==0 else .4)) for v in (-1,0,1)]
+        for x in range(33,X1+1):
+            for y in range(Y0,Y1+1):
+                f=(y-27-(x-33)*.08)/(1.5+(x-33)*.62)
+                if -1<f<1: put(i,x,y,mix(i.getpixel((x,y)),hue((f+1)*.40,1.0),.62+.25*math.sin(TAU*(t*2)-x*.5)))
+    for y in range(16,40):
+        for x in range(18,46):
+            if not tri(x,y): continue
+            edge=not tri(x-2,y) or not tri(x+2,y) or y>36; c=hue(.55+(x+y)*.012+t,1.2); put(i,x,y,(lit((206,216,236),.3) if x<31 else (150,160,190)) if edge else mix(i.getpixel((x,y)),mix(c,WHITE,.35),.42 if not REST else .15))
+    box(i,18,39,45,41,(112,118,134)); box(i,24,42,39,45,DARK); glow(i,31.5,29,10,WHITE,.28); return i
+def sculk_vat(k):
+    """Sculk that is fed with experience: spots light up on it and souls rise. It works best half full."""
+    t=k/N; q=(70,240,230); i=room(q,.26); r=random.Random(11); vessel(i,17,15,46,42,28+round(1.4*math.sin(TAU*t)) if not REST else 29,(14,74,92) if not REST else (14,52,64),t)
+    for n in range(20):
+        x,y,p=r.randint(18,43),r.randint(32,40),r.random(); g=wave(t*2,p)**2 if not REST else .08; [put(i,x+u,y+v,mix((18,90,106),lit(q,.35),g*(1 if u+v<2 else .75))) for u in (0,1) for v in (0,1)]
+    for x in (22,31,40):
+        for v in range(6): put(i,round(x+math.sin(TAU*t+v*.5)*v*.25),30-v,mix((18,92,104),lit(q,.3),v/6 if not REST else .1))
+    if not REST:
+        for n in range(4):
+            p=(t+n/4)%1; x=round(21+n*7+math.sin(TAU*(p+n*.3))*1.6); y=round(26-p*10)
+            for v,row in enumerate(('.##.','#oo#','####','.#.#')): [spark(i,x+u,y+v,mix(i.getpixel((x+u,max(Y0,y+v))),(10,60,72) if s=='o' else (176,255,255),min(1,1.6*(1-p)))) for u,s in enumerate(row) if s!='.']
+        glow(i,31.5,35,17,q,.30)
+    rim(i,17,15,46,42); return i
+def crystal(i,cx,cy,w,h,t,q):
+    """A long crystal with six sides that turns."""
+    for y in range(round(cy-h),round(cy+h)+1):
+        m=min(1,(h-abs(y-cy))/(h*.42))*w
+        for x in range(round(cx-m),round(cx+m)+1):
+            u=max(-1,min(1,(x-cx)/max(1,m))); s=((math.asin(u)/math.pi+.5)*3+t*6)%1; n=int((math.asin(u)/math.pi+.5)*3+t*6)%2; put(i,x,y,lit(q,(.38 if n else -.05)-.35*abs(u+.25)+(.35 if s<.12 else 0)-(.18 if y>cy+h*.58 else -.12 if y<cy-h*.58 else 0)))
+def lapotronic(k):
+    t=k/N; q=(74,110,255) if not REST else (62,76,136); i=room((90,130,255),.16)
+    for y,s in ((12,1),(45,-1)): box(i,21,min(y,y+s*3),42,max(y,y+s*3),(196,166,84)); box(i,26,min(y+s*4,y+s*6),37,max(y+s*4,y+s*6),(120,126,142))
+    for x in (16,46): [box(i,x-1,y,x+2,y+3,hot((70,120,255)) if (y//5+k//4)%3==0 and not REST else (52,58,78)) for y in range(16,42,5)]
+    crystal(i,31.5,28.5+math.sin(TAU*t)*.6,6.4,9.5,t/3,q); glow(i,31.5,28.5,15,(90,140,255),.42)
+    if not REST: [arc(i,31.5+s*3,18 if s*(1-2*(k%2))>0 else 39,31.5+s*r,24 if s*(1-2*(k%2))>0 else 33,k*3+s,(150,190,255)) for s in (1,-1) for r in (8+k%3,)]; arc(i,19,20+k%14,25,26,k*5); arc(i,45,38-k%14,38,30,k*5+1)
+    return i
+def lapotronic_top(k):
+    """The crystal from above, between four poles."""
+    t=k/N; q=(74,110,255) if not REST else (62,76,136); i=room((90,130,255),.18); cx,cy=31.5,28.5
+    for y in range(Y0,Y1+1):
+        for x in range(X0,X1+1):
+            u,v=x-cx,y-cy; R=math.hypot(u,v); a=(math.atan2(v,u)/TAU-t/3)*6; e=8.8*math.cos(math.pi/6)/math.cos((a%1-.5)*TAU/6)
+            if R<e: put(i,x,y,lit(q,(.42 if int(a%6)%2 else -.02)-(u+v)/(R+1)*.16+(.35 if R<2.2 else .25 if (a%1)<.10 else 0)-(.3 if R>e-1.2 else 0)))
+            elif 14.6<R<16.4: put(i,x,y,lit((196,166,84),-(u+v)/(R+1)*.35))
+    for n in range(4): a=TAU*(n/4+.125); x,y=cx+math.cos(a)*14.5,cy+math.sin(a)*14.5; wheel(i,x,y,3,(176,184,200),0,hub=0); glow(i,x,y,6,(120,170,255),.5); (n+k//2)%2 and arc(i,x,y,cx+math.cos(a)*7,cy+math.sin(a)*7,k*4+n,(150,190,255))
+    glow(i,cx,cy,13,(90,140,255),.36); return i
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
-SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
-AT=dict(charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,combustion_top=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
+SLOW=set('simulation loot reconstructor collider greenhouse naquadah_reactor naquadah_refinery quintessence discharger omnic manipulator superassembler prism sculk_vat lapotronic lapotronic_top solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
+AT=dict(simulation=6,loot=14,reconstructor=10,collider=9,greenhouse=17,discharger=19,omnic=10,manipulator=9,superassembler=10,charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,combustion_top=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k,**how): return ImageChops.offset(framed(globals()[name](k,**how)),0,3)   # into the middle of the block
 def icon(name): return picture(name,{**AT,'combustion':1,'combustion_top':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
 def still(name):
