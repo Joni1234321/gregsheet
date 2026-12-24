@@ -728,7 +728,10 @@ def pack(name,text):
     put(C+'wooden_crate.png',crate(0)[0]); i,o,l,m=drum(0); put(D+'wooden_drum/side.png',over(i,o)); put(D+'wooden_drum/top.png',over(l,m)); put(D+'wooden_drum/bottom.png',l)
     for n,k in METALS.items():
         i,o=crate(k); put(f'{C}{n}.png',i); put(f'{C}{n}_parts.png',o); put(f'{C}{n}_taped.png',over(o,taped())); i,o,l,m=drum(k); put(f'{D}{n}/side.png',i); put(f'{D}{n}/side_parts.png',o); put(f'{D}{n}/top.png',l); put(f'{D}{n}/top_parts.png',m)
-    for a in ('4','8','16'): n='battery_buffer_'+a; power(n,rounds(n),a); power(n+'_icon',[insides.icon(n)],a)
+    for a in ('4','8','16'):
+        n='battery_buffer_'+a; power(n,rounds(n),a); power(n+'_icon',[insides.icon(n)],a); b=insides.badge(a,'out')
+        for level in range(-1,5):   # what glows of it with all batteries alike, for Gregsheet
+            l=[over(bright(insides.picture(n,k,level=level)),b) for k in range(insides.N if level>0 else 1)]; put(f"{W}{n}_{'none' if level<0 else level}.png",film(l),moves(2) if level>0 else None)
     for n,amps in (('transformer',('1','2','4','16')),('diode',('1','2','4','8','16'))):
         for a in amps:
             power(f'{n}_{a}_in',rounds(n),a,'in'); power(f'{n}_{a}_icon',[insides.icon(n)],a,'in')

@@ -4,6 +4,6 @@
   "package": "com.gregsheet.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "gregsheet.refmap.json",
-  "client": ["MixinEmiCounts", "MixinEmiFillButton", "MixinEmiFluid", "MixinEmiLists", "MixinEmiSlot", "MixinFusionRing", "MixinGameRenderer", "MixinGregtechJade", "MixinGregtechSlot", "MixinGregtechTank", "MixinItemCounts", "MixinJadeName", "MixinJoinedCasings", "MixinMachineIcons", "MixinMultiblocks", "MixinPackOrder", "MixinPipeIcons", "MixinPipes", "MixinStringDecomposer"],
+  "client": ["MixinBatteryBuffers", "MixinEmiCounts", "MixinEmiFillButton", "MixinEmiFluid", "MixinEmiLists", "MixinEmiSlot", "MixinFusionRing", "MixinGameRenderer", "MixinGregtechJade", "MixinGregtechSlot", "MixinGregtechTank", "MixinItemCounts", "MixinJadeName", "MixinJoinedCasings", "MixinMachineIcons", "MixinMultiblocks", "MixinPackOrder", "MixinPipeIcons", "MixinPipes", "MixinStringDecomposer"],
   "injectors": { "defaultRequire": 1 }
 }

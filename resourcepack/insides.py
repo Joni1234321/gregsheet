@@ -837,12 +837,14 @@ def solar(k):
             if R<4.7: put(i,x,y,lit(hot((255,224,110)),.35-(x-cx+y-cy)*.05))
             elif 5.6<R<9 and a<.5*(1-(R-5.6)/4) and not REST: put(i,x,y,(255,206,80))
     steam(i,7,43,27,13,t); return i
-def cell(i,x,y,w,h,q,on=0,level=None):
-    """A battery: a cap, a steel body, and a strip in it that lights up, or bars for how full it is."""
+def cell(i,x,y,w,h,q,on=0,level=None,shine=None):
+    """A battery: a cap, a steel body, and a strip in it that lights up, or bars for how full it is (level, up to 1) with a shine that goes up them once a round."""
     m=x+(w-1)/2; box(i,m-(w>4)*1.4,y-2,m+(w>4)*1.4,y,(196,204,216)); vcyl(i,x,y,x+w-1,y+h-1,(92,100,118))
     for v in range(y+3,y+h-2):
         c=mix((34,38,48),q,.35) if on<=0 else lit(q,.35*on)
-        if level is not None: c=q if (y+h-3-v)/(h-6)<level and (y+h-3-v)%4!=3 else (34,38,48)
+        if level is not None:
+            d=y+h-3-v; c=q if (level>=1 or d<level*(h-6)) and (h<12 or d%4!=3) else mix((34,38,48),q,0 if shine is None else .2)
+            if shine is not None and c==q and abs(d-shine*(level*(h-6)+6))<1.1: c=lit(q,.5)
         for u in range(x+2,x+w-2) if w>4 else (x+1,): put(i,u,v,c)
     ln(i,x,y+h-1,x+w-1,y+h-1,(54,58,70))
 def busbar(i,y,k=None):
@@ -851,11 +853,16 @@ def busbar(i,y,k=None):
         for v in range(3): put(i,x,y+v,lit(ENERGY,.35) if k is not None and (abs(x-31.5)+k*.75)%9<2.4 else lit(COPPER,(.3,-.05,-.35)[v]))
 places=lambda w,h,cols,rows,gap:[(c,r,round(32-(cols*w+(cols-1)*gap)/2)+c*(w+gap),16+r*13,w,h) for r in range(rows) for c in range(cols)]
 BUFFERS={'4':places(7,22,4,1,2),'8':places(7,10,4,2,2),'16':places(3,10,8,2,1)}   # column, row and box of each battery
-def battery_buffer(k,much):
-    """As many batteries as fit in it. GregTech never says how many there are or how full, so they light up in turn all the time."""
+CHARGE=((255,206,60),(255,72,56),(255,150,44),(255,206,60),(96,226,110))   # an empty battery's (not seen), and those for up to a quarter, a half, three quarters and more
+def battery_buffer(k,much,level=None):
+    """As many batteries as fit in it, lighting up in turn: GregTech never tells the game how many there are or how full.
+    Gregsheet knows, and puts the window together from pictures with all batteries at one level: 0 to 4, or -1 for slots with none. It cuts them between the batteries (CompatGregtechBatteries.Cut has where), so what lies beside them is the same in all."""
     i=room(ENERGY,.12); cols=8 if much=='16' else 4
-    for c,r,x,y,w,h in BUFFERS[much]: on=max(0,math.sin(TAU*(k/N-c/cols-r*.5))); cell(i,x,y,w,h,ENERGY,on); glow(i,x+w/2,y+h/2,w+2,ENERGY,.22*on)
-    busbar(i,41,k); return i
+    for c,r,x,y,w,h in BUFFERS[much]:
+        if level is None: on=max(0,math.sin(TAU*(k/N-c/cols-r*.5))); cell(i,x,y,w,h,ENERGY,on); glow(i,x+w/2,y+h/2,w+2,ENERGY,.22*on)
+        elif level<0: m,o=x+w//2,w>4; box(i,x,y+h-2,x+w-1,y+h-1,(58,62,74)); box(i,m-o,y+h-3,m+o,y+h-3,COPPER); box(i,m-o,y-2,m+o,y-2,COPPER)
+        else: cell(i,x,y,w,h,CHARGE[level],level=level/4,shine=k/N if level else None)
+    busbar(i,41,None if level is not None else k); return i
 battery_buffer_4,battery_buffer_8,battery_buffer_16=(functools.partial(battery_buffer,much=n) for n in BUFFERS)
 def charger(k,full=False):
     t=k/N; i=room((90,220,255),.12)
@@ -911,7 +918,7 @@ def socket(text,way):
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
 SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
 AT=dict(charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,combustion_top=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
-def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
+def picture(name,k,**how): return ImageChops.offset(framed(globals()[name](k,**how)),0,3)   # into the middle of the block
 def icon(name): return picture(name,{**AT,'combustion':1,'combustion_top':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
 def still(name):
     global REST; REST=True; i=picture(name,AT.get(name,0)); REST=False; return i

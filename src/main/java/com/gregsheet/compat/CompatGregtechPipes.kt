@@ -1,7 +1,10 @@
 package com.gregsheet.compat
 import com.gregsheet.core.*
 import com.gregtechceu.gtceu.api.block.*
+import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
+import com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine
 import com.gregtechceu.gtceu.common.pipelike.cable.Insulation
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.FluidPipeType
 import com.gregtechceu.gtceu.common.pipelike.item.ItemPipeType
@@ -14,10 +17,11 @@ import net.minecraft.client.renderer.block.model.*
 import net.minecraft.client.renderer.texture.*
 import net.minecraft.client.resources.model.*
 import net.minecraft.core.*
+import net.minecraft.server.MinecraftServer
 import net.minecraft.util.RandomSource
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.*
-import net.minecraft.world.level.BlockAndTintGetter
+import net.minecraft.world.level.*
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraftforge.client.model.*
@@ -57,8 +61,9 @@ object CompatGregtechPipes {
 
     /** A ring where a pipe ends, or a line along a cable in the colour of its metal. */
     enum class Mark { RING, LINE, NONE }
-    fun picture(name: String): TextureAtlasSprite? = Minecraft.getInstance().modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS)
-        .getSprite(id("gregsheet:block/pipe/$name")!!).takeIf { it.contents().name() != MissingTextureAtlasSprite.getLocation() }
+    fun picture(name: String): TextureAtlasSprite? = blockPicture("gregsheet:block/pipe/$name")
+    fun blockPicture(name: String): TextureAtlasSprite? = Minecraft.getInstance().modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS)
+        .getSprite(id(name)!!).takeIf { it.contents().name() != MissingTextureAtlasSprite.getLocation() }
 
     /** One kind of pipe in one size, in units of 1/16 block. The pictures are as wide as the pipe, in the middle of 32 by 32 pixels. */
     class Look(kind: String, thickness: Float, light: String, val mark: Mark, picture: (String) -> TextureAtlasSprite? = ::picture) {
@@ -177,5 +182,105 @@ object CompatGregtechPipes {
         override fun getQuads(state: BlockState?, side: Direction?, random: RandomSource, data: ModelData, layer: RenderType?) = getQuads(state, side, random)
         override fun getRenderPasses(stack: ItemStack, fabulous: Boolean) = listOf<BakedModel>(this)
         override fun applyTransform(place: ItemDisplayContext, pose: PoseStack, leftHand: Boolean) = also { super.applyTransform(place, pose, leftHand) }
+    }
+}
+
+/**
+ * The window of a battery buffer in Greg Pictures shows the batteries that are really in it and how full each is. Only the machine on the server knows, which
+ * runs in the same game: every buffer that is drawn is looked at once a second, and drawn again only when a battery went in, out or to another level
+ * (`MixinBatteryBuffers`). On someone else's server the batteries light up in turn, as the pack draws them.
+ */
+object CompatGregtechBatteries {
+    const val NONE = -1
+    /** By slot: NONE, 0 for an empty battery, or 1 to 4 for each quarter it holds. No slots until the first look. */
+    val levels = ConcurrentHashMap<GlobalPos, List<Int>>()
+
+    fun level(charge: Double, most: Double) = if (charge <= 0) 0 else 1 + (charge * 4 / most).toInt().coerceAtMost(3)
+    fun level(stack: ItemStack): Int {
+        if (stack.isEmpty) return NONE
+        GTCapabilityHelper.getElectricItem(stack)?.let { return level(it.charge.toDouble(), it.maxCharge.toDouble()) }
+        return GTCapabilityHelper.getForgeEnergyItem(stack)?.let { level(it.energyStored.toDouble(), it.maxEnergyStored.toDouble()) } ?: 0
+    }
+
+    fun tick(server: MinecraftServer) {
+        for ((at, old) in levels) {
+            if (old.isNotEmpty() && server.tickCount % 20 != 0) continue
+            val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) } ?: continue
+            val buffer = (level.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine as? BatteryBufferMachine
+            val now = buffer?.let { List(it.inventorySize) { slot -> level(it.batteryInventory.getStackInSlot(slot)) } }
+            when (now) {
+                old -> {}
+                null -> levels.remove(at)
+                else -> {
+                    levels[at] = now
+                    CompatGregtechMultiblocks.Assembled.redraw(setOf(at.pos()))
+                }
+            }
+        }
+    }
+
+    /** Where to cut the picture of a buffer (64 by 64) into its batteries, as `battery_buffer` in insides.py draws them; what is below them is one piece. */
+    enum class Cut(val columns: Int, val rows: Int, val left: Int, val wide: Int) {
+        X4(4, 1, 14, 9), X8(4, 2, 14, 9), X16(8, 2, 16, 4);
+
+        fun across(column: Int) = when (column) { 0 -> 0; columns -> 64; else -> left + column * wide }
+        fun down(row: Int) = when (row) { 0 -> 0; rows -> BELOW; else -> 30 }
+    }
+    const val BELOW = 43
+    const val PICTURE = "block/machines/power/battery_buffer_"
+
+    /** `MixinBatteryBuffers` calls it with the faces of every machine. */
+    fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        if (faces.none { it.sprite.contents().name().path.startsWith(PICTURE) }) return
+        val game = Minecraft.getInstance()
+        val level = data.get(CompatGregtechPipes.LEVEL)
+        // A level that is not the player's is a preview.
+        if (!game.hasSingleplayerServer() || level is Level && level !== game.level) return
+        val at = GlobalPos.of(game.level?.dimension() ?: return, data.get(CompatGregtechPipes.POS)?.immutable() ?: return)
+        val seen = levels.getOrPut(at) { listOf() }
+        val pieces = faces.flatMap { pieces(it, seen, CompatGregtechPipes::blockPicture) }
+        faces.clear()
+        faces.addAll(pieces)
+    }
+
+    /**
+     * One layer of the front: the wall with its frame stays, the lit window (`4_emissive`) gets the level of each battery, and the cases in the colour of the
+     * tier (`4_mv`) lie only over slots with one.
+     */
+    fun pieces(face: BakedQuad, levels: List<Int>, picture: (String) -> TextureAtlasSprite?): List<BakedQuad> {
+        val name = face.sprite.contents().name()
+        val layer = name.path.substringAfter(PICTURE, "").split('_')
+        val buffer = "${name.namespace}:$PICTURE${layer[0]}"
+        // An older Greg Pictures has no such picture.
+        val none = if (layer.size == 2) picture("${buffer}_none") else null
+        if (none == null) return listOf(face)
+        val cut = Cut.valueOf("X" + layer[0])
+        fun slots(look: (Int) -> TextureAtlasSprite?) = List(cut.columns * cut.rows) {
+            val (row, column) = it / cut.columns to it % cut.columns
+            look(levels.getOrElse(it) { NONE })?.let { shown -> part(face, shown, cut.across(column), cut.down(row), cut.across(column + 1), cut.down(row + 1)) }
+        }.filterNotNull()
+        if (layer[1] != "emissive") return slots { if (it == NONE) null else face.sprite }
+        // Charge only runs along the copper bar when there is some.
+        return slots { if (it == NONE) none else picture("${buffer}_$it") } + part(face, if (levels.any { it > 0 }) face.sprite else none, 0, BELOW, 64, 64)
+    }
+
+    /** What lies between these pixels of a face that shows a whole picture, with the same part of another picture. */
+    fun part(face: BakedQuad, picture: TextureAtlasSprite, left: Int, top: Int, right: Int, bottom: Int): BakedQuad {
+        val old = face.vertices
+        val corners = old.clone()
+        fun number(i: Int) = Float.fromBits(old[i])
+        fun isRight(i: Int) = face.sprite.getUOffset(number(i + IQuadTransformer.UV0)) > 8
+        fun isLow(i: Int) = face.sprite.getVOffset(number(i + IQuadTransformer.UV0 + 1)) > 8
+        val all = old.indices step IQuadTransformer.STRIDE
+        for (i in all) {
+            val u = if (isRight(i)) right else left
+            val v = if (isLow(i)) bottom else top
+            for (axis in 0..2) corners[i + axis] = all.map {
+                number(it + axis) * (if (isRight(it)) u / 64f else 1 - u / 64f) * (if (isLow(it)) v / 64f else 1 - v / 64f)
+            }.sum().toRawBits()
+            corners[i + IQuadTransformer.UV0] = picture.getU((u / 4.0).coerceIn(.02, 15.98)).toRawBits()
+            corners[i + IQuadTransformer.UV0 + 1] = picture.getV((v / 4.0).coerceIn(.02, 15.98)).toRawBits()
+        }
+        return BakedQuad(corners, face.tintIndex, face.direction, picture, face.isShade, face.hasAmbientOcclusion())
     }
 }
