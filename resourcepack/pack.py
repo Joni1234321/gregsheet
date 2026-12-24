@@ -292,6 +292,27 @@ def calm(i):
             if a and min(r,g,b)>150 and max(r,g,b)-min(r,g,b)<45: p[x,y]=(round(r*.92),round(g*.93),round(b*.95),a)
     return o
 
+def inside(name):
+    """The colour a machine's window has: the strongest one in its picture."""
+    n={}
+    for c,(r,g,b,a) in pic2(name).getcolors(256):
+        if a and max(r,g,b)-min(r,g,b)>70: n[r,g,b]=n.get((r,g,b),0)+c
+    return max(n,key=n.get) if n else (130,190,235)
+def window(name,state,k=0):
+    """The window in a single machine's sides, 64 x 64, as the wall and what glows on it. Behind the glass is the machine's own picture: dark when it stands still, lit and moving while it runs, grey with a red lamp when paused."""
+    global PH; wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w,g=ImageDraw.Draw(wall),ImageDraw.Draw(glow); q=inside(name); run=state=='run'
+    w.rounded_rectangle((18,16,45,45),4,fill=(24,26,31)); w.line((22,46,42,46),fill=(255,255,255,90)); w.line((22,15,42,15),fill=(0,0,0,110)); w.rounded_rectangle((19,17,44,44),3,outline=(92,98,110)); w.line((22,17,41,17),fill=(126,133,146)); w.rounded_rectangle((20,18,43,43),2,fill=(16,18,22))
+    x=glow if run else wall; d=ImageDraw.Draw(x)
+    for y in range(20,42):
+        f=(y-20)/21; c=mix(mix(q,(12,14,18),.80),mix(q,(12,14,18),.42),f) if run else mix(mix(q,(22,25,31),.90),mix(q,(14,16,20),.92),f); d.line((21,y,42,y),fill=c)
+    if run:   # light rises behind the picture
+        for n in range(5):
+            y=41-int((k/8+n*.37)%1*21); a=(22,40,25,37,30)[n]; d.rectangle((a,y,a+1,min(41,y+1)),fill=mix(q,(255,255,255),.35))
+    PH=k/8 if run else 0.0; s=shade(pic2(name)); PH=0.0; a=s.getchannel('A').point(lambda v:255*(v>0)); x.paste(Image.new('RGBA',(16,16),(10,11,14,255)),(25,24),a)
+    x.alpha_composite(calm(s) if run else each(s,lambda c:mix(c,(20,23,29),.5) if state=='idle' else mix((sum(c)//3,)*3,(30,32,36),.55)),(24,23))
+    for n in range(7): px=x.load(); X,Y=22+n,28-n; px[X,Y]=mix(px[X,Y][:3],(255,255,255),.42 if run else .22)+(255,); px[X,Y-2]=mix(px[X,Y-2][:3],(255,255,255),.22 if run else .12)+(255,)   # glass
+    if state=='pause': g.rectangle((40,20,41,21),fill=RED)
+    return wall,glow
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
 flat=lambda:plated(None)[0]
 SPEED=dict(steam_turbine=1,gas_turbine=1,plasma_turbine=1,centrifuge=1,cutter=1,mixer=2,combustion=1,thermal_centrifuge=2,forge_hammer=2,lathe=2,freezer=4,autoclave=4,canner=4,tank=6,evaporation_plant=5,chemical_bath=4,ore_washer=4,gear=2,solar=5)
@@ -307,6 +328,7 @@ FRONTS.update({'multiblock/gcym/'+a:b for a,b in dict(blast_alloy_smelter='alloy
     large_material_press='forming_press',large_mixer='mixer',large_packer='packer',large_sifting_funnel='sifter',large_solidifier='fluid_solidifier',large_wiremill='wiremill',mega_blast_furnace='ebf',mega_vacuum_freezer='freezer').items()})
 FRONTS.update({'multiblock/generator/'+a:b for a,b in dict(extreme_combustion_engine='combustion',large_combustion_engine='combustion',large_gas_turbine='gas_turbine',large_plasma_turbine='plasma_turbine',large_steam_turbine='steam_turbine',large_bronze_boiler='boiler',
     large_steel_boiler='boiler',large_titanium_boiler='boiler',large_tungstensteel_boiler='boiler').items()})
+WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers
 SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
 TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
@@ -326,13 +348,16 @@ def pack(name,text):
         b=io.BytesIO(); i.save(b,'PNG',optimize=True); z.writestr(P+p,b.getvalue()); done.add(p)
         if meta: z.writestr(P+p+'.mcmeta',json.dumps(meta))
     def fronts(folder,name,face='front'):
-        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. What GregTech has on the other sides is left out."""
+        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Single machines have a window on their sides, and what else GregTech has there is left out."""
         i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,4 if 'turbine' in name else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
         grey=each(stop,lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)); a=f'{folder}/overlay_{face}'
         put(a+'.png',over(i,idle)); put(a+'_emissive.png',idle); wall=Image.new('RGBA',film.size); [wall.paste(over(flat(),x),(0,32*k)) for k,x in enumerate(f)]
         # both layers move, in step, for machines that use only the first
         for q,x in (('_active',wall),('_active_emissive',film)): put(a+q+'.png',x,{'animation':{'frametime':SPEED.get(name,3)}})
         put(a+'_paused.png',over(i,grey)); put(a+'_paused_emissive.png',clear)
+        if folder in WINDOWS:
+            a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; film=Image.new('RGBA',(64,512)); [film.paste(x,(0,64*k)) for k,(_,x) in enumerate(f)]
+            put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film,{'animation':{'frametime':SPEED.get(name,3)}}); put(a+'_paused.png',window(name,'pause')[0]); put(a+'_paused_emissive.png',window(name,'pause')[1])
         for n in ns:
             if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done: put(n[len(P):],clear)
     for folder,m in FRONTS.items():
@@ -391,6 +416,7 @@ def pack(name,text):
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
                     if f in SIDES: x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
+                    if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     icon=skin(TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
     z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py')
