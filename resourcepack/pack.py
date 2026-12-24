@@ -1,7 +1,7 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
-import zipfile,io,re,json,math,os,colorsys,random,glob
+import insides,zipfile,io,re,json,math,os,colorsys,random,glob
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
@@ -526,7 +526,7 @@ def inside(name):
     return max(n,key=n.get) if n else (130,190,235)
 def window(name,state,k=0):
     """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, grey with a red lamp when paused.
-    The user picked this over two others that also work: the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
+    The user picked this over two others that also work, and for the front the machine's inside (insides.py): the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
     wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w=ImageDraw.Draw(wall); q=inside(name); run=state=='run'; x=glow if run else wall; d=ImageDraw.Draw(x)
     w.rounded_rectangle((22,15,41,46),4,fill=(24,26,31)); w.line((26,47,38,47),fill=(255,255,255,90)); w.line((26,14,38,14),fill=(0,0,0,110)); w.rounded_rectangle((23,16,40,45),3,outline=(92,98,110)); w.line((26,16,37,16),fill=(126,133,146)); w.rounded_rectangle((24,17,39,44),2,fill=(16,18,22))
     for y in range(19,43):
@@ -792,16 +792,24 @@ def pack(name,text):
         for k,o in enumerate(joined): [o.paste(x[k],(n%2*32,n//2*32)) for n,x in enumerate(l)]
         put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
     def fronts(folder,name,face='front'):
-        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Single machines have a window on their sides, and what else GregTech has there is left out."""
-        i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,TURN[name][1] if name in TURN else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
-        grey=each(stop,lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)); a=f'{folder}/overlay_{face}'
-        put(a+'.png',over(i,idle)); put(a+'_emissive.png',idle); wall=Image.new('RGBA',film.size); [wall.paste(over(flat(),x),(0,32*k)) for k,x in enumerate(f)]
-        # both layers move, in step, for machines that use only the first
-        for q,x in (('_active',wall),('_active_emissive',film)): put(a+q+'.png',x,{'animation':{'frametime':SPEED.get(name,3)}})
-        put(a+'_paused.png',over(i,grey)); put(a+'_paused_emissive.png',clear)
+        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Multiblocks have a picture on a plate; single machines, steam machines, boilers and generators a window that shows their inside (insides.py), with coloured glass on the sides.
+        In the inventory they keep their picture, which is easier to tell at that size. What else GregTech has there is left out."""
+        a=f'{folder}/overlay_{face}'; i,g=plated(name); shown=lambda c:each(g,lambda q:c if q==LAMP else q); idle=shown(OFFC); dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
+        if folder in WINDOWS or folder in SIDES:
+            put(f'{folder}/icon.png',over(i,idle)); put(f'{folder}/icon_emissive.png',idle)
+            lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,14,48,16),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0,insides.X1+1,insides.Y1+1))   # the room is lit, its frame is not
+            rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
+            for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
+            put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
+        else:
+            f=frames(name,TURN[name][1] if name in TURN else 8)
+            put(a+'.png',over(i,idle)); put(a+'_emissive.png',idle)
+            # both layers move, in step, for machines that use only the first
+            for q,x in (('_active',[over(flat(),x) for x in f]),('_active_emissive',f)): put(a+q+'.png',film(x),moves(SPEED.get(name,3)))
+            put(a+'_paused.png',over(i,each(shown(RED),dull))); put(a+'_paused_emissive.png',clear)
         if folder in WINDOWS:
-            a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; film=Image.new('RGBA',(64,512)); [film.paste(x,(0,64*k)) for k,(_,x) in enumerate(f)]
-            put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film,{'animation':{'frametime':SPEED.get(name,3)}}); put(a+'_paused.png',window(name,'pause')[0]); put(a+'_paused_emissive.png',window(name,'pause')[1])
+            a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; stop=window(name,'pause')
+            put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film([x for _,x in f]),moves(SPEED.get(name,3))); put(a+'_paused.png',stop[0]); put(a+'_paused_emissive.png',stop[1])
         for n in ns:
             if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done: put(n[len(P):],clear)
     for folder,m in FRONTS.items():
@@ -993,6 +1001,9 @@ def pack(name,text):
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
+                for f in (*WINDOWS,*SIDES) if 'idle' in k else ():
+                    face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'front'}",n.replace('/block/machine/','/item/')
+                    if face in q.values() and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:x.replace(face,f'{root}{f}/icon') for s,x in q.items()}}))
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     for q in (G,MONI,*MUTILS):
         for n in q.namelist():
@@ -1001,8 +1012,8 @@ def pack(name,text):
     for f,t in [*((n,G.read(n).decode()) for n in ns if n.startswith('assets/gtceu/models/block/') and n.endswith('_active.json')),('assets/kubejs/models/block/omnic_matrix_coil_block_active.json',open(os.path.join(KUBE,'kubejs/models/block/omnic_matrix_coil_block_active.json'),encoding='utf8').read())]:
         j=json.loads(t)
         if j.get('parent') in ('gtceu:block/cube_2_layer/all','gtceu:block/fire_box_active'): j['parent']=light(j['parent'],RUN_LIGHT); z.writestr(f,json.dumps(j))
-    icon=bolts(skin(TIER['MV']),TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
-    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py')
+    icon=bolts(skin(TIER['MV']),TIER['MV']); icon=icon.resize((64,64),0); icon.alpha_composite(insides.picture('chemical_reactor',0)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
+    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); z.write(insides.__file__,'source/insides.py')
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
     print(name,len(done),'pictures',models,'models'); z.close()
-if __name__=='__main__': pack('Greg Pictures','GregTech machines with small pictures on a dark plate')
+if __name__=='__main__': pack('Greg Pictures','GregTech machines with a window that shows them at work')
