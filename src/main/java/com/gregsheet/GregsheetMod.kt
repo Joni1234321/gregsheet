@@ -108,6 +108,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 ClientItemMarks.pictures.clear()
                 if (ModCompat.isGTLoaded()) {
                     CompatGregtechGui.Working.models.clear()
+                    CompatGregtechGui.Windows.dress()
                     CompatGregtechPipes.reload()
                 }
             })
@@ -227,6 +228,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onScreenOpening(event: ScreenEvent.Opening) {
             Compat.NotEnoughCrashes.onScreenOpening(event.newScreen)
+            if (ModCompat.isGTLoaded()) { CompatGregtechGui.Windows.paint(event.newScreen) }
             ClientFormulas.InInventories.signUp()
             ClientRenderTooltips.Cables.signUp()
             ClientRenderTooltips.Names.signUp()

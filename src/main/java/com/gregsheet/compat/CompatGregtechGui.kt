@@ -6,32 +6,46 @@ import com.gregsheet.client.ClientDialogMachine.Companion.line
 import com.gregsheet.client.ClientFormulas
 import com.gregsheet.client.ClientGui
 import com.gregsheet.client.ClientGui.Theme
+import com.gregsheet.client.at
 import com.gregsheet.client.font
+import com.gregsheet.compat.CompatGregtechMultiblocks.Reports
 import com.gregsheet.compat.CompatGui.Header
 import com.gregsheet.compat.CompatStarTech.HellForge
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
+import com.gregtechceu.gtceu.api.gui.GuiTextures
+import com.gregtechceu.gtceu.api.gui.factory.MachineUIFactory
 import com.gregtechceu.gtceu.api.gui.widget.TankWidget
-import com.gregtechceu.gtceu.api.machine.MachineDefinition
+import com.gregtechceu.gtceu.api.machine.*
+import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController
 import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties
 import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
+import com.gregtechceu.gtceu.api.recipe.GTRecipeType
+import com.gregtechceu.gtceu.api.registry.GTRegistries
 import com.gregtechceu.gtceu.client.model.machine.*
 import com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer
+import com.lowdragmc.lowdraglib.gui.texture.*
 import com.lowdragmc.lowdraglib.gui.widget.*
-import com.mojang.blaze3d.vertex.PoseStack
-import java.util.function.DoubleConsumer
+import com.lowdragmc.lowdraglib.jei.IngredientIO
+import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.vertex.*
+import java.util.function.*
 import java.util.regex.Pattern
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.renderer.RenderType
+import net.minecraft.client.renderer.*
 import net.minecraft.client.renderer.block.model.BakedQuad
+import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.client.resources.model.BakedModel
-import net.minecraft.core.Direction
+import net.minecraft.core.*
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.RandomSource
+import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.*
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraftforge.api.distmarker.*
 import net.minecraftforge.client.model.*
@@ -52,6 +66,7 @@ class CompatGregtechGui : CompatGui.Handler {
 
         /** The machine's and the player's own below. */
         fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
+            Windows.corners(graphics, slot)
             if (!slot.item.isEmpty && inWindow(slot)) {
                 ClientFormulas.InInventories.inSlot(graphics, slot.item, slot.position.x + 1, slot.position.y + 1, 200f, OFF)
             }
@@ -103,6 +118,123 @@ class CompatGregtechGui : CompatGui.Handler {
             override fun isCustomRenderer() = false
             override fun getRenderPasses(stack: ItemStack, fabulous: Boolean) = listOf<BakedModel>(this)
             override fun applyTransform(place: ItemDisplayContext, pose: PoseStack, leftHand: Boolean) = also { super.applyTransform(place, pose, leftHand) }
+        }
+    }
+
+    /** GregTech's own windows in the look of Greg Pictures, which has their panels, slots and buttons. */
+    object Windows {
+        const val TAKES = 0xFFFF9632.toInt()
+        const val GIVES = 0xFF5CE26E.toInt()
+        const val FRONT = 0xFFFFECAA.toInt()
+        /** In half pixels: along the top and left, and along the bottom and right. */
+        val CORNERS = listOf(intArrayOf(1, 1, 8, 2), intArrayOf(1, 1, 2, 8), intArrayOf(28, 34, 35, 35), intArrayOf(34, 28, 35, 35))
+        val pictures = HashMap<GTRecipeType, Pair<List<TextureAtlasSprite>, List<TextureAtlasSprite>>?>()
+
+        /** Orange on a slot that takes items, green on one that gives them. The blue of a tank is in the pack. */
+        fun corners(graphics: GuiGraphics, slot: SlotWidget) {
+            val color = when (slot.ingredientIO) { IngredientIO.INPUT -> TAKES; IngredientIO.OUTPUT -> GIVES; else -> return }
+            graphics.at(slot.position.x, slot.position.y, 0.5f) { for ((x, y, right, bottom) in CORNERS) { graphics.fill(x, y, right, bottom, color) } }
+        }
+
+        /** The panel of a window in the metal of its machine's tier. GregTech has one for all, which is dark in the pack and stays where there is no tier. */
+        fun paint(screen: Screen?) {
+            val ui = (screen as? ModularUIGuiContainer)?.modularUI ?: return
+            val machine = ui.holder as? MetaMachine ?: return
+            for (part in listOf<Widget>(ui.mainGroup) + ui.mainGroup.widgets) {
+                val plain = part.backgroundTexture as? ResourceTexture ?: continue
+                if (plain.imageLocation == GuiTextures.BACKGROUND.imageLocation) { part.setBackground(Panel(machine, plain)) }
+            }
+        }
+
+        /** By tier; null when the pack has none. */
+        val panels = HashMap<Voltage, ResourceLocation?>()
+        class Panel(val machine: MetaMachine, val plain: IGuiTexture) : IGuiTexture {
+            /** A multiblock's tier is that of its energy hatches, which only the server knows. */
+            val controller = if (machine is IMultiController) GlobalPos.of(machine.level!!.dimension(), machine.pos).also { Reports.of(it) } else null
+            override fun draw(graphics: GuiGraphics, mouseX: Int, mouseY: Int, x: Float, y: Float, width: Int, height: Int) {
+                val tier = if (controller != null) Reports.latest[controller]?.tier else (machine as? ITieredMachine)?.tier?.let { Voltage.getByIndex(it) }
+                val picture = tier?.let {
+                    panels.getOrPut(it) { id("gtceu:textures/gui/base/tier_${lower(it.name)}.png")!!.takeIf { file -> Minecraft.getInstance().resourceManager.getResource(file).isPresent } }
+                } ?: return plain.draw(graphics, mouseX, mouseY, x, y, width, height)
+                /** Twice as sharp as the screen: a rim of 5 pixels around a middle of 40 that repeats. */
+                fun parts(size: Int) = listOf(Triple(0, 5, 0)) + (5 until size - 5 step 40).map { Triple(it, minOf(40, size - 5 - it), 5) } + Triple(size - 5, 5, 45)
+                graphics.at(x, y, 0.5f) {
+                    for ((left, wide, u) in parts(2 * width)) {
+                        for ((top, high, v) in parts(2 * height)) { graphics.blit(picture, left, top, wide, high, u.toFloat(), v.toFloat(), wide, high, 50, 50) }
+                    }
+                }
+            }
+        }
+
+        /** Gives every kind of recipe the progress bar of its own machine; GregTech has one arrow for many. A steam machine then has the same one. */
+        fun dress() {
+            pictures.clear()
+            panels.clear()
+            for (type in GTRegistries.RECIPE_TYPES) {
+                val ui = type.recipeUI
+                if (ui.progressBarTexture is Inside) continue
+                ui.progressBarTexture = Inside(type, ui.progressBarTexture)
+                ui.setSteamProgressBarTexture(null)
+            }
+        }
+
+        /** For the check "windows": opens the window of that many different machines near the player, one after the other, and tells what they are. */
+        fun open(number: Int): String? {
+            val server = Minecraft.getInstance().singleplayerServer ?: return null
+            val player = server.playerList.getPlayer(Minecraft.getInstance().player!!.uuid) ?: return null
+            return server.submit(Supplier {
+                val machines = ChunkPos.rangeClosed(player.chunkPosition(), 6).toList().flatMap { player.serverLevel().getChunk(it.x, it.z).blockEntities.values }
+                    .mapNotNull { (it as? IMachineBlockEntity)?.metaMachine as? WorkableTieredMachine }.sortedBy { !it.recipeLogic.isWorking }.distinctBy { it.recipeType }
+                machines.getOrNull(number)?.let {
+                    MachineUIFactory.INSTANCE.openUI(it, player)
+                    "${it.definition.id} at ${it.pos.toShortString()}, ${it.recipeLogic.status}"
+                }
+            }).get()
+        }
+
+        /** What the front of its machine shows at rest and at work. Null without Greg Pictures, whose fronts are 64 pixels wide. */
+        fun fronts(type: GTRecipeType): Pair<List<TextureAtlasSprite>, List<TextureAtlasSprite>>? {
+            val machines = GTRegistries.MACHINES.filter { it.recipeTypes?.contains(type) == true }
+            val machine = machines.firstOrNull { it !is MultiblockMachineDefinition } ?: machines.firstOrNull() ?: return null
+            val model = Minecraft.getInstance().itemRenderer.getModel(machine.asStack(), null, null, 0) as? MachineModel ?: return null
+            val (rest, work) = listOf(machine.defaultRenderState(), Working.state(machine)).map { state ->
+                listOf(Direction.NORTH, null).flatMap { side ->
+                    ArrayList<BakedQuad>().also { model.renderBaseModel(it, state, null, side, RandomSource.create(42), ModelData.EMPTY, null) }
+                }.filter { it.direction == Direction.NORTH }.map { it.sprite }.filter { it.contents().width() == 64 && it.contents().name().path.contains("/overlay_") }.distinct()
+            }
+            return if (work.isEmpty()) null else rest to work
+        }
+
+        /** A progress bar that is the inside of the machine: dark, and at work up to where the recipe is. */
+        class Inside(val type: GTRecipeType, plain: ProgressTexture) : ProgressTexture(plain.emptyBarArea, plain.filledBarArea) {
+            init { fillDirection = plain.fillDirection }
+            override fun drawInternal(graphics: GuiGraphics, mouseX: Int, mouseY: Int, x: Float, y: Float, width: Int, height: Int) {
+                val (rest, work) = pictures.getOrPut(type) { attempt { fronts(type) } } ?: return super.drawInternal(graphics, mouseX, mouseY, x, y, width, height)
+                val left = fillDirection.getDrawnU(progress).toFloat()
+                val top = fillDirection.getDrawnV(progress).toFloat()
+                val right = left + fillDirection.getDrawnWidth(progress).toFloat()
+                val bottom = top + fillDirection.getDrawnHeight(progress).toFloat()
+                RenderSystem.enableBlend()
+                RenderSystem.setShader(GameRenderer::getPositionTexColorShader)
+                RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS)
+                val quads = Tesselator.getInstance().builder
+                quads.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR)
+                /** The window is the middle 40 of the picture's 64 pixels, and a sprite is 16 long whatever its size. */
+                fun corner(sprite: TextureAtlasSprite, u: Float, v: Float, light: Float) = quads.vertex(graphics.pose().last().pose(), x + u * width, y + v * height, 0f)
+                    .uv(sprite.getU(3.0 + 10 * u), sprite.getV(3.0 + 10 * v)).color(light, light, light, 1f).endVertex()
+                fun draw(sprites: List<TextureAtlasSprite>, u: Float, v: Float, r: Float, b: Float, light: Float) {
+                    for (sprite in sprites) { corner(sprite, u, v, light); corner(sprite, u, b, light); corner(sprite, r, b, light); corner(sprite, r, v, light) }
+                }
+                draw(rest, 0f, 0f, 1f, 1f, 0.5f)
+                draw(work, left, top, right, bottom, 1f)
+                BufferUploader.drawWithShader(quads.end())
+                if (progress <= 0.0 || progress >= 1.0) return
+                when (fillDirection) {
+                    FillDirection.LEFT_TO_RIGHT -> graphics.at(x + right * width, y, 0.5f) { graphics.fill(0, 2, 1, 2 * height - 2, FRONT) }
+                    FillDirection.UP_TO_DOWN -> graphics.at(x, y + bottom * height, 0.5f) { graphics.fill(2, 0, 2 * width - 2, 1, FRONT) }
+                    else -> {}
+                }
+            }
         }
     }
 

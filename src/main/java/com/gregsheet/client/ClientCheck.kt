@@ -62,7 +62,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables, ::windows)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -125,6 +125,17 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     fun screenshot() { shot("screen", 0) }
+
+    /** The windows of three kinds of GregTech machines that stand near the player: dark, with the machine's inside as the progress bar and coloured corners on the slots. */
+    fun windows() {
+        val mc = Minecraft.getInstance()
+        for (n in 0..2) {
+            say(CompatGregtechGui.Windows.open(n) ?: break)
+            shot("window$n", 1000)
+            step { mc.player!!.closeContainer() }
+        }
+        if (pictures.isEmpty()) { say("WRONG: no machine of GregTech's near the player") }
+    }
 
     /** Two cards on top of each other: no picture or formula of the Ore Washer shows through the Assembler over it. */
     fun overlap() {
