@@ -36,7 +36,8 @@ def sign(m):
     return i
 mix=lambda a,b,t:tuple(round(x+(y-x)*t) for x,y in zip(a,b))
 def stamp(i,mask,at,c): i.paste(Image.new('RGBA',mask.size,c+(255,)),at,mask)
-TIER=dict(LV=(128,134,142),MV=(92,142,170),HV=(168,160,196),EV=(150,96,168))
+# the casing of each tier. ULV is brown and LV a light grey, for the user found two middle greys too alike; higher tiers keep the game's colour
+TIER=dict(ULV=(110,80,62),LV=(150,157,167),MV=(92,142,170),HV=(168,160,196),EV=(150,96,168),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
 none=lambda:Image.new('RGBA',(32,32),(0,0,0,0))
 def big(m,t='LV'):
     """C: a flat plate and nothing but a big sign with a dark edge."""
@@ -96,7 +97,6 @@ def hatch(col,k='pipe'):
         d.ellipse((7,7,24,24),fill=LIGHTG); d.ellipse((9,9,22,22),fill=DARKG)
         for y in (12,15,18): d.rectangle((11,y,20,y),fill=LIGHTG)
     return i,g
-TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
 
 def shade(i,push=1.0):
     """Light from the top left: every patch of one colour goes from light to dark, with a dark right edge."""
@@ -680,7 +680,6 @@ WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machin
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
 SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
-TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
     o=i.copy(); p=o.load()
