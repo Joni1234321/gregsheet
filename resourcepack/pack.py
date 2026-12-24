@@ -673,6 +673,64 @@ def glass(c,pane,extra):
     o=Image.new('RGBA',(64,64))
     for i,at in ((tile(),(0,0)),(tile('lr'),(32,0)),(tile('tb'),(0,32)),(tile(corners=True),(32,32))): o.paste(i,at)
     return tile('lrtb'),o
+WARN=dict(acidhazard='o',antimatterhazard='o',biohazard='o',bosshazard='o',causalityhazard='o',explosionhazard='o',firehazard='o',frosthazard='o',generichazard='v',gregificationhazard='o',highpressurehazard='o',hightemperaturehazard='o',highvoltagehazard='v',
+    laserhazard='v',magichazard='',magneticfieldhazard='o',mobhazard='o',mobspawnhazard='o',noisehazard='o',radioactivehazard='o',spatialhazard='o',turrethazard='o',voidhazard='o')
+SIGN,INK=(244,190,40),(34,32,32)
+def warn(m,c):
+    """A warning sign, round or with three corners, on a bolted wall of this colour. Its symbol is drawn eight times as large and made small."""
+    i=bolts(skin(c,.17,.05),c); mask=lambda:Image.new('L',(256,256),0); q=mask(); d=ImageDraw.Draw(q); small=lambda q:q.resize((32,32),Image.BOX).point(lambda v:255*(v>=120)); up=lambda a:[(x*8,y*8) if isinstance(x,(int,float)) else x for x,y in a]
+    P=lambda *a,f=255:d.polygon(up(a),fill=f); E=lambda x,y,r,f=255:d.ellipse(((x-r)*8,(y-r)*8,(x+r)*8,(y+r)*8),fill=f); R=lambda x,y,u,v,f=255:d.rectangle((x*8,y*8,u*8-1,v*8-1),fill=f)
+    at=lambda x,y,a,r:(x+r*math.cos(math.radians(a)),y+r*math.sin(math.radians(a))); line=lambda a,b,w,f=255:d.line(up((a,b)),fill=f,width=round(w*8))
+    ring=lambda x,y,r,w,a=0,b=360:d.arc(((x-r)*8,(y-r)*8,(x+r)*8,(y+r)*8),a,b,fill=255,width=round(w*8))
+    if m=='acidhazard': P((22.4,6.4),(24.2,10.2),(16,14),(14.2,10.2)); P((14.8,8.8),(13,9.6),(15.4,15),(17.2,14.2)); E(12.6,18,1.5); P((12.6,14.8),(14,17.6),(11.2,17.6)); R(8,21,24,24); E(12.6,21,2.3,0)
+    elif m=='antimatterhazard': E(16,16,8.4); d.pieslice((9*8,9*8,23*8,23*8),270,450,fill=0); R(9.5,15,13.5,17,0); R(15,8,17,24); R(18,15,22,17); R(19,14,21,18)
+    elif m=='biohazard':
+        for a in (30,150,270): E(*at(16,17,a,4.6),4.9)
+        for a in (30,150,270): E(*at(16,17,a,5.9),3.4,0)
+        for a in (30,150,270): line(at(16,17,a,7.4),at(16,17,a,12),1.7,0)
+        ring(16,17,5.7,1.2); E(16,17,1.5,0)
+    elif m=='bosshazard': E(16,16,6.6); R(12.4,20,19.6,24); E(13.3,16.6,1.7,0); E(18.7,16.6,1.7,0); P((16,18.2),(17,20.2),(15,20.2),f=0); R(14,22,14.8,24,0); R(17.2,22,18,24,0); P((10.4,12),(10,6.4),(13.2,9.4),(16,5.4),(18.8,9.4),(22,6.4),(21.6,12)); R(10.6,11.4,21.4,12.4,0)
+    elif m=='causalityhazard': R(10,7,22,9); R(10,23,22,25); P((11,9),(21,9),(21,11),(17.2,16),(21,21),(21,23),(11,23),(11,21),(14.8,16),(11,11)); P((12.6,9.6),(19.4,9.6),(18.4,12),(13.6,12),f=0); P((16,16.6),(18.6,20),(16.8,21),(15.2,21),(13.4,20),f=0)
+    elif m=='explosionhazard': E(14.6,18.4,6.2); P((16.6,11.4),(19.4,10),(21,13),(18.2,14.6)); line((19.6,11),(21.4,8.6),1.3); [line(at(22.4,8.2,a,1.4),at(22.4,8.2,a,3),1) for a in range(0,360,60)]; E(12.4,16,1.4,0)
+    elif m=='firehazard': P((16.5,5.6),(18,9),(21.4,12.6),(23,17.4),(21.2,22),(17.4,24.6),(14.6,24.6),(10.8,22),(9,17.6),(10.4,13.2),(12.6,15.4),(13.6,10)); P((16.2,14.6),(19,18.8),(18.6,21.8),(16,23.2),(13.4,21.8),(13.2,19),(14.8,19.4),f=0)
+    elif m=='frosthazard':
+        for a in range(0,360,60):
+            line((16,16),at(16,16,a+30,9.4),1.7); x,y=at(16,16,a+30,5.2)
+            for b in (a-22,a+82): line((x,y),at(x,y,b,3.7),1.5)
+    elif m=='generichazard': P((14,9.6),(18,9.6),(17.4,19),(14.6,19)); R(14.4,20.6,17.6,23.6)
+    elif m=='gregificationhazard': ring(16,16,8,3.4,38,318); R(16,15,24,18); R(20.8,15,24,21.6)
+    elif m=='highpressurehazard': ring(16,16,8.4,2); line((16,17),(20,11.4),1.9); E(16,17,1.9); [E(*at(16,16,a,4.9),.8) for a in (180,225)]; R(13,20,19,21.6)
+    elif m=='hightemperaturehazard': E(14.6,9,2.4); R(12.2,9,17,19); E(14.6,20.4,4.2); R(14,9.4,15.2,15,0); [R(18.6,y,22,y+1.4) for y in (8,11,14)]
+    elif m=='highvoltagehazard': P((17.8,9),(11.8,18),(15.2,18),(13.4,25),(20.6,15.4),(17,15.4),(19.2,9))
+    elif m=='laserhazard': [line((13.4,19),at(13.4,19,a,5),1.1) for a in range(0,360,45)]; E(13.4,19,2.2); R(13.4,18.3,24.2,19.7)
+    elif m=='magneticfieldhazard': ring(16,14.6,7.6,4.2,180,360); R(8.4,14.4,12.6,18.6); R(19.4,14.4,23.6,18.6); R(8.8,20,12.6,22.4); R(19.4,20,23.2,22.4)
+    elif m=='mobhazard': R(9,9,14,14); R(18,9,23,14); R(14,14,18,21); R(12,17,20,23); R(14,21,18,23,0)
+    elif m=='mobspawnhazard': [(R(x,9,x+2,23),R(9,x,23,x+2)) for x in (9,15,21)]
+    elif m=='noisehazard': ring(16,15.4,7.8,2.2,180,360); d.rounded_rectangle((7.4*8,14.6*8,12.4*8,23*8),12,fill=255); d.rounded_rectangle((19.6*8,14.6*8,24.6*8,23*8),12,fill=255)
+    elif m=='radioactivehazard': [d.pieslice((7*8,7*8,25*8,25*8),a-30,a+30,fill=255) for a in (90,210,330)]; E(16,16,3.1,0); E(16,16,2)
+    elif m=='spatialhazard': R(9,9,23,23); R(10.6,10.6,21.4,21.4,0); [line((x,y),(32-x,32-y),1.3) for x,y in ((10,10),(22,10))]; R(12.6,12.6,19.4,19.4); R(14.2,14.2,17.8,17.8,0)
+    elif m=='turrethazard': R(7.4,11,15,14); R(6.6,10.2,8.6,14.8); P((13,8.6),(22,8.6),(24,11),(24,14),(22,16.2),(13,16.2)); P((16,17),(20,17),(23,24),(13,24)); R(16.6,21,19.4,24,0)
+    elif m=='voidhazard':
+        E(16,16,3.2)
+        for a in (0,120,240):
+            for t in range(60): x,y=at(16,16,a+t*3.6,2.6+t*.11); w=1.7*(1-t/75); d.ellipse(((x-w)*8,(y-w)*8,(x+w)*8,(y+w)*8),fill=255)
+    if m=='magichazard':
+        star=lambda r,k:[at(16,16.8,a*36-90,r if a%2==0 else r*k) for a in range(10)]
+        for l,o,f in ((star(14,.42),1,mix(c,(0,0,0),.45)),(star(14,.42),0,(74,20,104)),(star(11,.42),0,(176,58,214)),(star(6,.42),0,(226,150,248))): a=mask(); ImageDraw.Draw(a).polygon([((x+o)*8,(y+o)*8) for x,y in l],fill=255); stamp(i,small(a),(0,0),f)
+        return i
+    corners=lambda g:[(16,2.6+g*1.9),(29-g*1.65,26.8-g),(3+g*1.65,26.8-g)]
+    for g,o,f in ((0,1,mix(c,(0,0,0),.45)),(0,0,INK),(1.3,0,SIGN)):
+        a=mask(); e=ImageDraw.Draw(a); r=12.2-g; e.ellipse(((16-r+o)*8,(16-r+o)*8,(16+r+o)*8,(16+r+o)*8),fill=255) if WARN[m]=='o' else e.polygon([((x+o)*8,(y+o)*8) for x,y in corners(g)],fill=255); stamp(i,small(a),(0,0),f)
+    for y in range(32):   # a little lighter at the top than at the bottom, as the wall is
+        for x in range(32):
+            if i.getpixel((x,y))[:3]==SIGN: i.putpixel((x,y),(mix(SIGN,(255,255,255),.22*(1-y/15)) if y<15 else mix(SIGN,(150,84,10),.3*(y-15)/16))+(255,))
+    stamp(i,small(q),(0,0),INK); return i
+def stripes(left,shift):
+    """Yellow and black across the block; the next block goes on where this one ends, so it needs no frame."""
+    i=Image.new('RGBA',(32,32))
+    for y in range(32):
+        for x in range(32): k=((x if left else 31-x)+y+shift)%32; i.putpixel((x,y),((250,208,84) if k==0 else (206,148,24) if k==15 else SIGN if k<15 else (58,55,54) if k==16 else (24,22,22) if k==31 else (40,38,38))+(255,))
+    return i
 def film(l):
     """Pictures under each other, as Minecraft wants a moving one."""
     w=l[0].width; o=Image.new('RGBA',(w,w*len(l)))
@@ -747,6 +805,8 @@ def pack(name,text):
     for n,strong in (('prism_frame',.25),('prism_frame_active',.6)):   # MoniLabs' prism glass goes round the rainbow
         l=[glass(tuple(round(v*255) for v in colorsys.hsv_to_rgb(k/8,strong,.76)),(0,0,0,0),'') for k in range(8)]; f='assets/monilabs/textures/block/prismac/'+n
         put(f+'.png',film([i for i,o in l]),{**moves(10,True),'ldlib':{'connection':f'monilabs:block/prismac/{n}_ctm'}}); put(f+'_ctm.png',film([o for i,o in l]),moves(10,True))
+    for m in WARN: put(f'casings/signs/machine_casing_{m}.png',warn(m,own(METAL['steel'],'')))
+    for k,q in dict(a=(True,8),b=(False,8),c=(True,24),d=(False,24)).items(): put(f'casings/signs/machine_casing_stripes_{k}.png',stripes(*q))
     for n,(cells,t,q) in BATTERY.items():
         c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c,25 if t else 28) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
         put(f'casings/battery/{n}/side.png',film([strip(i,STRIPE[t]) for i in l]) if t else l[0],moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
