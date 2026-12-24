@@ -1,7 +1,7 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
-import zipfile,io,re,json,math,os,colorsys
+import zipfile,io,re,json,math,os,colorsys,random
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
@@ -151,6 +151,26 @@ def bolts(i,c,low=28,on=ALL):
         for v,y in (('T',2),('B',low)):
             if s in on and v in on: bolt(i,x,y,c)
     if on in ('LR','TB'): [bolt(i,*(q if on=='LR' else q[::-1]),c) for q in ((2,7),(28,7),(2,22),(28,22))]
+    return i
+def panels(i,low=25,end=28):
+    """The sides of a single machine around its window: three plates with seams, rivets and two scratches, all slightly speckled. The user picked this over speckles alone, brushed metal, wear, vents and a tread plate.
+    low: where its lower bolts are, end: the last row of metal. Below it a steam machine has bricks, which are only speckled."""
+    r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(12) for y in range(12)}
+    def tone(x,y,f):
+        if not (2<=x<=29 and 2<=y<=28) or any(a<=x<=a+2 and b<=y<=b+2 for a in (2,28) for b in (2,low)): return
+        i.putpixel((x,y),mix(i.getpixel((x,y))[:3],(255,255,255) if f>0 else (0,0,0),abs(f))+(255,))
+    for y in range(32):
+        for x in range(32): tone(x,y,round((.6*r.uniform(-1,1)+.5*spot[x//3,y//3])*3)*.017)
+    for x in (8,23):
+        for y in range(2,end+1): tone(x,y,-.225); tone(x+1,y,.12)
+    for x in (*range(2,8),*range(24,30)):
+        if end>15: tone(x,15,-.225); tone(x,16,.12)
+    for y in (5,12,18,25):
+        for x in (6,25):
+            if y<=low: tone(x,y,.285); tone(x+1,y+1,-.1875)
+    for x,y in ((3,22),(25,9)):
+        for k in range(4):
+            if y<=end: tone(x+k,y-k//2,.27 if 0<k<3 else .144)
     return i
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
@@ -772,7 +792,7 @@ def pack(name,text):
     for t,c in STRIPE.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        i=skin(hull(t)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); put(f+'side.png',strip(bolts(i,i.getpixel((15,15))[:3],25),c))
+        i=skin(hull(t)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); put(f+'side.png',strip(bolts(i,i.getpixel((15,15))[:3],25),c)); put(f+'side_machine.png',panels(i))
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -794,7 +814,7 @@ def pack(name,text):
     for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on),coil(c,q,.2,on)],moves(24,True))
     for m in ('bronze','steel'):
         b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
-        i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i)
+        i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i); put(f'casings/steam/bricked_{m}/side_machine.png',panels(i,11,13))
     i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((9,5,22,24),2,fill=(92,97,107)); d.line((11,5,20,5),fill=(140,146,156)); d.line((11,24,20,24),fill=(52,56,64)); d.rounded_rectangle((11,7,20,22),1,fill=(20,23,29)); d.line((13,12,16,9),fill=(96,108,124)); d.line((13,14,18,9),fill=(62,70,82)); put('casings/hermetic_casing/hermetic_casing_overlay.png',i)
     for n,parts in OWN.items():
         a,f=n.split(':'); f=f'{a}/textures/block/{f}.png'; b=MONI.read('assets/'+f) if a=='monilabs' else open(os.path.join(KUBE,f),'rb').read(); c,q=rich(mean(b)),rich(mean(b,.35),1.3,1.1)
@@ -908,10 +928,12 @@ def pack(name,text):
             for v in v if isinstance(v,list) else [v]:
                 if not isinstance(v,dict): continue
                 q=v.get('model',{}).get('textures',{}) if isinstance(v.get('model'),dict) else {}
+                body=v['model']['parent'][len(root):]+'/side_machine' if q else ''   # only machines have the plates, not hulls and hatches
                 for side in ('front','top','side'):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f=='generators/boiler/solar'): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
+                    if body+'.png' in done and f not in SIDES: q['side']=root+body
                     if f in SIDES: x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
