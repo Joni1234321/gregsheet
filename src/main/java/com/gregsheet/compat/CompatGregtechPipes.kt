@@ -477,7 +477,7 @@ object CompatGregtechBatteries {
 
 /** A machine without room for what it makes shows boxes in its window (`stuck()` in pack.py of Greg Pictures). To GregTech it is only idle. */
 object CompatGregtechFull {
-    val IDLE = Regex("(block/.*/overlay_(?:front|side|top))(_emissive)?")
+    val IDLE = Regex("(block/.*/(?:overlay_(?:front|side|top)|projectors/[a-z]+))(_emissive)?")
     /** As bright as a running machine. */
     const val LIGHT = 11
 

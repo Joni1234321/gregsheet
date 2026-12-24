@@ -193,19 +193,22 @@ class CompatGregtechGui : CompatGui.Handler {
         }
 
         /**
-         * What the front of its machine shows at rest and at work. Of the placed block, as the pack has a model of its own for the item. Null without Greg
-         * Pictures, whose fronts are 64 pixels wide.
+         * What the front of its machine shows at rest and at work, or its side for a generator, whose front is the socket. Of the placed block, as the pack has a
+         * model of its own for the item. Null without Greg Pictures, whose fronts are 64 pixels wide.
          */
         fun fronts(type: GTRecipeType): Pair<List<TextureAtlasSprite>, List<TextureAtlasSprite>>? {
             val machines = GTRegistries.MACHINES.filter { it.recipeTypes?.contains(type) == true }
             val machine = machines.firstOrNull { it !is MultiblockMachineDefinition } ?: machines.firstOrNull() ?: return null
             val model = Minecraft.getInstance().blockRenderer.getBlockModel(machine.block.defaultBlockState()) as? MachineModel ?: return null
-            val (rest, work) = listOf(machine.defaultRenderState(), Working.state(machine)).map { state ->
-                listOf(Direction.NORTH, null).flatMap { side ->
-                    ArrayList<BakedQuad>().also { model.renderBaseModel(it, state, null, side, RandomSource.create(42), ModelData.EMPTY, null) }
-                }.filter { it.direction == Direction.NORTH }.map { it.sprite }.filter { it.contents().width() == 64 && it.contents().name().path.contains("/overlay_") }.distinct()
+            fun window(side: Direction): Pair<List<TextureAtlasSprite>, List<TextureAtlasSprite>>? {
+                val (rest, work) = listOf(machine.defaultRenderState(), Working.state(machine)).map { state ->
+                    listOf(side, null).flatMap { cull ->
+                        ArrayList<BakedQuad>().also { model.renderBaseModel(it, state, null, cull, RandomSource.create(42), ModelData.EMPTY, null) }
+                    }.filter { it.direction == side }.map { it.sprite }.filter { it.contents().width() == 64 && has(it.contents().name().path, "/overlay_", "/projectors/") }.distinct()
+                }
+                return if (work.isEmpty()) null else rest to work
             }
-            return if (work.isEmpty()) null else rest to work
+            return window(Direction.NORTH) ?: window(Direction.WEST)
         }
 
         /** For the check "windows": the kinds of recipes that keep GregTech's bar. */
