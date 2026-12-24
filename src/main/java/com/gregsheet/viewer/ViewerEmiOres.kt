@@ -201,7 +201,9 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
         fun draw(line: String, base: Float, size: Float) = ClientFormulas.write(graphics, ClientFormulas.letters(line, 0xD5D5D5), right - wide(line, size), base, size)
         listOf(ClientFormulas.PLAIN_SIZE, 0.62f, 0.54f).firstOrNull { wide(text, it) <= right - left }?.let { return draw(text, 7f, it) }
         val parts = ClientFormulas.Formula.PART.findAll(text).map { it.value }.toList()
-        val lines = (1 until parts.size).map { listOf(parts.take(it).joinToString(""), parts.drop(it).joinToString("")) }.minBy { it.maxOf { line -> wide(line, 1f) } }
+        // Never right after an opening bracket or before a closing one.
+        val lines = (1 until parts.size).filter { parts[it - 1] !in "([" && parts[it][0] !in ")]" }
+            .map { listOf(parts.take(it).joinToString(""), parts.drop(it).joinToString("")) }.minBy { it.maxOf { line -> wide(line, 1f) } }
         val size = listOf(0.48f, 0.43f, 0.38f).firstOrNull { size -> lines.all { wide(it, size) <= right - left } } ?: return
         draw(lines[0], 4f, size)
         draw(lines[1], 8.4f, size)
