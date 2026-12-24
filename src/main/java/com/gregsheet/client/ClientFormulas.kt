@@ -400,7 +400,10 @@ object ClientItemMarks {
                     target.bindRead()
                     drawn.downloadTexture(0, false)
                     drawn.flipY()
-                    for (i in 0 until SIZE * SIZE) picture.setRGB(i % SIZE, i / SIZE, stronger(drawn.getPixelRGBA(i % SIZE, i / SIZE)))
+                    // Minecraft keeps a pixel as alpha, blue, green, red.
+                    for (i in 0 until SIZE * SIZE) drawn.getPixelRGBA(i % SIZE, i / SIZE).let {
+                        picture.setRGB(i % SIZE, i / SIZE, (it and 0xFF00FF00.toInt()) or (it shr 16 and 0xFF) or (it and 0xFF shl 16))
+                    }
                 }
             }
         } finally {
@@ -408,11 +411,6 @@ object ClientItemMarks {
             painting = OFF
         }
         return id("gregsheet:machine/" + keyOf(item).toString().replace(':', '/'))!!.also { ClientGui.SmoothTexture(picture, it, 3) }
-    }
-    /** Half more colour, and the dark parts lighter. Minecraft keeps a pixel as alpha, blue, green, red. */
-    fun stronger(pixel: Int): Int {
-        val (hue, colour, light) = Color.RGBtoHSB(pixel and 0xFF, pixel shr 8 and 0xFF, pixel shr 16 and 0xFF, null)
-        return (pixel and 0xFF000000.toInt()) or (Color.HSBtoRGB(hue, minOf(1f, colour * 1.5f), light.pow(0.8f)) and 0xFFFFFF)
     }
 
     fun draw(graphics: GuiGraphics, id: ResourceLocation, x: Int, y: Int, z: Float, high: Float) {
