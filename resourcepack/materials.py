@@ -16,8 +16,8 @@ def over(s,f):
     for (i,j),v in s.items():
         if c:=f(i/K,j/K,v): p[i,j]=c
     return small(o)
-def layers(s,look='metallic'):
-    strong,uneven=LOOK.get(look,(1.1,0)); r=random.Random(3); a,b,c=canvas(),canvas(),canvas(); A,B,C=a.load(),b.load(),c.load()
+def layers(s,look='metallic',rough=True):
+    strong,uneven=LOOK.get(look,(1.1,0)); uneven*=rough; r=random.Random(3); a,b,c=canvas(),canvas(),canvas(); A,B,C=a.load(),b.load(),c.load()
     grain=[r.uniform(-uneven,uneven) for _ in range(N*N)]; m=mask(s); near=m.filter(ImageFilter.GaussianBlur(2.4)).load()
     glow=m.filter(ImageFilter.GaussianBlur(7)).load() if look=='radioactive' else None
     for i in range(ALL):
@@ -76,11 +76,12 @@ def view(turn,up):
     c,n,C,S=math.cos(turn),math.sin(turn),math.cos(up),math.sin(up); return (n,-c,0),(-c*S,-n*S,C),(c*C,n*C,S)
 dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 ISO=view(TAU*3/8,TAU/12); LEVEL=((1,0,0),(0,1,0),(0,0,1))
-def solid(s,x,y,sides,see=ISO,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0):
-    """A body with flat sides, each a direction and how far it is from the middle. Its edges are rounded by edge; look(side, place, light) changes the light; its edges shine; a gem shows its far sides through the near ones."""
+def solid(s,x,y,sides,see=ISO,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0,size=0.0):
+    """A body with flat sides, each a direction and how far it is from the middle. Its edges are rounded by edge; look(side, place, light) changes the light; its edges shine; a gem shows its far sides through the near ones. Nothing of it is further than size from its middle."""
     P=[(dot(n,see[0]),dot(n,see[1]),dot(n,see[2]),d) for n,d in ((tuple(q/math.hypot(*n) for q in n),d) for n,d in sides)]; back=[light(-a,b,c*.4+.5) for a,b,c,_ in P]
-    for j,b in PTS:
-        for i,a in PTS:
+    across,down=(PTS if not size else [(i,(i+.5)/K) for i in range(math.floor((c-size)*K),math.ceil((c+size)*K))] for c in (x,y))
+    for j,b in down:
+        for i,a in across:
             u,v=a-x,y-b; near,far,at,behind,E=99,-99,0,0,[]
             for n,(X,Y,Z,d) in enumerate(P):
                 e=d-u*X-v*Y; E.append(e)
@@ -121,23 +122,23 @@ def gear(s,n,R,r,hole,spokes=0,sharp=0):
         if spokes and hole+2.4<m<r-2.2 and abs((a*spokes)%1-.5)*TAU*m/spokes>1.5: return None
         return .16+.1*w
     disc(s,15.4,15.4,R,f,hole); relief(s,.55); thick(s,1.3,1.5)
-def cone(m,h): return lambda u:h*(1-abs(u)**m)
-def heap(s,low,w,h,seed,size=.62):
-    """Dust: grains, each a tiny ball, laid on a heap from the back to the front."""
-    r=random.Random(seed); top=cone(1.5,h); grains=[]
+def ball(s,x,y,R,f,much=.42):
+    """A round grain; f is how light it is as a whole."""
+    n=math.ceil(R*K)
+    for a in range(-n,n+1):
+        for b in range(-n,n+1):
+            if (m:=(a*a+b*b)/(R*K)**2)<1: s[int(x*K)+a,int(y*K)+b]=f+much*light(a/R/K,-b/R/K,math.sqrt(1-m))
+def heap(s,low,w,h,seed,n=130,size=1.3):
+    """Dust: a heap of grains, laid from the back to the front. They are large and few, as the user found a thousand small ones too detailed."""
+    r=random.Random(seed); top=lambda u:h*(1-abs(u)**1.5); foot=lambda u:low+2.6*math.sqrt(1-u*u); grains=[]
     def shine(x,y):   # the light on the heap itself, a cone
-        k=max(.02,min(1,(low-y)/h)); q=max(-1,min(1,(x-16)/(w*(1-k)**.667+1.2))); return .3-.62*q*(1 if q>0 else .45)+.16*(k-.4)
+        k=max(.02,min(1,(low-y)/h)); q=max(-1,min(1,(x-16)/(w*(1-k)**.667+1.2))); return .24-.6*q*(1 if q>0 else .4)+.16*(k-.4)
     for j,y in PTS:
         for i,x in PTS:
             u=(x-16)/w
-            if abs(u)<1 and low-top(u)<=y<=low+2.6*math.sqrt(1-u*u): s[i,j]=shine(x,min(y,low))-.35
-    for _ in range(round(w*h*7/size)):
-        u=r.uniform(-1,1); y=r.uniform(low-top(u),low+2.6*math.sqrt(1-u*u)); grains.append((y,16+u*w,size*r.uniform(.7,1.35),r.uniform(-.27,.27)+(.5 if r.random()<.05 else 0)))
-    for y,x,R,f in sorted(grains):
-        g=shine(x,min(y,low))*.85+f-.1-(.22 if y>low else 0); n=math.ceil(R*K)
-        for a in range(-n,n+1):
-            for b in range(-n,n+1):
-                if (m:=(a*a+b*b)/(R*K)**2)<1: q=(int(x*K)+a,int(y*K)+b); s[q]=g+.42*light(a/R/K,-b/R/K,math.sqrt(1-m))
+            if abs(u)<1 and low-top(u)<=y<=foot(u): s[i,j]=shine(x,min(y,low))-.3*max(0,y-low)/2.6
+    for _ in range(n): u=r.uniform(-.93,.93); R=size*r.uniform(.7,1.3); grains.append((r.uniform(low-top(u)+R*.4,foot(u)-R*.5),16+u*w,R,r.uniform(-.06,.06)))
+    for y,x,R,f in sorted(grains): ball(s,x,y,R,shine(x,min(y,low))+f-.07-(.1 if y>low else 0),.36)
 def spring(s,n,w,x0,y0,step,r=1.05):
     pts=[(k/70*TAU,k/70) for k in range(n*70)]
     for front in (False,True):
@@ -161,7 +162,7 @@ def blade(s): poly(s,[(8,28),(4,24),(18,5),(26,2),(29,6),(24,15)],lambda x,y:max
 def rock(s,x,y,R,seed,n=15,flat=.9,edge=.5,gem=0.0):
     r=random.Random(seed); d=[]
     for k in range(n): z=1-2*(k+.5)/n; a=k*2.4+r.uniform(-.5,.5); q=math.sqrt(1-z*z); d.append(((q*math.cos(a),q*math.sin(a)*flat,z+r.uniform(-.2,.2)),R*r.uniform(.8,1)*(flat+(1-flat)*abs(math.cos(a)))))
-    solid(s,x,y,d,LEVEL,edge,gem=gem)
+    solid(s,x,y,d,LEVEL,edge,gem=gem,size=R*1.5)
 def rocks(s,l,seed,**k): [rock(s,x,y,R,seed*31+n,**k) for n,(x,y,R) in enumerate(l)]
 ring=lambda n,turn=0.0:[TAU*(k+turn)/n for k in range(n)]
 def cut(s,n,R,stretch=1.0,turn=.5,table=.46,twist=.5,x=16,y=16):
@@ -195,7 +196,7 @@ def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875
 SHAPES=dict(ingot=ingot,ingot_double=lambda s:(ingot(s,24.6,False,.12),ingot(s,14.4)),ingot_hot=ingot,nugget=lambda s:rock(s,16,17.5,7.4,29,24,.8,1.6),plate=lambda s:slab(s,17.8,2.6),plate_double=lambda s:(slab(s,21.6,2.6),slab(s,15.4,2.6)),plate_dense=lambda s:slab(s,20.6,9,2),foil=foil,
     rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,10,14.3,11,3.2,5),gear_small=lambda s:gear(s,8,10.4,7.6,2.6),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
-    dust=lambda s:heap(s,24.4,13.4,15.4,3),dust_impure=lambda s:heap(s,24.4,13.4,14.4,6,.95),dust_pure=lambda s:heap(s,24.4,13.4,16.4,7,.46),dust_small=lambda s:heap(s,23,10,10.5,4),dust_tiny=lambda s:heap(s,22,7,6.6,5),
+    dust=lambda s:heap(s,23.6,11.9,13.4,3),dust_impure=lambda s:heap(s,23.6,11.9,12.8,6,90,1.6),dust_pure=lambda s:heap(s,23.6,11.9,14.2,7,170,1.1),dust_small=lambda s:heap(s,22.4,8.9,9.2,4,75,1.2),dust_tiny=lambda s:heap(s,21.4,6.2,5.8,5,38,1.1),
     crushed=lambda s:rocks(s,((16,9.5,4.8),(10.6,15.4,5.2),(21.4,14.8,5.4),(7.6,22.4,5),(24.4,22.2,5.2),(16,23,5.6)),2),crushed_purified=lambda s:rocks(s,((16,8.4,4.2),(11,14.6,4.8),(21,14,5),(7.6,22.2,4.8),(24.4,22,5),(16,22.6,5.4)),6,edge=.25),
     crushed_refined=lambda s:rocks(s,((16,8,3.2),(12,13,3.5),(20,13,3.6),(8.6,18.6,3.6),(16,18.6,3.9),(23.4,18.6,3.6),(5.6,24.2,3.4),(12.2,24.6,3.7),(19.4,24.6,3.7),(26.4,24.2,3.4)),9,edge=.25),raw_ore=lambda s:rocks(s,((20.6,10.8,8.4),(22.4,22.6,6.8),(10.4,19,8.6)),11,edge=.8),
     lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
@@ -207,11 +208,11 @@ SHAPES=dict(ingot=ingot,ingot_double=lambda s:(ingot(s,24.6,False,.12),ingot(s,1
 def shape(name,look):
     s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<ALL and 0<=q[1]<ALL}
 @functools.lru_cache(None)
-def looks(name,look): return layers(shape(name,'ruby' if look=='opal' else look),look)
+def looks(name,look): return layers(shape(name,'ruby' if look=='opal' else look),look,not name.startswith('dust'))
 def dirt(s,seed):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
-    r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (13,34)))]; low=max(y for _,y in s)/K
-    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1+.3*((v&15)/15-.5))+(238,) if (v:=n[round(y*K)*ALL+round(x*K)])>395-9*max(0,y-low+13) else None)
+    r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
+    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1)+(238,) if n[round(y*K)*ALL+round(x*K)]>395-9*max(0,y-low+13) else None)
 def sparkle(o,x,y,r,c=(170,240,255)):
     """A star of light, with four thin points."""
     i=canvas(); p=i.load()
@@ -244,40 +245,25 @@ def material(look,name):
         c=over(s,hot)
     if look=='magnetic': magnet(c)
     return c
-def lump(s,x,y,R,sides,r,flat=1.0,cut=False,turn=0.0):
-    """A lump with flat sides, each lit by the way it faces; cut like a gem, it has a bright table in the middle."""
-    p=[(x+R*r.uniform(.78,1.1)*math.cos(TAU*k/sides+turn),y+flat*R*r.uniform(.78,1.1)*math.sin(TAU*k/sides+turn)) for k in range(sides)]
-    for b in range(int(y-R*1.3)-1,int(y+R*1.3)+2):
-        for a in range(int(x-R*1.3)-1,int(x+R*1.3)+2):
-            for (i,j),(u,v) in zip(p,p[1:]+p[:1]):
-                o,q,w=((i-a-.5)*(v-b-.5)-(u-a-.5)*(j-b-.5),(u-a-.5)*(y-b-.5)-(x-a-.5)*(v-b-.5),(x-a-.5)*(j-b-.5)-(i-a-.5)*(y-b-.5))
-                if min(o,q,w)>=0 or max(o,q,w)<=0:
-                    X,Y=(i+u)/2-x,(j+v)/2-y; l=-(X+Y)/(math.hypot(X,Y)*1.42+.01); d=math.hypot(a+.5-x,(b+.5-y)/flat)/R
-                    f=(.75*l+.05 if d>.42 else .62) if cut else .45*l*d+.18+(.4 if d<.3 else 0)+r.uniform(-.12,.12)
-                    s[a%32,b%32]=f
-                    break
 def ore(kind,seed):
-    """An ore in its rock, for any kind of stone: lumps of metal, cut gems, seams, shards or loose dust. As its first and second layer, with a shadow around it."""
-    s={}; r=random.Random(seed); at=[(x+r.uniform(-2.6,2.6),y+r.uniform(-2.6,2.6),k*r.uniform(.85,1.15)) for x,y,k in ((7,7,1),(22,5,.7),(15,15,1.1),(27,17,.85),(5,22,.8),(19,26,1),(29,28,.55),(11,29,.5),(30,8,.45),(2,14,.45))]
-    put=lambda x,y,f:s.__setitem__((round(x)%32,round(y)%32),f)
-    if kind=='metal': [lump(s,x,y,4.2*k,6,r,.86) for x,y,k in at]
-    elif kind=='gem': [lump(s,x,y,4.4*k,6,r,cut=True,turn=TAU/12) for x,y,k in at]
-    elif kind=='shard':
-        for x,y,k in at[:8]:
-            t=r.uniform(-.5,.5)
-            for l in range(round(11*k)): w=max(1,round(3.4*k*min(1,(11*k-l)/4))); [put(x-3+l*.5+t*l*.4+n-w/2,y+5*k-l,.8 if n==0 else .15 if n<w-1 else -.55) for n in range(w)]
-    elif kind=='seam':
-        for y,x,l,h in ((4,2,13,4),(3,19,9,3),(12,9,17,5),(20,0,12,4),(21,17,14,5),(28,6,16,3)): [put(x+u,y+v+(u//5)%2,(.5 if v==0 else -.45 if v==h-1 else .3 if (u+v*2)%6==0 else -.12)+r.uniform(-.12,.12)) for u in range(l) for v in range(h) if not (u in (0,l-1) and v in (0,h-1)) and r.random()>.03]
-    else: [put(x+r.gauss(0,2.7*k),y+r.gauss(0,2.2*k),r.uniform(-.4,.9)) for x,y,k in at for _ in range(round(26*k))]
-    a,b=Image.new('RGBA',(32,32)),Image.new('RGBA',(32,32)); near=lambda x,y,d:any(((x+u*d)%32,(y+v*d)%32) in s for u,v in ((1,1),(1,0),(0,1)))
-    for x in range(32):
-        for y in range(32):
-            if (f:=s.get((x,y))) is None:
-                if k:=120 if near(x,y,1) else 70 if near(x,y,-1) else 0: b.putpixel((x,y),(0,0,0,k))
-                continue
-            v=round(255*max(0,min(1,.76+(.24 if f>0 else .5)*f))); a.putpixel((x,y),(v,v,v,255))
-            if f<-.15: b.putpixel((x,y),(140,140,140,round(255*min(.6,-f*.7))))
-    return a,b
+    """An ore in its rock, for any kind of stone: lumps of metal, cut gems, crystals, seams of coal or clusters of grains. As its first and second layer, with a shadow around it. What leaves on one side comes back on the other."""
+    s={}; r=random.Random(seed); at=[(x+r.uniform(-1.6,1.6),y+r.uniform(-1.6,1.6),k*r.uniform(.9,1.1)) for x,y,k in ((7,7,1),(22,5,.75),(15,16.5,1.1),(27,17,.85),(4.5,21.5,.75),(20,27,1),(29.5,28,.55),(10.5,29,.6),(30.5,8,.5))]
+    def lay(f): t={}; f(t); s.update({(i%ALL,j%ALL):v for (i,j),v in t.items()})
+    for n,(x,y,k) in enumerate(at):
+        if kind=='metal': lay(lambda t:rock(t,x,y,4.3*k,seed*31+n,20,.85,1.1))
+        elif kind=='gem': lay(lambda t:cut(t,(6,8,5)[n%3],3.9*k,turn=r.random(),x=x,y=y))
+        elif kind=='shard' and n<8: a=-TAU/4+r.uniform(-.75,.75); lay(lambda t:[crystal(t,x-q*math.cos(a+d),y-q*math.sin(a+d),x+q*math.cos(a+d),y+q*math.sin(a+d),1.75*k) for d,q in ((.7*(-1)**n,3.4*k),(0,5.4*k))])
+        elif kind=='dust': lay(lambda t:[ball(t,x+q*math.cos(b)*1.15,y+q*math.sin(b),R*k,.1+f,.55) for q,b,R,f in sorted(((3.7*k*r.random()**.6,r.uniform(0,TAU),r.uniform(1,1.6),r.uniform(-.2,.2)) for _ in range(20)),reverse=True)+[(0,0,2,0)]])
+    if kind=='seam':
+        for y,x,l in ((5,8,3),(6,25,2),(14.5,17,4),(22.5,4,3),(24,25,3)): lay(lambda t:[rock(t,x+(q-l/2)*3.7,y+r.uniform(-.6,.6),r.uniform(2.3,3),seed*31+round(y)*9+q,14,.8,.3) for q in range(l+1)])
+    a,b=canvas(),canvas(); A,B=a.load(),b.load(); m=mask(s); w=Image.new('L',(ALL*3,ALL*3)); [w.paste(m,(x*ALL,y*ALL)) for x in range(3) for y in range(3)]
+    rim,fall=(w.filter(ImageFilter.GaussianBlur(q)).crop((ALL-d,ALL-d,2*ALL-d,2*ALL-d)).load() for q,d in ((2.2,0),(5,5)))
+    for i in range(ALL):
+        for j in range(ALL):
+            if (f:=s.get((i,j))) is None: B[i,j]=(0,0,0,min(190,round(rim[i,j]*1.1+fall[i,j]*.7))); continue
+            v=round(255*max(0,min(1,.8+(.2 if f>0 else .55)*f))); A[i,j]=(v,v,v,255)
+            if f<.1: B[i,j]=(140,140,140,round(255*min(.62,(.1-f)*.7)))
+    return small(a),small(b)
 ORES=dict(dull='metal',rough='metal',diamond='gem',quartz='shard',lignite='seam',flint='shard',lapis='dust',fine='dust',powder='dust',paper='dust')
 SETS={*LOOK,*GEMS,'opal'}
 def has(n): return n.replace('_secondary','').removesuffix('_overlay') in ('gem','magnetic',*SHAPES)
@@ -289,3 +275,13 @@ OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
     'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
 def own(): return {f'assets/{m}/textures/item/{n}.png':tint([material(look,k) for k in (shape,shape+'_secondary',shape+'_overlay')],c1,c2) for m,l in OWN.items() for n,(shape,look,c1,c2) in l.items()}
+def charged():
+    """AE2's charged certus: the crystal glows, and now and then lightning runs up it."""
+    s=shape('gem','certus'); base=tint(looks('gem','certus'),(214,236,255),(96,150,220)); m=mask(s); o=canvas(); o.paste((110,214,255,255),(0,0),m.filter(ImageFilter.GaussianBlur(9)).point(lambda v:min(190,round(v*1.5)))); calm=small(o); calm.alpha_composite(base); r=random.Random(4); l=[]
+    def bolt(o,p): e=canvas(); d=ImageDraw.Draw(e); [d.line([(x*K,y*K) for x,y in p],fill=c,width=w,joint='curve') for c,w in (((60,150,255,150),11),((150,230,255,255),6),((255,255,255,255),3))]; o.alpha_composite(small(e))
+    def flash(o): e=canvas(); d=ImageDraw.Draw(e); p=[(x*K,y*K) for x,y in ((18.6,7.4),(12.4,16.6),(15.6,16.8),(12.6,24.8),(19.6,14.4),(16.2,14.2))]; d.line(p+p[:2],fill=(30,96,190,255),width=7,joint='curve'); d.polygon(p,fill=(255,255,255)); o.alpha_composite(small(e))
+    for k in range(11):
+        i=calm.copy(); flash(i)   # it always wears a bolt, to be told from a plain one
+        if k: q=(k-1)/9; x,y=8+15*q,28-23*q; [bolt(i,[(x+d*(u-2)*2.6+r.uniform(-1,1),y+(u-2)*1.7*d+r.uniform(-1.6,1.6)) for u in range(5)]) for d in (1,-1)[:1+k%2]]
+        l.append(i)
+    return l

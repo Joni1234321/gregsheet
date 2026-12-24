@@ -916,12 +916,13 @@ def pack(name,text):
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
         else: put(n,i)
     for n,i in materials.own().items(): put(n,i)
+    put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
     put(I_+'material_sets/magic/ingot_hot_overlay.png',Image.open(io.BytesIO(G.read(I_+'material_sets/metallic/ingot_hot_overlay.png'))))   # Monifactory's own ingot, made for GregTech's glow
     f='assets/gtceu/models/item/material_sets/magic/ingot_hot.json'; z.writestr(f,open(os.path.join(KUBE,f[7:]),encoding='utf8').read().replace('metallic/ingot_hot_overlay','magic/ingot_hot_overlay'))
     z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))
     for n,i in {**tools.handles(hull),**tools.heads()}.items():
         if f'{I_}tools/{n}.png' in have: put(f'{I_}tools/{n}.png',i)
-    # ores shine a little in the dark, and every side is turned another way, so a vein does not repeat itself
+    # ores shine a little in the dark, and every other side is mirrored, so a vein does not repeat itself: turned, its light would come from below
     for k,(s,kind) in enumerate(materials.ORES.items()):
         o=materials.ore(kind,k+3)
         for i,l in zip(o,('','_layer2')): put(f'material_sets/{s}/ore{l}.png',i); put(f'material_sets/{s}/ore_emissive{l}.png',i)
@@ -929,7 +930,7 @@ def pack(name,text):
             f=f'assets/gtceu/models/block/material_sets/{s}/{n}.json'; j=json.loads(G.read(f))
             for e in j['children']['ore_texture']['elements']:
                 if n=='ore': e['forge_data']={'block_light':ORE_LIGHT,'sky_light':0}
-                for a,(_,q) in enumerate(e['faces'].items()): q['rotation']=(0,90,180,270,90,180)[a]
+                for a,q in e['faces'].items(): q.update({'up':{'rotation':90},'west':{'uv':[16,0,0,16]},'east':{'uv':[16,0,0,16]}}.get(a,{}))
             z.writestr(f,json.dumps(j))
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
