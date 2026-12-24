@@ -118,6 +118,55 @@ def skin(c,edge=.28,soft=.09):
     for y in range(32): d.line((0,y,31,y),fill=mix(c,(255,255,255),soft*(1-y/15.5)) if y<16 else mix(c,(0,0,0),soft*1.3*(y/15.5-1)))
     L,D=mix(c,(255,255,255),edge),mix(c,(0,0,0),edge+.1)
     d.line((0,0,31,0),fill=L); d.line((0,0,0,31),fill=L); d.line((1,1,30,1),fill=mix(c,L,.5)); d.line((1,1,1,30),fill=mix(c,L,.5)); d.line((0,31,31,31),fill=D); d.line((31,0,31,31),fill=D); d.line((1,30,30,30),fill=mix(c,D,.5)); d.line((30,1,30,30),fill=mix(c,D,.5)); return i
+def bolt(i,x,y,c):
+    """A bolt of two by two pixels, lit from the top left, with its shadow."""
+    for a,b,q in ((2,1,-.38),(2,2,-.38),(1,2,-.38),(0,0,.55),(1,0,.3),(0,1,.3),(1,1,-.12)): i.putpixel((x+a,y+b),mix(c,(255,255,255) if q>0 else (0,0,0),abs(q))+(255,))
+def bolts(i,c,low=28):
+    """One in each corner, just outside the plate of a machine's picture."""
+    for x in (2,28):
+        for y in (2,low): bolt(i,x,y,c)
+    return i
+# what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
+WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
+    inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
+    nonconducting='r5 r10 r15 r20 r25 b',reaction_safe_mixing='h6 h24 o9 b',secure_maceration='v15 i7',shock_proof_cutting='x b',sifter='d b',stress_proof='+ b',vibration_safe='8 b',watertight='h6 h24 R')
+WALL.update({'turbine_'+m:'p5 b' for m in ('steel','stainless_steel','titanium','tungstensteel')})
+def wall(c,parts,inner):
+    """A multiblock's casing: h v a seam across or down, g a short groove, r a rib, f a sunken square, w a square and p a fan in the metal inside, o a round and 8 an eight-sided dent, k corner brackets, x a cross brace, + a slot, d holes, n bricks,
+    b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets."""
+    i=skin(c,.17,.05); d=ImageDraw.Draw(i); L,D,S=mix(c,(255,255,255),.22),mix(c,(0,0,0),.32),mix(c,(0,0,0),.09)
+    def dent(shape,a,fill): shape((a+1,a+1,31-a,31-a),fill=L); shape((a,a,30-a,30-a),fill=D); shape((a+1,a+1,30-a,30-a),fill=fill)
+    def ring(a,fill): b=(a,a,31-a,31-a); d.ellipse(b,fill=fill); d.arc(b,135,315,fill=D); d.arc(b,315,135,fill=L)
+    for part in parts.split():
+        k,n=part[0],int(part[1:] or 0)
+        if k in 'hg': a=2 if k=='h' else 6; d.line((a,n,31-a,n),fill=D); d.line((a,n+1,31-a,n+1),fill=L)
+        elif k=='v': d.line((n,2,n,29),fill=D); d.line((n+1,2,n+1,29),fill=L)
+        elif k=='r': a,b=(9,22) if 'h6' in parts else (5,26); d.line((n,a,n,b),fill=L); d.line((n+1,a,n+1,b),fill=mix(c,(0,0,0),.05)); d.line((n+2,a,n+2,b),fill=D)
+        elif k in 'fw': dent(d.rectangle,n,inner if k=='w' else S)
+        elif k=='o': ring(n,S)
+        elif k=='8': dent(lambda b,fill:d.polygon([(b[0]+5,b[1]),(b[2]-5,b[1]),(b[2],b[1]+5),(b[2],b[3]-5),(b[2]-5,b[3]),(b[0]+5,b[3]),(b[0],b[3]-5),(b[0],b[1]+5)],fill=fill),6,S)
+        elif k=='p':
+            ring(n,mix(inner,(0,0,0),.24))
+            for t in range(0,360,60): d.pieslice((n+2,n+2,29-n,29-n),t,t+34,fill=inner)
+            d.ellipse((13,13,18,18),fill=D); d.ellipse((14,14,17,17),fill=mix(inner,(255,255,255),.3))
+        elif k=='k':
+            for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,29,1,-1),(29,29,-1,-1)):
+                for m in range(9): d.line((x,y+v*m,x+u*(9-m),y+v*m),fill=mix(c,(255,255,255),.13)); d.point((x+u*(9-m),y+v*m),fill=D)
+        elif k=='x':
+            for m in range(5,27):
+                for x in (m,31-m): d.point((x,m-1),fill=L); d.point((x,m),fill=mix(c,(255,255,255),.1)); d.point((x,m+1),fill=D)
+        elif k=='+': d.rectangle((14,7,18,25),fill=L); d.rectangle((7,14,25,18),fill=L); d.rectangle((13,6,17,24),fill=D); d.rectangle((6,13,24,17),fill=D); d.rectangle((14,7,17,24),fill=mix(c,(0,0,0),.45)); d.rectangle((7,14,24,17),fill=mix(c,(0,0,0),.45))
+        elif k=='d':
+            for x in range(7,24,5):
+                for y in range(7,24,5): d.rectangle((x+1,y+1,x+2,y+2),fill=L); d.rectangle((x,y,x+1,y+1),fill=mix(c,(0,0,0),.42))
+        elif k=='n':
+            for y in (7,15,23): d.line((2,y,29,y),fill=D); d.line((2,y+1,29,y+1),fill=L)
+            for y,xs in ((2,(15,)),(9,(7,23)),(17,(15,)),(25,(7,23))):
+                for x in xs: d.line((x,y,x,min(y+5,29)),fill=D); d.line((x+1,y,x+1,min(y+5,29)),fill=L)
+        elif k=='b': bolts(i,c)
+        elif k=='R': [bolt(i,x,y,c) for x in (2,7,12,18,23,28) for y in (2,28)]
+        else: [bolt(i,x,y,c) for x,y in dict(B=((2,11),(28,11),(2,18),(28,18)),V=((11,2),(11,28),(18,2),(18,28)),i=((n,n),(29-n,n),(n,29-n),(29-n,29-n)))[k]]
+    return i
 
 PH=0.0   # where in its round a running machine is, 0 to 1; standing still is 0
 def pic2(m):
@@ -340,7 +389,7 @@ def each(i,f):
             if p[x,y][3]: p[x,y]=tuple(f(p[x,y][:3]))+(255,)
     return o
 over=lambda i,g:(lambda o:(o.alpha_composite(g),o)[1])(i.copy())
-def mean(b): i=Image.open(io.BytesIO(b)).convert('RGB'); return i.crop((0,0,i.width,i.width)).resize((1,1),Image.BOX).getpixel((0,0))
+def mean(b,cut=0): i=Image.open(io.BytesIO(b)).convert('RGB'); w=i.width; return i.crop((round(w*cut),)*2+(w-round(w*cut),)*2).resize((1,1),Image.BOX).getpixel((0,0))
 def rich(c,colour=1.25,light=1.0): g=sum(c)/3; return tuple(max(0,min(255,round((g+(v-g)*colour)*light))) for v in c)
 def pack(name,text):
     z=zipfile.ZipFile(f'{OUT}/{name}.zip','w',zipfile.ZIP_DEFLATED); done=set(); ns=G.namelist(); have=set(ns)
@@ -364,17 +413,17 @@ def pack(name,text):
         if any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
     for folder,m in SIDES.items(): fronts(folder,m,'side')
     fronts('generators/boiler/solar','solar','top')
-    # casings: the tiers with a strip in the colour of our label, and flat walls for steam machines and multiblocks in their own colour
+    # casings: the tiers with bolts and a strip in the colour of our label, steam machines with bolts, and multiblocks each with its own shapes
     for t,c in STRIPE.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        i=skin(TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f+'top.png')),1.4,1.1)); put(f+'top.png',i); put(f+'bottom.png',i); i=i.copy(); d=ImageDraw.Draw(i)
+        i=skin(TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f+'top.png')),1.4,1.1)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); bolts(i,i.getpixel((15,15))[:3],25); d=ImageDraw.Draw(i)
         for y,q in ((29,mix(c,(255,255,255),.25)),(30,c),(31,mix(c,(0,0,0),.3))): d.line((0,y,31,y),fill=q)
         put(f+'side.png',i)
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
-        if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): put(q+'.png',skin(WALLS.get(q.split('casing_')[-1]) or rich(mean(G.read(n))),.17,.05))
+        if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): m=re.sub(r'.*/|machine_casing_|_casing$','',q); put(q+'.png',wall(WALLS.get(m) or rich(mean(G.read(n))),WALL.get(m,'b'),rich(mean(G.read(n),.35))))
         m=re.fullmatch(r'(casings/coils/machine_coil_\w+?)(_bloom)?',q)
         if m and P+m[1]+'.png' in have:
             c=rich(mean(G.read(P+m[1]+'.png')),1.5,1.25); i=skin(mix(c,(30,30,34),.72),.16,.05); d=ImageDraw.Draw(i)
@@ -418,7 +467,7 @@ def pack(name,text):
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
-    icon=skin(TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
+    icon=bolts(skin(TIER['MV']),TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
     z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py')
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
     print(name,len(done),'pictures',models,'models'); z.close()
