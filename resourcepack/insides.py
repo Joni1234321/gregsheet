@@ -892,18 +892,28 @@ def diode(k):
         for x in range(23,36):
             if abs(y-28.5)<=(35.5-x)*.78: put(i,x,y,lit((228,66,54),.3-.03*(y-19)+.3*(abs(x-24-at)<2)))
     box(i,36,18,39,39,(206,214,226)); glow(i,38,28.5,11,(255,226,130),.6*max(0,1-at/6)); [put(i,x,20,mix(i.getpixel((x,20)),WHITE,.5)) for x in range(21,34)]; return i
-ENERGY=(255,206,60); DIGITS={'1':'010110010010111','2':'111001111100111','4':'101101111001001','6':'111100111101111','8':'111101111101111'}
+def converter(k,amps,out):
+    """Energy comes in from the left in as many wires as amps, and a turning drum makes the other kind of it, which leaves to the right: FE is red, EU yellow. The tier's flanges lie on the ends of the drum (tiers.py)."""
+    a,b=(FLUX,ENERGY) if out=='eu' else (ENERGY,FLUX); i=room(mix(a,b,.5),.12); pitch,thick={1:(0,7),4:(7,4),8:(4,2),16:(2,1),64:(1,1)}[amps]; amps=min(amps,32); top=29-((amps-1)*pitch+thick)/2
+    for c in range(amps):
+        for v in range(thick):
+            for x in range(X0,X1+1): q=a if x<32 else b; put(i,x,round(top+c*pitch)+v,lit(q,.35-.3*v/thick) if (x-k*1.5+c*5)%12<4 else lit(mix(q,(26,22,26),.55),.25-.5*v/thick))
+    for y in range(13,46):
+        h=(y-29)/16.5; turn=(math.asin(h)*8/math.pi+k/N*4)%2<1
+        for x in range(23,41): q=mix(a,b,min(1,max(0,(x-27)/9))); put(i,x,y,lit(lit(q,.30) if turn else mix(q,(30,24,28),.62),.12*(y<26)-.55*(1-math.sqrt(1-h*h))))
+    glow(i,31.5,29,15,mix(a,b,.5),.16+.05*math.sin(TAU*k/N)); return i
+ENERGY,FLUX=(255,206,60),(255,74,58); DIGITS={'F':'111100110100100','E':'111100110100111','1':'010110010010111','2':'111001111100111','4':'101101111001001','6':'111100111101111','8':'111101111101111'}
 def amps(o,text,way,cx,cy,r,dot):
-    """Where energy comes out a yellow disc, where it goes in a yellow ring, both with how many amps go through."""
-    p=o.load(); w=(len(text)*4-1)*dot
+    """Where energy comes out a yellow disc, where it goes in a yellow ring, both with how many amps go through. For FE they are red."""
+    p=o.load(); w=(len(text)*4-1)*dot; colour=FLUX if text=='FE' else ENERGY
     for y in range(64):
         for x in range(64):
             q=math.hypot(x-cx,y-cy)
             if q<r+1.2: p[x,y]=(20,22,27,255)
-            if q<r: p[x,y]=(lit(ENERGY,.35-.4*(y-cy+r)/r) if way=='out' or q>r-2.2 else (30,33,40))+(255,)
+            if q<r: p[x,y]=(lit(colour,.35-.4*(y-cy+r)/r) if way=='out' or q>r-2.2 else (30,33,40))+(255,)
     for n,c in enumerate(text):
         for b,z in enumerate(DIGITS[c]):
-            if z=='1': [p.__setitem__((round(cx-w/2+.5)+n*4*dot+b%3*dot+u,round(cy-2.5*dot+.1)+b//3*dot+v),((26,28,34) if way=='out' else ENERGY)+(255,)) for u in range(dot) for v in range(dot)]
+            if z=='1': [p.__setitem__((round(cx-w/2+.5)+n*4*dot+b%3*dot+u,round(cy-2.5*dot+.1)+b//3*dot+v),((26,28,34) if way=='out' else colour)+(255,)) for u in range(dot) for v in range(dot)]
     return o
 badge=lambda text,way:amps(new(),text,way,49,49,8.5,1)   # small, over the corner of the window
 def socket(text,way):

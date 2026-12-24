@@ -345,6 +345,14 @@ def cases(c,t,q,places):
                 if v<y+3 or v>y+h-3 or u in (x,x+w-1) or w>4 and u in (x+1,x+w-2): p[u,v]=lit((92,96,106) if n==7 else c,f-.3*(v==y+h-1))+(255,)
         m=x+(w-1)/2; [p.__setitem__((u,v),lit(cap,.3-.3*(v-y+2))+(255,)) for u in range(math.floor(m-(w>4)),math.ceil(m+(w>4))+1) for v in (y-2,y-1)]
     return corner_free(i)
+def flanges(c,t,q):
+    """The two ends of an energy converter's drum: wider and with more bolts the higher the tier, which are gold at LuV and glow from ZPM."""
+    n=TIERS.index(t); i=Image.new('RGBA',(64,64)); p=i.load(); w=3+(n>4); m=2+n//2
+    for left in (26-w,38):
+        for x in range(left,left+w):
+            for y in range(15,49): p[x,y]=lit((92,96,106) if n==7 else c,.34-.64*(x-left)/(w-1)-.012*(y-15))+(255,)
+        for b in range(m): y=round(18+27*b/(m-1)); [p.__setitem__((left+1+u,y+v),lit((232,236,244) if n<6 else wire(n,q),.2-.4*v)+(255,)) for u in range(w-2) for v in (0,1)]
+    return corner_free(i)
 # crates and drums: how well made they are. Their metal is in greys, which the game gives the colour of the metal or the paint; what keeps its own colour is a second picture on top
 METALS=dict(bronze=1,gold=1,steel=2,aluminium=3,stainless_steel=4,titanium=5,tungsten_steel=6)
 METAL=(222,222,222); WOOD=(150,108,62)

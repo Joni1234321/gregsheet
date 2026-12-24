@@ -748,12 +748,13 @@ def pack(name,text):
             i=shade(over(*hatch((0,0,0),('energy' if side=='in' else 'energy_out')+(amp!='1a')*' amps')),.8)
             if amp!='1a': number(i,amp[:-1],*((YELLOW,16,16,None) if side=='in' else (K_,16,16,None)),True)
             put(H+f'energy_{amp}_{side}.png',i); put(H+f'energy_{amp}_{side}_emissive.png',i)
-    # battery buffers, chargers, transformers and diodes: the inside in the front, with how many amps go through in its corner, and sockets on the other sides
+    # battery buffers, chargers, transformers, diodes and energy converters: the inside in the front, with how many amps go through in its corner, and sockets on the other sides
     W='machines/power/'; rounds=lambda n:[insides.picture(n,k) for k in range(insides.N)]
     def power(n,l,amps='',way='out'):
         b=insides.badge(amps,way) if amps else insides.new(); put(W+n+'.png',over(l[0],b)); put(W+n+'_emissive.png',film([over(bright(i),b) for i in l]),moves(2) if len(l)>1 else None)
     for t in TIERS:   # what their tier brings lies still on top
         put(f'{W}transformer_{t}.png'.lower(),windings(t,LABEL[t])); put(f'{W}charger_{t}.png'.lower(),cases(hull(t),t,LABEL[t],[(15+c*9,17,7,20) for c in range(4)]))
+        put(f'{W}converter_{t}.png'.lower(),flanges(hull(t),t,LABEL[t]))
         for a,l in insides.BUFFERS.items(): put(f'{W}battery_buffer_{a}_{t}.png'.lower(),cases(hull(t),t,LABEL[t],[x[2:] for x in l]))
     for t in TIERS[1:9]:   # World Accelerators: the hand goes round faster with every tier
         f=f'machines/world_accelerator/{t}'.lower(); put(f+'.png',clock(t,LABEL[t])); put(f+'_leaf.png',clock(t,LABEL[t],leaf=True)); l=[clock(t,LABEL[t],k) for k in range(12)]; put(f+'_emissive.png',film(l),moves(max(1,9-TIERS.index(t)))); put(f+'_icon.png',l[2])
@@ -770,8 +771,11 @@ def pack(name,text):
             power(f'{n}_{a}_in',rounds(n),a,'in'); power(f'{n}_{a}_icon',[insides.icon(n)],a,'in')
             if n=='transformer': power(f'{n}_{a}_out',rounds(n)[::-1],a)   # turned round with a wrench, the flux runs the other way too
     for n,l in dict(idle=[led(insides.still('charger'),OFFC)],running=[led(i,LAMP) for i in rounds('charger')],finished=[led(insides.picture('charger_full',0),LAMP)],icon=[insides.icon('charger')]).items(): power('charger_'+n,l)
-    for a,way in (('','in'),*((a,way) for a in ('1','2','4','8','16','64') for way in ('in','out'))):
-        for q,i in zip(('','_emissive'),insides.socket(a,way)): put(f'{W}socket_{a}{way}{q}.png',i)
+    for a in ('1','4','8','16','64'):
+        for out in ('eu','fe'): l=[insides.picture('converter',k,amps=int(a),out=out) for k in range(insides.N)]; power(f'converter_{a}_{out}',l,a if out=='eu' else 'FE')
+        power(f'converter_{a}_icon',l[4:5],'FE')   # a new one turns EU into FE
+    for a,way in (('','in'),('FE','in'),*((a,way) for a in ('1','2','4','8','16','64') for way in ('in','out'))):
+        for q,i in zip(('','_emissive'),insides.socket(a,way)): put(f'{W}socket_{a}{way}{q}.png'.lower(),i)
     wrench=base('maintenance'); put(H+'maintenance.png',wrench); put(H+'maintenance_configurable.png',wrench); put(H+'muffler.png',base('muffler'))
     lamp=none(); ImageDraw.Draw(lamp).rectangle((5,5,9,9),fill=LAMP+(255,)); lamp=shade(lamp); put(H+'maintenance_full_auto.png',over(wrench,lamp)); put(H+'maintenance_full_auto_emissive.png',lamp)
     tape=wrench.copy(); d=ImageDraw.Draw(tape); [d.line((4,9+y,27,18+y),fill=c) for y,c in ((0,(250,232,180)),(1,(232,204,140)),(2,(232,204,140)),(3,(232,204,140)),(4,(232,204,140)),(5,(168,138,82)))]; put(H+'maintenance_taped.png',tape); put(H+'maintenance_cleaning.png',lay(wrench.copy(),mark('pump').crop((3,1,13,14)),(19,17))); put(H+'maintenance_cleaning_emissive.png',clear)
@@ -905,7 +909,7 @@ def pack(name,text):
         m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',n)
         if m and shape(m[1]).getbbox(): put(f'{I_}{m[1]}_{m[2]}_mold.png',mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))
     put(I_+'empty_mold.png',mold('',(140,146,156)))
-    # models: the arrows of hatches and the rings of energy converters glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
+    # models: the arrows of hatches glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
     M='assets/gtceu/models/block/machine/'
     for n in ('part/hatch_machine_emissive','part/hatch_machine_emissive_color_ring','part/hatch_machine','part/hatch_machine_color_ring','transformer_like_machine'):
         j=json.loads(G.read(M+f'template/{n}.json'))
@@ -957,14 +961,15 @@ def pack(name,text):
         """The better surface of single machines, their roof and what their tier brings, in a model's pictures."""
         for s,x in dict(side='side_machine',bottom='bottom_machine',front='front_machine',top='top_machine',lines='lines_side',lines_front='lines_front',lines_top='lines_top').items():
             if body+x+'.png' in done: q[s]=root+body+x+('_active' if run and body+x+'_active.png' in done else '')
-    for n in ns:
-        m=re.fullmatch(M+rf"({'|'.join(TIERS).lower()})_(battery_buffer|charger|transformer|diode)(?:_(\d+)[ax])?\.json",n)
+    for q,n in [(q,n) for q in (G,*MUTILS) for n in q.namelist()]:   # the converters for 64A are GregTech Mutils'
+        m=re.fullmatch(rf"assets/\w+/models/block/machine/({'|'.join(TIERS).lower()})_(?:(\d+)a_energy_)?(battery_buffer|charger|transformer|diode|converter)(?:_(\d+)[ax])?\.json",n)
         if not m: continue
-        j=json.loads(G.read(n)); t,kind,a=m.groups(); body=f'casings/voltage/{t}'
+        j=json.loads(q.read(n)); t,a,kind,b=m.groups(); a=a or b; body=f'casings/voltage/{t}'
         for k,v in j['variants'].items():
             if kind=='battery_buffer': face,plug=a,'in'   # energy goes in everywhere but in the front: GregTech's "out" there is only what its template says when nobody asks
             elif kind=='charger': face,plug=k.split('=')[1],''
             elif kind=='transformer': up='true' in k; face,plug=f"{a}_{'out' if up else 'in'}",f"{int(a)*4}{'in' if up else 'out'}"
+            elif kind=='converter': eu='true' in k; face,plug=f"{a}_{'eu' if eu else 'fe'}",'fein' if eu else a+'in'   # energy leaves through the front in both modes: GregTech shows EU to FE the wrong way round
             else: a=re.search(r'amp_mode=(\d+)a',k)[1]; face,plug=a+'_in',a+'out'
             q={x:v['model']['textures'][x] for x in ('side','top','bottom')}; run=face=='running'; inside=f'{root}{W}{kind}_{face}'
             for side in ('back','side','top','bottom') if plug else (): q['overlay_'+side]=f'{root}{W}socket_{plug}'; q[f'overlay_{side}_emissive']=f'{root}{W}socket_{plug}_emissive'
@@ -972,7 +977,7 @@ def pack(name,text):
             else: parent=light(root+body,RUN_LIGHT if run else IDLE_LIGHT if face=='idle' else HATCH_LIGHT); dress(q,body+'/',run)
             if kind!='diode': parent=topped(parent); q['tier']=f"{root}{W}{kind}_{a+'_' if kind=='battery_buffer' else ''}{t}"
             v['model']={'parent':parent,'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}
-            if k in ('','charger_state=idle','transform_up=false','amp_mode=1a,is_formed=false'):
+            if k in ('','charger_state=idle','transform_up=false','fe_to_eu=false','amp_mode=1a,is_formed=false'):
                 inside=f"{root}{W}{kind}_{'icon' if kind=='charger' else a+'_icon'}"; z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}))
         z.writestr(n,json.dumps(j))
     for t in map(str.lower,TIERS[1:9]):
