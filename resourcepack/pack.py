@@ -1,6 +1,7 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
+from tiers import *
 import insides,zipfile,io,re,json,math,os,colorsys,random,glob
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -121,7 +122,6 @@ def plated():
     for y in range(6,27): d.line((6,y,26,y),fill=mix((48,52,61),(30,33,39),(y-6)/20))
     d.line((6,27,25,27),fill=(70,75,86)); d.line((27,6,27,25),fill=(60,65,75)); d.line((5,6,5,25),fill=(25,27,32)); d.line((6,5,25,5),fill=(22,24,29))
     return i
-ALL='LRTB'
 def skin(c,edge=.28,soft=.09,on=ALL):
     """A casing: one colour, a little lighter at the top than at the bottom, with a light and a dark edge. In an assembled multiblock it has only the edges named in on, and C is where four of them leave a corner open."""
     i=Image.new('RGBA',(32,32),c+(255,)); d=ImageDraw.Draw(i); L,D=mix(c,(255,255,255),edge),mix(c,(0,0,0),edge+.1); l,k=mix(c,L,.5),mix(c,D,.5); a,b=[2*(s in on) for s in 'LR']; e,f=[2*(s in on) for s in 'TB']
@@ -137,16 +137,6 @@ def skin(c,edge=.28,soft=.09,on=ALL):
     if 'B' in on: d.line((a//2,30,31-b//2,30),fill=k)
     if 'R' in on: d.line((30,e//2,30,31-f//2),fill=k)
     if 'C' in on: [d.rectangle((x,y,x+1,y+1),fill=q) for x,y,q in ((0,0,l),(30,0,l),(0,30,k),(30,30,k))]
-    return i
-def bolt(i,x,y,c):
-    """A bolt of two by two pixels, lit from the top left, with its shadow."""
-    for a,b,q in ((2,1,-.38),(2,2,-.38),(1,2,-.38),(0,0,.55),(1,0,.3),(0,1,.3),(1,1,-.12)): i.putpixel((x+a,y+b),mix(c,(255,255,255) if q>0 else (0,0,0),abs(q))+(255,))
-def bolts(i,c,low=28,on=ALL):
-    """One in each corner, just outside the plate of a machine's picture; in an assembled multiblock they go on along its outer edges."""
-    for s,x in (('L',2),('R',28)):
-        for v,y in (('T',2),('B',low)):
-            if s in on and v in on: bolt(i,x,y,c)
-    if on in ('LR','TB'): [bolt(i,*(q if on=='LR' else q[::-1]),c) for q in ((2,7),(28,7),(2,22),(28,22))]
     return i
 def panels(i,low=28,end=29):
     """The sides of a single machine around its window: three plates with seams, rivets and two scratches, all slightly speckled. The user picked this over speckles alone, brushed metal, wear, vents and a tread plate.
@@ -168,29 +158,6 @@ def panels(i,low=28,end=29):
         for k in range(4):
             if y<=end: tone(x+k,y-k//2,.27 if 0<k<3 else .144)
     return i
-TIERS='ULV LV MV HV EV IV LuV ZPM UV UHV UEV UIV UXV OpV MAX'.split()
-def shine(c): h,s,v=colorsys.rgb_to_hsv(*(v/255 for v in c)); return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h,min(s,.68),1))
-def armour(i,c,t,q):
-    """The higher its tier, the heavier a machine's casing: bolts, more bolts from HV, a raised frame from EV, plates on the corners from LuV, and from ZPM lines that glow in the colour of the tier's label, more of them with every tier.
-    Gives the casing and the lines alone, for the layer that shines. What lies further out than 4 pixels also shows around the picture on the front; the window on the sides leaves the seams at 8, 15 and 23 free."""
-    n=TIERS.index(t); g=none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); W,K=(255,255,255),(0,0,0); L,D=mix(c,W,.32),mix(c,K,.42)
-    if n>=4:
-        for y in range(2,30):
-            for x in range(2,30):
-                if not (5<=x<=26 and 5<=y<=26): i.putpixel((x,y),mix(i.getpixel((x,y))[:3],W,.13)+(255,))
-        d.line((5,5,26,5),fill=D); d.line((5,5,5,26),fill=D); d.line((6,6,25,6),fill=mix(c,K,.2)); d.line((6,6,6,25),fill=mix(c,K,.2)); d.line((6,26,26,26),fill=L); d.line((26,6,26,26),fill=L)
-    if n>=6:
-        for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,29,1,-1),(29,29,-1,-1)):
-            for m in range(8): d.line((x,y+v*m,x+u*(8-m),y+v*m),fill=mix(c,W,.24)); d.point((x+u*(8-m),y+v*m),fill=mix(c,K,.24))
-    bolts(i,c)
-    if n in (3,5,6): [bolt(i,x,y,c) for x,y in ((15,2),(15,28),(2,14),(28,14))]
-    if n>=7:
-        a,b=(8,23) if n>8 else (11,20); l=[(a,3,b,3),(a,28,b,28)]+[(x,a,x,b) for x in (3,28) if n>7]
-        if n>9: a,b=(9,22) if n>10 else (12,19); l+=[(x,a,x,b) for x in (8,23)]
-        if n>12: l+=[(4,15,7,15),(24,15,27,15)]
-        for x,y,u,v in l: d.line((x+(x==u),y+(y==v),u+(x==u),v+(y==v)),fill=mix(c,K,.3))
-        for x,y,u,v in l: d.line((x,y,u,v),fill=mix(shine(q),K,.12)); e.line((x,y,u,v),fill=shine(q))
-    return i,g
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
     inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
@@ -672,9 +639,13 @@ def pack(name,text):
     for t,c in LABEL.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        w=hull(t); i,shining=armour(skin(w),w,t,c)
-        for n,i in (('top',i),('bottom',i),('side',i),('side_machine',armour(panels(skin(w)),w,t,c)[0])): put(f+n+'.png',i)
-        if t in SHINING: put(f+'lines.png',shining)
+        w=hull(t); n=TIERS.index(t); i,l=armour(skin(w),w,t,c); m=panels(skin(w)) if n<4 else skin(w); g=surface(m,w,t,c); m,h=armour(m,w,t,c); g=over(g,h)
+        tops=[roof(*((m,g) if n<4 else (i,l)),w,t,c,k/8) for k in range(8)] if n>2 else [roof(m,g,w,t,c)]
+        x=front(m,g,t,c); shown=dict(side=i,top=i,bottom=i,side_machine=m,bottom_machine=m,front_machine=x[0],top_machine=tops[0][0])
+        if t in SHINING: shown.update(lines=l,lines_side=g,lines_front=x[1],lines_top=tops[0][1])
+        for k,q in shown.items(): put(f'{f}{k}.png',q)
+        if t in SHINING: put(f+'lines_top_active.png',film([l for _,l in tops]),moves(3,True))
+        elif n>2: put(f+'top_machine_active.png',film([i for i,_ in tops]),moves(1))
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -791,8 +762,10 @@ def pack(name,text):
             while 'elements' not in (j:=json.loads(G.read(f'assets/gtceu/models/{p[6:]}.json'))): p=j['parent']
             for e in j['elements']:
                 if 'forge_data' in e: e['forge_data']={'block_light':level,'sky_light':0}
-            if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING) and not plain: j['elements'].insert(1,lines(level))
-            lit[parent,level,plain]=f'{root}lit/{parent[len(root):]}_{level}{plain}'; z.writestr(f'assets/gtceu/models/{lit[parent,level,plain][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
+            own={}; faces=j['elements'][0]['faces']   # a single machine has a picture of its own around the window in its front, a generator around those in its sides and top
+            for f in ('north',) if 'casings/voltage/' in parent else ('west','east','up') if 'generator' in parent else (): faces[f]['texture']='#front'; own['front']='#side'
+            if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING) and not plain: l=lines(level); l['faces']['north']['texture'],l['faces']['up']['texture']='#lines_front','#lines_top'; own.update(lines_front='#lines',lines_top='#lines'); j['elements'].insert(1,l)
+            lit[parent,level,plain]=f'{root}lit/{parent[len(root):]}_{level}{plain}'; z.writestr(f'assets/gtceu/models/{lit[parent,level,plain][6:]}.json',json.dumps({'parent':parent,'textures':own,'elements':j['elements']}))
         return lit[parent,level,plain]
     def around(e):
         """The lines around a block of these parts. The front of quantum chests and tanks is a frame around a window: there the lines are only on the frame."""
@@ -843,17 +816,19 @@ def pack(name,text):
             for v in v if isinstance(v,list) else [v]:
                 if not isinstance(v,dict): continue
                 q=v.get('model',{}).get('textures',{}) if isinstance(v.get('model'),dict) else {}
-                body=v['model']['parent'][len(root):]+'/side_machine' if q else ''   # only machines have the plates, not hulls and hatches
+                body=v['model']['parent'][len(root):]+'/' if q else ''   # only machines have a roof and a better surface, not hulls and hatches
                 for side in ('front','top','side'):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f in TOP): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
                     elif f in ALIVE and 'is_formed=false' not in k: x=f'{root}{f}/overlay_front_active'
-                    if f in SIDES: q['side']+='_machine'; x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
-                    if body+'.png' in done: q['side']=root+body
+                    if f in SIDES: body=q['side'][len(root):-4]; x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
-                if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
+                if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()):
+                    run='_active' in json.dumps(q); v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if run else IDLE_LIGHT)
+                    for s,x in dict(side='side_machine',bottom='bottom_machine',front='front_machine',top='top_machine',lines='lines_side',lines_front='lines_front',lines_top='lines_top').items():
+                        if body+x+'.png' in done: q[s]=root+body+x+('_active' if run and body+x+'_active.png' in done else '')
                 for f in (*FRONTS,*SIDES,*TOP) if 'idle' in k else ():
                     face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'top' if f in TOP else 'front'}",n.replace('/block/machine/','/item/')
                     if any(x.startswith(face) for x in q.values()) and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:x.replace(face,f'{root}{f}/icon').replace('icon_active','icon') for s,x in q.items()}}))
@@ -866,7 +841,7 @@ def pack(name,text):
         j=json.loads(t)
         if j.get('parent') in ('gtceu:block/cube_2_layer/all','gtceu:block/fire_box_active'): j['parent']=light(j['parent'],RUN_LIGHT); z.writestr(f,json.dumps(j))
     icon=bolts(skin(TIER['MV']),TIER['MV']); icon=icon.resize((64,64),0); icon.alpha_composite(insides.picture('chemical_reactor',0)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
-    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); z.write(insides.__file__,'source/insides.py')
+    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); [z.write(os.path.join(os.path.dirname(__file__),n),'source/'+n) for n in ('insides.py','tiers.py')]
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
     print(name,len(done),'pictures',models,'models'); z.close()
 if __name__=='__main__': pack('Greg Pictures','GregTech machines with a window that shows them at work')
