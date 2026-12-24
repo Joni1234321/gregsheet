@@ -324,8 +324,9 @@ object ClientFormulas {
  */
 object ClientItemMarks {
     /**
-     * [text] is "RAM" on a chip and its wafer, "T4" on an epoxy board, "Cast" on a mold, "Li" on a battery and "4A" on a hatch. A machine's label is [low], in the
-     * bottom left corner, where nothing but its plain side is: at the top it would hide what stands on the machine. On a tank the amount needs that place.
+     * [text] is "RAM" on a chip and its wafer, "T4" on an epoxy board, "Cast" on a mold, "Li" on a battery, "4A" on a hatch and "3×3×4" (wide, deep, high) on a
+     * multiblock's controller, which looks like a single machine without it. A machine's label is [low], in the bottom left corner, where nothing but its plain
+     * side is: at the top it would hide what stands on the machine. On a tank the amount needs that place.
      */
     class Mark(val tier: Voltage?, val text: String, val low: Toggle = OFF)
     val marks = HashMap<ResourceLocation, Mark>()
@@ -352,8 +353,13 @@ object ClientItemMarks {
 
     fun of(id: ResourceLocation) = marks.getOrPut(id) {
         val tier = Voltage.fromName(id.path.substringBefore('_')) ?: circuitTier(ItemStack(item(id) ?: return@getOrPut Mark(null, "")))
-        Mark(tier, if (id.namespace == "gtceu" || id.namespace == "kubejs") text(id.path, tier) else "",
-            toggle(isMachine(block(id)) && !ItemStack(item(id)!!).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent))
+        val machine = isMachine(block(id))
+        val size = if (machine) CompatGregtechMultiblocks.Patterns.size(id) else null
+        Mark(tier, when {
+            size != null -> size.joinToString("×")
+            id.namespace == "gtceu" || id.namespace == "kubejs" -> text(id.path, tier)
+            else -> ""
+        }, toggle(machine && !ItemStack(item(id)!!).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent))
     }
     fun text(path: String, tier: Voltage?): String {
         val kind = path.substringBeforeLast('_')
@@ -424,8 +430,10 @@ object ClientItemMarks {
         val low = mark.low == ON
         mark.tier?.let { drawTier(graphics, it, x, if (low) y + 16 - labelH else y, z) }
         if (mark.text.isEmpty()) return
-        // In the top corner, under a label there, or in the bottom right one.
-        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (!low && mark.tier != null && high < 16) y + labelH else y, if (low) 10.5f else high) }
+        // In the top corner, under a label there, or in the bottom right one. A size with no room, 15×15×3, is only the floor: 15×15.
+        fun write(text: String) =
+            ClientFormulas.onItem(graphics, text, x, if (!low && mark.tier != null && high < 16) y + labelH else y, if (low) 10.5f else high)
+        graphics.layer(z) { if (!write(mark.text)) { write(mark.text.substringBeforeLast('×')) } }
     }
     /** Item Label Size in Settings: at 100% the label is half as large as on the board. */
     val scale get() = CoreStorage.settings.itemLabelSize / 200f

@@ -594,6 +594,7 @@ class ClientGuiScreen(var previousScreen: Screen?) : AbstractContainerScreen<Vie
                 ClientGui.BoardFont.smooth.clear()
                 ClientFormulas.known.clear()
                 ClientFormulas.texts.clear()
+                ClientItemMarks.marks.clear()
                 Templates.last = null
                 PowerLines.version = -1
                 ClientRenderTooltips.Molecules.list = null

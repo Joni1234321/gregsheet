@@ -894,7 +894,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Labels on Items and Bright Machine Icons, and in the last row what cells, drums and tanks hold, on a chest that only this screen knows of. */
+    /** Labels on Items and Bright Machine Icons, and in the last row what cells, drums and tanks hold and two multiblocks, on a chest that only this screen knows of. */
     fun icons() {
         val items = listOf("lv_input_bus", "mv_output_bus", "hv_input_hatch", "ev_output_hatch_4x", "ev_energy_input_hatch", "iv_energy_input_hatch_16a", "lv_macerator",
             "mv_extractor", "electric_blast_furnace", "vacuum_tube", "good_electronic_circuit", "nano_processor", "quantum_processor_mainframe", "hv_electric_motor",
@@ -911,7 +911,8 @@ class ClientCheck(val name: String, val out: Path) {
                 }
                 listOf(full("fluid_cell", "gtceu:hydrochloric_acid", 1000), full("fluid_cell", "gtceu:sulfuric_acid", 1000, 16),
                     full("universal_fluid_cell", "gtceu:oxygen", 144), full("steel_fluid_cell", "gtceu:benzene", 2500), full("steel_drum", "minecraft:water", 16000),
-                    full("lv_super_tank", "gtceu:ethylene", 4_000_000), ItemStack(item(id("gtceu:hydrochloric_acid_bucket"))!!))
+                    full("lv_super_tank", "gtceu:ethylene", 4_000_000), ItemStack(item(id("gtceu:hydrochloric_acid_bucket"))!!),
+                    ItemStack(item(id("gtceu:coke_oven"))!!), ItemStack(item(id("gtceu:luv_fusion_reactor"))!!))
                     .forEachIndexed { i, it -> chest.setItem(27 + i, it) }
                 val inventory = Minecraft.getInstance().player!!.inventory
                 Minecraft.getInstance().setScreen(ContainerScreen(ChestMenu(MenuType.GENERIC_9x4, 0, inventory, chest, 4), inventory, Component.literal("Check: icons")))
@@ -919,6 +920,9 @@ class ClientCheck(val name: String, val out: Path) {
         }
         say(items.joinToString { "${it.path}=${ClientItemMarks.of(it).run { "${tier ?: ""} $text" }}" })
         expect("tier of a Nanoprocessor", ClientItemMarks.of(id("gtceu:nano_processor")!!).tier, Voltage.HV)
+        for ((name, text) in listOf("electric_blast_furnace" to "3×3×4", "coke_oven" to "3×3×3", "luv_fusion_reactor" to "15×15×3", "lv_macerator" to "")) {
+            expect("text on $name", ClientItemMarks.of(id("gtceu:$name")!!).text, text)
+        }
     }
 
     /** Chemical formulas: Settings with the slider for item counts, its list of designs, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */

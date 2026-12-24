@@ -313,6 +313,14 @@ object CompatGregtechMultiblocks {
             return Plans.KNOWN.computeIfAbsent(controllerId) { java.util.Optional.ofNullable(attempt { buildPlan(it) }) }.orElse(null)
         }
 
+        /** Width, depth and height of the smallest one that can be built; null for what is no multiblock. Much less work than its [plan]. */
+        fun size(controllerId: ResourceLocation): List<Int>? = attempt {
+            val pattern = (CompatGregtechReflection.getMachineDefinition(controllerId) as MultiblockMachineDefinition).patternFactory.get()
+            val grid = Reflect.get(pattern, "blockMatches") as Array<Array<Array<TraceabilityPredicate?>>>
+            val along = listOf(grid[0][0].size, grid[0].size, pattern.aisleRepetitions.sumOf { it[0] })
+            listOf(RelativeDirection.LEFT, RelativeDirection.FRONT, RelativeDirection.UP).map { way -> along[pattern.structureDir.indexOfFirst { it.isSameAxis(way) }] }
+        }
+
         /** GregTech's own letters are gone once the pattern is built: each different predicate gets one, the controller S and air a dot. */
         fun buildPlan(controllerId: ResourceLocation): Plan? {
             val def = CompatGregtechReflection.getMachineDefinition(controllerId) as? MultiblockMachineDefinition ?: return null
