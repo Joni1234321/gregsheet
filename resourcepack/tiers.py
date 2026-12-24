@@ -431,3 +431,23 @@ def voltage_coil(c,t,q):
             for X in range(round(x),max(round(x)+1,round(x+s)-(s>2.4))): i.putpixel((min(31,X),y),lit(w if n<7 or k%2==0 else mix(w,BLACK,.62),.62*math.cos(((y-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.2+(.12 if X==round(x) else -.08))+(255,))
     for x in (l-2,30-l): rbox(d,x,15-h,x+3,16+h,c if n!=7 else (88,92,102))
     return edged(i)
+# the boards circuits are built on: every step up has more lines, and a layer more every second step
+BOARDS=dict(resin=(150,112,60),phenolic=(150,98,52),plastic=(206,212,218),epoxy=(222,178,110),fiber_reinforced=(62,176,84),multilayer_fiber_reinforced=(120,104,56),wetware=(84,96,206))
+def board(c,n,printed):
+    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); line=(238,190,80) if n<6 else (120,240,230); [d.rectangle((3+k,3+k*2,28,27+k),fill=lit(c,-.45 if k%2 else -.2)) for k in range(min(3,n//2),0,-1)]
+    d.rectangle((3,3,28,26),fill=c); d.line((3,3,28,3),fill=lit(c,.5)); d.line((3,3,3,26),fill=lit(c,.3)); d.line((3,26,28,26),fill=lit(c,-.35)); d.line((28,3,28,26),fill=lit(c,-.3)); [d.rectangle((x,y,x+1,y+1),fill=lit(c,-.6)) for x in (5,25) for y in (5,23)]
+    if printed:
+        r=random.Random(n)
+        for m in range(4+n): y=6+m*17//(3+n); a,b=r.choice((8,9,11)),r.choice((14,17,20)); e=min(24,max(6,y+r.choice((-3,3)))); u=min(23,b+abs(e-y)); d.line((a,y,b,y),fill=line); d.line((b,y,u,e),fill=line); d.point((a,y),fill=WHITE); d.point((u,e),fill=WHITE)
+        d.rectangle((12,11,19,18),fill=lit(c,-.55)); d.rectangle((13,12,18,17),outline=line)
+    return edged(i)
+def regulator(c,t,q):
+    """A valve on a pipe whose needle climbs with the tier; from ZPM on it glows in the tier's colour."""
+    n=TIERS.index(t); hot=shine(q) if n>6 else (210,62,54); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); r=min(8.6,5.4+.3*n); round_=lambda k,s:.55*(math.cos((((k+.5)/s)-.28)*math.pi*1.25)-.42); w=5+min(4,n//2); wide=n>4
+    [d.line((x,2,x,12),fill=lit(STEEL,round_(x-15,2))) for x in (15,16)]
+    for a,b,u,v,k in ((1,16,30,23,STEEL),(1,14,3+wide,25,lit(c,-.05)),(28-wide,14,30,25,lit(c,-.05)),(16-w,2,15+w,4+(n>5),hot)): [d.line((a,y,u,y),fill=lit(k,round_(y-b,v-b+1))) for y in range(b,v+1)]
+    for y in range(32):
+        for x in range(32):
+            u,v=x+.5-16,y+.5-19.5; m=math.hypot(u,v); a=(math.atan2(v,u)+math.pi)/math.pi
+            if m<r+1.5: i.putpixel((x,y),((92,200,110) if a<.5 else (250,184,54) if a<.78 else (240,74,62)) if r-2.4<m<r-1 and v<1.5 and a<=1 else lit(c,-.45*(u+v)/r) if m>r-.5 else (240,241,236) if n<7 else (26,29,36))
+    a=math.pi*(1+min(.95,.08+n*.068)); d.line((16,19.5,16+(r-1.5)*math.cos(a),19.5+(r-1.5)*math.sin(a)),fill=(24,26,32) if n<7 else WHITE); d.rectangle((15,19,16,20),fill=hot); return edged(i)

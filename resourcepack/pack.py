@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
 from tiers import *
-import insides,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
+import insides,materials,tools,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -467,7 +467,7 @@ def boxed(pic,colour=None,frame=LIGHTG,fill=DARKG):
     return i
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
 # How bright the pictures glow, of 15. Shaders make full light about twice as bright as the picture itself: colours turn white, and idle machines shone like running ones.
-RUN_LIGHT,IDLE_LIGHT,HATCH_LIGHT=11,7,9
+RUN_LIGHT,IDLE_LIGHT,HATCH_LIGHT,ORE_LIGHT=11,7,9,6
 SPEED=dict(centrifuge=1,cutter=1,mixer=2,thermal_centrifuge=1,forge_hammer=2,lathe=2,autoclave=4,canner=4,chemical_bath=4,ore_washer=4)
 SAME='alloy_smelter arc_furnace assembler autoclave bender block_breaker brewery canner centrifuge chemical_bath chemical_reactor circuit_assembler compressor cutter distillery electric_furnace electrolyzer electromagnetic_separator extractor extruder fermenter fluid_heater fluid_solidifier forge_hammer forming_press gas_collector air_scrubber laser_engraver lathe macerator miner mixer ore_washer packer polarizer rock_crusher scanner sifter thermal_centrifuge wiremill'.split()
 FRONTS={'machines/'+m:m for m in SAME}
@@ -799,6 +799,30 @@ def pack(name,text):
             if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
     for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))
     put(I_+'solar_panel.png',solar((120,126,138),'',None)); put('cover/solar_panel.png',solar(hull('MV'),'MV',None)); [put(item_at(f'kubejs:item/{t.lower()}_voltage_coil'),voltage_coil(hull(t),t,LABEL[t])) for t in ('UHV','UEV')]
+    for n,(k,c) in enumerate(BOARDS.items()): put(f'{I_}{k}_circuit_board.png',board(c,n,False)); put(f'{I_}{k}_printed_circuit_board.png',board(c,n,True))
+    for t in TIERS[1:]: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_fluid_regulator"),regulator(hull(t),t,LABEL[t]))
+    # what is made of a material, in every set GregTech has; the sets of Monifactory itself have their own pictures
+    for n in ns:
+        m=re.fullmatch(r'assets/gtceu/textures/item/material_sets/(\w+)/(\w+)\.png',n)
+        if not m or m[1] not in materials.SETS or not materials.has(m[2]): continue
+        i=materials.material(m[1],m[2])
+        if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
+        else: put(n,i)
+    put(I_+'material_sets/magic/ingot_hot_overlay.png',Image.open(io.BytesIO(G.read(I_+'material_sets/metallic/ingot_hot_overlay.png'))))   # Monifactory's own ingot, made for GregTech's glow
+    f='assets/gtceu/models/item/material_sets/magic/ingot_hot.json'; z.writestr(f,open(os.path.join(KUBE,f[7:]),encoding='utf8').read().replace('metallic/ingot_hot_overlay','magic/ingot_hot_overlay'))
+    z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))
+    for n,i in {**tools.handles(hull),**tools.heads()}.items():
+        if f'{I_}tools/{n}.png' in have: put(f'{I_}tools/{n}.png',i)
+    # ores shine a little in the dark, and every side is turned another way, so a vein does not repeat itself
+    for k,(s,kind) in enumerate(materials.ORES.items()):
+        o=materials.ore(kind,k+3)
+        for i,l in zip(o,('','_layer2')): put(f'material_sets/{s}/ore{l}.png',i); put(f'material_sets/{s}/ore_emissive{l}.png',i)
+        for n in ('ore','ore_emissive'):
+            f=f'assets/gtceu/models/block/material_sets/{s}/{n}.json'; j=json.loads(G.read(f))
+            for e in j['children']['ore_texture']['elements']:
+                if n=='ore': e['forge_data']={'block_light':ORE_LIGHT,'sky_light':0}
+                for a,(_,q) in enumerate(e['faces'].items()): q['rotation']=(0,90,180,270,90,180)[a]
+            z.writestr(f,json.dumps(j))
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
     for n in ns:
@@ -947,7 +971,7 @@ def pack(name,text):
         j=json.loads(t)
         if j.get('parent') in ('gtceu:block/cube_2_layer/all','gtceu:block/fire_box_active'): j['parent']=light(j['parent'],RUN_LIGHT); z.writestr(f,json.dumps(j))
     icon=bolts(skin(TIER['MV']),TIER['MV']); icon=icon.resize((64,64),0); icon.alpha_composite(insides.picture('chemical_reactor',0)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
-    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); [z.write(os.path.join(os.path.dirname(__file__),n),'source/'+n) for n in ('insides.py','tiers.py')]
+    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); [z.write(os.path.join(os.path.dirname(__file__),n),'source/'+n) for n in ('insides.py','tiers.py','materials.py','tools.py')]
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
     print(name,len(done),'pictures',models,'models'); z.close()
 if __name__=='__main__': pack('Greg Pictures','GregTech machines with a window that shows them at work')
