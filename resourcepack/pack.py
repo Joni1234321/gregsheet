@@ -245,7 +245,7 @@ def snake(x,y,on):
     else: d=t=u-X
     if abs(d)<=2.5: t/=2.8; return .18 if t<=-.75 else .42 if t<=-.25 else 0 if t<=.2 else -.24 if t<=.65 else -.45,(x+4)//8
 def transformer(x,y,on):
-    """A fat round coil on every block, which runs on through those above and below, with an iron core across its ends. For the fusion coils, which are magnets and not heaters."""
+    """A fat round coil on every block, which runs on through those above and below, with an iron core across its ends, all the way around. For the fusion coils, which are magnets and not heaters."""
     e=y-3 if 'T' in on and y<16 else 28-y if 'B' in on and y>15 else 9; t=(x-15.5)/12.5
     if e<5: return (.5 if x==14 or x<17 and (e==3)==(y<16) else -.35 if x==17 else .1) if 13<x<18 and 0<e<4 else ((.32,-.12,.1,-.12,-.4) if y<16 else (-.45,.02,-.2,.02,.3))[e],None
     if abs(t)>1: return
@@ -254,12 +254,11 @@ def transformer(x,y,on):
     if 'B' in on and y>15 and v>=19: return (f+.3,None) if v<21.6 else None
     return max(-.62,min(.5,f+(.16,.02,-.1,-.42)[int(v%4)])),int(v//4)
 def coil(c,glow=None,dim=0,on=ALL,shape=snake):
-    """A coil in a dark frame, of one colour or of four; with a glow only the wire and its light on what is around it, for the layer that shines. A shape gives a pixel's light and the number of its wire, None for metal that stays cold, or nothing where it is dark."""
-    if shape is snake: on=on.strip('LR')
-    many=isinstance(c,list); q=(120,124,134) if many else c; i=none() if glow else skin(mix(q,(30,30,34),.72),.16,.05,on); metal=mix((104,108,118),q,.12); l,r,t,b=[3*(s in on) for s in ALL]
+    """A coil with a dark frame above and below, so that it runs on around corners, of one colour or of four; with a glow only the wire and its light on what is around it, for the layer that shines. A shape gives a pixel's light and the number of its wire, None for metal that stays cold, or nothing where it is dark."""
+    on=on.strip('LR'); many=isinstance(c,list); q=(120,124,134) if many else c; i=none() if glow else skin(mix(q,(30,30,34),.72),.16,.05,on); metal=mix((104,108,118),q,.12); t,b=[3*(s in on) for s in 'TB']
     lit=lambda c,f:mix(c,(255,255,255) if f>0 else (0,0,0),abs(f))+(255,); at=lambda x,y:shape(x%32,y%32,on if 0<=y<32 else ''); wire=lambda p:p and p[1] is not None
     for y in range(t,32-b):
-        for x in range(l,32-r):
+        for x in range(32):
             p=at(x,y)
             if glow:
                 g=mix(glow,(0,0,0),dim); n=sum(bool(wire(at(x+u,y+v))) for u,v in ((1,0),(-1,0),(0,1),(0,-1)))
