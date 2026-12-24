@@ -446,11 +446,20 @@ object ClientGui {
                 override fun getShadowOffset() = 0f
                 override fun bake(stitch: java.util.function.Function<SheetGlyphInfo, BakedGlyph>) = throw UnsupportedOperationException()
             }
-            override fun getGlyphInfo(c: Int, notFishy: Boolean): GlyphInfo = Info
-            /** As far over the capitals beside it as under them. A letter's top counts from 3 above the text's. */
-            override fun getGlyph(c: Int): BakedGlyph = texture(Voltage.entries[c - FIRST], CoreStorage.tierLabels).let {
-                drawn.getOrPut(it) { BakedGlyph(GlyphRenderTypes.createForColorTexture(it), 0f, 1f, 0f, 1f, 0f, WIDTH.toFloat(), 1.5f, 1.5f + HEIGHT) }
+            /**
+             * Other letters come from the game's font: the mod Iceberg, which takes the lines of a tooltip apart, gives plain text the style of what follows it,
+             * so the "Min: " in front of a label asks for this font too.
+             */
+            override fun getGlyphInfo(c: Int, notFishy: Boolean): GlyphInfo =
+                if (tier(c) != null) Info else BoardFont.minecrafts(Style.DEFAULT_FONT).getGlyphInfo(c, notFishy)
+            /** A label stands as far over the capitals beside it as under them. A letter's top counts from 3 above the text's. */
+            override fun getGlyph(c: Int): BakedGlyph {
+                val label = texture(tier(c) ?: return BoardFont.minecrafts(Style.DEFAULT_FONT).getGlyph(c), CoreStorage.tierLabels)
+                return drawn.getOrPut(label) {
+                    BakedGlyph(GlyphRenderTypes.createForColorTexture(label), 0f, 1f, 0f, 1f, 0f, WIDTH.toFloat(), 1.5f, 1.5f + HEIGHT)
+                }
             }
+            fun tier(c: Int) = Voltage.entries.getOrNull(c - FIRST)
         }
 
         /** The labels in place of the tiers GregTech writes in its texts, names and lang file. Only what is drawn changes, so searching still finds "LV". */
