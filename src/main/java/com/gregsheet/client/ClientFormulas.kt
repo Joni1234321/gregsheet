@@ -9,8 +9,12 @@ import com.gregsheet.client.ClientWeb.obj
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.FormulaLook.*
+import com.mojang.blaze3d.pipeline.TextureTarget
+import com.mojang.blaze3d.platform.*
+import com.mojang.blaze3d.systems.RenderSystem
 import java.awt.Color
-import kotlin.math.ceil
+import java.awt.image.BufferedImage
+import kotlin.math.*
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -21,6 +25,7 @@ import net.minecraftforge.client.event.ContainerScreenEvent
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.common.capabilities.ForgeCapabilities
 import net.minecraftforge.eventbus.api.SubscribeEvent
+import org.joml.Vector3f
 /**
  * The chemical formula on a tile, in the design picked in Settings (Formulas). The web board draws the same designs in draw.js, from what [json] tells it.
  * The letters have their colour in their style: the Dark Mode Everywhere mod makes dark text light, but not that.
@@ -243,7 +248,7 @@ object ClientFormulas {
             val held = attempt { item.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).resolve().orElse(null)?.getFluidInTank(0) }
             if (held == null || held.isEmpty) return
             if (CoreStorage.emiFormulas == ON) {
-                val labelled = CoreStorage.itemLabels == ON && ClientItemMarks.of(id).tier != null
+                val labelled = CoreStorage.itemLabels == ON && ClientItemMarks.of(id).run { tier != null && low == OFF }
                 graphics.layer(z) { onItem(graphics, of(Stack.fluid(keyOf(held.fluid)!!, null, 1.0)).text, x, if (labelled) y + ClientItemMarks.labelH else y, 10.5f) }
             }
             if (counted == OFF && item.count == 1 && item.item !is BucketItem && item.item !is PotionItem) {
@@ -313,15 +318,21 @@ object ClientFormulas {
 }
 
 /**
- * What the pictures of items don't tell, in slots outside the board (Labels on Items in Settings): the player's own tier label in the top left corner of
- * machines, hatches, circuits and parts, and a short name on what has no tier, as in the resource pack GTCEuM Indicators. Machines are also turned to
- * show their front (Machines from the Front, `MixinMachineIcons`): on a tilted cube it has less than half of the slot.
+ * What the pictures of items don't tell, in slots outside the board (Labels on Items in Settings): the player's own tier label on machines, hatches, circuits
+ * and parts, and a short name on what has no tier, as in the resource pack GTCEuM Indicators. Machines are also drawn brighter (Bright Machine Icons,
+ * `MixinMachineIcons`): Minecraft gives a cube's front, which says what it is, 40% of the light and the plain top all of it.
  */
 object ClientItemMarks {
-    /** [text] is "RAM" on a chip and its wafer, "T4" on an epoxy board, "Cast" on a mold, "Li" on a battery and "4A" on a hatch. */
-    class Mark(val tier: Voltage?, val text: String)
+    /**
+     * [text] is "RAM" on a chip and its wafer, "T4" on an epoxy board, "Cast" on a mold, "Li" on a battery and "4A" on a hatch. A machine's label is [low], in the
+     * bottom left corner, where nothing but its plain side is: at the top it would hide what stands on the machine. On a tank the amount needs that place.
+     */
+    class Mark(val tier: Voltage?, val text: String, val low: Toggle = OFF)
     val marks = HashMap<ResourceLocation, Mark>()
     val machines = HashMap<Item, Boolean>()
+    /** The brighter pictures of machines; null while one is not drawn yet, or can't be. */
+    val pictures = HashMap<Item, ResourceLocation?>()
+    var painting = OFF
 
     val BOARDS = listOf("resin", "phenolic", "plastic", "epoxy", "fiber_reinforced", "multilayer_fiber_reinforced", "wetware",
         "carbon_mesh_reinforced", "null_infused")
@@ -341,7 +352,8 @@ object ClientItemMarks {
 
     fun of(id: ResourceLocation) = marks.getOrPut(id) {
         val tier = Voltage.fromName(id.path.substringBefore('_')) ?: circuitTier(ItemStack(item(id) ?: return@getOrPut Mark(null, "")))
-        Mark(tier, if (id.namespace == "gtceu" || id.namespace == "kubejs") text(id.path, tier) else "")
+        Mark(tier, if (id.namespace == "gtceu" || id.namespace == "kubejs") text(id.path, tier) else "",
+            toggle(isMachine(block(id)) && !ItemStack(item(id)!!).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent))
     }
     fun text(path: String, tier: Voltage?): String {
         val kind = path.substringBeforeLast('_')
@@ -361,16 +373,59 @@ object ClientItemMarks {
 
     /** Not before a world is open, when our settings can't be read yet. The board's own pictures stay: its cards say all this. */
     val outside get() = Minecraft.getInstance().let { it.level != null && it.screen !is ClientGuiScreen }
-    fun fromTheFront(stack: ItemStack) =
-        machines.getOrPut(stack.item) { isMachine((stack.item as? BlockItem)?.block) } && outside && CoreStorage.frontIcons == ON
+
+    /** The brighter picture of a machine; null for what the game draws. The first time it is painted before the next frame, as this one is half drawn. */
+    fun picture(stack: ItemStack): ResourceLocation? {
+        if (!machines.getOrPut(stack.item) { isMachine((stack.item as? BlockItem)?.block) } || stack.hasTag() || !outside) return null
+        if (painting == ON || CoreStorage.brightIcons == OFF) return null
+        if (stack.item !in pictures) {
+            pictures[stack.item] = null
+            Minecraft.getInstance().tell { pictures[stack.item] = attempt { paint(stack.item) } }
+        }
+        return pictures[stack.item]
+    }
+
+    /** Six times as large as in a slot, so it stays sharp at every GUI scale. */
+    const val SIZE = 96
+    fun paint(item: Item): ResourceLocation {
+        painting = ON
+        val picture = BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB)
+        try {
+            val open = { TextureTarget(SIZE, SIZE, true, Minecraft.ON_OSX).also { it.setClearColor(0f, 0f, 0f, 0f) } }
+            ClientGui.OffScreen.draw(open, { it.destroyBuffers() }) { g, target ->
+                // One lamp, turned and flipped like an item in a slot: all the light on the front (north), 85% on the top and 55% on the left side.
+                RenderSystem.setShaderLights(Vector3f(0.25f, 0.75f, -1f).rotateY(Math.toRadians(225.0).toFloat()).rotateX(Math.toRadians(30.0).toFloat())
+                    .mul(1f, -1f, 1f), Vector3f())
+                g.pose().scale(SIZE / 16f, SIZE / 16f, 1f)
+                g.renderItem(ItemStack(item), 0, 0)
+                g.flush()
+                NativeImage(SIZE, SIZE, false).use { drawn ->
+                    target.bindRead()
+                    drawn.downloadTexture(0, false)
+                    drawn.flipY()
+                    for (i in 0 until SIZE * SIZE) picture.setRGB(i % SIZE, i / SIZE, stronger(drawn.getPixelRGBA(i % SIZE, i / SIZE)))
+                }
+            }
+        } finally {
+            Lighting.setupFor3DItems()
+            painting = OFF
+        }
+        return id("gregsheet:machine/" + keyOf(item).toString().replace(':', '/'))!!.also { ClientGui.SmoothTexture(picture, it, 3) }
+    }
+    /** Half more colour, and the dark parts lighter. Minecraft keeps a pixel as alpha, blue, green, red. */
+    fun stronger(pixel: Int): Int {
+        val (hue, colour, light) = Color.RGBtoHSB(pixel and 0xFF, pixel shr 8 and 0xFF, pixel shr 16 and 0xFF, null)
+        return (pixel and 0xFF000000.toInt()) or (Color.HSBtoRGB(hue, minOf(1f, colour * 1.5f), light.pow(0.8f)) and 0xFFFFFF)
+    }
 
     fun draw(graphics: GuiGraphics, id: ResourceLocation, x: Int, y: Int, z: Float, high: Float) {
         if (CoreStorage.itemLabels == OFF || !outside) return
         val mark = of(id)
-        mark.tier?.let { drawTier(graphics, it, x, y, z) }
+        val low = mark.low == ON
+        mark.tier?.let { drawTier(graphics, it, x, if (low) y + 16 - labelH else y, z) }
         if (mark.text.isEmpty()) return
-        // Under the label, or in the other corner.
-        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (mark.tier != null && high < 16) y + labelH else y, high) }
+        // In the top corner, under a label there, or in the bottom right one.
+        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (!low && mark.tier != null && high < 16) y + labelH else y, if (low) 10.5f else high) }
     }
     /** Item Label Size in Settings: at 100% the label is half as large as on the board. */
     val scale get() = CoreStorage.settings.itemLabelSize / 200f

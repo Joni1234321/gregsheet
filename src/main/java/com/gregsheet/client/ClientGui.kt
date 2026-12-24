@@ -33,8 +33,7 @@ import net.minecraft.client.gui.font.FontSet
 import net.minecraft.client.gui.font.GlyphRenderTypes
 import net.minecraft.client.gui.font.glyphs.BakedGlyph
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.RenderType
+import net.minecraft.client.renderer.*
 import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.commands.*
@@ -101,12 +100,12 @@ fun GuiGraphics.fill(b: Box, color: Int) = fill(b.x, b.y, b.x + b.width, b.y + b
 fun GuiGraphics.outline(b: Box, color: Int) = renderOutline(b.x, b.y, b.width, b.height, color)
 /** Draws a whole texture through the text drawing, in white: the Dark Mode Everywhere mod recolours plain textures, but not that. */
 fun GuiGraphics.picture(texture: ResourceLocation, x: Int, y: Int, w: Int, h: Int) {
-    drawManaged {
-        val quad = bufferSource().getBuffer(RenderType.text(texture))
-        for ((u, v) in listOf(0 to 0, 0 to 1, 1 to 1, 1 to 0)) {
-            quad.vertex(pose().last().pose(), (x + u * w).toFloat(), (y + v * h).toFloat(), 0f).color(-1).uv(u.toFloat(), v.toFloat())
-                .uv2(LightTexture.FULL_BRIGHT).endVertex()
-        }
+    drawManaged { picture(bufferSource(), pose(), texture, x.toFloat(), y.toFloat(), w.toFloat(), h.toFloat()) }
+}
+fun picture(buffer: MultiBufferSource, pose: PoseStack, texture: ResourceLocation, x: Float, y: Float, w: Float, h: Float) {
+    val quad = buffer.getBuffer(RenderType.text(texture))
+    for ((u, v) in listOf(0f to 0f, 0f to 1f, 1f to 1f, 1f to 0f)) {
+        quad.vertex(pose.last().pose(), x + u * w, y + v * h, 0f).color(-1).uv(u, v).uv2(LightTexture.FULL_BRIGHT).endVertex()
     }
 }
 

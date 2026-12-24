@@ -41,7 +41,7 @@ object CoreStorage {
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     val outsideLabels get() = or(settings.outsideLabels, OutsideLabels.EVERYWHERE)
-    val frontIcons get() = or(settings.frontIcons, ON)
+    val brightIcons get() = or(settings.brightIcons, ON)
     val itemLabels get() = or(settings.itemLabels, ON)
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
     val emiFormulas get() = or(settings.emiFormulas, ON)
@@ -245,8 +245,8 @@ object CoreStorage {
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var outsideLabels = OutsideLabels.EVERYWHERE
-        /** In slots outside the board: machines from the front, and what the picture of an item doesn't tell ([com.gregsheet.client.ClientItemMarks]). */
-        var frontIcons = ON
+        /** In slots outside the board: machines lit from the front, and what the picture of an item doesn't tell ([com.gregsheet.client.ClientItemMarks]). */
+        var brightIcons = ON
         var itemLabels = ON
         /** Of the tier labels on items, in percent of half their size on the board. */
         var itemLabelSize = 70
@@ -282,7 +282,7 @@ object CoreStorage {
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
-            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::frontIcons, ::itemLabels,
+            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::brightIcons, ::itemLabels,
             ::itemLabelSize)
 
         fun serializeNBT(tag: CompoundTag) {

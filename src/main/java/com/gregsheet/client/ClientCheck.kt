@@ -874,13 +874,14 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Labels on Items and Machines from the Front, and in the last row what cells, drums and tanks hold, on a chest that only this screen knows of. */
+    /** Labels on Items and Bright Machine Icons, and in the last row what cells, drums and tanks hold, on a chest that only this screen knows of. */
     fun icons() {
         val items = listOf("lv_input_bus", "mv_output_bus", "hv_input_hatch", "ev_output_hatch_4x", "ev_energy_input_hatch", "iv_energy_input_hatch_16a", "lv_macerator",
             "mv_extractor", "electric_blast_furnace", "vacuum_tube", "good_electronic_circuit", "nano_processor", "quantum_processor_mainframe", "hv_electric_motor",
             "ev_emitter", "lv_lithium_battery", "mv_sodium_battery", "epoxy_circuit_board", "ram_chip", "ram_wafer", "highly_advanced_soc", "uhpic_chip", "naquadah_wafer",
             "silicon_boule", "gear_casting_mold", "gear_extruder_mold", "copper_dust").map { id("gtceu:$it")!! }
         onPage({}) {
+            pointInGame(2.0, 200.0)
             shot("icons") {
                 val chest = SimpleContainer(36)
                 items.forEachIndexed { i, it -> chest.setItem(i, ItemStack(item(it)!!, if (i % 2 == 0) 1 else 16)) }

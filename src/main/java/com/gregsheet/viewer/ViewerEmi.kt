@@ -222,7 +222,14 @@ class ViewerEmi : EmiPlugin {
         fun later(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int) { waiting.add(Spot(graphics, shown, x, y)) }
         fun drawWaiting() {
             if (waiting.isEmpty()) return
-            waiting[0].graphics.drawManaged { for (s in waiting) write(s.graphics, s.shown, s.x, s.y, 16f) }
+            waiting[0].graphics.drawManaged {
+                for (s in waiting) {
+                    // Over the machine that EMI drew with all the others, and under its amount.
+                    val picture = s.shown.emiStacks.singleOrNull()?.let { ClientItemMarks.picture(it.itemStack) }
+                    if (picture != null) { s.graphics.layer(185f) { s.graphics.picture(picture, s.x, s.y, 16, 16) } }
+                    write(s.graphics, s.shown, s.x, s.y, 16f)
+                }
+            }
             waiting.clear()
         }
 

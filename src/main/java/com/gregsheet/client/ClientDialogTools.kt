@@ -103,7 +103,7 @@ class ClientDialogTools {
                     g.renderItem(ItemStack(item(id("gtceu:lv_electric_motor"))!!), x, y)
                     ClientItemMarks.drawTier(g, Voltage.LV, x, y, 300f)
                 }
-                check("front_icons", CoreStorage.settings::frontIcons)
+                check("bright_icons", CoreStorage.settings::brightIcons)
             }
             fun formulas() {
                 pick("formulas", FormulaLook.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { look ->
