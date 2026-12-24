@@ -396,3 +396,180 @@ def augment(n,k=None):
             if k is None and m<(14 if a<.5 else 11.6): i.putpixel((x,y),(lit(c,-(u+v)/(m*1.42+.1)*.5) if m>9 else lit((52,55,64),-(u+v)/30))+(255,))
     for z in range(n+1): a=z*TAU/(n+1)-math.pi/2; x,y=15.5+r*math.cos(a),15.5+r*math.sin(a); k is None and d.ellipse((x-2.6,y-2.6,x+2.6,y+2.6),fill=(24,26,32)); d.ellipse((x-1.8,y-1.8,x+1.8,y+1.8),fill=(110,34,32) if k is None else mix((255,80,70),(255,210,190),.7*(k==z))); k is not None and d.point((x-.5,y-.5),fill=WHITE)
     return edged(i) if k is None else i
+# ---- storage: the metals of Sophisticated Storage over any wood, and what brings a barrel or chest to the next one
+METALS=dict(basic=(176,134,82),iron=(214,140,70),gold=(128,134,146),diamond=(120,184,226),netherite=(216,222,236))   # in Monifactory wood, bronze, steel, aluminium and stainless steel
+def planks(w,h,c,down=True,seed=4):
+    """Boards with their grain, from top to bottom or across."""
+    i=new(1).resize((w,h)); d=ImageDraw.Draw(i); r=random.Random(seed); line=lambda a,b,u,v,q:d.line((a,b,u,v) if down else (b,a,v,u),fill=q); W,H=(w,h) if down else (h,w)
+    for a in range(0,W,8):
+        q=lit(c,r.uniform(-.12,.12)); d.rectangle((a,0,a+7,H-1) if down else (0,a,H-1,a+7),fill=q); line(a,0,a,H-1,lit(q,.22)); line(a+7,0,a+7,H-1,lit(q,-.4))
+        for _ in range(H//9): x,y=r.randint(a+1,a+6),r.randint(2,max(3,H-6)); line(x,y,x,min(H-1,y+4),lit(q,-.14))
+    return i
+def frame(d,w,h,c,s=4): [rbox(d,*z,c,.3) for z in ((0,0,w-1,s-1),(0,h-s,w-1,h-1),(0,0,s-1,h-1),(w-s,0,w-1,h-1))]
+def fittings(d,w,h,name,corners,rims,x=0,y=0):
+    """The metal on one side: a plate on every corner of the block, from steel along its edges, from aluminium down them as well. corners are pairs of 0 and 1, rims some of TBLR."""
+    n,c=list(METALS).index(name),METALS[name]; g=(0,12,15,18,20)[n]; u,v=x+w-1,y+h-1
+    for k,z,least in (('T',(x,y,u,y+3),2),('B',(x,v-3,u,v),2),('L',(x,y,x+3,v),3),('R',(u-3,y,u,v),3)): k in rims and n>=least and rbox(d,*z,c,.45)
+    for a,b in corners:
+        X,Y=(x,u)[a],(y,v)[b]; s,t=1-2*a,1-2*b; m=min(g,h-1); p=((X,Y),(X+s*g,Y),(X+s*g,Y+t*min(5,m)),(X+s*5,Y+t*m),(X,Y+t*m)); d.polygon(p,fill=c); d.line((*p[2],*p[3]),fill=lit(c,-.4)); d.line((*p[0],*p[1]),fill=lit(c,-.35 if b else .4)); d.rectangle((X+s*3-1,Y+t*3-1,X+s*3+1,Y+t*3+1),fill=lit(c,.65))
+ALL4=[(a,b) for a in (0,1) for b in (0,1)]
+def hoops(d,c,n=0): [(rbox(d,0,y,63,y+7,c,.45),[d.rectangle((x,y+3,x+1,y+4),fill=lit(c,.6)) for x in range(3,63,(16,12,10,8,6)[n])]) for y in (12,44)]
+def barrel(face,c):
+    """Of plain wood: its side with two iron hoops, its bottom, or the lid, shut or open."""
+    i=planks(64,64,c,face=='side'); d=ImageDraw.Draw(i)
+    if face=='side': hoops(d,(70,68,72)); return i
+    frame(d,64,64,lit(c,.08 if 'top' in face else -.1)); p=i.load()
+    for y in range(4,60):
+        for x in range(4,60):
+            m=math.hypot(x-31.5,y-31.5)
+            if face=='top_open' and m<24: p[x,y]=lit(c,-.86+.14*max(0,m-14)/10)+(255,)
+            elif 'top' in face and m>=(24 if face=='top_open' else 27): p[x,y]=lit(p[x,y][:3],-.28)+(255,)
+            if 'top' in face and abs(m-(24 if face=='top_open' else 27))<.8: p[x,y]=lit(c,-.5)+(255,)
+    if face=='top': handle(d)
+    return i
+def handle(d): d.rectangle((11,31,20,40),fill=(44,46,54)); rbox(d,12,32,19,39,(150,156,168),.5); d.rectangle((14,34,17,37),fill=(60,64,74))
+def barrel_metal(name,side):
+    """What a metal adds to a barrel: its hoops in that metal, and from steel a lock with a lamp more for every step."""
+    n,c=list(METALS).index(name),METALS[name]; i=new(64); d=ImageDraw.Draw(i); side and hoops(d,c,n); side and n>2 and rbox(d,0,29,63,34,c,.45); fittings(d,64,64,name,ALL4,'TBLR')
+    if side and n>1:
+        k=(0,0,7,9,12)[n]; rbox(d,32-k,32-k,31+k,31+k,c,.45); d.rectangle((34-k,34-k,29+k,29+k),fill=lit(c,-.55))
+        for a in range(n-1): x=round(32+(a-(n-2)/2)*6); d.rectangle((x-2,30,x+1,33),fill=GOLD if n>3 else lit(c,.5))
+    return i
+# A chest unfolded, in pixels of its 64 x 64 picture: x, y, width, height, corners, rims, and straps on the front, the back and the lid. It lies upside down there. Of a double chest only the outer end has metal.
+def chest_sides(half):
+    x=(0,14,28,42,56) if not half else (0,14,29,43,58); ends={'':'LR','left_':'','right_':'LR'}[half],{'':'LR','left_':'R','right_':'L'}[half],{'':'LR','left_':'LR','right_':''}[half],{'':'LR','left_':'L','right_':'R'}[half]; cap={'':'LR','left_':'R','right_':'L'}[half]
+    at=lambda e,rows:[('LR'.index(k),b) for k in e for b in rows]; w=x[2]-x[1]; l=[(x[2],0,w,14,at(cap,(0,1)),'TB'+cap,True),(x[1],19,w,14,at(cap,(0,1)),'TB'+cap,False)]
+    for k in range(4): l+=[(x[k],14,x[k+1]-x[k],5,at(ends[k],(1,)),'B'+ends[k],k%2==1),(x[k],33,x[k+1]-x[k],10,at(ends[k],(0,)),'T'+ends[k],k%2==1)]
+    return [s for s in l if s[4] or s[6]]
+SHULKER=[(16,0,16,16,ALL4,'TBLR',False),(32,28,16,16,ALL4,'TBLR',False),*((x,16,16,12,[(0,0),(1,0)],'TLR',False) for x in range(0,64,16)),*((x,44,16,8,[(0,1),(1,1)],'BLR',False) for x in range(0,64,16))]
+def unfolded_metal(name,sides,old):
+    """The metal on a chest or shulker box, 256 x 256. old is the picture it had: its latch stays, in the new metal."""
+    n,c=list(METALS).index(name),METALS[name]; i=new(256); d=ImageDraw.Draw(i)
+    for x,y,w,h,corners,rims,straps in sides:
+        o=new(1).resize((w*4,h*4)); e=ImageDraw.Draw(o); s=(0,0,0,6,9)[n]
+        if straps and s: [(rbox(e,round(w*4*f-s/2),0,round(w*4*f+s/2),h*4-1,c,.45),[e.rectangle((round(w*4*f)-1,b,round(w*4*f),b+1),fill=lit(c,.6)) for b in range(5,h*4-3,10)]) for f in (.27,.73)]
+        fittings(e,w*4,h*4,name,corners,rims); i.alpha_composite(o,(x*4,y*4))
+    latch=old.convert('RGBA').resize((256,256),0).crop((0,0,24,20)) if sides is not SHULKER else None
+    if latch: q=latch.load(); [q.__setitem__((x,y),lit(c,(q[x,y][0]-190)/170)+(255,)) for x in range(24) for y in range(20) if q[x,y][3]]; i.paste(latch,(0,0)); n>1 and [d.rectangle((x+3,9,x+4,12),fill=GOLD) for x in (4,16) if latch.getpixel((x+7,9))[3]]
+    return i
+def chest_wood(old,half,c=None):
+    """The outside of a chest in finer boards, its inside as it was."""
+    i=old.convert('RGBA').resize((256,256),0)
+    for x,y,w,h,*_ in ((*s,0) for s in ([(z[0],z[1],z[2],z[3]) for z in chest_sides(half)]+[(0,14,14,5),(0,33,14,10)]*(half!='left_')+[(29,14,14,5),(29,33,14,10)]*(half=='left_'))):
+        q=c or old.convert('RGB').crop((x+3,y+1,x+w-3,y+h-1)).resize((1,1),Image.BOX).getpixel((0,0)); o=planks(w*4,h*4,q,False,x+y); frame(ImageDraw.Draw(o),w*4,h*4,lit(q,-.42)); i.paste(o,(x*4,y*4))
+    return i
+def under(i,old): o=i.copy(); o.putalpha(old.convert('RGBA').getchannel('A').resize(i.size,0)); return o   # only where the old picture had something
+def step_up(a,b):
+    """From one metal, below, to another, above, with an arrow for every step."""
+    l=list(METALS); c,q=METALS[a],METALS[b]; m=l.index(b)-l.index(a); i=new(); d=ImageDraw.Draw(i); rbox(d,3,3,28,15,q,.4); rbox(d,3,16,28,28,c,.4); d.rectangle((7,7,24,24),fill=(58,42,28)); low=16-(5*m+2)/2+5*(m-1)
+    for z in range(m):
+        y=round(low-z*5); k=lit(mix(c,q,(z+1)/m),.12)
+        for w in range(7): [(d.point((x,y+w-1),fill=lit(k,.5)),d.line((x,y+w,x,y+w+1),fill=k),d.point((x,y+w+2),fill=(26,18,12))) for x in (15-w,16+w) if y+w<24]
+    [d.rectangle((x,4,x+1,5),fill=GOLD if b=='netherite' else lit(q,.6)) for x in (4,26)]; return edged(i)
+def first_step():
+    """From a chest of the game itself to one with upgrades."""
+    i=new(); d=ImageDraw.Draw(i); c=METALS['basic']; rbox(d,3,3,28,28,c,.4); d.rectangle((7,7,24,24),fill=(58,42,28)); d.polygon(((15.5,8),(23,16),(18,16),(18,23),(13,23),(13,16),(8,16)),fill=(226,60,50)); d.line((15,8,8,15),fill=(255,150,130)); return edged(i)
+def crafter_side(name,i):
+    """Of a Package Crafter: a parcel, bigger with every tier, and the arms that fill it."""
+    n,c=list(TABLES).index(name),TABLES[name]; i=i.copy(); d=ImageDraw.Draw(i); frame(d,64,64,lit(IRON,.1),6); d.rectangle((9,9,54,54),fill=(20,22,28)); [d.rectangle((9,y,54,y+1),fill=c) for y in (9,53)]; s=9+n; q=(186,132,82); rbox(d,32-s,33-s,31+s,32+s,q,.45); d.rectangle((29,33-s,34,32+s),fill=(238,212,150)); d.rectangle((32-s,30,31+s,32),fill=lit(q,-.25))
+    for z in range(n+1): y=round(33+(z-n/2)*(30/(n+1))); [rbox(d,a,y-1,b,y+1,(150,156,170),.4) for a,b in ((10,30-s),(33+s,53))]; [d.rectangle((x,y-1,x+1,y+1),fill=c) for x in (30-s,32+s)]
+    [d.rectangle((x,y,x+3,y+3),fill=c) for x in (1,59) for y in (1,59)]; return i
+def crafter_bottom(name,i): i=i.copy(); d=ImageDraw.Draw(i); frame(d,64,64,lit(IRON,.1),6); [d.rectangle((x,y,x+3,y+3),fill=TABLES[name]) for x in (1,59) for y in (1,59)]; return i
+# ---- furnaces, warp cores, credits, legs, fuel, thrusters and what is made of colours
+FURNACES=dict(iron=((206,210,218),(255,120,40)),copper=((222,124,88),(255,146,44)),silver=((196,214,222),(255,172,60)),gold=((250,206,80),(255,208,90)),diamond=((96,220,226),(120,200,255)),obsidian=((58,46,84),(190,110,255)),netherite=((78,70,76),(80,250,226)))   # in the order they are made from each other; the metal and its fire
+def furnace(name,i,face='front',k=None):
+    """On its metal: more ovens, more vents and a bigger, hotter fire for every step; k, of 12, burns."""
+    n,(c,q)=list(FURNACES).index(name),FURNACES[name]; i=i.copy(); d=ImageDraw.Draw(i); p=i.load(); frame(d,64,64,lit(c,.05),6); m=(1,1,2,2,3,3,4)[n]; s=44/m; on=k is not None; t=(k or 0)/12
+    if face=='side': [(rbox(d,14,y,49,y+2,lit(c,-.35)),d.line((16,y+1,47,y+1),fill=mix(lit(c,-.5),q,.55))) for y in range(12,12+6*(n+1),6)]
+    if face=='top':
+        for z in range(m): x=round(10+(z+.5)*s); r=min(12,round(s/2)-2); rbox(d,x-r,18,x+r-1,45,lit(c,-.3),.4); d.rectangle((x-r+2,20,x+r-3,43),fill=mix((22,18,20),q,.35)); [d.line((x-r+2,y,x+r-3,y),fill=(24,22,26)) for y in range(22,43,4)]
+    if face=='front':
+        h=(18,24,24,28,28,32,34)[n]; top=57-h; rbox(d,8,top-2,55,57,lit(c,-.45),.3); d.rectangle((10,top,53,55),fill=mix((18,14,16),q,.16*on))
+        for x in range(10,54) if on else ():
+            u=(x-10)/44; f=h*(.5+.22*math.sin(TAU*(u*(m+1.5)+t)+n)+.12*math.sin(TAU*(u*(2*m+3)-2*t)+2*n))
+            for y in range(top,56):
+                if (v:=(55-y)/f)<1: p[x,y]=mix(mix((255,250,226),q,min(1,v*1.9)),lit(q,-.55),max(0,v*1.6-.7))+(255,)
+        for z in range(1,m): x=round(10+z*s); rbox(d,x-2,top,x+1,55,lit(c,-.1),.4)
+        d.line((10,52,53,52),fill=lit(c,-.5)); w=51 if n<2 else 40
+        for y in range(9,9+5*(n//2+1),5):
+            if y+2<top-3: d.rectangle((12,y,w,y+2),fill=(26,24,28)); d.line((12,y+2,w,y+2),fill=mix((40,36,40),q,.7 if on else .1))
+        if n>1: [d.rectangle((44+a%3*4,9+a//3*4,46+a%3*4,11+a//3*4),fill=q if on else (70,74,84)) for a in range(n)]
+    [d.rectangle((x-1,y-1,x+1,y+1),fill=GOLD if n>3 else lit(c,.45)) for x in (2,60) for y in (2,60)]; return i
+def warp(big,control,i,k=0):
+    """A tunnel that turns, in 8 pictures; the universal one has more arms, all colours and gold around it, a controller a small screen."""
+    c,q=((52,55,63),(180,110,255)) if big else ((206,212,222),(90,200,255)); i=i.copy(); d=ImageDraw.Draw(i); p=i.load(); arms=5 if big else 3; frame(d,64,64,lit(c,.05),6)
+    for y in range(8,56):
+        for x in range(8,56):
+            u,v=x-31.5,y-31.5; m=math.hypot(u,v)
+            if m<24:
+                a=math.atan2(v,u)/TAU; s=(a*arms+math.log(m+1)*1.5-k/8)%1; f=max(0,1-abs(s-.5)*3.2); o=mix(mix((10,10,20),q,.18+.5*(m/24)*f),WHITE,min(1,max(0,1-m/9)*1.5)); o=mix(o,rainbow(a+m/40),.55*f) if big else o
+                p[x,y]=(lit(GOLD if big else STEEL,-(u+v)/(m*1.42)*.5) if m>21.5 else o)+(255,)
+    for a in [(z+.5)*TAU/(8 if big else 4) for z in range(8 if big else 4)]: x,y=round(31.5+26.5*math.cos(a)),round(31.5+26.5*math.sin(a)); d.rectangle((x-1,y-1,x+1,y+1),fill=q)
+    if control: rbox(d,20,46,43,57,lit(c,-.2),.4); d.rectangle((22,48,41,55),fill=(12,16,22)); [d.rectangle((24+z*4,54-h,26+z*4,54),fill=q) for z,h in enumerate((2,4,3,5))]
+    return i
+CREDITS=dict(copper=(232,122,82),cupronickel=(222,164,140),silver=(206,214,236),gold=(252,210,78),platinum=(240,240,206),osmium=(110,130,220),naquadah=(74,78,90),neutronium=(238,240,250))
+def credit(name):
+    """GregTech's money: a star with a point more and a finer rim for every metal."""
+    n,c=list(CREDITS).index(name),CREDITS[name]; i=new(); p=i.load(); d=ImageDraw.Draw(i); dark=name=='naquadah'
+    for y in range(32):
+        for x in range(32):
+            u,v=x-15.5,y-15.5; m=math.hypot(u,v); a=math.atan2(u,-v)/TAU; s=4.2+5.4*(abs((a*(n+3))%1-.5)*2)**1.3
+            if m<14.4: p[x,y]=(lit(c,-(u+v)/(m*1.42+.1)*.5-.3*((a*(16+n*2))%1<.4)) if m>12 else lit(c,-.45) if m>11 else (lit((150,240,160),.2-.03*(u+v)) if dark else lit(c,.55-.03*(u+v))) if m<s else lit(c,-.18-.012*(u+v)))+(255,)
+    d.arc((12.5,12.5,18.5,18.5),40,320,fill=(16,40,24) if dark else (40,44,54)); n>5 and [d.point((15.5+9.8*math.cos(a),15.5+9.8*math.sin(a)),fill=WHITE) for a in [z*TAU/6 for z in range(6)]]; return edged(i)
+def legs(t,c,q):
+    """Exoskeleton Legs: two rods with a lit knee, then a second pair, plates on the thigh, the shin and the side."""
+    n=TIERS.index(t); q={1:(120,200,255),4:(232,150,255)}.get(n) or shine(q); i=new(); d=ImageDraw.Draw(i); rbox(d,5,2,26,6,lit(c,-.05),.45); d.rectangle((13,3,18,5),fill=q)
+    for s in (0,1):
+        X=lambda a:31-a if s else a; at=lambda a,b,u,v:(min(X(a),X(u)),b,max(X(a),X(u)),v); box=lambda a,b,u,v,k:rbox(d,*at(a,b,u,v),k,.45); lamp=lambda *z:d.rectangle(at(*z),fill=q)
+        box(7,7,8,27,(92,97,110)); n>1 and box(12,7,12,27,(92,97,110)); n>2 and box(5,8,12,14,c); n>3 and box(5,19,12,25,c); n>4 and (box(3,8,4,23,lit(c,.15)),lamp(3,10,4,12)); d.line((X(10),8,X(10),26),fill=(206,212,222)); n>1 and d.line((X(9),14,X(9),19),fill=lit(q,-.1))
+        box(6,15,12,18,lit(c,-.3)); lamp(8,16,10,17); box(4 if n>2 else 5,27,13,30,lit(c,-.05)); lamp(5,30,13,30); n>2 and lamp(8,10,9,12); n>3 and lamp(8,21,9,23)
+    return edged(i)
+def pellet(c,glow=None):
+    """Of naquadah fuel, with a hole; ready for a rod it has glowing lines."""
+    i=new(); d=ImageDraw.Draw(i)
+    for x in range(8,24): t=round(3*(1-math.sqrt(1-((x-15.5)/8)**2))); d.line((x,8+t,x,24-t),fill=lit(c,.5*math.cos(((x-7.5)/16-.28)*math.pi*1.25)-.1))
+    d.ellipse((8,6,23,12),fill=lit(c,.35)); d.ellipse((12,8,19,10),fill=glow or lit(c,-.35)); glow and [d.line((8,y,23,y),fill=mix(c,glow,.7)) for y in (15,19)]; return edged(i)
+RODS=dict(empty_fuel_rod=None,naquadah_fuel_rod=(70,150,90),hot_naquadah_fuel_rod=(255,170,60),hot_depleted_naquadah_fuel_rod=(230,90,40),depleted_naquadah_fuel_rod=(98,82,60))
+def rod(name,k=0):
+    """A glass rod with what is in it: four pellets, green and fresh, glowing hot (k, of 8, breathes) or used up, with holes."""
+    c=RODS[name]; hot,spent='hot' in name,'depleted' in name; i=new(); d=ImageDraw.Draw(i)
+    for x in range(10,22): f=.55*math.cos(((x-9.5)/12-.28)*math.pi*1.25)-.14; [d.line((x,a,x,b),fill=lit((176,184,198),f)) for a,b in ((2,6),(25,29))]; d.line((x,7,x,24),fill=lit((44,50,62),f*.6))
+    for y in range(8,24,4) if c else ():
+        z=y//4-2; [d.line((x,y,x,y+2),fill=lit(mix(c,WHITE,.5*(1-abs(x-15.5)/5)*hot),.35*math.cos(((x-11.5)/8-.28)*math.pi*1.25)-.05)) for x in range(12,20)]
+        if spent: d.point((13+z*2%6,y+1),fill=lit(c,-.55)); d.point((17-z%3,y+2),fill=lit(c,-.6))
+        elif not hot: d.point((13,y+1),fill=(170,255,180))
+    [d.line((x,7,x,24),fill=(120,132,150)) for x in (10,21)]; d.rectangle((13,0,18,1),fill=(120,126,140)); c or d.line((12,8,12,23),fill=(230,240,250)); i=edged(i)
+    if hot: g=new(); [g.putpixel((x,y),c+(round((105+30*math.cos(TAU*k/8))*max(0,1-math.hypot(max(0,abs(x-15.5)-6),max(0,abs(y-15.5)-8))/7)),)) for x in range(32) for y in range(32)]; g.alpha_composite(i); return g
+    return i
+THRUSTERS=dict(conductive_iron=((225,150,130),(200,60,50)),electrical_steel=((178,192,193),(110,220,190)),energetic=((255,181,69),(225,90,40)),vibrant=((164,255,112),(60,230,90)),dark_soularium=((124,103,77),(190,90,220)),leadstone=((126,111,130),(255,150,60)),hardened=((214,222,214),(255,170,70)),reinforced=((250,235,120),(255,206,90)),resonant=((50,140,130),(110,240,220)),fluxed=((255,107,15),(255,230,120)))
+def thruster(name):
+    """Of a jetpack: two ladders of five, Ender IO's and Thermal's, whose have a tank on each side. More rings, more nozzles, a longer flame."""
+    o=list(THRUSTERS).index(name); n=o%5; c,q=THRUSTERS[name]; i=new(); d=ImageDraw.Draw(i); w=5+n; m=(1,1,2,2,3)[n]; s=(2*w+4)/m
+    for x in range(16-w,16+w): f=.55*math.cos(((x-15.5+w)/(2*w)-.28)*math.pi*1.25)-.14; d.line((x,3+round(2*((x-15.5)/w)**2),x,15),fill=lit(c,f)); [d.point((x,y),fill=lit(STEEL if n<4 else GOLD,f)) for y in range(6,16,(9,5,4,3,2)[n])]
+    if o>4: [rbox(d,x,8,x+1,14,lit(c,-.3),.4) for x in (14-w,16+w)]
+    for z in range(m):
+        at=15.5+(z-(m-1)/2)*s; h=min(6,s/2-.3); tall=5+n
+        for y in range(16,32):
+            r=h*(.5+.5*(y-15)/6) if y<22 else h*.8*(1-(y-22)/tall)
+            for x in range(32):
+                if y<22+tall and abs(x-at)<=r: i.putpixel((x,y),(lit((104,110,124),.5*math.cos(((x-at+r)/(2*r+.01)-.28)*math.pi*1.25)-.1) if y<22 else mix(WHITE,q,min(1,(y-22)/tall*1.6+abs(x-at)/(r+.1)*.5)))+(255,))
+    d.rectangle((14,9 if n<3 else 8,17,11),fill=q); return edged(i)
+HUES=dict(red=(255,50,40),orange=(255,146,40),yellow=(255,230,50),lime=(170,250,50),green=(60,235,70),teal=(40,240,160),cyan=(60,230,250),azure=(50,160,255),blue=(60,90,255),indigo=(140,80,255),magenta=(255,60,230),rose=(255,60,140))
+STEPS='red yellow green cyan blue magenta orange lime teal azure indigo rose'.split()   # in which the rays of the core light up
+def prism(n,k=0):
+    """A Prismatic Core: a colour wheel with n of its 12 rays lit; the full one is a white star, whose rays grow and shrink in 8 pictures."""
+    i=new(); d=ImageDraw.Draw(i); lamps=STEPS[:n]
+    for z,h in enumerate(HUES):
+        a=z*TAU/12-TAU/4; r,R,w=(6.5,14.6,.2) if z%2==0 else (8.5,12.6,.14); c=HUES[h] if h in lamps else (58,62,74); at=lambda r,b:(15.5+r*math.cos(b),15.5+r*math.sin(b)); d.polygon((at(r,a),at((r+R)/2,a-w),at(R,a),at((r+R)/2,a+w)),fill=c); d.line((*at(r+1,a),*at(R-1.5,a)),fill=lit(c,.5 if h in lamps else .12))
+    for y in range(9,23):
+        for x in range(9,23):
+            u,v=x-15.5,y-15.5; m=math.hypot(u,v); q=(70,74,86) if not n else HUES[lamps[-1]] if n<6 else mix(WHITE,rainbow(math.atan2(v,u)/TAU),m/5.6*(.9 if n<12 else .45))
+            if m<5.6: i.putpixel((x,y),(lit((110,116,130),-(u+v)/9) if m>4.4 and n<12 else mix(q,WHITE,max(0,.7-m/5)) if n else q)+(255,))
+    if n==12: r=11+2.5*math.cos(TAU*k/8); d.line((15.5-r,15.5,15.5+r,15.5),fill=WHITE); d.line((15.5,15.5-r,15.5,15.5+r),fill=WHITE)
+    return edged(i)
+def chroma(name,k=0):
+    """A Chromatic Capacitor: light of one colour behind glass, which streams upwards in 8 pictures."""
+    c=HUES.get(name); i=new(); d=ImageDraw.Draw(i)
+    for x in range(9,23): f=.55*math.cos(((x-8.5)/14-.28)*math.pi*1.25)-.14; [d.line((x,a,x,b),fill=lit(STEEL,f)) for a,b in ((3,7),(24,28))]; d.line((x,8,x,23),fill=lit((34,38,48),f*.5))
+    if c: [i.putpixel((x,y),mix(lit(c,-.35),mix(c,WHITE,.55*f),f*(.55+.45*math.sin(TAU*(y/8+k/8)+x*.6)))+(255,)) for x in range(11,21) for y in range(9,23) for f in (1-abs(x-15.5)/5.5,)]
+    [d.line((x,8,x,23),fill=(150,160,176)) for x in (9,22)]; d.line((11,9,11,22),fill=mix(c or (90,96,110),WHITE,.7)); [d.rectangle((x,y,x+1,y+2),fill=GOLD) for x in (12,18) for y in (0,29)]; return edged(i)

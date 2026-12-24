@@ -1,8 +1,8 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
-from PIL import Image,ImageDraw,ImageFilter
+from PIL import Image,ImageChops,ImageDraw,ImageFilter
 from tiers import *
-import goods,insides,suits,materials,tools,screens,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
+import goods,insides,suits,materials,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -944,6 +944,41 @@ def pack(name,text):
             if n not in (('tier_1_plus','tier_5') if m=='backpacks' else ('starter_tier',)): put(item_at(f'sophisticated{m}:item/stack_upgrade_{n}'),goods.stack_upgrade(n,m=='storage'))
     for k in range(4): f=item_at(f'thermal:item/augments/upgrade_augment_{k+1}')[:-4]; put(f+'.png',goods.augment(k)); put(f+'_lights.png',film([goods.augment(k,m) for m in range(max(2,k+1))]),moves(8))
     put(item_at('thermal:item/augments/upgrade_augment_anim'),clear)
+    # Package Crafters like those tables; barrels, chests and shulker boxes of Sophisticated Storage: finer wood, and metal that lies over any wood or dye
+    for n,k in (('advanced',''),('elite',''),('ultimate',''),('epic','ex')):
+        f=f'packagedex{k}crafting:block/{n}_crafter_'; put(item_at(f+'top'),film([goods.table_top(n,iron,q) for q in (0,.22)]),moves(30,True)); put(item_at(f+'side'),goods.crafter_side(n,iron)); put(item_at(f+'bottom'),goods.crafter_bottom(n,iron))
+    S=zipfile.ZipFile(glob.glob(os.path.join(mods,'sophisticatedstorage-*.jar'))[0]); was=lambda k:Image.open(io.BytesIO(S.read(item_at('sophisticatedstorage:'+k)))); store=lambda k,i:put(item_at('sophisticatedstorage:'+k),i)
+    for n in 'acacia bamboo birch cherry crimson dark_oak jungle mangrove oak spruce warped'.split():
+        c=was(f'block/{n}_barrel_bottom').convert('RGB').resize((1,1),Image.BOX).getpixel((0,0)); [store(f'block/{n}_barrel_{k}',goods.barrel(k,goods.lit(c,.1))) for k in ('side','top','top_open','bottom')]; [store(f'entity/chest/{h}{n}',goods.chest_wood(was(f'entity/chest/{h}{n}'),h)) for h in ('','left_','right_')]
+    for k in ('side','top','top_open','bottom'):   # what the dye colours: the boards and their rim
+        for q in ('main','accent'):
+            f='block/barrel_{}_tintable_{}'.format(k[:3] if k[:3]=='top' else k,q)+'_open'*(k=='top_open'); k=='top_open' and q=='accent' or store(f,goods.under(goods.barrel(k,(222,226,234)),was(f)))
+    for h in ('','left_','right_'):
+        for q in ('main','accent'): f=f'entity/chest/{h}tintable_{q}'; store(f,goods.under(goods.chest_wood(was(f),h,(222,226,234)),was(f)))
+    i=goods.new(64); goods.hoops(ImageDraw.Draw(i),(70,68,72)); store('block/barrel_metal_bands',i); i=goods.new(64); goods.handle(ImageDraw.Draw(i)); store('block/barrel_handle',i)
+    for n in list(goods.METALS)[1:]:
+        for k in ('side','top','bottom'): store(f'block/{n}_barrel_{k}',goods.barrel_metal(n,k=='side'))
+        for h in ('','left_','right_'): f=f'entity/chest/{h}{n}_tier'; store(f,goods.unfolded_metal(n,goods.chest_sides(h),was(f)))
+        f='entity/shulker_box/tintable_main'; i=was('entity/shulker_box/no_tint').convert('RGBA'); i.alpha_composite(was(f).convert('RGBA')); i.alpha_composite(was('entity/shulker_box/tintable_accent').convert('RGBA')); m=goods.unfolded_metal(n,goods.SHULKER,i); m.putalpha(ImageChops.multiply(m.getchannel('A'),i.getchannel('A').point(lambda v:255*(v>0)).resize((256,256),0))); store(f'entity/shulker_box/{n}_tier',m)
+    for a,b in itertools.combinations(goods.METALS,2): store(f'item/{a}_to_{b}_tier_upgrade',goods.step_up(a,b))
+    store('item/basic_tier_upgrade',goods.first_step())
+    # furnaces, each with a top of its own, and warp cores
+    for n,(c,_) in goods.FURNACES.items():
+        f=f'ironfurnaces:block/{n}_furnace_'; i=skin(c,0,.06).resize((64,64),Image.NEAREST); put(item_at(f+'front'),goods.furnace(n,i)); put(item_at(f+'front_on'),film([goods.furnace(n,i,k=k) for k in range(12)]),moves(2)); [put(item_at(f+k),goods.furnace(n,i,k)) for k in ('side','top')]
+        for k in ('','_on'): z.writestr(f'assets/ironfurnaces/models/block/{n}_furnace{k}.json',json.dumps({'parent':'minecraft:block/orientable','textures':{'top':f+'top','front':f+'front'+k,'side':f+'side'}}))
+    for n,big in (('warp',0),('universal_warp',1)):
+        i=skin((52,55,63) if big else (206,212,222),0,.05).resize((64,64),Image.NEAREST); [put(item_at(f'kubejs:block/microverse/component/{n}_{k}'),film([goods.warp(big,k!='core',i,m) for m in range(8)]),moves(3,True)) for k in ('core','controller')]
+    # credits, Exoskeleton Legs, naquadah fuel, the thrusters of jetpacks (KubeJS colours their first four layers, so ours is the fifth) and what is made of colours
+    for n in goods.CREDITS: put(item_at(f'gtmutils:item/{n}_credit'),goods.credit(n))
+    for t in TIERS[1:6]: put(item_at(f'gtexolegs:item/{t.lower()}_exoskeleton_legs'),goods.legs(t,hull(t),LABEL[t]))
+    flat=lambda n,l:z.writestr(f'assets/kubejs/models/item/{n}.json',json.dumps({'parent':'minecraft:item/generated','textures':{f'layer{k}':f for k,f in enumerate(l)}})); f='kubejs:item/lines/naquadah_fuel/'
+    for n in goods.RODS: l=[goods.rod(n,k) for k in range(8 if 'hot' in n else 1)]; put(item_at(f+n),film(l),moves(4) if l[1:] else None); n[0]=='e' or flat(n,[f+n])
+    for n,c,g in (('unsintered_naquadah_fuel_pellet',(92,84,96),None),('naquadah_fuel_pellet',(58,64,62),(90,210,110)),('depleted_naquadah_fuel_pellet',(104,88,64),None)): put(item_at(f+n),goods.pellet(c,g)); flat(n,[f+n])
+    f='kubejs:item/microverse/component/thruster/'
+    for n in goods.THRUSTERS: put(item_at(f+n),goods.thruster(n)); flat(n+'_thruster',['gtceu:block/void']*4+[f+n])
+    f='kubejs:item/lines/prismac/infinity/core/'
+    for k,n in enumerate(('0_blank','1_red','2_yellow','3_green','4_cyan','5_blue','6_prismatic','7_orange','8_lime','9_teal','a_azure','b_indigo','c_supercritical_prismatic')): put(item_at(f'{f}{n}_core'),*((goods.prism(k),) if k<12 else (film([goods.prism(12,m) for m in range(8)]),moves(3))))
+    for n in ('empty','red','yellow','green','cyan','blue','magenta'): put(item_at(f'kubejs:item/lines/prismac/capacitor/chromatic_capacitor_{n}'),*((film([goods.chroma(n,k) for k in range(8)]),moves(3)) if n!='empty' else (goods.chroma(n),)))
     # batteries by their charge, their hulls, and the chips with the wafers they are cut from
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
