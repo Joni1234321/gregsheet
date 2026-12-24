@@ -20,7 +20,7 @@ import net.minecraft.client.renderer.texture.*
 import net.minecraft.client.resources.model.*
 import net.minecraft.core.*
 import net.minecraft.server.MinecraftServer
-import net.minecraft.util.RandomSource
+import net.minecraft.util.*
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.*
 import net.minecraft.world.level.*
@@ -63,25 +63,32 @@ object CompatGregtechPipes {
 
     /** A ring where a pipe ends, or a line along a cable in the colour of its metal. */
     enum class Mark { RING, LINE, NONE }
+    const val YELLOW = 0xFFFFD040.toInt()
     fun picture(name: String): TextureAtlasSprite? = blockPicture("gregsheet:block/pipe/$name")
     fun blockPicture(name: String): TextureAtlasSprite? = Minecraft.getInstance().modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS)
         .getSprite(id(name)!!).takeIf { it.contents().name() != MissingTextureAtlasSprite.getLocation() }
 
     /**
-     * How much of its amps a cable carries, as the line along it shows: dark at rest, brighter with more, glowing from about half, red when it is nearly full.
-     * Each starts at that share of the cable's amps.
+     * How much of its amps a cable or wire carries, as the line along it shows: brighter with more, glowing from about half, red when it is nearly full. At rest
+     * a cable's line is dark and a wire has none. Each starts at that share of the amps.
      */
     enum class Load(val from: Double, val color: Int, val glow: Int) {
         IDLE(0.0, 0x555555, 0), LOW(Double.MIN_VALUE, 0x999999, 0), HALF(.4, 0xCCCCCC, 7), HIGH(.7, 0xFFFFFF, 15), FULL(.9, 0xEB3830, 15);
-        /** The line keeps the metal's colour, only darker or brighter, but red is red on every metal. */
-        fun on(line: BakedQuad) = BakedQuad(line.vertices.clone(), if (this == FULL) -1 else line.tintIndex, line.direction, line.sprite, line.isShade).also {
-            QuadTransformers.applyingColor(color or (255 shl 24)).andThen(QuadTransformers.settingEmissivity(glow)).processInPlace(it)
+        /** A cable's line keeps the metal's colour, only darker or brighter. On a bare wire that would hardly show, so there it is yellow. Red is red on both. */
+        fun on(line: BakedQuad, mark: Mark): BakedQuad {
+            val metal = mark == Mark.LINE && this != FULL
+            val strong = 255 shl 24 or color
+            // Half as dark as on a cable: dark yellow is a muddy green.
+            val shown = if (metal || this == FULL) strong else FastColor.ARGB32.multiply(FastColor.ARGB32.lerp(.5f, strong, -1), YELLOW)
+            return BakedQuad(line.vertices.clone(), if (metal) line.tintIndex else -1, line.direction, line.sprite, line.isShade).also {
+                QuadTransformers.applyingColor(shown).andThen(QuadTransformers.settingEmissivity(glow)).processInPlace(it)
+            }
         }
     }
 
     /**
-     * GregTech tells the client nothing about amps, so they come from the world's server, which runs in the same game: once a second, for the cables around the
-     * player. Only the parts of the world where a cable's load changed are drawn again. On someone else's server cables have their plain look.
+     * GregTech tells the client nothing about amps, so they come from the world's server, which runs in the same game: once a second, for the cables and wires
+     * around the player. Only the parts of the world where a load changed are drawn again. On someone else's server they have their plain look.
      */
     object Loads {
         /** In chunks. */
@@ -116,8 +123,7 @@ object CompatGregtechPipes {
                 val used = HashMap<BlockPos, Double>()
                 for (chunk in near.values) {
                     for (cable in chunk.blockEntities.values) {
-                        if (cable !is CableBlockEntity || !(cable.pipeType as Insulation).isCable) continue
-                        cable.averageAmperage.let { if (it > 0) { used[cable.blockPos] = it / cable.maxAmperage } }
+                        if (cable is CableBlockEntity && cable.averageAmperage > 0) { used[cable.blockPos] = cable.averageAmperage / cable.maxAmperage }
                     }
                 }
                 nanos += System.nanoTime() - from
@@ -199,8 +205,12 @@ object CompatGregtechPipes {
             if (along.start >= along.endInclusive) return listOf()
             val across = Direction.Axis.values().first { it != axis && it != face.axis }
             fun strip(over: Span, picture: TextureAtlasSprite?, tint: Int) = tile(face, across, over, axis, along, edge(face, low), picture!!, tint)
-            return if (mark != Mark.LINE) listOf(strip(low..high, side, 0))
-            else listOf(strip(low..line.start, side, 0), strip(line, light, 1).let { load?.on(it) ?: it }, strip(line.endInclusive..high, side, 0))
+            val lit = when {
+                mark == Mark.LINE -> line
+                load != null -> if (pixels < 18) 7.5f..8.5f else 7.25f..8.75f
+                else -> return listOf(strip(low..high, side, 0))
+            }
+            return listOf(strip(low..lit.start, side, 0), strip(lit, light, 1).let { load?.on(it, mark) ?: it }, strip(lit.endInclusive..high, side, 0))
         }
 
         fun ring(face: Direction, axis: Direction.Axis, along: Span) =
@@ -211,7 +221,7 @@ object CompatGregtechPipes {
             val (a, b) = across(face)
             val hole = 8 - pixels * .13f..8 + pixels * .13f
             return listOf(tile(face, a, low..high, b, low..high, edge(face, low), joint!!, 0),
-                tile(face, a, hole, b, hole, edge(face, low + .2f), light!!, lightTint, 7f..9f, 7f..9f).let { load?.on(it) ?: it })
+                tile(face, a, hole, b, hole, edge(face, low + .2f), light!!, lightTint, 7f..9f, 7f..9f).let { load?.on(it, mark) ?: it })
         }
     }
 
@@ -248,7 +258,7 @@ object CompatGregtechPipes {
             val connections = data.get(CONNECTIONS)
             val look = state?.let { look(it.block) }
             if (look == null || connections == null) return super.getQuads(state, cull, random, data, layer)
-            val load = if (look.mark == Mark.LINE) data.get(POS)?.let(Loads::of) else null
+            val load = if (look.mark == Mark.RING) null else data.get(POS)?.let(Loads::of)?.takeIf { look.mark == Mark.LINE || it != Load.IDLE }
             if (to == null) return if (cull == null) look.middle(connections, load) else listOf()
             if (cull != null && cull != to) return listOf()
             val goesOn = data.get(POS)?.let { data.get(LEVEL)?.getBlockState(it.relative(to))?.block } == state.block
