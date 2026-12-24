@@ -519,7 +519,7 @@ object ClientGui {
                 val shown = named(name, name)
                 // The name of a multiblock's controller says no tier: it gets the one the multiblock runs at.
                 val running = if (tier(name) == null && ModCompat.isGTLoaded() && CoreStorage.outsideLabels == OutsideLabels.EVERYWHERE && letters.isNotEmpty())
-                    CompatGregtechMultiblocks.Running.lookedAt() else null
+                    CompatGregtechMultiblocks.Reports.lookedAt() else null
                 jadeTier = (running ?: if (shown === name) null else tier(name))?.let(::coloured)
                 return if (running == null) shown else Component.empty().append(Letters.of(running)).append(" ").append(name)
             }

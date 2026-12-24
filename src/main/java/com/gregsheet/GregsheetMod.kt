@@ -197,7 +197,12 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         }
 
         @SubscribeEvent @JvmStatic
-        fun onServerStopped(event: ServerStoppedEvent) { if (ModCompat.isGTLoaded()) { CompatGregtechMultiblocks.Assembled.blocks.clear() } }
+        fun onServerStopped(event: ServerStoppedEvent) {
+            if (!ModCompat.isGTLoaded()) { return }
+            CompatGregtechMultiblocks.Assembled.blocks.clear()
+            CompatGregtechMultiblocks.Reports.apart.clear()
+            CompatGregtechMultiblocks.Reports.latest.clear()
+        }
 
         @SubscribeEvent @JvmStatic
         fun onRecipesUpdated(event: RecipesUpdatedEvent) {

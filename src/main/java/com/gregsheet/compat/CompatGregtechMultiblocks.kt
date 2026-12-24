@@ -4,13 +4,16 @@ import com.gregtechceu.gtceu.api.gui.widget.PatternPreviewWidget
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
-import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine
+import com.gregtechceu.gtceu.api.machine.feature.*
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.*
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
 import com.gregtechceu.gtceu.api.pattern.*
 import com.gregtechceu.gtceu.api.pattern.predicates.*
 import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection
 import com.gregtechceu.gtceu.common.block.*
 import com.gregsheet.GregsheetMod
+import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.CompatGregtechHardware.CoilModifiers.CoilMachineKind
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogParts.Category
@@ -32,6 +35,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.core.*
+import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
@@ -57,9 +61,18 @@ object CompatGregtechMultiblocks {
             return blocks.any { (controller, all) -> controller.dimension() == here && a in all && b in all }
         }
 
-        fun assembled(machine: MultiblockState) = machine.getCache().toHashSet().let { blocks[at(machine)] = it; redraw(it) }
+        fun assembled(machine: MultiblockState) {
+            val all = machine.getCache().toHashSet()
+            blocks[at(machine)] = all
+            Reports.apart.remove(at(machine))
+            redraw(all)
+        }
 
-        fun broken(machine: MultiblockState) { blocks.remove(at(machine))?.let(::redraw) }
+        fun broken(machine: MultiblockState) {
+            val all = blocks.remove(at(machine)) ?: return
+            Reports.apart[at(machine)] = all
+            redraw(all)
+        }
 
         fun at(machine: MultiblockState): GlobalPos = GlobalPos.of(machine.world.dimension(), machine.controllerPos)
 
@@ -70,24 +83,55 @@ object CompatGregtechMultiblocks {
         }
     }
 
-    /** The tier an assembled multiblock runs at, from its energy hatches. Only the machine on the server knows it, so each look at it asks for the next look. */
-    object Running {
-        val tiers = ConcurrentHashMap<GlobalPos, Voltage>()
+    /**
+     * How a multiblock is doing, for a look at any of its blocks, as the controller may be out of sight. Only the machine on the server knows, so each look
+     * asks for the next look.
+     */
+    object Reports {
+        /** The tier comes from the energy hatches. One without recipes says nothing. */
+        class Report(val tier: Voltage?, val says: List<Component>)
+        val latest = ConcurrentHashMap<GlobalPos, Report>()
+        /** The blocks of multiblocks that came apart, by controller, until they are assembled again: GregTech forgets them. */
+        val apart = ConcurrentHashMap<GlobalPos, Set<BlockPos>>()
 
-        fun tier(controller: GlobalPos): Voltage? {
+        /** Null when there is no controller (any more). */
+        fun of(controller: GlobalPos): Report? {
             val server = Minecraft.getInstance().singleplayerServer ?: return null
             server.execute {
-                val machine = (server.getLevel(controller.dimension())?.getBlockEntity(controller.pos()) as? IMachineBlockEntity)?.metaMachine
-                // Without energy hatches it is 0, which would be ULV.
-                tiers.compute(controller) { _, _ -> (machine as? ITieredMachine)?.tier?.takeIf { it > 0 }?.let { Voltage.getByIndex(it) } }
+                val level = server.getLevel(controller.dimension())?.takeIf { it.isLoaded(controller.pos()) }
+                val machine = (level?.getBlockEntity(controller.pos()) as? IMachineBlockEntity)?.metaMachine as? IMultiController
+                latest.compute(controller) { _, _ -> machine?.let { report(it) } }
             }
-            return tiers[controller]
+            return latest[controller]
         }
 
-        /** Of the controller under the crosshair; null for any other block. */
+        fun report(machine: IMultiController): Report {
+            if (!machine.isFormed) { return Report(null, listOf(coloured(label("jade.apart"), Theme.PROBLEM))) }
+            val broken = machine.parts.any { it is IMaintenanceMachine && it.hasMaintenanceProblems() }
+            // Without energy hatches the tier is 0, which would be ULV.
+            return Report((machine as? ITieredMachine)?.tier?.takeIf { it > 0 }?.let { Voltage.getByIndex(it) },
+                listOfNotNull((machine as? IRecipeLogicMachine)?.recipeLogic?.let { work(it) },
+                    if (broken) coloured(label("jade.maintenance"), Theme.CAUTION) else null))
+        }
+
+        fun work(logic: RecipeLogic): Component {
+            // Why it waits, or why a recipe it has the items for does not start; nothing when it has nothing to do.
+            val reason = logic.fancyTooltip.firstOrNull()
+            return when {
+                logic.isSuspend -> label("jade.off")
+                logic.isWorking -> coloured(label("jade.running", (logic.progressPercent * 100).toInt()), Theme.POWER)
+                reason != null -> coloured(Component.empty().append(reason), Theme.PROBLEM)
+                logic.isWaiting -> coloured(label("jade.stuck"), Theme.PROBLEM)
+                else -> label("jade.idle")
+            }
+        }
+
+        fun coloured(text: MutableComponent, color: Int): Component = text.withStyle { it.withColor(color) }
+
+        /** The tier of the controller under the crosshair; null for any other block. */
         fun lookedAt(): Voltage? {
             val hit = Minecraft.getInstance().hitResult as? BlockHitResult ?: return null
-            return tier(GlobalPos.of(Minecraft.getInstance().level!!.dimension(), hit.blockPos).takeIf(Assembled.blocks::containsKey) ?: return null)
+            return of(GlobalPos.of(Minecraft.getInstance().level!!.dimension(), hit.blockPos).takeIf(Assembled.blocks::containsKey) ?: return null)?.tier
         }
     }
 
