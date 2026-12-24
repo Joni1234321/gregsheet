@@ -54,7 +54,7 @@ object CompatGregtechPipes {
     /** Emptied when the pictures are loaded again. */
     val looks = ConcurrentHashMap<Block, Optional<Look>>()
     val icons = ConcurrentHashMap<Item, BakedModel>()
-    fun reload() { looks.clear(); icons.clear(); FluidColors.known.clear() }
+    fun reload() { looks.clear(); icons.clear(); FluidLights.known.clear() }
 
     /** Null for other pipes (laser, optical, duct), and without the pack. */
     fun look(block: Block): Look? = looks.computeIfAbsent(block) { Optional.ofNullable(make(it)?.takeIf { look -> look.side != null }) }.orElse(null)
@@ -75,6 +75,10 @@ object CompatGregtechPipes {
     const val YELLOW = 0xFFFFD040.toInt()
     /** The rings and lights of an empty fluid pipe. */
     const val DRY = 0xFF2A2E36.toInt()
+    /** The edge around a nearly black fluid. */
+    const val PALE = 0xFFD8DEE8.toInt()
+    /** Of the pack's pictures, in sixteenths of a block. */
+    const val PIXEL = .5f
     fun picture(name: String): TextureAtlasSprite? = blockPicture("gregsheet:block/pipe/$name")
     fun blockPicture(name: String): TextureAtlasSprite? = Minecraft.getInstance().modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS)
         .getSprite(id(name)!!).takeIf { it.contents().name() != MissingTextureAtlasSprite.getLocation() }
@@ -89,8 +93,10 @@ object CompatGregtechPipes {
         fun shine(mark: Mark, fluid: Int): Shine? {
             val strong = 255 shl 24 or color
             return when {
-                mark == Mark.RING && this == IDLE -> Shine(DRY, 0, OFF)
-                mark == Mark.RING -> Shine(FastColor.ARGB32.lerp(.2f + .2f * ordinal, DRY, fluid), 5 * (ordinal - 1), OFF)
+                mark == Mark.RING && this == IDLE -> Shine(DRY, 0, OFF, DRY)
+                // The edge stands out from the fluid, so that it can be told from a pipe of the same colour. A black fluid cannot get brighter, its edge does.
+                mark == Mark.RING && FluidLights.isDark(fluid) -> Shine(fluid, 5 * (ordinal - 1), OFF, FastColor.ARGB32.lerp(.2f + .2f * ordinal, DRY, PALE))
+                mark == Mark.RING -> Shine(FastColor.ARGB32.lerp(.2f + .2f * ordinal, DRY, fluid), 5 * (ordinal - 1), OFF, DRY)
                 this == FULL -> Shine(strong, glow, OFF)
                 // A cable's line keeps the metal's colour. On a bare wire that would hardly show; it is yellow, half as dark, as dark yellow is a muddy green.
                 mark == Mark.LINE -> Shine(strong, glow, ON)
@@ -100,23 +106,26 @@ object CompatGregtechPipes {
         }
     }
 
-    /** What a line, ring or light looks like, in its own colour or as a shade of the metal. */
-    data class Shine(val color: Int, val glow: Int, val metal: Toggle) {
-        fun on(quad: BakedQuad) = BakedQuad(quad.vertices.clone(), if (metal == ON) quad.tintIndex else -1, quad.direction, quad.sprite, quad.isShade).also {
+    /** What a line, ring or light looks like, in its own colour or as a shade of the metal. A ring or light of a pipe has an edge. */
+    data class Shine(val color: Int, val glow: Int, val metal: Toggle, val edge: Int = 0) {
+        fun on(quad: BakedQuad, color: Int = this.color) = BakedQuad(quad.vertices.clone(), if (metal == ON) quad.tintIndex else -1, quad.direction, quad.sprite,
+            quad.isShade).also {
             QuadTransformers.applyingColor(color).andThen(QuadTransformers.settingEmissivity(glow)).processInPlace(it)
         }
     }
 
-    object FluidColors {
+    object FluidLights {
         val known = ConcurrentHashMap<Fluid, Int>()
+        fun brightest(color: Int) = maxOf(FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color))
+        fun isDark(color: Int) = brightest(color) < 100
 
-        /** A light is brighter than the fluid in a tank, and a nearly black one is grey, so that a pipe full of oil looks neither empty nor like plain steel. */
+        /** A light is brighter than the fluid in a tank, but oil stays black. */
         fun of(fluid: Fluid): Int = known.getOrPut(fluid) {
             val color = ClientRender.Ingredients.color(Stack.fluid(keyOf(fluid), null, 1000.0)) ?: return Theme.WIRE_FLUID
-            val parts = listOf(FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color))
-            val times = minOf(1.6, 255.0 / maxOf(1, parts.max()))
-            val (red, green, blue) = parts.map { (it * times + maxOf(0.0, 60 - parts.max() * times)).toInt() }
-            FastColor.ARGB32.lerp(.2f, FastColor.ARGB32.color(255, red, green, blue), -1)
+            val times = minOf(1.6f, 255f / maxOf(1, brightest(color)))
+            val strong = FastColor.ARGB32.color(255, (FastColor.ARGB32.red(color) * times).toInt(), (FastColor.ARGB32.green(color) * times).toInt(),
+                (FastColor.ARGB32.blue(color) * times).toInt())
+            if (isDark(strong)) strong else FastColor.ARGB32.lerp(.2f, strong, -1)
         }
     }
 
@@ -174,7 +183,7 @@ object CompatGregtechPipes {
             val changed = HashSet<SectionPos>()
             for (pos in used.keys + before) {
                 val old = seen[pos]
-                val now = next(old, used[pos]?.first ?: 0.0, used[pos]?.second?.let(FluidColors::of) ?: 0)
+                val now = next(old, used[pos]?.first ?: 0.0, used[pos]?.second?.let(FluidLights::of) ?: 0)
                 if (now == null) { seen.remove(pos) }
                 else { seen[pos] = now }
                 if (now?.load != old?.load || now?.fluid != old?.fluid) { changed.add(SectionPos.of(pos)) }
@@ -226,9 +235,16 @@ object CompatGregtechPipes {
             arms.computeIfAbsent(Triple(to, ringed, shine)) { sides(to.axis).flatMap { face -> arm(face, to, ringed, shine) } }
 
         fun arm(face: Direction, to: Direction, ringed: Toggle, shine: Shine?): List<BakedQuad> {
-            val up = to.axisDirection == Direction.AxisDirection.POSITIVE
-            if (ringed == OFF) return run(face, to.axis, if (up) high..16f else 0f..low, shine)
-            return run(face, to.axis, if (up) high..16 - ring else ring..low) + ring(face, to.axis, if (up) 16 - ring..16f else 0f..ring, shine)
+            /** So far from the end of the block. */
+            fun at(near: Float, far: Float) = if (to.axisDirection == Direction.AxisDirection.POSITIVE) 16 - far..16 - near else near..far
+            if (ringed == OFF) return run(face, to.axis, at(0f, low), shine)
+            if (shine == null) return run(face, to.axis, at(ring, low)) + ring(face, to.axis, at(0f, ring))
+            // The thickest pipes have no room for an edge beside the ring, so there it takes a part of the ring.
+            val all = if (ring + PIXEL <= low) ring + PIXEL else ring
+            /** A piece of the pipe itself, which has its round shading, in a colour. */
+            fun band(along: Span, color: Int) =
+                shine.on(tile(face, Direction.Axis.values().first { it != to.axis && it != face.axis }, low..high, to.axis, along, edge(face, low), side!!, -1), color)
+            return run(face, to.axis, at(all, low)) + band(at(0f, all - PIXEL), shine.color) + band(at(all - PIXEL, all), shine.edge)
         }
 
         fun end(to: Direction) = ends.computeIfAbsent(to) { val (a, b) = across(to); listOf(tile(to, a, low..high, b, low..high, edge(to, 0f), end!!, 1)) }
@@ -254,20 +270,24 @@ object CompatGregtechPipes {
             return listOf(strip(low..lit.start, side, 0), strip(lit, light, 1).let { shine?.on(it) ?: it }, strip(lit.endInclusive..high, side, 0))
         }
 
-        /** In a fluid's colour it is a piece of the pipe itself, which has the same round shading. */
-        fun ring(face: Direction, axis: Direction.Axis, along: Span, shine: Shine? = null): BakedQuad {
-            val across = Direction.Axis.values().first { it != axis && it != face.axis }
-            return shine?.on(tile(face, across, low..high, axis, along, edge(face, low), side!!, -1))
-                ?: tile(face, across, low..high, axis, along, edge(face, low), light!!, -1, 0f..16f, 7f..9f)
-        }
+        fun ring(face: Direction, axis: Direction.Axis, along: Span) =
+            tile(face, Direction.Axis.values().first { it != axis && it != face.axis }, low..high, axis, along, edge(face, low), light!!, -1, 0f..16f, 7f..9f)
 
         /** The light lies a little deeper, behind a hole in the joint's picture. */
         fun joint(face: Direction, shine: Shine?): List<BakedQuad> {
             val (a, b) = across(face)
-            val hole = 8 - pixels * .13f..8 + pixels * .13f
-            val lamp = if (mark == Mark.RING && shine != null) picture("light_metal") else light
-            return listOf(tile(face, a, low..high, b, low..high, edge(face, low), joint!!, 0),
-                tile(face, a, hole, b, hole, edge(face, low + .2f), lamp!!, lightTint, 7f..9f, 7f..9f).let { shine?.on(it) ?: it })
+            val plate = tile(face, a, low..high, b, low..high, edge(face, low), joint!!, 0)
+            /** So far from the middle along a and b, behind the plate. */
+            fun lamp(x: Float, y: Float, depth: Float, picture: TextureAtlasSprite?, tint: Int) =
+                tile(face, a, 8 - x..8 + x, b, 8 - y..8 + y, edge(face, low + depth), picture!!, tint, 7f..9f, 7f..9f)
+            val hole = pixels * .13f
+            if (mark != Mark.RING || shine == null) return listOf(plate, lamp(hole, hole, .2f, light, lightTint).let { shine?.on(it) ?: it })
+            // One pixel smaller than the hole, which pack.py cuts, and without its corners.
+            val wide = (Math.round(15 + pixels * .2f) - 16) * PIXEL
+            val less = if (wide > PIXEL) wide - PIXEL else wide
+            val white = picture("light_metal")
+            return listOf(plate, shine.on(lamp(hole, hole, .2f, white, -1), shine.edge), shine.on(lamp(wide, less, .1f, white, -1)),
+                shine.on(lamp(less, wide, .1f, white, -1)))
         }
     }
 
