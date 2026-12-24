@@ -114,16 +114,13 @@ def shade(i,push=1.0):
             f*=push; c=s[x,y][:3]; p[x,y]=(mix(c,(255,255,255),min(.6,f)) if f>0 else mix(c,(0,0,0),min(.6,-f*1.15)))+(255,)
     return o
 LAMP=(80,220,110)
-def plated(name,lamp=True):
-    """A picture on a sunken dark plate with its shadow; the lamp says idle, running or paused."""
-    i,g=none(),none(); d=ImageDraw.Draw(i)
+def plated():
+    """A sunken dark plate."""
+    i=none(); d=ImageDraw.Draw(i)
     d.rounded_rectangle((4,4,27,27),3,fill=(18,20,25))
     for y in range(6,27): d.line((6,y,26,y),fill=mix((48,52,61),(30,33,39),(y-6)/20))
     d.line((6,27,25,27),fill=(70,75,86)); d.line((27,6,27,25),fill=(60,65,75)); d.line((5,6,5,25),fill=(25,27,32)); d.line((6,5,25,5),fill=(22,24,29))
-    if not name: return i,g
-    s=pic2(name); a=s.getchannel('A').point(lambda v:255*(v>0)); i.paste(Image.new('RGBA',(16,16),(14,15,19,255)),(9,9),a); g.alpha_composite(calm(shade(s)),(8,8))
-    if lamp: ImageDraw.Draw(g).rectangle((24,6,25,7),fill=LAMP)
-    return i,g
+    return i
 ALL='LRTB'
 def skin(c,edge=.28,soft=.09,on=ALL):
     """A casing: one colour, a little lighter at the top than at the bottom, with a light and a dark edge. In an assembled multiblock it has only the edges named in on, and C is where four of them leave a corner open."""
@@ -349,163 +346,6 @@ def wall(c,parts,inner,turn=0,on=ALL):
         if not b: d.line((2*l,31,31-2*r,31),fill=mix(i.getpixel((15,31))[:3],(0,0,0),.10))
     return i
 
-def pic2(m):
-    """Every machine's picture, 16 x 16: steel in greys, and what it works on in its own colour. It is what the machine looks like in the inventory; at work it shows its inside instead (insides.py)."""
-    t=K=0; i=Image.new('RGBA',(16,16),(0,0,0,0)); d=ImageDraw.Draw(i); R=lambda c,*q:d.rectangle(q,fill=c); E=lambda c,*q:d.ellipse(q,fill=c); T=lambda c,*q:d.polygon(q,fill=c); Ln=lambda c,w,*q:d.line(q,fill=c,width=w)
-    hi=lambda c:mix(c,(255,255,255),.5); lo=lambda c:mix(c,(0,0,0),.35); down=lambda k:round(k*(1-math.cos(2*math.pi*t))/2); at=lambda r,a,x=7.5,y=7.5:(x+r*math.cos(math.radians(a)),y+r*math.sin(math.radians(a)))
-    F1,F2,F3=(255,122,30),(255,214,70),(255,246,214); BLUE_,GREEN_,RED_,PINK,TEAL,GOLD,COPPER,WOOD,BRICK,STONE=(70,160,255),(70,222,104),(255,86,70),(236,104,255),(40,206,190),(255,206,72),(236,134,84),(176,122,70),(196,96,72),(140,146,156); PIT=(58,40,70)
-    def flame(x,y,big=1):
-        k=(K//2+x)%4 if t else 0; s,u=(0,1,0,-1)[k],(0,1,0,1)[k]
-        if big: T(F1,(x+4+s,y+u),(x+7,y+4-u),(x+8,y+7),(x+6,y+10),(x+2,y+10),(x,y+7),(x+1,y+3+u),(x+2,y+5)); T(F2,(x+4+s,y+5+u),(x+6,y+8),(x+5,y+10),(x+3,y+10),(x+2,y+8))
-        else: T(F1,(x+2+s,y+u),(x+4,y+3),(x+3,y+5),(x+1,y+5),(x,y+3)); R(F2,x+2,y+3-u,x+2,y+5)
-    def bubbles(c,*spots):
-        """Each spot is x, its lowest and its highest y, and how far it is on its way at first."""
-        for x,a,b,f in spots: y=a-int((t+f)%1*(a-b+1)); R(hi(c),x,y,x,y)
-    def bolt(c,*q):
-        s=(0,0,1,0,0,-1,0,0)[K]; T(F3 if K in(2,5) else c,*[(x+s,y) for x,y in q])
-    def cog(c,x,y,r,turn=45):
-        E(c,x-r,y-r,x+r,y+r)
-        for a in range(0,360,45): px,py=at(r+1,a+turn*t,x,y); R(c,round(px-.6),round(py-.6),round(px+.6),round(py+.6))
-    if m=='centrifuge':
-        E(W_,0,0,15,15); E(PIT,2,2,13,13)
-        for a in range(0,360,90): x,y=at(4,a+90*t); R(PINK,round(x-1.5),round(y-1.5),round(x+1.5),round(y+1.5))
-        R(W_,6,6,9,9); R(D_,7,7,8,8)
-    elif m=='extractor': c=(60,190,255); q=down(2); R(S_,1,0,14,1); T(c,(7,4+q),(8,4+q),(12,10),(3,10)); E(c,3,6,12,15); R(W_,4,2,11,2+q); R(hi(c),5,9,6,12-q); R(hi(c),6,13,7,13)
-    elif m=='assembler': c=(92,140,255); q=down(1); y=down(2); R(D_,6,0,9,1); R(W_,2-q,2,13+q,4); R(W_,2-q,5,4-q,8); R(W_,11+q,5,13+q,8); R(S_,4-q,8,4-q,9); R(S_,11+q,8,11+q,9); R(c,5,7+y,10,12+y//2); R(hi(c),5,7+y,10,8+y//2); R(S_,0,14,15,15)
-    elif m=='circuit_assembler':
-        c=(38,160,92)
-        for n,k in enumerate((4,7,10)): y=F3 if t and K//2==n else GOLD; R(y,k,0,k+1,15); R(y,0,k,15,k+1)
-        R(c,2,2,13,13); R((30,44,40),5,5,10,10); x,y=((6,6),(8,6),(8,8),(6,8))[K//2]; R(hi(c),x,y,x+1,y+1)
-    elif m in('chemical_reactor','reactor'): c=GREEN_; g=(44,62,60); T(W_,(5,5),(10,5),(15,13),(15,15),(0,15),(0,13)); R(W_,5,0,10,1); R(W_,6,2,9,5); R(g,7,2,8,6); T(g,(7,6),(8,6),(11,10),(4,10)); T(c,(4,10),(11,10),(13,13),(2,13)); bubbles(c,(5,13,10,.3),(7,13,4,.0),(9,13,9,.6),(11,13,11,.1)); R(hi(c),5,10,7,10)
-    elif m=='macerator':
-        q=down(1); c=RED_; R(S_,0,0,15,2+q); R(S_,0,13-q,15,15)
-        for k in (0,6,11): T(W_,(k,3+q),(k+4,3+q),(k+2,6+q))
-        for k in (3,8): T(W_,(k,12-q),(k+4,12-q),(k+2,9-q))
-        s=(0,0,1,1,0,0,-1,-1)[K]; R(c,3+s,7,6+s,8); R(hi(c),4+s,7,5+s,7); R(c,9-s,7,12-s,8); R(lo(c),11-s,8,12-s,8)
-    elif m=='electric_furnace':
-        k=K//2; s,u=(0,1,0,-1)[k],(0,1,0,1)[k]; T(F1,(8+s,u),(11,4-u),(13,7),(13,11),(10,14),(5,14),(2,11),(2,7),(4,4+u),(5,7),(7,4)); T(F2,(8+s,6+u),(10,9),(10,12),(8,14),(7,14),(5,12),(5,10-u)); R(S_,1,15,14,15); R(F3,7,11+u,8,13)
-    elif m=='electrolyzer': R(S_,0,3,2,15); R(S_,13,3,15,15); R(RED_ if K%4!=2 else hi(RED_),0,0,2,3); R(BLUE_ if K%4!=0 or not t else hi(BLUE_),13,0,15,3); bolt((255,214,56),(9,0),(4,8),(7,8),(5,15),(11,6),(8,6))
-    elif m=='mixer':
-        w=(4,3,1,2,4,3,1,2)[K]; s=(0,1,1,0,0,-1,-1,0)[K]; T(W_,(0,5),(15,5),(12,15),(3,15)); T(TEAL,(2,7),(13,7),(11,13),(4,13)); R(hi(TEAL),3+s+(s!=0),7,5+s+(s!=0),7); R(hi(TEAL),10-s,8,11-s,8); R(D_,7,0,8,10); R(K_,8-w,10,7+w,11)
-    elif m=='bender': q=down(3); T(S_,(3,q),(12,q),(8,6+q//2),(7,6+q//2)); R(W_,3,0,12,1+q); y=(255,208,56); T(y,(0,5),(3,5),(7,10),(8,10),(12,5),(15,5),(15,7),(9,14),(6,14),(0,7)); R(hi(y),0,5,2,5); R(hi(y),13,5,15,5)
-    elif m=='compressor': c=(255,164,52); q=down(2); R(S_,1,0,14,1); R(S_,6,2,9,3); R(W_,4,2+q,11,4+q); R(S_,1,14,14,15); R(W_,4,11,11,13); R(c,2-q//2,6+q,13+q//2,9); R(hi(c),2-q//2,6+q,13+q//2,6+q); R(lo(c),2-q//2,9,13+q//2,9)
-    elif m=='wiremill':
-        c=COPPER; R(W_,1,0,14,2); R(W_,1,13,14,15); R(c,3,3,12,12)
-        for y in range(3): R(lo(c),3,5+(y*3+K//2 if t else y*3)%8,12,5+(y*3+K//2 if t else y*3)%8)
-        q=(0,1,2,3,3,2,1,0)[K]; R(c,13,5+q,15,6+q)
-    elif m=='lathe':
-        c=(186,220,70); s=down(4); R(S_,0,2,3,12); R(W_,3,4,4,10); R(c,5,5,15,9); R(hi(c),5,5+K//2%2,15,6+K//2%2); R(lo(c),5,9,15,9); T(W_,(6+s,15),(12+s,15),(10+s,10),(8+s,10))
-        if t: R(F2,8+s+K%2,9,8+s+K%2,9)
-    elif m=='freezer':
-        c=(120,216,255); w=(232,248,255); Ln(c,2,2,2,13,13); Ln(c,2,13,2,2,13); R(w,7,0,8,15); R(w,0,7,15,8)
-        for x,y in ((5,2),(10,2),(5,13),(10,13),(2,5),(13,5),(2,10),(13,10)): R(c,x,y,x,y)
-        if t: [R(BLUE_,round(x),round(y),round(x),round(y)) for a in (0,90,180,270) for r in (1+K%7,) for x,y in (at(r,a),at(r,a,8.4,8.4))]; [R(F3,round(x),round(y),round(x),round(y)) for a in (45,135,225,315) for x,y in (at(2+K%7,a),)]
-    elif m=='alloy_smelter':
-        q=down(2); R(COPPER,1,q,6,3+q); R(S_,9,2-q if t else 0,14,5-q if t else 3); T(D_,(0,6),(15,6),(12,13),(3,13)); T(GOLD,(2,7),(13,7),(12,9),(3,9)); x=3+K; R(F3,x,7,x+1,7) if t else None
-        for n,x in enumerate((3,7,11)): R((F1,F2)[(n+K//2)%2],x,14-(n+K//2)%2 if t else 14,x+1,15)
-    elif m=='arc_furnace':
-        R(S_,3,0,5,7); R(S_,10,0,12,7); T(D_,(0,10),(3,10),(4,13),(11,13),(12,10),(15,10),(13,15),(2,15)); R((F1,F2)[K//2%2],5,12,10,12); c=(190,225,255) if K%4!=2 else F3; q=(0,1,0,-1)[K//2]
-        T(c,(4,8),(7,10+q),(8,8-q),(11,8),(9,11),(8,10+q),(6,12))
-    elif m=='autoclave': d.rounded_rectangle((0,3,15,13),4,fill=S_); d.rounded_rectangle((2,5,13,11),3,fill=(40,58,80)); q=down(1); T(PINK,(7,5),(8,5),(10+q,8),(8,11),(7,11),(5-q,8)); y=(6,7,8,9,9,8,7,6)[K]; R(hi(PINK),7,y,7,min(10,y+2)); bubbles(BLUE_,(3,10,6,.1),(12,10,6,.6)); R(D_,3,14,4,15); R(D_,11,14,12,15); R(W_,6,1,9,2)
-    elif m=='block_breaker': q=down(2); T(S_,(4,q),(11,q),(8,8+q),(7,8+q)); R(W_,3,0,12,1+q); c=STONE; s=q//2; R(c,1-s,10,6-s,15); R(c,9+s,10,14+s,15); R(lo(c),7-s,11,8+s,15); R(hi(c),1-s,10,5-s,10); R(hi(c),10+s,10,14+s,10); T(S_,(4,q),(11,q),(8,8+q),(7,8+q))
-    elif m=='brewery': c=(214,140,255); R(WOOD,6,0,9,1); R(W_,6,2,9,5); E(W_,1,4,14,15); E((52,44,64),3,6,12,13); T(c,(3,9),(12,9),(12,11),(10,13),(5,13),(3,11)); bubbles(c,(5,13,9,.4),(7,12,7,.0),(9,13,8,.65),(11,11,9,.2))
-    elif m=='canner': y=6+(0,5,4,3,2,1,0,0)[K]; R(S_,3,2,12,15); R(W_,3,2,12,3); R(W_,3,14,12,15); R((44,54,50),3,6,12,11); R(GREEN_,3,y,12,11); R(hi(GREEN_),4,min(11,y+1),5,min(11,y+4)); R(D_,5,0,10,1)
-    elif m=='chemical_bath': q=down(3); T(W_,(0,6),(15,6),(13,15),(2,15)); R(COPPER,5,q,10,4+q); R(hi(COPPER),5,q,10,q); T(BLUE_,(2,8),(13,8),(12,13),(3,13)); s=K//2%2; R(hi(BLUE_),3+s,8,6+s,8); R(hi(BLUE_),9+s,10,9+s,10)
-    elif m=='cutter':
-        cog(W_,7.5,6.5,5); E(S_,5,4,10,9); R(D_,7,6,8,7); R(WOOD,0,11,15,15); R(hi(WOOD),0,11,15,11); R(K_,7,11,8,14)
-        if t: x,y=((10,9),(11,8),(13,8),(14,10))[K%4]; R(hi(WOOD),x,y,x,y); x,y=((9,9),(12,9),(13,10),(15,9))[(K+2)%4]; R(GOLD,x,y,x,y)
-    elif m=='distillery':
-        E(W_,0,5,9,15); E((60,48,44),2,7,7,13); T(COPPER,(2,10),(7,10),(7,12),(5,13),(3,13)); bubbles(COPPER,(3,12,8,.2),(5,12,8,.7)); R(W_,3,1,5,5); Ln(W_,2,4,1,11,1); Ln(W_,2,12,1,12,7); q=(0,0,0,1,1,1,0,0)[K]; T(BLUE_,(12,9+q),(14,12+q),(13,15),(11,15),(10,12+q)); R(hi(BLUE_),11,12+q,11,13)
-    elif m=='distillation_tower':
-        R(S_,4,0,11,15); R(W_,4,0,5,15)
-        for n,(y,c) in enumerate(((2,(255,226,120)),(6,F1),(10,COPPER),(13,(110,70,60)))): q=t and K//2==3-n; c=hi(c) if q else c; R(c,6,y,9,y+1); R(c,12,y,15,y+1)
-        R(D_,1,13,3,15)
-    elif m=='electromagnetic_separator': d.arc((1,0,14,13),180,360,fill=RED_,width=4); R(RED_,1,6,4,9); R(RED_,11,6,14,9); R(W_,1,10,4,12); R(W_,11,10,14,12); q=down(3); s=down(2); R(STONE,6,8-s,7,9-s); R(STONE,8,12-q,9,13-q); R(STONE,3,14-(q>1),4,15-(q>1)); R(STONE,12,14-(s>1),13,15-(s>1))
-    elif m=='extruder': x=(15,10,11,12,13,14,15,15)[K]; R(S_,0,3,7,12); R(W_,0,3,7,4); T(D_,(8,4),(10,6),(10,9),(8,11)); R(F1,10,6,x,9); R(F2,10,6,x,7); R(D_,2,6,5,9); q=2+K//2; R(F1,q,7,q,8) if t else None
-    elif m=='fermenter': c=(150,200,60); R(S_,3,0,12,1); d.rounded_rectangle((1,2,14,15),3,fill=W_); d.rounded_rectangle((3,4,12,13),2,fill=(44,54,36)); R(c,3,8,12,13); bubbles(c,(5,13,7,.55),(7,13,8,.1),(9,13,5,.3),(11,13,8,.8)); s=K//2%2; R(hi(c),3+s*2,8,5+s*2,8)
-    elif m=='fluid_heater': q=down(1); T(BLUE_,(7,0),(8,0),(12,6),(3,6)); E(BLUE_,3,2,12,10); R(hi(BLUE_),5,5,6,7); bubbles(BLUE_,(8,9,4,.1),(10,9,5,.6)) if t else None; [flame(x,10,0) for x in (0,5,10)]
-    elif m=='fluid_solidifier':
-        c=(120,216,255); q=down(2); T(BLUE_,(4,q),(6,3+q),(5,6+q),(3,6+q),(2,3+q)); R(D_,9,0,10,4+q//2); T(D_,(7,4+q//2),(12,4+q//2),(10,6+q//2),(9,6+q//2)); R(S_,0,8,15,15); R(c,3,10,12,13); R(hi(c),3,10,12,10); x=3+K; R(F3,x,11,x+1,12) if t else None
-    elif m=='forge_hammer':
-        q=(0,0,0,1,2,2,1,0)[K]; R(S_,2,q,13,5+q); R(W_,2,q,13,1+q); R(D_,6,6+q,9,7+q); s=q==2; R(F1,4-s,9+s,11+s,10); R(F2,5,9+s,8,9+s); T(S_,(0,12),(15,12),(12,15),(3,15)); R(W_,0,12,15,12)
-        if s: R(F2,1,9-K%2,1,9-K%2); R(F2,14,8+K%2,14,8+K%2)
-    elif m=='forming_press': q=down(3); R(S_,0,0,15,3); R(D_,6,4,9,5); R(W_,4,4+q-(q>0),11,5+q-(q>0)); R(GOLD,1,8,14,10); R(K_,6,8,9,10); R(W_,0,12,15,12); R(S_,0,13,15,15); R(D_,1,4,2,7); R(D_,13,4,14,7)
-    elif m in('gas_collector','air_scrubber'):
-        up=m=='air_scrubber'; c=(206,214,224) if up else (186,224,255); q=down(2); g=GREEN_ if up else BLUE_
-        if up: T(g,(7,10-q//2),(8,10-q//2),(12,13-q//2),(3,13-q//2)); R(g,6,13-q//2,9,15-q)
-        E(c,0,3,6,9); E(c,3,0,11,8); E(c,8,2,15,9); R(c,3,6,12,9)
-        if not up: q=(0,1,1,0,0,-1,-1,0)[K]; T(g,(3,12+q),(12,12+q),(8,15),(7,15)); R(g,6,11,9,12+q)
-        if t: x=2+K+K//2; R(F3,x,4,x+1,4); R(BLUE_ if not up else STONE,13-K,6,14-K,6)
-    elif m=='miner':
-        q=(0,1,1,0,0,1,1,0)[K]; R(S_,3,0,12,3+q); R(W_,3,0,12,0); T(GOLD,(4,4+q),(11,4+q),(8,13+q),(7,13+q)); [Ln(lo(GOLD),1,4+max(0,(y-4))//3,y+q,11-max(0,(y-3))//3,y-1+q) for y in (range(6+K%4-(4 if K%4>1 else 0)+(2 if K%4>1 else 0),12,4) if t else (6,9))]
-        R(STONE,0,12,4,15); R(STONE,11,12,15,15); R(lo(STONE),5,14,10,15)
-        if t: x,y=((4,11),(3,10),(2,10),(1,11))[K%4]; R(STONE,x,y,x,y); R(STONE,15-x,y,15-x,y)
-    elif m=='laser_engraver': R(S_,4,0,11,4); R(W_,4,0,11,1); R(D_,6,5,9,6); R((70,80,130),0,12,15,15); R((130,150,220),0,12,15,12); w=(0,0,1,2,3,4,5,0)[K]; R(RED_,6-w,12,9+w,12); R(RED_ if K%2==0 else hi(RED_),7,7,8,11); R(F3,7,10,8,11); (R(F2,5-K%2,10,5-K%2,10),R(F2,10+K%2,9,10+K%2,9)) if t else None
-    elif m=='ore_washer': q=down(2); T(W_,(0,7),(15,7),(13,15),(2,15)); T(COPPER,(4,4+q),(7,2+q),(11,3+q),(12,6+q),(9,8+q),(5,7+q)); R(hi(COPPER),6,3+q,8,4+q); T(BLUE_,(2,9),(13,9),(12,13),(3,13)); y=(1+K)%8 if t else 1; R(BLUE_,2,y,3,min(8,y+2)); y=(K+4)%8 if t else 0; R(BLUE_,13,y,14,min(8,y+2)); R(hi(BLUE_),4+K//2,9,6+K//2,9) if t else None
-    elif m=='packer': q=down(2); T(WOOD,(0,5),(15,5),(15,15),(0,15)); R(hi(WOOD),0,5,15,6); T(lo(WOOD),(0,4),(3-q,1),(7-q,1),(7-q,4)); T(lo(WOOD),(8+q,4),(8+q,1),(12+q,1),(15,4)); (R(COPPER,6,4-q if q<2 else 1,9,4),) if q else None; R(W_,6,5,9,15); R(S_,6,9,9,15)
-    elif m=='polarizer':
-        q=(0,0,1,1,1,1,0,0)[K]; R(RED_,0,3,7-q,12); R(BLUE_,8+q,3,15,12); R(W_,2,6,3,9); R(W_,4,6,5,7); R(W_,11,6,13,6); R(W_,11,8,13,9); on=not t or K//2%2==0
-        R(W_,0,1,3,2) if on else R(W_,4,0,6,1); R(W_,12,1,15,2) if on else R(W_,9,0,11,1)
-        if q: R(F2,7,5+K%2,8,5+K%2); R(F2,7,10-K%2,8,10-K%2)
-    elif m=='rock_crusher': c=STONE; q=down(2); T(c,(4,5),(9,3),(14,7),(13,13),(5,14),(1,10)); T(hi(c),(4,5),(9,3),(10,6),(5,8)); (Ln(lo(c),1,8,6,7,9),Ln(lo(c),1,7,9,9,12)) if K in(3,4,5) else None; R(BLUE_,q,q,3+q,3+q); R(F1,12-q,q,15-q,3+q); R(F2,13-q,q,14-q,1+q)
-    elif m in('scanner','research_station'): E(W_,0,0,11,11); E((34,60,90),2,2,9,9); Ln(S_,3,10,10,14,14); c=TEAL if m=='scanner' else PINK; y=(5,6,7,8,6,4,3,4)[K]; R(c,3,5,8,6); R(hi(c),4,3,5,4) if not t else R(hi(c),3+(y in(3,8)),y,8-(y in(3,8)),y)
-    elif m=='sifter':
-        s=(0,0,1,1,0,0,-1,-1)[K]; R(S_,max(0,s),4,15+min(0,s),6); R(D_,max(0,s),7,15+min(0,s),8); [R(W_,k+s,7,k+1+s,8) for k in (1,4,7,10,13)]; R(COPPER,2-s,1,5-s,3); R(COPPER,7-s,0,11-s,3)
-        for x,y in ((3,2),(8,1),(12,3),(6,5)): y=9+(y+K)%8 if t else 9+y; R(COPPER,x,y,x+1,min(15,y+1)) if y<16 else None
-    elif m=='thermal_centrifuge': E(W_,1,0,14,11); E(PIT,3,2,12,9); [R(F1,round(x-1.4),round(y-1.2),round(x+1.4),round(y+1.2)) for a in range(0,360,90) for x,y in (at(3,a+90*t,7.5,5.5),)]; R(W_,6,5,9,6); [flame(x,10,0) for x in (0,5,10)]
-    elif m=='coal': R(S_,1,0,14,4); R(W_,1,0,14,1); flame(4,5); T((52,54,62),(0,13),(4,11),(11,11),(15,13),(15,15),(0,15)); R((96,100,112),3,12,4,12); (R(F1,5+K%3,13,6+K%3,13),R(F1,10-K%3,14,10-K%3,14)) if t else None
-    elif m=='lava': q=(0,0,1,1,2,2,1,1)[K]; R(S_,1,0,14,4); R(W_,1,0,14,1); T(F1,(1,8-q//2),(4,6+q//2),(7,8-q//2),(10,6+q//2),(14,8-q//2),(14,15),(1,15)); R(F2,3+q,9,5+q,10); R(F2,9-q,11,12-q,12); R(F2,4,13-q//2,6,13-q//2)
-    elif m=='solar':
-        E(F2,4,4,11,11); E(F3,6,6,9,9); q=down(1)
-        for x,y,X,Y,dx,dy in ((7,0,8,2,0,1),(7,13,8,15,0,-1),(0,7,2,8,1,0),(13,7,15,8,-1,0)): R(F1,x+q*dx*(dx>0),y+q*dy*(dy>0),X+q*dx*(dx<0),Y+q*dy*(dy<0))
-        for x,y,dx,dy in ((2,2,-1,-1),(12,2,1,-1),(2,12,-1,1),(12,12,1,1)): R(F1,x+q*dx,y+q*dy,x+1+q*dx,y+1+q*dy)
-    elif m=='combustion':
-        q=down(2); x,y=at(2.4,360*t-90,9,12.5); R(S_,1,0,14,9); R((50,40,40),3,2,12,9); R(W_,3,5-q+1 if t else 5,12,8-q if t else 7); (R(F1,4,2,11,4-q if t else 4),R(F2,6,2,9,2 if t else 3)) if q<2 else None; Ln(D_,2,7,8,round(x),round(y)); E(W_,6,10,12,15); R(D_,round(x)-1,round(y)-1,round(x),round(y)) if t else R(D_,8,12,10,13)
-    elif m in('steam_turbine','gas_turbine','plasma_turbine'):
-        c=dict(steam_turbine=(104,190,246),gas_turbine=F1,plasma_turbine=(190,110,255))[m]
-        for a in range(0,360,60): T(c,at(2,a+60*t),at(7.6,a-14+60*t),at(7.6,a+22+60*t))
-        E(W_,5,5,10,10); R(D_,7,7,8,8)
-    elif m=='boiler': d.rounded_rectangle((1,0,14,9),3,fill=S_); R(W_,3,1,12,2); E(W_,5,3,10,8); x,y=((7,5),(8,4),(8,4),(8,5),(8,5),(8,5),(8,4),(7,4))[K]; R(RED_,7,5,9,6) if not t else (R(RED_,7,5,8,6),R(RED_,x,y,x+1,y)); [flame(x,10,0) for x in (0,5,10)]
-    elif m=='assembly_line':
-        R(D_,0,11,15,14); s=round(6*t) if t else 0
-        for k in (0,4,8,12): E(W_,k,11,k+3,14); (R(D_,k+1+(K//2%4 in(1,2)),12+(K//2%4 in(2,3)),k+1+(K//2%4 in(1,2)),12+(K//2%4 in(2,3)))) if t else None
-        for n,c in enumerate((BLUE_,GREEN_,GOLD)): x=(n*6+round(18*t))%18 if t else n*6; x=x-2 if x>15 else x; R(c,x,6,min(15,x+3),10)
-        q=down(1); R(S_,6,0,9,2); R(W_,7,3,8,4+q); R(W_,4,2,5,4+q); R(W_,10,2,11,4+q)
-    elif m=='cracking_unit': c=(255,150,60); q=down(1); E(c,q,5,5+q,10); E(c,10+q-(q>0),0,15,5); E(c,10+q-(q>0),10,15,15); Ln(S_,2,5,7,10,3); Ln(S_,2,5,8,10,12); bolt(F2,(8,4),(6,8),(8,8),(7,12),(10,7),(8,7))
-    elif m=='data_bank':
-        for n,y in enumerate((0,6,12)): R(S_,0,y,15,y+3); R(D_,1,y+1,9,y+2); x=1+(K+n*3)%8; R(BLUE_,x,y+1,x+1,y+2) if t else None; on=not t or (K+n*2)%4<2; R(BLUE_ if on else D_,11,y+1,12,y+2); R(GREEN_ if not t or (K+n)%3 else D_,14,y+1,14,y+2)
-    elif m=='evaporation_plant':
-        q=down(1); E(F2,4-q,-q,11+q,7+q); R(F3,6,2,9,5); R(W_,0,10,15,15); R(BLUE_,1,11,14,13); s=K//2; R(hi(BLUE_),2+s,11,6+s,11)
-        for n,x in enumerate((2,7,13)): y=9-(K+n*3)%5 if t else 8; R(S_,x,y-(1 if t else 0),x+(n==1),y if t else 9)
-    elif m=='drilling_rig': q=(0,1,1,0,0,1,1,0)[K]; Ln(S_,2,7,0,1,14); Ln(S_,2,8,0,14,14); R(W_,4,8,11,9); R(D_,7,2+q*2,8,12); R(W_,7,3+K%4*2,8,3+K%4*2) if t else None; T((50,50,60),(7,11),(8,11),(11,15),(4,15)); R(BLUE_,6-q,14,9+q,15)
-    elif m=='fusion_reactor':
-        c=(120,170,255); E(S_,0,0,15,15); E(c,2,2,13,13); E((236,244,255),4,4,11,11); E((30,30,60),5,5,10,10); R(PINK,7,7,8,8)
-        if t: [R(F3 if n else PINK,round(x-.6),round(y-.6),round(x+.6),round(y+.6)) for n,a in enumerate((0,180)) for x,y in (at(4.8,a+360*t),)]
-    elif m=='hpca':
-        c=PINK; R(S_,2,2,13,13); R((40,30,60),4,4,11,11); q=down(1); R(c,6-q,6-q,9+q,9+q); R(hi(c),7,7,8,8) if t else None
-        for n,k in enumerate((4,10)): f=lambda s:hi(c) if t and (K//2+n+s)%4==0 else c; R(f(0),k,0,k+1,1); R(f(1),k,14,k+1,15); R(f(2),0,k,1,k+1); R(f(3),14,k,15,k+1)
-    elif m=='implosion_compressor':
-        q=down(2)
-        for a in range(0,360,45): T(F1 if a%90 else F2,at(3,a-30),at(8-(q if a%90 else 2-q if t else 0),a),at(3,a+30))
-        E(F3,5,5,10,10); E(RED_,6+(q>1),6+(q>1),9-(q>1),9-(q>1))
-    elif m=='multi_furnace': flame(0,0); flame(7,0); R(S_,0,12,15,15); R(W_,0,12,15,12)
-    elif m=='tank': s=K//2%2; d.rounded_rectangle((2,0,13,15),2,fill=S_); R((34,54,80),4,2,11,13); R(BLUE_,4,6,11,13); R(hi(BLUE_),4,6,11,6); R(hi(BLUE_),5,8,5,11)
-    elif m=='network_switch':
-        q=((3,3,12,3),(12,12,3,12),(3,12,3,3),(12,3,12,12),(3,3,12,12)); [Ln(S_,1,*a) for a in q]
-        for a in q if t else (): x,y=round(a[0]+(a[2]-a[0])*t),round(a[1]+(a[3]-a[1])*t); R(F3,x,y,x,y)
-        for n,(x,y,c) in enumerate(((0,0,BLUE_),(11,0,GREEN_),(11,11,PINK),(0,11,GOLD))): E(hi(c) if t and K//2==n else c,x,y,x+4,y+4)
-    elif m=='power_substation': R(S_,5,0,10,1); R(W_,2,2,13,15); R((40,44,54),4,4,11,13); y=13-round(9*t); R((60,92,70),4,y,11,13) if t else None; bolt(F2,(9,4),(5,9),(7,9),(6,13),(10,8),(8,8))
-    elif m=='primitive_blast_furnace': R(BRICK,0,0,15,15); [R(lo(BRICK),0,y,15,y) for y in (3,7,11)]; R((40,28,28),3,4,12,15); flame(4,4); R(F3,7,13,8,14)
-    elif m=='primitive_pump': q=(0,0,0,1,1,1,0,0)[K]; R(S_,2,1,10,4); R(S_,8,1,11,8); R(W_,2,1,10,2); R(D_,4,0,7,0); T(BLUE_,(9,9+q),(10,9+q),(13,13),(11,15),(8,15),(6,13)); R(hi(BLUE_),8,12,8,13)
-    elif m=='pyrolyse_oven': R(WOOD,1,0,14,4); E((222,180,120),11,0,15,4); R(lo(WOOD),2,2,9,2); R(F1,3+K,4,4+K,4) if t else None; flame(0,6); flame(7,6)
-    elif m=='coke_oven': T((58,60,70),(3,5),(8,2),(13,5),(12,10),(5,10),(2,8)); T((110,114,128),(4,5),(8,3),(9,5),(6,7)); (R(F1,6+K%3,8,7+K%3,8),R(F1,10,5+K%3,10,6+K%3)) if t else None; [flame(x,10,0) for x in (0,5,10)]
-    elif m=='processing_array':
-        for n,(x,y,c) in enumerate(((0,0,BLUE_),(9,0,GREEN_),(9,9,RED_),(0,9,GOLD))): q=t and K//2==n; R(W_ if q else S_,x,y,x+6,y+6); R(hi(c) if q else c,x+2-(1 if q else 0),y+2-(1 if q else 0),x+4+(1 if q else 0),y+4+(1 if q else 0))
-    elif m=='tank_valve': E(RED_,1,1,14,14); E((40,30,34),4,4,11,11); R(RED_,7,2,8,13); R(RED_,2,7,13,8); E(W_,6,6,9,9)
-    elif m=='ebf': flame(4,3); R(S_,0,0,15,1); R(S_,0,14,15,15); [R(hi(COPPER) if t and K//2==3-n else COPPER,x,y,x+2,y+1) for x in (0,13) for n,y in enumerate((3,6,9,12))]; R(F1,5,12,10,13)
-    elif m=='gear': cog(S_,7.5,7.5,6); E((40,44,54),4,4,11,11); E(BLUE_,6,6,9,9)
-    else: raise KeyError(m)
-    return i
 def calm(i):
     """Glowing pictures: white steel a little darker, or shaders turn it into one white spot."""
     o=i.copy(); p=o.load()
@@ -515,16 +355,12 @@ def calm(i):
             if a and min(r,g,b)>150 and max(r,g,b)-min(r,g,b)<45: p[x,y]=(round(r*.92),round(g*.93),round(b*.95),a)
     return o
 
-def inside(name):
-    """The colour a machine's window has: the strongest one in its picture."""
-    n={}
-    for c,(r,g,b,a) in pic2(name).getcolors(256):
-        if a and max(r,g,b)-min(r,g,b)>70: n[r,g,b]=n.get((r,g,b),0)+c
-    return max(n,key=n.get) if n else (130,190,235)
+# the colour of the glass in the sides of each single machine
+PANE=dict(air_scrubber=(70,222,104),alloy_smelter=(255,206,72),arc_furnace=(255,122,30),assembler=(92,140,255),autoclave=(236,104,255),bender=(255,208,56),block_breaker=(130,190,235),brewery=(214,140,255),canner=(70,222,104),centrifuge=(236,104,255),chemical_bath=(70,160,255),chemical_reactor=(70,222,104),circuit_assembler=(38,160,92),coal=(255,122,30),compressor=(255,164,52),cutter=(176,122,70),distillery=(70,160,255),electric_furnace=(255,122,30),electrolyzer=(255,214,56),electromagnetic_separator=(255,86,70),extractor=(60,190,255),extruder=(255,122,30),fermenter=(150,200,60),fluid_heater=(70,160,255),fluid_solidifier=(120,216,255),forge_hammer=(255,122,30),forming_press=(255,206,72),gas_collector=(70,160,255),laser_engraver=(130,150,220),lathe=(220,238,162),lava=(255,122,30),macerator=(255,86,70),miner=(255,206,72),mixer=(40,206,190),ore_washer=(70,160,255),packer=(176,122,70),polarizer=(70,160,255),rock_crusher=(70,160,255),scanner=(40,206,190),sifter=(236,134,84),thermal_centrifuge=(255,122,30),wiremill=(236,134,84))
 def window(name,state,k=0):
     """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, grey with a red lamp when paused.
     The user picked this over two others that also work, and for the front the machine's inside (insides.py): the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
-    wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w=ImageDraw.Draw(wall); q=inside(name); run=state=='run'; x=glow if run else wall; d=ImageDraw.Draw(x)
+    wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w=ImageDraw.Draw(wall); q=PANE[name]; run=state=='run'; x=glow if run else wall; d=ImageDraw.Draw(x)
     w.rounded_rectangle((22,15,41,46),4,fill=(24,26,31)); w.line((26,47,38,47),fill=(255,255,255,90)); w.line((26,14,38,14),fill=(0,0,0,110)); w.rounded_rectangle((23,16,40,45),3,outline=(92,98,110)); w.line((26,16,37,16),fill=(126,133,146)); w.rounded_rectangle((24,17,39,44),2,fill=(16,18,22))
     for y in range(19,43):
         f=(y-19)/23; g=mix(q,(62,66,74),.8) if state=='pause' else q; d.line((25,y,38,y),fill=mix(mix(g,(255,255,255),.22),mix(g,(0,0,0),.30),f) if run else mix(mix(g,(34,37,44),.62),mix(g,(18,20,25),.80),f))
@@ -638,7 +474,7 @@ def circuit(n):
     return number(i,str(n),(255,255,255),16,16,mix(c,(0,0,0),.7))
 def parallel(text,on):
     """The parallel hatch: how many at once, between two lines side by side. It lights up while its machine runs."""
-    i,_=plated(None); c=(120,236,255) if on else (150,178,190); d=ImageDraw.Draw(i); g=none(); [q.rectangle((7,y,24,y+1),fill=c) for q in (d,ImageDraw.Draw(g)) for y in (6,24)]; number(i,text,c); return i,number(g,text,c,edge=None)
+    i=plated(); c=(120,236,255) if on else (150,178,190); d=ImageDraw.Draw(i); g=none(); [q.rectangle((7,y,24,y+1),fill=c) for q in (d,ImageDraw.Draw(g)) for y in (6,24)]; number(i,text,c); return i,number(g,text,c,edge=None)
 def laser(text,way):
     """A laser hatch: a red lens, arrows for in or out, and its amps."""
     i,g=none(),none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); d.rounded_rectangle((3,2,28,29),3,fill=(58,63,74)); d.rounded_rectangle((4,3,27,28),3,fill=K_)
@@ -815,10 +651,10 @@ def pack(name,text):
         put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
-        In the inventory they keep their picture, which is easier to tell at that size. What else GregTech has there is left out."""
-        a=f'{folder}/overlay_{face}'; i,g=plated(name); idle=each(g,lambda q:OFFC if q==LAMP else q); dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
-        put(f'{folder}/icon.png',over(i,idle)); put(f'{folder}/icon_emissive.png',idle)
+        In the inventory they show it at work but still, for at rest it is too dull to tell apart at that size. What else GregTech has there is left out."""
+        a=f'{folder}/overlay_{face}'; dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
         lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
+        i=insides.icon(name); put(f'{folder}/icon.png',i); put(f'{folder}/icon_emissive.png',bright(i))
         rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
         for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
         put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
@@ -915,7 +751,7 @@ def pack(name,text):
         d.ellipse((144,144,240,240),fill=(150,154,162)); d.ellipse((150,150,230,230),fill=(236,239,244)); d.ellipse((174,174,210,210),fill=(96,100,108)); m=m.resize((96,96),Image.BOX); m.putalpha(m.getchannel('A').point(lambda v:255*(v>127))); return m
     put(T_+'rotor_idle.png',big_wheel(0)); put(T_+'rotor_spinning.png',film([big_wheel(k) for k in range(6)]),moves(1))
     ring=Image.new('RGBA',(96,96),(0,0,0,0)); d=ImageDraw.Draw(ring); d.ellipse((2,2,93,93),fill=(20,22,27)); d.ellipse((2,2,92,92),fill=(150,158,172)); d.ellipse((4,4,92,92),fill=(92,99,112)); d.ellipse((6,6,89,89),fill=(26,28,34)); put(T_+'base_ring.png',ring); put(T_+'base_bg.png',Image.new('RGBA',(96,96),(0,0,0,0)))
-    i,_=plated(None); i.alpha_composite(big_wheel(0).resize((20,20),Image.BOX),(6,6)); put(H+'rotor_holder.png',i)
+    i=plated(); i.alpha_composite(big_wheel(0).resize((20,20),Image.BOX),(6,6)); put(H+'rotor_holder.png',i)
     # covers, and their items
     C='cover/'; I_='assets/gtceu/textures/item/'
     for n in MOVES:

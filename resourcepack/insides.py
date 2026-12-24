@@ -794,5 +794,6 @@ plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
 SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
 AT=dict(freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
+def icon(name): return picture(name,{**AT,'combustion':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
 def still(name):
     global REST; REST=True; i=picture(name,AT.get(name,0)); REST=False; return i
