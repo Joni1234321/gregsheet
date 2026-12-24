@@ -1,0 +1,3 @@
+Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.
+The simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).
+The model files are GregTech CEu's (LGPL-3.0) with glowing layers added.
