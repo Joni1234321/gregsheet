@@ -103,6 +103,8 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 /** The game throws the old pictures away, and reading one of those crashes. */
                 ClientRender.Ingredients.ITEM_RENDER_CACHE.clear()
                 ClientRender.Ingredients.FLUID_RENDER_CACHE.clear()
+                /** Another resource pack gives machines another look. */
+                ClientItemMarks.pictures.clear()
             })
         }
     }
