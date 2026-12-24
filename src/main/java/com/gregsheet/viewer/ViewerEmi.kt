@@ -226,11 +226,16 @@ class ViewerEmi : EmiPlugin {
             waiting.clear()
         }
 
-        /** On a recipe's slot, over the amount in its bottom corner. */
+        /**
+         * On a recipe's slot, over the amount in its bottom corner. GregTech writes a chance ("14%") there, so beside one it stands in the bottom corner, or
+         * nowhere when the amount has that.
+         */
         fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
             val b = slot.bounds
             if (b.width() !in 18..26 || b.height() !in 18..26) return
-            write(graphics, slot.stack, b.x() + (b.width() - 16) / 2, b.y() + (b.height() - 16) / 2, 10.5f)
+            val chance = slot.stack.chance != 1f
+            if (chance && slot.stack.amount > 1) return
+            write(graphics, slot.stack, b.x() + (b.width() - 16) / 2, b.y() + (b.height() - 16) / 2, if (chance) 16f else 10.5f)
         }
 
         /** Not where several things take turns in one picture. */
