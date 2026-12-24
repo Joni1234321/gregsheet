@@ -23,6 +23,7 @@ import com.gregsheet.viewer.ViewerEmi
 import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
+import com.mojang.math.Axis
 import dev.emi.emi.api.EmiApi
 import dev.emi.emi.api.recipe.*
 import java.lang.reflect.Modifier
@@ -33,10 +34,11 @@ import java.util.function.Supplier
 import kotlin.math.*
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.client.renderer.*
 import net.minecraft.core.*
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.FastColor
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
@@ -80,6 +82,56 @@ object CompatGregtechMultiblocks {
             BoundingBox.encapsulatingPositions(all).ifPresent {
                 Minecraft.getInstance().levelRenderer.setBlocksDirty(it.minX(), it.minY(), it.minZ(), it.maxX(), it.maxY(), it.maxZ())
             }
+        }
+    }
+
+    /**
+     * The plasma of a running fusion reactor (`MixinFusionRing`): three strands wound around a white core, turning, in a soft glow. The user picked it over one
+     * plain tube, pulses that race around, and lightning.
+     */
+    object Plasma {
+        const val TURNS = 14
+        val core = Tube(.07, 40, 4)
+        val strands = List(3) { Tube(.07, 140, 5, .24, it * 2 * PI / 3) }
+        /** With how strong each is. */
+        val glow = listOf(Tube(.34, 40, 8) to .13f, Tube(.46, 40, 8) to .08f, Tube(.6, 40, 8) to .045f)
+
+        /** A tube along a circle around the y axis, or wound around that circle so far away from it. Every four points are one of its faces, seen from outside. */
+        class Tube(width: Double, steps: Int, sides: Int, away: Double = 0.0, from: Double = 0.0) {
+            val points = (0 until steps).flatMap { i -> (0 until sides).flatMap { j -> listOf(i to j, i to j + 1, i + 1 to j + 1, i + 1 to j) } }.map { (i, j) ->
+                val at = 2 * PI * i / steps
+                val ahead = middle(at + .001, away, from).subtract(middle(at, away, from)).normalize()
+                val out = Vec3(0.0, 1.0, 0.0).cross(ahead).normalize()
+                val round = 2 * PI * j / sides
+                middle(at, away, from).add(out.scale(cos(round) * width)).add(ahead.cross(out).scale(sin(round) * width)).toVector3f()
+            }
+
+            fun draw(pose: PoseStack, to: VertexConsumer, color: Int, alpha: Float) {
+                val matrix = pose.last().pose()
+                val (red, green, blue) = listOf(FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color))
+                points.forEach { to.vertex(matrix, it.x, it.y, it.z).color(red, green, blue, (alpha * 255).toInt()).endVertex() }
+            }
+        }
+
+        fun middle(at: Double, away: Double, from: Double): Vec3 {
+            val turn = at * TURNS + from
+            val radius = 6 + away * cos(turn)
+            return Vec3(cos(at) * radius, away * sin(turn), sin(at) * radius)
+        }
+
+        fun draw(pose: PoseStack, axis: Direction.Axis, color: Int, alpha: Float, seconds: Float) {
+            when (axis) {
+                Direction.Axis.X -> pose.mulPose(Axis.ZP.rotationDegrees(90f))
+                Direction.Axis.Z -> pose.mulPose(Axis.XP.rotationDegrees(90f))
+                Direction.Axis.Y -> {}
+            }
+            pose.mulPose(Axis.YP.rotation(seconds / 2))
+            val buffers = Minecraft.getInstance().renderBuffers().bufferSource()
+            val solid = buffers.getBuffer(RenderType.debugQuads())
+            core.draw(pose, solid, -1, alpha)
+            strands.forEachIndexed { i, strand -> strand.draw(pose, solid, if (i == 0) FastColor.ARGB32.lerp(.35f, color, -1) else color, alpha) }
+            val light = buffers.getBuffer(RenderType.lightning())
+            glow.forEach { (tube, strong) -> tube.draw(pose, light, color, strong * alpha) }
         }
     }
 

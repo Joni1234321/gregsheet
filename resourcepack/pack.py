@@ -220,6 +220,15 @@ def coil(c,glow=None,dim=0,on=ALL,shape=snake):
                 elif n: i.putpixel((x,y),mix(g,mix(metal,(0,0,0),.5) if p else (18,18,21),.8-.1*n)+(255,))
             else: i.putpixel((x,y),lit(c[p[1]%4] if many else c,p[0]) if wire(p) else lit(metal,p[0]) if p else ((11,11,13) if at(x,y-1) or at(x-1,y) else (22,22,26))+(255,))
     return i
+def linked(i,c,dim,on):
+    """The glow of a fusion casing, for the layer that shines: its light, and a line from there to every casing it is joined with. The user picked it over lights alone and a line around the edge."""
+    g=none(); c=mix(c,(0,0,0),dim); core=mix(c,(255,255,255),.6*(1-dim))
+    for y in range(32):
+        for x in range(32):
+            r=math.hypot(x-15.5,y-15.5); e=min([abs(v-15.5) for s,v,w in (('L',y,15.5-x),('R',y,x-15.5),('T',x,15.5-y),('B',x,y-15.5)) if s not in on and w>0]+[9])
+            q=mix(c,core,1.3 if r<2.6 else .85 if r<4.4 else .2) if r<5.2 else core if e<1 else c if e<2 else mix(i.getpixel((x,y))[:3],c,.45 if r<6.3 else .25) if r<7.6 or e<3 else None
+            if q: g.putpixel((x,y),tuple(min(255,v) for v in q)+(255,))
+    return g
 def flames(k):
     """Fire behind the bars of a firebox, k from 0 to 1 and round again."""
     i=none(); T=2*math.pi
@@ -667,6 +676,8 @@ def pack(name,text):
     put('casings/mechanic/machine_casing_assembly_line_bloom.png',film(l),moves(3)); fire=film([flames(k/8) for k in range(8)]); put('casings/firebox/machine_casing_firebox_bloom.png',fire,moves(3)); put('casings/unique/heat_vent_bloom.png',fire,moves(3))
     parts,c,q=WORKS['unique/electrolytic_cell']; casing('casings/unique/electrolytic_cell_active.png',lambda on:[wall(c,parts,e,on=on) for e in ((226,214,84),(84,206,214))],moves(20,True))
     casing('casings/fusion/fusion_coil.png',lambda on:[coil((150,152,160),on=on,shape=transformer)]); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); casing('casings/fusion/superconducting_coil.png',lambda on:[coil(mix(c,(150,176,206),.5),on=on,shape=transformer)])
+    for m,t in (('','LuV'),('_mk2','ZPM'),('_mk3','UV')):
+        parts,c,q=WORKS['fusion/fusion_casing'+m]; c=own(c,'fusion/fusion_casing'+m); casing(f'casings/fusion/fusion_casing{m}_bloom.png',lambda on:[linked(wall(c,parts,q,on=on),BATTERY[t.lower()+'_lapotronic'][2],d,on) for d in (0,.25)],moves(24,True))
     for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on,shape=transformer),coil(c,q,.2,on,transformer)],moves(24,True))
     for m in ('bronze','steel'):
         b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
