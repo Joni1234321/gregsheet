@@ -203,12 +203,12 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             CompatGregtechMultiblocks.Assembled.blocks.clear()
             CompatGregtechMultiblocks.Reports.apart.clear()
             CompatGregtechMultiblocks.Reports.latest.clear()
-            CompatGregtechBatteries.levels.clear()
+            CompatGregtechWatch.all.forEach { it.answers.clear() }
         }
 
         @SubscribeEvent @JvmStatic
         fun onServerTick(event: TickEvent.ServerTickEvent) {
-            if (event.phase == TickEvent.Phase.END && ModCompat.isGTLoaded()) { CompatGregtechBatteries.tick(event.server) }
+            if (event.phase == TickEvent.Phase.END && ModCompat.isGTLoaded()) { CompatGregtechWatch.all.forEach { it.tick(event.server) } }
         }
 
         @SubscribeEvent @JvmStatic

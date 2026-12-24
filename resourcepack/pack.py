@@ -759,9 +759,9 @@ def pack(name,text):
     for t in TIERS[1:9]:   # World Accelerators: the hand goes round faster with every tier
         f=f'machines/world_accelerator/{t}'.lower(); put(f+'.png',clock(t,LABEL[t])); put(f+'_leaf.png',clock(t,LABEL[t],leaf=True)); l=[clock(t,LABEL[t],k) for k in range(12)]; put(f+'_emissive.png',film(l),moves(max(1,9-TIERS.index(t)))); put(f+'_icon.png',l[2])
     C='storage/crates/'; D='storage/drums/'; put('overlay/machine/overlay_crate_taped.png',taped())
-    put(C+'wooden_crate.png',crate(0)[0]); i,o,l,m=drum(0); put(D+'wooden_drum/side.png',over(i,o)); put(D+'wooden_drum/top.png',over(l,m)); put(D+'wooden_drum/bottom.png',l)
+    put(C+'wooden_crate.png',crate(0)[0]); i,o,l,m,g=drum(0); put(D+'wooden_drum/side.png',over(i,o)); put(D+'wooden_drum/side_glass.png',over(i,g)); put(D+'wooden_drum/top.png',over(l,m)); put(D+'wooden_drum/bottom.png',l)
     for n,k in METALS.items():
-        i,o=crate(k); put(f'{C}{n}.png',i); put(f'{C}{n}_parts.png',o); put(f'{C}{n}_taped.png',over(o,taped())); i,o,l,m=drum(k); put(f'{D}{n}/side.png',i); put(f'{D}{n}/side_parts.png',o); put(f'{D}{n}/top.png',l); put(f'{D}{n}/top_parts.png',m)
+        i,o=crate(k); put(f'{C}{n}.png',i); put(f'{C}{n}_parts.png',o); put(f'{C}{n}_taped.png',over(o,taped())); i,o,l,m,g=drum(k); put(f'{D}{n}/side_glass.png',g); put(f'{D}{n}/side.png',i); put(f'{D}{n}/side_parts.png',o); put(f'{D}{n}/top.png',l); put(f'{D}{n}/top_parts.png',m)
     for a in ('4','8','16'):
         n='battery_buffer_'+a; power(n,rounds(n),a); power(n+'_icon',[insides.icon(n)],a); b=insides.badge(a,'out')
         for level in range(-1,5):   # what glows of it with all batteries alike, for Gregsheet
@@ -1007,10 +1007,11 @@ def pack(name,text):
             q='_active' if 'working' in k else '_waiting' if 'waiting' in k else '_paused' if 'suspend' in k else ''; m=v['model']; m['parent']=light(m['parent'],RUN_LIGHT if q in ('_active','_waiting') else IDLE_LIGHT); m['textures'].update(overlay_front=f+q,overlay_front_emissive=f+q+'_emissive' if q else root+'void')
             if k=='is_formed=false,recipe_logic_status=working': z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**m,'textures':{**m['textures'],'overlay_front_emissive':f+'_icon'}}))
         z.writestr(n,json.dumps(j))
+    for n,x in (('block/machine/template/drum/wooden_drum','side_glass'),('item/wood_drum','side')): z.writestr(f'assets/gtceu/models/{n}.json',json.dumps({'parent':'block/cube_bottom_top','textures':{k:f'{root}storage/drums/wooden_drum/{v}' for k,v in (('bottom','bottom'),('top','top'),('side',x))}}))
     for n in METALS:
         f=f'{root}storage/crates/{n}'; two=root+'cube_2_layer/tinted_bot/'
         if n!='gold': z.writestr(f'{M}{n}_crate.json',json.dumps({**json.loads(G.read(f'{M}{n}_crate.json')),'variants':{f'taped={k}':{'model':{'parent':two+'all','textures':{'bot_all':f,'top_all':f+x,'particle':f}}} for k,x in (('false','_parts'),('true','_taped'))}}))
-        f=f'{root}storage/drums/{n}/'; z.writestr(f'{M}{n}_drum.json',json.dumps({**json.loads(G.read(f'{M}{n}_drum.json')),'variants':{'':{'model':{'parent':two+'bottom_top','textures':dict(bot_bottom=f+'top',bot_top=f+'top',bot_side=f+'side',top_bottom=root+'void',top_top=f+'top_parts',top_side=f+'side_parts')}}}}))
+        f=f'{root}storage/drums/{n}/'; j,held=({'parent':two+'bottom_top','textures':dict(bot_bottom=f+'top',bot_top=f+'top',bot_side=f+'side',top_bottom=root+'void',top_top=f+'top_parts',top_side=f+x)} for x in ('side_glass','side_parts')); z.writestr(f'{M}{n}_drum.json',json.dumps({**json.loads(G.read(f'{M}{n}_drum.json')),'variants':{'':{'model':j}}})); z.writestr(f'assets/gtceu/models/item/{n}_drum.json',json.dumps(held))
     # hatches that share one picture in GregTech get one each, and all glow alike
     for k in ('input','output'):
         for amp in ('','_4a','_16a','_64a'):

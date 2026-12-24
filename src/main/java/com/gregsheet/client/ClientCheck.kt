@@ -135,6 +135,8 @@ class ClientCheck(val name: String, val out: Path) {
             step { mc.player!!.closeContainer() }
         }
         if (pictures.isEmpty()) { say("WRONG: no machine of GregTech's near the player") }
+        CompatGregtechWatch.room.answers.let { all -> say("${all.size} idle machines, no room for what they make: ${all.filterValues { it == OFF }.keys.joinToString { it.pos().toShortString() }}") }
+        say("drums: " + CompatGregtechWatch.drums.answers.entries.joinToString { (at, held) -> "${at.pos().toShortString()} ${keyOf(held.fluid)} ${held.height}" })
     }
 
     /** Two cards on top of each other: no picture or formula of the Ore Washer shows through the Assembler over it. */

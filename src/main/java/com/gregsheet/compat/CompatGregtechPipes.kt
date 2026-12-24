@@ -5,15 +5,18 @@ import com.gregsheet.core.*
 import com.gregtechceu.gtceu.api.block.*
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey
-import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
+import com.gregtechceu.gtceu.api.machine.*
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
 import com.gregtechceu.gtceu.common.blockentity.*
 import com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine
+import com.gregtechceu.gtceu.common.machine.storage.DrumMachine
 import com.gregtechceu.gtceu.common.pipelike.cable.Insulation
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.FluidPipeType
 import com.gregtechceu.gtceu.common.pipelike.item.ItemPipeType
 import com.mojang.blaze3d.vertex.PoseStack
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.RenderType
@@ -21,6 +24,7 @@ import net.minecraft.client.renderer.block.model.*
 import net.minecraft.client.renderer.texture.*
 import net.minecraft.client.resources.model.*
 import net.minecraft.core.*
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.server.MinecraftServer
 import net.minecraft.util.*
 import net.minecraft.world.inventory.InventoryMenu
@@ -28,9 +32,11 @@ import net.minecraft.world.item.*
 import net.minecraft.world.level.*
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.level.material.Fluid
+import net.minecraft.world.level.material.*
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions
 import net.minecraftforge.client.model.*
 import net.minecraftforge.client.model.data.*
+import net.minecraftforge.fluids.FluidStack
 import org.joml.Vector3f
 typealias Span = ClosedFloatingPointRange<Float>
 /**
@@ -323,37 +329,67 @@ object CompatGregtechPipes {
 }
 
 /**
- * The window of a battery buffer in Greg Pictures shows the batteries that are really in it and how full each is. Only the machine on the server knows, which
- * runs in the same game: every buffer that is drawn is looked at once a second, and drawn again only when a battery went in, out or to another level
- * (`MixinBatteryBuffers`). On someone else's server the batteries light up in turn, as the pack draws them.
+ * Something the picture of a machine shows that only the server knows, which runs in the same game: every machine that is drawn and needs it is asked at once,
+ * then once a second, and drawn again when the answer changes. On someone else's server there are no answers.
+ */
+class CompatGregtechWatch<T : Any>(val first: T, val ask: (MetaMachine) -> T?) {
+    val answers = ConcurrentHashMap<GlobalPos, T>()
+    val added = ConcurrentHashMap.newKeySet<GlobalPos>()
+
+    /** For the block that is being drawn. Null also in a preview, whose level is not the player's. */
+    fun at(data: ModelData): T? {
+        val game = Minecraft.getInstance()
+        val level = data.get(CompatGregtechPipes.LEVEL)
+        if (!game.hasSingleplayerServer() || level is Level && level !== game.level) return null
+        val at = GlobalPos.of(game.level?.dimension() ?: return null, data.get(CompatGregtechPipes.POS)?.immutable() ?: return null)
+        return answers.getOrPut(at) { first.also { added.add(at) } }
+    }
+
+    fun tick(server: MinecraftServer) {
+        for ((at, old) in answers) {
+            if (!added.remove(at) && server.tickCount % 20 != 0) continue
+            val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) } ?: continue
+            when (val now = (level.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine?.let(ask)) {
+                old -> {}
+                null -> answers.remove(at)
+                else -> {
+                    answers[at] = now
+                    CompatGregtechMultiblocks.Assembled.redraw(setOf(at.pos()))
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** By slot: NONE, 0 for an empty battery, or 1 to 4 for each quarter it holds. No slots until the first look. */
+        val batteries = CompatGregtechWatch(listOf<Int>()) { buffer ->
+            (buffer as? BatteryBufferMachine)?.let { List(it.inventorySize) { slot -> CompatGregtechBatteries.level(it.batteryInventory.getStackInSlot(slot)) } }
+        }
+        /** Whether an idle machine has room for what it makes. */
+        val room = CompatGregtechWatch(ON) { machine ->
+            (machine as? IRecipeLogicMachine)?.recipeLogic?.takeIf { it.isIdle }?.let { logic ->
+                toggle(logic.fancyTooltip.none { (it.contents as? TranslatableContents)?.key == "gtceu.recipe_logic.insufficient_out" })
+            }
+        }
+        val drums = CompatGregtechWatch(Held(Fluids.EMPTY, 0)) { drum -> (drum as? DrumMachine)?.let { Held(it.stored.fluid, CompatGregtechDrums.height(it)) } }
+        val all = listOf(batteries, room, drums)
+    }
+
+    /** What a drum shows, and how high it stands in the glass, in pixels. */
+    data class Held(val fluid: Fluid, val height: Int)
+}
+
+/**
+ * The window of a battery buffer in Greg Pictures shows the batteries that are really in it and how full each is (`MixinBatteryBuffers`). On someone else's
+ * server the batteries light up in turn, as the pack draws them.
  */
 object CompatGregtechBatteries {
     const val NONE = -1
-    /** By slot: NONE, 0 for an empty battery, or 1 to 4 for each quarter it holds. No slots until the first look. */
-    val levels = ConcurrentHashMap<GlobalPos, List<Int>>()
-
     fun level(charge: Double, most: Double) = if (charge <= 0) 0 else 1 + (charge * 4 / most).toInt().coerceAtMost(3)
     fun level(stack: ItemStack): Int {
         if (stack.isEmpty) return NONE
         GTCapabilityHelper.getElectricItem(stack)?.let { return level(it.charge.toDouble(), it.maxCharge.toDouble()) }
         return GTCapabilityHelper.getForgeEnergyItem(stack)?.let { level(it.energyStored.toDouble(), it.maxEnergyStored.toDouble()) } ?: 0
-    }
-
-    fun tick(server: MinecraftServer) {
-        for ((at, old) in levels) {
-            if (old.isNotEmpty() && server.tickCount % 20 != 0) continue
-            val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) } ?: continue
-            val buffer = (level.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine as? BatteryBufferMachine
-            val now = buffer?.let { List(it.inventorySize) { slot -> level(it.batteryInventory.getStackInSlot(slot)) } }
-            when (now) {
-                old -> {}
-                null -> levels.remove(at)
-                else -> {
-                    levels[at] = now
-                    CompatGregtechMultiblocks.Assembled.redraw(setOf(at.pos()))
-                }
-            }
-        }
     }
 
     /** Where to cut the picture of a buffer (64 by 64) into its batteries, as `battery_buffer` in insides.py draws them; what is below them is one piece. */
@@ -368,13 +404,10 @@ object CompatGregtechBatteries {
 
     /** `MixinBatteryBuffers` calls it with the faces of every machine. */
     fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        CompatGregtechFull.draw(faces, data)
+        CompatGregtechDrums.draw(faces, data)
         if (faces.none { it.sprite.contents().name().path.startsWith(PICTURE) }) return
-        val game = Minecraft.getInstance()
-        val level = data.get(CompatGregtechPipes.LEVEL)
-        // A level that is not the player's is a preview.
-        if (!game.hasSingleplayerServer() || level is Level && level !== game.level) return
-        val at = GlobalPos.of(game.level?.dimension() ?: return, data.get(CompatGregtechPipes.POS)?.immutable() ?: return)
-        val seen = levels.getOrPut(at) { listOf() }
+        val seen = CompatGregtechWatch.batteries.at(data) ?: return
         val pieces = faces.flatMap { pieces(it, seen, CompatGregtechPipes::blockPicture) }
         faces.clear()
         faces.addAll(pieces)
@@ -419,5 +452,46 @@ object CompatGregtechBatteries {
             corners[i + IQuadTransformer.UV0 + 1] = picture.getV((v / 4.0).coerceIn(.02, 15.98)).toRawBits()
         }
         return BakedQuad(corners, face.tintIndex, face.direction, picture, face.isShade, face.hasAmbientOcclusion())
+    }
+}
+
+/** A machine without room for what it makes shows boxes in its window (`stuck()` in pack.py of Greg Pictures). To GregTech it is only idle. */
+object CompatGregtechFull {
+    val IDLE = Regex("(block/.*/overlay_(?:front|side|top))(_emissive)?")
+    /** As bright as a running machine. */
+    const val LIGHT = 11
+
+    fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        if (faces.none { IDLE.matches(it.sprite.contents().name().path) } || CompatGregtechWatch.room.at(data) != OFF) return
+        faces.replaceAll { face ->
+            val name = face.sprite.contents().name()
+            val (window, glow) = IDLE.matchEntire(name.path)?.destructured ?: return@replaceAll face
+            val sign = CompatGregtechPipes.blockPicture("${name.namespace}:${window}_full$glow") ?: return@replaceAll face
+            CompatGregtechBatteries.part(face, sign, 0, 0, 64, 64).also { if (glow.isNotEmpty()) { QuadTransformers.settingEmissivity(LIGHT).processInPlace(it) } }
+        }
+    }
+}
+
+/** The glass in the side of a drum shows the fluid that is in it, as high as the drum is full. In the inventory it is the drum's size, as the pack draws it. */
+object CompatGregtechDrums {
+    /** The inside of the glass, as `drum` in tiers.py draws it, 64 by 64. */
+    const val LEFT = 28
+    const val RIGHT = 34
+    const val BOTTOM = 42
+    const val FULL = 21
+
+    fun height(drum: DrumMachine) = if (drum.stored.isEmpty) 0 else (drum.stored.amount * FULL.toDouble() / drum.maxStoredFluids).roundToInt().coerceAtLeast(1)
+
+    fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        val glass = faces.filter { it.sprite.contents().name().path.run { startsWith("block/storage/drums/") && endsWith("/side_glass") } }.ifEmpty { return }
+        val (fluid, height) = CompatGregtechWatch.drums.at(data)?.takeIf { it.height > 0 } ?: return
+        val stack = FluidStack(fluid, 1000)
+        val look = IClientFluidTypeExtensions.of(fluid)
+        val picture = CompatGregtechPipes.blockPicture(look.getStillTexture(stack)?.toString() ?: return) ?: return
+        for (side in glass) {
+            val face = CompatGregtechBatteries.part(side, picture, LEFT, BOTTOM - height, RIGHT, BOTTOM)
+            QuadTransformers.applyingColor(look.getTintColor(stack) or (255 shl 24)).andThen(QuadTransformers.settingEmissivity(fluid.fluidType.lightLevel)).processInPlace(face)
+            faces.add(BakedQuad(face.vertices, -1, face.direction, picture, face.isShade, face.hasAmbientOcclusion()))
+        }
     }
 }

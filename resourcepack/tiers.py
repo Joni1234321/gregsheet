@@ -387,7 +387,7 @@ def taped():
         d.polygon(q(7),fill=(96,80,50)); d.polygon(q(6),fill=(232,204,140)); d.polygon(q(2.2),fill=(244,222,166))
     return i
 def drum(n):
-    """Side and lid, each as the metal and what lies on it: a hoop more with every metal, and a glass with a higher level the more fits in it. 64 x 64."""
+    """Side and lid, each as the metal and what lies on it: a hoop more with every metal, and a glass with a higher level the more fits in it; the last picture is the glass empty, for the world, where Gregsheet fills it with what is really inside (CompatGregtechDrums). 64 x 64."""
     c=WOOD if n==0 else lit(METAL,-.08); h=STEEL if n==0 else lit(METAL,.5); hoops=(2,2,3,4,5,6,7)[n]; i,o,l,m=(Image.new('RGBA',(64,64)) for _ in range(4)); p=i.load(); d=ImageDraw.Draw(o)
     for x in range(64):
         f=.42*math.cos((x/63-.32)*math.pi*1.15)-.12
@@ -395,12 +395,12 @@ def drum(n):
         for k in range(hoops):
             y=round(3+k*54/(hoops-1))
             for z in range(5): p[x,min(63,y+z)]=lit(h,f*.9+(.3,.12,0,-.14,-.4)[z])+(255,)
-    d.rounded_rectangle((25,18,38,44),3,fill=(30,33,39)); d.rounded_rectangle((26,19,37,43),2,fill=(16,18,22)); top=41-round(20*(n+1)/7); d.rectangle((28,top,35,41),fill=FLUID); d.line((28,top,35,top),fill=lit(FLUID,.6)); d.line((29,top+1,29,40),fill=lit(FLUID,.4)); [d.line((34,y,35,y),fill=WHITE) for y in range(24,41,4)]
+    d.rounded_rectangle((25,18,38,44),3,fill=(30,33,39)); d.rounded_rectangle((26,19,37,43),2,fill=(16,18,22)); [d.line((35,y,36,y),fill=(150,156,168)) for y in range(24,41,4)]; glass=o.copy(); top=41-round(20*(n+1)/7); d.rectangle((28,top,35,41),fill=FLUID); d.line((28,top,35,top),fill=lit(FLUID,.6)); d.line((29,top+1,29,40),fill=lit(FLUID,.4)); [d.line((34,y,35,y),fill=WHITE) for y in range(24,41,4)]
     p=l.load()
     for y in range(64):
         for x in range(64): q=max(abs(x-31.5),abs(y-31.5)); p[x,y]=(lit(h,.3 if x+y<63 else -.15) if q>28 else lit(h,-.45) if q>26 else lit(c,.12-.2*(x+y)/126-(.1 if n==0 and x%9==0 else 0)))+(255,)
     e=ImageDraw.Draw(m); k=STEEL if n<5 else GOLD; e.ellipse((35,9,52,26),fill=(40,44,52)); e.ellipse((37,11,50,24),fill=k); e.arc((37,11,50,24),140,310,fill=lit(k,.5)); e.ellipse((40,14,47,21),fill=lit(k,-.45))
-    return i,o,l,m
+    return i,o,l,m,glass
 def clock(t,q,k=None,leaf=False):
     """The clock of a World Accelerator: the light behind its hand gets longer with every tier. Without k its face, with a leaf or a block for what it speeds up; with k, out of 12, only what glows in a round of the hand, and never over the leaf or block."""
     n=min(8,TIERS.index(t)); i=Image.new('RGBA',(64,64)); p=i.load(); s=shine(q) if n>6 else (120,220,255); long=.09*n+.02; ring=STEEL if n<6 else GOLD if n==6 else (92,98,110)
