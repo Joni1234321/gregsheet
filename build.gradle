@@ -174,7 +174,8 @@ dependencies {
         }
     }
 
-    // Jade (WAILA / Block Tooltip HUD mod for runClient testing)
+    // Jade, the box about the block you look at (CompatJade adds a line to it)
+    compileOnly fg.deobf("maven.modrinth:jade:11.13.2+forge")
     runtimeOnly fg.deobf("maven.modrinth:jade:11.13.2+forge")
 
     // GregTech Modern & LowDragLib (Switchable: 'official' or 'start_fork')
