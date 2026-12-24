@@ -230,8 +230,8 @@ def heat(t):
         if t<=b: return mix(c,e,max(0,t-a)/(b-a))
     return l[-1][1]
 def snake(x,y,on):
-    """A heating wire as in a kiln: one tube that bends back and forth over each row of blocks and goes on from block to block. The user picked it for the heating coils because real Kanthal and Nichrome are bent like this."""
-    u,a,b=(x-4)%16,10.5 if 'T' in on else 7.5,20.5 if 'B' in on else 23.5; X,Y=(7.5,a) if y<a else (u-u%8+3.5,y) if y<=b else (15.5,b)
+    """A heating wire as in a kiln: one tube that bends back and forth over the whole height of the coils, and goes on from block to block and around the corners. The user picked it for the heating coils because real Kanthal and Nichrome are bent like this."""
+    u,a,b=(x-4)%16,10.5 if 'T' in on else -9,20.5 if 'B' in on else 40; X,Y=(7.5,a) if y<a else (u-u%8+3.5,y) if y<=b else (15.5,b)
     if y<a or y>b: v,w=(u-X+8)%16-8,y-Y; r=math.hypot(v,w); d,t=r-4,(r-4)*(v+w)/r
     else: d=t=u-X
     if abs(d)<=2.5: t/=2.8; return .18 if t<=-.75 else .42 if t<=-.25 else 0 if t<=.2 else -.24 if t<=.65 else -.45,(x+4)//8
@@ -246,6 +246,7 @@ def transformer(x,y,on):
     return max(-.62,min(.5,f+(.16,.02,-.1,-.42)[int(v%4)])),int(v//4)
 def coil(c,glow=None,dim=0,on=ALL,shape=snake):
     """A coil in a dark frame, of one colour or of four; with a glow only the wire and its light on what is around it, for the layer that shines. A shape gives a pixel's light and the number of its wire, None for metal that stays cold, or nothing where it is dark."""
+    if shape is snake: on=on.strip('LR')
     many=isinstance(c,list); q=(120,124,134) if many else c; i=none() if glow else skin(mix(q,(30,30,34),.72),.16,.05,on); metal=mix((104,108,118),q,.12); l,r,t,b=[3*(s in on) for s in ALL]
     lit=lambda c,f:mix(c,(255,255,255) if f>0 else (0,0,0),abs(f))+(255,); at=lambda x,y:shape(x%32,y%32,on if 0<=y<32 else ''); wire=lambda p:p and p[1] is not None
     for y in range(t,32-b):
