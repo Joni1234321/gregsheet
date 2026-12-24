@@ -145,6 +145,8 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             }
         }
 
+        @SubscribeEvent @JvmStatic fun onDrawWorld(event: RenderLevelStageEvent) { if (ModCompat.isGTLoaded()) CompatGregtechScenes.draw(event) }
+
         fun openBoardLater() {
             Minecraft.getInstance().tell {
                 ClientGui.Prefs.markWelcomeMessageSeen()
