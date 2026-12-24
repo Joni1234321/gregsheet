@@ -10,7 +10,7 @@ import snownee.jade.api.config.IPluginConfig
 class CompatJade : IWailaPlugin {
     override fun registerClient(registration: IWailaClientRegistration) { registration.registerBlockComponent(PartOf, Block::class.java) }
 
-    /** "Part of MV Electric Blast Furnace": a line for each kind of assembled multiblock the block is in, as walls and hatches can be shared. */
+    /** "MV Electric Blast Furnace": a line for each kind of assembled multiblock the block is in, as walls and hatches can be shared. */
     object PartOf : IBlockComponentProvider {
         override fun getUid() = id("gregsheet:multiblocks")!!
 
@@ -23,7 +23,7 @@ class CompatJade : IWailaPlugin {
                     val line = Component.literal(if (count > 1) "$count× " else "")
                     // As GregTech writes a tier, which is drawn as the player's own tier label (ClientGui.TierLabel.InText).
                     if (tier != null) { line.append(GTValues.VNF[tier.ordinal]).append(" ") }
-                    box.add(label("jade.part_of", line.append(name)))
+                    box.add(line.append(name))
                 }
         }
     }

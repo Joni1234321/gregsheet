@@ -7,7 +7,6 @@
   "gui.gregsheet.png.too_large": "Flow is too large to export clearly (GPU limit or 16 megapixels). Split it into smaller pages.",
   "gui.gregsheet.png.failed": "Could not export the flow image. See the log for details.",
   "gui.gregsheet.png.saved": "Image clipboard unavailable. PNG saved to: %s",
-  "gui.gregsheet.jade.part_of": "Part of %s",
   "config.jade.plugin_gregsheet.multiblocks": "Part of Multiblock",
   "key.categories.gregsheet": "Gregsheet",
   "key.gregsheet.open_board": "Open Gregsheet",
