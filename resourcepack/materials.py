@@ -275,13 +275,34 @@ OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
     'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
 def own(): return {f'assets/{m}/textures/item/{n}.png':tint([material(look,k) for k in (shape,shape+'_secondary',shape+'_overlay')],c1,c2) for m,l in OWN.items() for n,(shape,look,c1,c2) in l.items()}
+def bucket():
+    """A bucket, where its fluid goes (the game puts the fluid's own picture there) and the light on that fluid. A gas has it upside down, as in GregTech."""
+    s,f={},{}; bar(s,16,27.4,16,9,lambda l:15.4+l*.36+(1.1 if l>17.2 else .7 if 11.6<l<13 or l<1 else 0),face=lambda m,a:.75-.5*abs(a-.5) if m>.9 else -.62-.5*math.cos(a*TAU)*(m>.6),k=.38,f=lambda q,l:.55*math.exp(-((q+.42)/.17)**2)-.5*max(0,q)**1.6-.18*(q<-.8))
+    for j,y in PTS:
+        for i,x in PTS:
+            u,v=(x-16.5)/10,(y-10.3)/3.5; m=math.hypot(u,v)
+            if m<1 and (x-16.5)**2/10.3**2+(y-9.5)**2/3.9**2<1: f[i,j]=.1-.75*max(0,m-.8)/.2*(v<0)+(.75 if .52<m<.68 and u<-.1 and v<.1 else 0)-.12*u
+    for x,y,w in ((20.6,18.6,3.6),(24.2,14.4,2.6)):   # it runs over the edge
+        for j,b in PTS:
+            for i,a in PTS:
+                q=(a-x)/(w/2+(.9*max(0,1-(b-11.6)/2.2) if b>10.8 else 9)); r=max(0,b-y)/(w/2)
+                if 11.4<b and q*q+r*r<1: f[i,j]=light(q,-r,math.sqrt(1-q*q-r*r))*.9
+    hole=small(mask(f)).point(lambda v:255*(v>127)); fluid,shade,c=Image.new('RGBA',(N,N)),canvas(),canvas(); fluid.paste(WHITE,(0,0),hole); p=shade.load()
+    for q,l in f.items(): p[q]=(255,255,255,round(255*min(.85,l*.75))) if l>0 else (0,0,20,round(255*min(.6,-l*.7)))
+    shade=small(shade); cover=Image.new('RGBA',(N,N)); cover.paste(shade,(0,0),hole); return tint(layers(s),(222,226,234),(96,106,130)),fluid,cover
+def buckets():
+    """The empty bucket, the ones with a fluid of Minecraft's, and the two masks with which Forge fills it with any other."""
+    base,fluid,cover=bucket(); r=random.Random(5); o={'assets/minecraft/textures/item/bucket.png':base,**{f'assets/forge/textures/item/mask/bucket_fluid{n}.png':fluid for n in ('','_drip')},'assets/forge/textures/item/mask/bucket_light.png':cover}
+    for n,a,b in (('water',(44,92,226),(74,132,250)),('lava',(222,82,14),(255,188,56)),('milk',(240,242,248),(255,255,255))):
+        i=Image.new('RGBA',(16,16)); i.putdata([mix(a,b,r.random()**2)+(255,) for _ in range(256)]); i=i.resize((N,N),Image.BICUBIC); q=base.copy(); q.paste(i,(0,0),fluid.getchannel('A')); q.alpha_composite(cover); o[f'assets/minecraft/textures/item/{n}_bucket.png']=q
+    q=fluid.copy(); q.alpha_composite(cover); o.update({'assets/kubejs/textures/item/bucket.png':base,'assets/kubejs/textures/item/fluid.png':q})   # KubeJS has its own pair, for the pack's fluids
+    s={}; [ball(s,x,y,R,.12,.75) for y,x,R in sorted((10.4-5.4*(1-u*u)*r.random()+2.2*math.sqrt(1-u*u)*r.random(),16.5+9.4*u,r.uniform(1.5,2.9)) for u in (r.uniform(-1,1) for _ in range(90)))]; relief(s,1.2,.5); q=base.copy(); q.alpha_composite(tint(layers(s,'dull'),(244,252,255),(130,180,214))); o['assets/minecraft/textures/item/powder_snow_bucket.png']=q; return o
 def charged():
-    """AE2's charged certus: the crystal glows, and now and then lightning runs up it."""
-    s=shape('gem','certus'); base=tint(looks('gem','certus'),(214,236,255),(96,150,220)); m=mask(s); o=canvas(); o.paste((110,214,255,255),(0,0),m.filter(ImageFilter.GaussianBlur(9)).point(lambda v:min(190,round(v*1.5)))); calm=small(o); calm.alpha_composite(base); r=random.Random(4); l=[]
+    """AE2's charged certus: a cluster of crystals, as AE2 has it, that glows, and now and then lightning runs up it."""
+    s={}; [crystal(s,*q) for q in ((9.4,26.4,5.6,12.4,3.1),(22.2,27.4,26.4,16.6,2.9),(15.8,28.6,16.6,2.6,4.7))]; base=tint(layers(s,'glass',False),(180,222,255),(56,122,214)); m=mask(s); o=canvas(); o.paste((110,214,255,255),(0,0),m.filter(ImageFilter.GaussianBlur(9)).point(lambda v:min(190,round(v*1.5)))); calm=small(o); calm.alpha_composite(base); r=random.Random(4); l=[]
     def bolt(o,p): e=canvas(); d=ImageDraw.Draw(e); [d.line([(x*K,y*K) for x,y in p],fill=c,width=w,joint='curve') for c,w in (((60,150,255,150),11),((150,230,255,255),6),((255,255,255,255),3))]; o.alpha_composite(small(e))
-    def flash(o): e=canvas(); d=ImageDraw.Draw(e); p=[(x*K,y*K) for x,y in ((18.6,7.4),(12.4,16.6),(15.6,16.8),(12.6,24.8),(19.6,14.4),(16.2,14.2))]; d.line(p+p[:2],fill=(30,96,190,255),width=7,joint='curve'); d.polygon(p,fill=(255,255,255)); o.alpha_composite(small(e))
     for k in range(11):
-        i=calm.copy(); flash(i)   # it always wears a bolt, to be told from a plain one
-        if k: q=(k-1)/9; x,y=8+15*q,28-23*q; [bolt(i,[(x+d*(u-2)*2.6+r.uniform(-1,1),y+(u-2)*1.7*d+r.uniform(-1.6,1.6)) for u in range(5)]) for d in (1,-1)[:1+k%2]]
+        i=calm.copy()
+        if k: q=(k-1)/9; x,y=13+4*q,27-22*q; [bolt(i,[(x+d*(u-2)*2.6+r.uniform(-1,1),y+(u-2)*1.7*d+r.uniform(-1.6,1.6)) for u in range(5)]) for d in (1,-1)[:1+k%2]]
         l.append(i)
     return l
