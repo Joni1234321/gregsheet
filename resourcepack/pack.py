@@ -1,8 +1,8 @@
-"""Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets>"""
+"""Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
 import zipfile,io,re,json,math,os
-OUT,G,KUBE=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3]; P='assets/gtceu/textures/block/'
+OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
     electrolyzer=SPLIT,mixer=CHEM,bender=METAL,compressor=METAL,wiremill=METAL,lathe=METAL)
@@ -131,9 +131,55 @@ WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b'
     inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
     nonconducting='r5 r10 r15 r20 r25 b',reaction_safe_mixing='h6 h24 o9 b',secure_maceration='v15 i7',shock_proof_cutting='x b',sifter='d b',stress_proof='+ b',vibration_safe='8 b',watertight='h6 h24 R')
 WALL.update({'turbine_'+m:'p5 b' for m in ('steel','stainless_steel','titanium','tungstensteel')})
-def wall(c,parts,inner):
+# the casings that do something: what is on them, their colour (a number, or the casing it is taken from) and the colour inside
+IRON,DARK,CORE=(150,153,160),(24,26,31),(120,224,236)
+METAL=dict(bronze='steam/bronze/side',steel='solid/machine_casing_solid_steel',stainless_steel='solid/machine_casing_clean_stainless_steel',titanium='solid/machine_casing_stable_titanium',tungstensteel='solid/machine_casing_robust_tungstensteel',polytetrafluoroethylene=(66,71,80))
+WORKS={f'pipe/machine_casing_pipe_{m}':('e5' if m[0]=='p' else 'e5 b',c,DARK) for m,c in METAL.items()}
+WORKS.update({f'gearbox/machine_casing_gearbox_{m}':('G b',c,IRON) for m,c in METAL.items()}); WORKS.update({f'firebox/machine_casing_firebox_{m}':('u b',c,DARK) for m,c in METAL.items()})
+WORKS.update({'pipe/machine_casing_grate':('l b',METAL['steel'],DARK),'mechanic/machine_casing_assembly_control':('h6 h24 b',METAL['steel'],DARK),'mechanic/machine_casing_assembly_line':('G b',METAL['steel'],(112,126,178)),
+    'pipe/machine_casing_engine_intake':('F b',METAL['titanium'],(196,164,210)),'pipe/machine_casing_extreme_engine_intake':('F b',METAL['tungstensteel'],(150,168,196)),'unique/crushing_wheels':('T b',(40,74,120),IRON),'unique/slicing_blades':('S b',(158,38,38),(196,200,208)),
+    'unique/heat_vent':('u b',(70,70,72),DARK),'unique/electrolytic_cell':('h15 q8 b',(74,77,84),(44,47,53)),'cleanroom/plascrete':('',(222,227,229),DARK),'cleanroom/filter_casing':('s',(214,220,222),DARK),'cleanroom/sterilizing_filter_casing':('s',(214,220,222),(176,72,232)),
+    'solid/machine_coke_bricks':('n',None,DARK),'solid/machine_primitive_bricks':('n',None,DARK),'hpca/computer_heat_vent_side':('s b',(198,192,187),DARK),'hpca/computer_heat_vent_top_bot':('b',(198,192,187),DARK),'hpca/high_power_casing':('w8 f11 b',(198,192,187),CORE)})
+WORKS.update({f'hpca/{a}computer_casing/{f}':(q,(198,192,187),CORE) for a,q in (('','f6 f9 b'),('advanced_','C b')) for f in ('front','back','side','top','bottom')})
+WORKS.update({'fusion/fusion_casing'+m:('k q10 b',None,(216,222,232)) for m in ('','_mk2','_mk3')})
+# Monifactory's own; their colours are those of the mod's pictures
+OWN={'monilabs:casing/'+n:q for n,q in dict(bioalloy='f4 q8 b',bioalloy_fusion='k q8 b',cryolobus='8 b',eltz='x q9 b',energetic_titanium='k q8 b',energetic_titanium_active='k q8 b',lapotronic_tungstensteel='k q8 b',lapotronic_tungstensteel_active='k q8 b',microverse='f4 f8',netherite='f5 i8').items()}
+OWN.update({f'kubejs:casing/{n}/casing':q for n,q in dict(biosculk='o6 b',cryococcus='h15 o8 b',dark_steel='h15 v15 i7',soularium='h15 v15 i11 b').items()})
+OWN.update({'monilabs:casing/chromodynamic/chromodynamic_conduction_casing'+n:'z b' for n in ('','_azure','_blue','_cyan','_green','_indigo','_lime','_magenta','_orange','_pink','_red','_teal','_yellow')})
+PULSE=re.compile('bioalloy$|eltz$|_active$|conduction_casing_')
+HOT=dict(cupronickel=1800,kanthal=2700,nichrome=3600,rtm_alloy=4500,hssg=5400,naquadah=7200,trinium=9001,tritanium=10800,omnic=12600)   # the heat a coil gives, in kelvin
+def heat(t):
+    """The colour of metal that hot: a dull orange at first, then yellow, white and at last blue."""
+    l=((1800,(238,84,18)),(2700,(250,124,28)),(3600,(255,158,46)),(4500,(255,188,82)),(5400,(255,214,130)),(7200,(255,238,206)),(9001,(222,234,255)),(10800,(178,208,255)),(12600,(150,180,255)))
+    for (a,c),(b,e) in zip(l,l[1:]):
+        if t<=b: return mix(c,e,max(0,t-a)/(b-a))
+    return l[-1][1]
+def coil(c,glow=None,dim=0):
+    """Four rods in a dark frame; with a glow only the rods and their light on the frame, for the layer that shines."""
+    i,b=(none(),mix(glow,(0,0,0),dim)) if glow else (skin(mix(c,(30,30,34),.72),.16,.05),c); d=ImageDraw.Draw(i)
+    for y in (5,12,19,26):
+        for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((3,y+o,28,y+o),fill=q)
+        if glow: d.line((3,y-2,28,y-2),fill=mix(b,(18,18,21),.72))
+    return i
+def flames(k):
+    """Fire behind the bars of a firebox, k from 0 to 1 and round again."""
+    i=none(); T=2*math.pi
+    for x in (*range(7,11),*range(14,18),*range(21,25)):
+        h=11+3*math.sin(x*1.9+T*k)+2.5*math.sin(x*3.7-2*T*k)
+        for y in range(8,25):
+            t=(24-y)/h
+            if t<1: i.putpixel((x,y),((255,222,118) if t<.28 else (255,164,46) if t<.6 else (222,84,22))+(255,))
+    return i
+def cog(i,n,r,R,hole,c,k=0,slant=0,twist=0):
+    """A wheel with n teeth, turned by k of a tooth; slanted ones make a saw, twisted ones a fan."""
+    for y in range(32):
+        for x in range(32):
+            u,v=x-15.5,y-15.5; q=math.hypot(u,v); a=(math.atan2(v,u)/(2*math.pi)*n+k+q*twist)%1
+            if hole<q<(r+(R-r)*a if slant else R if a<.5 else r): f=-(u+v)/(q+1)*.2; i.putpixel((x,y),(mix(c,(255,255,255),f) if f>0 else mix(c,(0,0,0),-f*1.5))+(255,))
+def wall(c,parts,inner,turn=0):
     """A multiblock's casing: h v a seam across or down, g a short groove, r a rib, f a sunken square, w a square and p a fan in the metal inside, o a round and 8 an eight-sided dent, k corner brackets, x a cross brace, + a slot, d holes, n bricks,
-    b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets."""
+    b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets, q a round light, e the end of a pipe, s l slots across or down, u the bars of a firebox, C a chip, z a wire;
+    and behind a window G a gear, S a saw blade, T two rollers, F a fan, which turn."""
     i=skin(c,.17,.05); d=ImageDraw.Draw(i); L,D,S=mix(c,(255,255,255),.22),mix(c,(0,0,0),.32),mix(c,(0,0,0),.09)
     def dent(shape,a,fill): shape((a+1,a+1,31-a,31-a),fill=L); shape((a,a,30-a,30-a),fill=D); shape((a+1,a+1,30-a,30-a),fill=fill)
     def ring(a,fill): b=(a,a,31-a,31-a); d.ellipse(b,fill=fill); d.arc(b,135,315,fill=D); d.arc(b,315,135,fill=L)
@@ -164,6 +210,29 @@ def wall(c,parts,inner):
             for y,xs in ((2,(15,)),(9,(7,23)),(17,(15,)),(25,(7,23))):
                 for x in xs: d.line((x,y,x,min(y+5,29)),fill=D); d.line((x+1,y,x+1,min(y+5,29)),fill=L)
         elif k=='b': bolts(i,c)
+        elif k=='q': ring(n,inner); d.ellipse((n+2,n+2,29-n,29-n),fill=mix(inner,(255,255,255),.12)); d.ellipse((n+3,n+3,n+5,n+5),fill=mix(inner,(255,255,255),.55))
+        elif k=='e': d.ellipse((n,n,31-n,31-n),fill=mix(c,(255,255,255),.16)); d.arc((n,n,31-n,31-n),315,135,fill=D); d.arc((n,n,31-n,31-n),135,315,fill=L); ring(n+3,mix(inner,(0,0,0),.3)); d.ellipse((n+5,n+5,27-n,27-n),fill=mix(inner,(0,0,0),.6))
+        elif k=='s':
+            for y in (8,15,22): d.rectangle((6,y,25,y+2),fill=inner); d.line((6,y-1,25,y-1),fill=D); d.line((6,y+3,25,y+3),fill=L)
+        elif k=='l':
+            for x in (6,12,18,24): d.rectangle((x,6,x+2,25),fill=inner); d.line((x-1,6,x-1,25),fill=D); d.line((x+3,6,x+3,25),fill=L)
+        elif k=='u':
+            dent(d.rectangle,5,inner)
+            for x in (11,18): d.rectangle((x,6,x+2,25),fill=mix(c,(0,0,0),.25)); d.line((x,6,x,25),fill=L); d.line((x+2,6,x+2,25),fill=D)
+        elif k=='C':
+            for x in (10,13,17,20): d.line((x,6,x,25),fill=(92,90,92)); d.line((6,x,25,x),fill=(92,90,92))
+            d.rectangle((9,9,22,22),fill=(44,43,48)); d.line((9,9,22,9),fill=(78,77,84)); d.line((9,9,9,22),fill=(78,77,84)); d.rectangle((13,13,18,18),fill=inner); d.line((13,13,18,13),fill=mix(inner,(255,255,255),.45)); d.line((13,18,18,18),fill=mix(inner,(0,0,0),.25))
+        elif k=='z':
+            for q,o in ((mix(c,(0,0,0),.5),1),(inner,0)): d.line([(x+o,y+o) for x,y in ((11,24),(7,24),(7,7),(24,7),(24,23),(16,23),(16,17),(12,17),(12,12),(19,12),(19,17))],fill=q,width=2)
+        elif k in 'GSTF':
+            dent(d.rectangle,5,DARK)
+            if k=='G': cog(i,8,6.6,9.4,2.2,inner,turn)
+            elif k=='S': cog(i,10,7.4,9.8,1.8,inner,turn,slant=1)
+            elif k=='F': cog(i,4,0,9.6,2.2,inner,turn,twist=.05); cog(i,1,2.2,2.2,0,mix(inner,(255,255,255),.2))
+            else:
+                for y,w in ((6,1),(16,-1)):
+                    for v in range(9):
+                        for x in range(6,26): f=math.sin((v+.5)/9*math.pi); i.putpixel((x,y+v),mix((30,32,37),mix(inner,(0,0,0),.45 if (x+w*v+round(turn*5)*w)%5<2 else 0),.25+.75*f)+(255,))
         elif k=='R': [bolt(i,x,y,c) for x in (2,7,12,18,23,28) for y in (2,28)]
         else: [bolt(i,x,y,c) for x,y in dict(B=((2,11),(28,11),(2,18),(28,18)),V=((11,2),(11,28),(18,2),(18,28)),i=((n,n),(29-n,n),(n,29-n),(29-n,29-n)))[k]]
     return i
@@ -393,11 +462,17 @@ def each(i,f):
 over=lambda i,g:(lambda o:(o.alpha_composite(g),o)[1])(i.copy())
 def mean(b,cut=0): i=Image.open(io.BytesIO(b)).convert('RGB'); w=i.width; return i.crop((round(w*cut),)*2+(w-round(w*cut),)*2).resize((1,1),Image.BOX).getpixel((0,0))
 def rich(c,colour=1.25,light=1.0): g=sum(c)/3; return tuple(max(0,min(255,round((g+(v-g)*colour)*light))) for v in c)
+def film(l):
+    """Pictures under each other, as Minecraft wants a moving one."""
+    o=Image.new('RGBA',(32,32*len(l)))
+    for k,i in enumerate(l): o.paste(i,(0,32*k))
+    return o
+moves=lambda time,soft=False:{'animation':{'frametime':time,'interpolate':soft}}
 def pack(name,text):
     z=zipfile.ZipFile(f'{OUT}/{name}.zip','w',zipfile.ZIP_DEFLATED); done=set(); ns=G.namelist(); have=set(ns)
     def put(p,i,meta=None):
-        b=io.BytesIO(); i.save(b,'PNG',optimize=True); z.writestr(P+p,b.getvalue()); done.add(p)
-        if meta: z.writestr(P+p+'.mcmeta',json.dumps(meta))
+        b=io.BytesIO(); i.save(b,'PNG',optimize=True); f=p if p.startswith('assets/') else P+p; z.writestr(f,b.getvalue()); done.add(p)
+        if meta: z.writestr(f+'.mcmeta',json.dumps(meta))
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Single machines have a window on their sides, and what else GregTech has there is left out."""
         i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,4 if 'turbine' in name else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
@@ -428,11 +503,28 @@ def pack(name,text):
         if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): m=re.sub(r'.*/|machine_casing_|_casing$','',q); put(q+'.png',wall(WALLS.get(m) or rich(mean(G.read(n))),WALL.get(m,'b'),rich(mean(G.read(n),.35))))
         m=re.fullmatch(r'(casings/coils/machine_coil_\w+?)(_bloom)?',q)
         if m and P+m[1]+'.png' in have:
-            c=rich(mean(G.read(P+m[1]+'.png')),1.5,1.25); i=skin(mix(c,(30,30,34),.72),.16,.05); d=ImageDraw.Draw(i)
-            for y in (5,12,19,26):
-                b=mix(c,(255,255,255),.35) if m[2] else c
-                for o,q_ in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,(18,18,21))): d.line((3,y+o,28,y+o),fill=q_)
-            put(q+'.png',i,{'ldlib':{'emissive':True},'shimmer':{'bloom':True}} if m[2] else None)
+            c,t=rich(mean(G.read(P+m[1]+'.png')),1.5,1.25),heat(HOT.get(m[1][27:],4500)); put(q+'.png',*((film([coil(c,t),coil(c,t,.2)]),moves(24,True)) if m[2] else (coil(c),)))
+    # casings that do something: pipes, gearboxes, fireboxes, fans, computers and the like, and what moves or shines while they run
+    own=lambda c,n: rich(mean(G.read(P+'casings/'+(c or n)+'.png'))) if c is None or isinstance(c,str) else c
+    for n,(parts,c,q) in WORKS.items():
+        if P+f'casings/{n}.png' in have: put(f'casings/{n}.png',wall(own(c,n),parts,q))
+    for n in ('pipe/machine_casing_engine_intake','pipe/machine_casing_extreme_engine_intake','unique/crushing_wheels','unique/slicing_blades'):
+        parts,c,q=WORKS[n]; put(f'casings/{n}_active.png',film([wall(own(c,n),parts,q,-k/5) for k in range(5)]),moves(2))
+    parts,c,q=WORKS['mechanic/machine_casing_assembly_line']; l=[none() for k in range(5)]
+    for k,i in enumerate(l): i.paste(wall(own(c,n),parts,q,-k/5).crop((6,6,25,25)),(6,6))
+    put('casings/mechanic/machine_casing_assembly_line_bloom.png',film(l),moves(3)); fire=film([flames(k/8) for k in range(8)]); put('casings/firebox/machine_casing_firebox_bloom.png',fire,moves(3)); put('casings/unique/heat_vent_bloom.png',fire,moves(3))
+    parts,c,q=WORKS['unique/electrolytic_cell']; put('casings/unique/electrolytic_cell_active.png',film([wall(c,parts,e) for e in ((226,214,84),(84,206,214))]),moves(20,True))
+    put('casings/fusion/fusion_coil.png',coil((150,152,160))); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); put('casings/fusion/superconducting_coil.png',coil(mix(c,(150,176,206),.5)))
+    for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): put(f'casings/fusion/{n}_bloom.png',film([coil(c,q),coil(c,q,.2)]),moves(24,True))
+    for m in ('bronze','steel'):
+        b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
+        i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i)
+    i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((9,5,22,24),2,fill=(92,97,107)); d.line((11,5,20,5),fill=(140,146,156)); d.line((11,24,20,24),fill=(52,56,64)); d.rounded_rectangle((11,7,20,22),1,fill=(20,23,29)); d.line((13,12,16,9),fill=(96,108,124)); d.line((13,14,18,9),fill=(62,70,82)); put('casings/hermetic_casing/hermetic_casing_overlay.png',i)
+    for n,parts in OWN.items():
+        a,f=n.split(':'); f=f'{a}/textures/block/{f}.png'; b=MONI.read('assets/'+f) if a=='monilabs' else open(os.path.join(KUBE,f),'rb').read(); c,q=rich(mean(b)),rich(mean(b,.35),1.3,1.1)
+        if parts[0]=='z': i=Image.open(io.BytesIO(b)).convert('RGB'); c=(62,65,71); q=(122,126,134) if n.endswith('casing') else max(i.getdata(),key=lambda q:(max(q)-min(q),sum(q)))
+        lamp='q' in parts or parts[0]=='z'; i=wall(c,parts,q); put('assets/'+f,*((film([i,wall(c if lamp else mix(c,(255,255,255),.1),parts,mix(q,(255,255,255),.35) if '_active' in n else mix(q,(0,0,0),.3))]),moves(30,True)) if PULSE.search(n) else (i,)))
+    b=lambda n:open(os.path.join(KUBE,f'kubejs/textures/block/coil/omnic_matrix/{n}.png'),'rb').read(); c,t=rich(mean(b('coil')),1.5,1.25),heat(HOT['omnic']); put('assets/kubejs/textures/block/coil/omnic_matrix/coil.png',coil(c)); put('assets/kubejs/textures/block/coil/omnic_matrix/coil_bloom.png',film([coil(c,t),coil(c,t,.2)]),moves(24,True))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
     for k in ('pipe','pipe 4x','pipe 9x'): put(H+k.replace(' ','_')+'.png',base(k))
@@ -479,6 +571,10 @@ def pack(name,text):
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
+    # running coils, fireboxes and other casings shine as bright as running machines; the lamps that share their model keep their light
+    for f,t in [*((n,G.read(n).decode()) for n in ns if n.startswith('assets/gtceu/models/block/') and n.endswith('_active.json')),('assets/kubejs/models/block/omnic_matrix_coil_block_active.json',open(os.path.join(KUBE,'kubejs/models/block/omnic_matrix_coil_block_active.json'),encoding='utf8').read())]:
+        j=json.loads(t)
+        if j.get('parent') in ('gtceu:block/cube_2_layer/all','gtceu:block/fire_box_active'): j['parent']=light(j['parent'],RUN_LIGHT); z.writestr(f,json.dumps(j))
     icon=bolts(skin(TIER['MV']),TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
     z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py')
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
