@@ -263,6 +263,8 @@ object CoreStorage {
         var molecules = FlatLook.LINES
         var molecules3d = SolidLook.STICKS
         var wireStyle = WireStyle.CURVED
+        /** Wires are belts with items and pipes with fluid on them ([com.gregsheet.client.ClientRenderBelts]), or else plain lines. */
+        var belts = ON
         var pipeMod = PipeMod.OFF
         var gtFluidPipe = ""
         var gtItemPipe = ""
@@ -283,7 +285,7 @@ object CoreStorage {
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
             ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::brightIcons, ::itemLabels,
-            ::itemLabelSize)
+            ::itemLabelSize, ::belts)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

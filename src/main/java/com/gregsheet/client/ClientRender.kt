@@ -35,14 +35,22 @@ open class BoardFrame(val graphics: GuiGraphics, val screen: ClientGuiScreen, va
 
 object ClientRender {
     /** Starts a batch of coloured quads drawn straight to the tesselator. */
-    fun beginQuads(graphics: GuiGraphics): BufferBuilder {
+    fun beginQuads(graphics: GuiGraphics) = begin(graphics, DefaultVertexFormat.POSITION_COLOR, GameRenderer::getPositionColorShader)
+
+    /** The same for pieces of the game's one big picture of all blocks and items. */
+    fun beginSprites(graphics: GuiGraphics): BufferBuilder {
+        RenderSystem.setShaderTexture(0, net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+        return begin(graphics, DefaultVertexFormat.POSITION_COLOR_TEX, GameRenderer::getPositionColorTexShader)
+    }
+
+    fun begin(graphics: GuiGraphics, format: VertexFormat, shader: () -> ShaderInstance?): BufferBuilder {
         graphics.flush()
         RenderSystem.enableBlend()
         RenderSystem.defaultBlendFunc()
         RenderSystem.disableCull()
         RenderSystem.disableDepthTest()
-        RenderSystem.setShader(GameRenderer::getPositionColorShader)
-        return Tesselator.getInstance().builder.also { it.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR) }
+        RenderSystem.setShader(shader)
+        return Tesselator.getInstance().builder.also { it.begin(VertexFormat.Mode.QUADS, format) }
     }
 
     fun endQuads() {
@@ -495,7 +503,12 @@ object ClientRender {
         /** One wire as worked out: ends, path, the rate text, and its colour and thickness when not hovered. */
         data class Wire(val edge: ConnectionEdge, val pts: ResolvedWireEndpoints, val from: CoreModelNode, val to: CoreModelNode, val source: String,
             val path: FloatArray, val n: Int, val box: FloatArray, val mid: FloatArray, val color: Int, val thickness: Float, val sat: Float,
-            val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float, val labelY: Float)
+            val fromEff: Float, val badgeCode: Float, val showPriority: Toggle, val label: String?, val labelX: Float, val labelY: Float,
+            val stack: Stack?, val rate: Double, val step: Int, val tint: Int) {
+            /** Where other wires cross over it: the point, and how far from it nothing is drawn. */
+            val under = ArrayList<FloatArray>()
+            val short get() = sat < CoreSolver.FULL_SPEED
+        }
         /** A wire crossing: a gap cut from the under wire, the over wire redrawn across it. By index in the wire list. */
         data class Gap(val over: Int, val under: Int, val overPiece: FloatArray, val underPiece: FloatArray)
         /** A dot where wires p and q from one output part ways. */
@@ -505,7 +518,7 @@ object ClientRender {
          * routes go round.
          */
         data class Stamp(val graph: CoreModelGraph, val flow: CoreSolver.Flow, val style: WireStyle, val pipes: PipeMod, val unit: RateUnit,
-            val fluids: FluidUnit, val cards: Int)
+            val fluids: FluidUnit, val belts: Toggle, val cards: Int)
         data class ResolvedWireEndpoints(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val fromDirX: Float, val toDirX: Float)
         data class PortAnchor(val x: Float, val y: Float, val dirX: Float)
         /** One wire before its path: its ends, what it carries, and from where. Wires from the same output share a source. */
@@ -548,7 +561,7 @@ object ClientRender {
                 }
             }
             val now = Stamp(graph, CoreSolver.flow(graph), CoreStorage.settings.wireStyle, CoreStorage.settings.pipeMod, ClientGuiFormat.activeTimeUnit,
-                ClientGuiFormat.activeFluidUnitMode, cards)
+                ClientGuiFormat.activeFluidUnitMode, CoreStorage.settings.belts, cards)
             var same = dirty == OFF && now == stamp
             var i = 0
             for (edge in graph.connections) {
@@ -587,7 +600,9 @@ object ClientRender {
             for (node in graph.nodes) {
                 widgets(node)?.let { cards.add(floatArrayOf(node.posX.toFloat(), node.posY.toFloat(), node.cardWidth.toFloat(), it.height.toFloat())) }
             }
+            val belts = CoreStorage.settings.belts == ON
             val paths = shapes(cards, all, laneOf)
+            if (belts) { for (i in paths.indices) { paths[i] = ClientRenderBelts.tidy(paths[i]) } }
             // Where a rate can't go: the cards, and the rates already placed.
             val blocked = ArrayList(cards)
             val built = ArrayList<Wire>()
@@ -605,14 +620,21 @@ object ClientRender {
                 val fluid = carried != null && carried.isFluid
                 val pipe = CompatPipes.fit(carried, wire.rate)
                 // With Pipes on, the pipe size the flow needs; else the flow against the biggest of its kind on the page.
-                val thickness = if (pipe != null) 1.0f + 0.5f * pipe.step else thicknessFor(wire.rate, if (fluid) maxFluid else maxItem)
+                val step = pipe?.step ?: stepFor(wire.rate, if (fluid) maxFluid else maxItem)
+                val thickness = if (belts) ClientRenderBelts.width(carried, step) else 1.0f + 0.5f * step
                 // Under-supplied wires shade towards red.
                 val color = ClientGui.Colors.interpolateOklab(Theme.PROBLEM, if (fluid) Theme.WIRE_FLUID else Theme.WIRE_ITEM, sat)
                 // Priority only means something where one output feeds several wires.
                 val showPriority = edge.priority > 0 && wiresPerOutput.getValue(wire.source) > 1
-                val label = if (carried == null) null else ClientGuiFormat.formatRate(wire.rate, carried) + (pipe?.tag?.let { " $it" } ?: "")
+                var label = if (carried == null) null else ClientGuiFormat.formatRate(wire.rate, carried) + (pipe?.tag?.let { " $it" } ?: "")
+                // What it should be, when no other wire helps and there is room between the cards.
+                if (belts && label != null && sat < CoreSolver.FULL_SPEED
+                    && graph.connections.count { it.toNodeId == edge.toNodeId && it.inputIndex == edge.inputIndex } == 1) {
+                    val full = label + " " + tr("wire_of", ClientGuiFormat.formatRate(CoreSolver.demand(graph, wire.to, edge.inputIndex), carried))
+                    if (font.width(full) + 10 < Math.abs(wire.pts.x2 - wire.pts.x1)) { label = full }
+                }
                 val half = if (label == null) 0.0f else font.width(label) / 2.0f
-                val lift = Math.max(thickness / 2.0f + 0.5f, if (showPriority) 4.0f else 0.0f)
+                val lift = Math.max(if (belts && !fluid) ClientRenderBelts.ICON / 2 + 0.5f else thickness / 2.0f + 0.5f, if (showPriority) 4.0f else 0.0f)
                 val spot = Connections.labelSpot(path, n, half + 3, lift, if (showPriority) 9.0f + half else 0.0f, blocked)
                 if (label != null) blocked.add(spot)
                 // Pulse speed: a buffer's charge time (badge -1), or the source's speed with its batch size as the badge.
@@ -627,14 +649,19 @@ object ClientRender {
                     if (mult > 1) { badgeCode = mult.toFloat() }
                 }
                 built.add(Wire(edge, wire.pts, wire.from, wire.to, wire.source, path, n, box, mid, color, thickness, sat, fromEff, badgeCode,
-                    toggle(showPriority), label, spot[0] + half + 3, spot[1] + 2))
+                    toggle(showPriority), label, spot[0] + half + 3, spot[1] + 2, carried, wire.rate, step,
+                    if (belts && fluid) ClientRenderBelts.tint(carried!!) else 0))
             }
             wires = built
             colors = IntArray(built.size)
             thick = FloatArray(built.size)
             gaps.clear()
             dots.clear()
-            if (CoreStorage.settings.wireStyle != WireStyle.CURVED) { Connections.addCrossingGaps(built, gaps) }
+            if (belts || CoreStorage.settings.wireStyle != WireStyle.CURVED) { Connections.addCrossingGaps(built, gaps) }
+            for (g in gaps) {
+                val p = g.underPiece
+                built[g.under].under.add(floatArrayOf((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, built[g.over].thickness / 2 + 7))
+            }
             Connections.addSplitDots(built, dots)
             wireSpatialIndex.clear()
             for (w in built) { wireSpatialIndex.insert(w) }
@@ -693,6 +720,7 @@ object ClientRender {
         fun renderWires(f: BoardFrame) {
             val graphics = f.graphics
             val zoom = f.zoom
+            val belts = CoreStorage.settings.belts == ON
             val exporting = ExportScope.isActive
             update(f.graph, f.cardOf)
             val hoveredEdge = if (exporting) null else findHoveredWire(f.cx, f.cy, 6.0)
@@ -714,19 +742,26 @@ object ClientRender {
                 }
                 val box = w.box
                 if (box[2] < f.left || box[0] > f.right || box[3] < f.top || box[1] > f.bottom) continue
-                Connections.addPathToBatch(w.path, w.n, colors[i], thick[i])
+                if (belts) { ClientRenderBelts.piece(w, w.path, colors[i].takeIf { hovered || glow }) }
+                else { Connections.addPathToBatch(w.path, w.n, colors[i], thick[i]) }
                 visible.add(w)
             }
             for (g in gaps) {
                 Connections.addPathToBatch(g.underPiece, 2, Theme.CANVAS, thick[g.under] + 1.5f)
-                Connections.addPathToBatch(g.overPiece, 2, colors[g.over], thick[g.over])
+                if (belts) { ClientRenderBelts.piece(wires[g.over], g.overPiece, colors[g.over].takeIf { it != wires[g.over].color }) }
+                else { Connections.addPathToBatch(g.overPiece, 2, colors[g.over], thick[g.over]) }
             }
-            for (d in dots) { Connections.addDotToBatch(d.x, d.y, Math.max(thick[d.p], thick[d.q]) * 0.5f + 1.5f, colors[d.p]) }
+            if (belts && zoom >= 0.35) { visible.forEach(ClientRenderBelts::marks) }
+            for (d in dots) {
+                if (belts) { ClientRenderBelts.split(wires[d.p], d.x, d.y) }
+                else { Connections.addDotToBatch(d.x, d.y, Math.max(thick[d.p], thick[d.q]) * 0.5f + 1.5f, colors[d.p]) }
+            }
             val wireStart = if (exporting) null else f.screen.canvasHandler.ctx.wires.wireStartNode
             if (wireStart != null) { renderActiveWireDragging(f, wireStart) }
             Connections.endBatch()
             val animMode = CoreStorage.settings.wireAnimationMode
-            if (!exporting && zoom >= 0.28 && animMode != WireAnimation.DISABLED) { Connections.renderPulseDotsBatch(graphics, visible, animMode) }
+            if (belts) { if (zoom >= 0.28) { ClientRenderBelts.items(graphics, visible, f.left, f.right) } }
+            else if (!exporting && zoom >= 0.28 && animMode != WireAnimation.DISABLED) { Connections.renderPulseDotsBatch(graphics, visible, animMode) }
             val showRates = !exporting && zoom >= 0.6
             for (w in visible) {
                 val hovered = w.edge == hoveredEdge
@@ -736,7 +771,7 @@ object ClientRender {
                 val lx = Math.round(w.labelX - tw / 2.0f)
                 val ly = Math.floor(w.labelY.toDouble()).toInt()
                 graphics.fill(lx - 3, ly - 2, lx + tw + 3, ly + 10, Theme.CANVAS)
-                graphics.drawString(font, label, lx, ly, if (hovered) Theme.TEXT else Theme.MUTED, false)
+                graphics.drawString(font, label, lx, ly, when { hovered -> Theme.TEXT; belts && w.short -> Theme.OUTPUT; else -> Theme.MUTED }, false)
             }
             if (zoom < 0.28) return
             for (w in visible) {
@@ -769,9 +804,8 @@ object ClientRender {
                 return ResolvedWireEndpoints(from.x, from.y, to.x, to.y, from.dirX, to.dirX)
             }
 
-            /** Five thickness steps, like GregTech's tiny to huge pipes, against the page's biggest flow of that kind. */
-            fun thicknessFor(rate: Double, max: Double) = if (max <= 0) 1.5f
-                else 1.0f + 0.5f * Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max)))
+            /** Five steps, 0 to 4, like GregTech's tiny to huge pipes, against the page's biggest flow of that kind. */
+            fun stepFor(rate: Double, max: Double) = if (max <= 0) 1 else Math.round(4 * Math.sqrt(Math.min(1.0, Math.max(0.0, rate) / max))).toInt()
 
             fun calculateSaturationRatio(graph: CoreModelGraph, toNode: CoreModelNode, inputIndex: Int): Float {
                 val stats = graph.getInputPortStats(toNode, inputIndex)
@@ -820,7 +854,7 @@ object ClientRender {
         /** How far a wire runs straight out of its slot before it turns, in Right Angles and Circuit. */
         const val STUB = 12.0f
         /** Space between two wires from different outputs that run up or down side by side. */
-        const val LANE_GAP = 6.0f
+        val LANE_GAP get() = if (CoreStorage.settings.belts == ON) 12.0f else 6.0f
         val SCRATCH_PATH = FloatArray(PATH_SIZE)
         val SCRATCH_POINT = FloatArray(2)
 
@@ -941,6 +975,8 @@ object ClientRender {
         /** Where wires from different outputs cross, the more upright one bridges the other. */
         fun addCrossingGaps(wires: List<Wires.Wire>, out: MutableList<Wires.Gap>) {
             val hit = FloatArray(2)
+            // The pieces of a curve are short, and a crossing may lie anywhere on them.
+            val clear = if (CoreStorage.settings.wireStyle == WireStyle.CURVED) 0f else 3f
             for (i in wires.indices) {
                 for (j in i + 1 until wires.size) {
                     val p = wires[i]
@@ -951,7 +987,7 @@ object ClientRender {
                     for (a in 1 until p.n) {
                         for (b in 1 until q.n) {
                             if (!crossing(pp[2 * a - 2], pp[2 * a - 1], pp[2 * a], pp[2 * a + 1], qp[2 * b - 2], qp[2 * b - 1], qp[2 * b], qp[2 * b + 1],
-                                hit)) {
+                                hit, clear)) {
                                 continue
                             }
                             val pOver = Math.abs(pp[2 * a + 1] - pp[2 * a - 1]) * pieceLength(qp,
@@ -973,8 +1009,12 @@ object ClientRender {
             return floatArrayOf(c[0] - ux, c[1] - uy, c[0] + ux, c[1] + uy)
         }
 
-        /** Whether pieces a-b and c-d cross away from their ends, with the point into out. */
-        fun crossing(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float, out: FloatArray): Boolean {
+        /** Whether pieces a-b and c-d cross, this far from their ends, with the point into out. */
+        fun crossing(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float, out: FloatArray, clear: Float): Boolean {
+            if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx)
+                || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by)) {
+                return false
+            }
             val rx = bx - ax
             val ry = by - ay
             val sx = dx - cx
@@ -985,7 +1025,7 @@ object ClientRender {
             val u = ((cx - ax) * ry - (cy - ay) * rx) / den
             val lr = Math.hypot(rx.toDouble(), ry.toDouble()).toFloat()
             val ls = Math.hypot(sx.toDouble(), sy.toDouble()).toFloat()
-            if (t * lr < 3 || (1 - t) * lr < 3 || u * ls < 3 || (1 - u) * ls < 3) return false
+            if (t * lr < clear || (1 - t) * lr < clear || u * ls < clear || (1 - u) * ls < clear) return false
             out[0] = ax + rx * t
             out[1] = ay + ry * t
             return true

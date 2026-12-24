@@ -8,7 +8,7 @@ position: 2
 ## Wires
 
 - Drag from an output tile (right side of a card) to an input tile (left side of another card).
-- Item wires are grey and fluid wires are blue. A wire turns red when it carries less than is needed.
+- Items ride a belt, closer together the more flow, and fluids run through a pipe that gets wider. The arrows, the pipe's rim and the rate turn orange when a wire carries less than is needed. **Settings** > **Belts and Pipes** switches back to plain lines.
 
 ## Shift + Drag: Connect and Balance
 

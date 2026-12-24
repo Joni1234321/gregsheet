@@ -6,10 +6,13 @@ import com.gregsheet.core.*
 import com.gregsheet.core.CoreModelNode.Companion.INSIDE_INDENT
 import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.core.Numbers.formatCompactNumber
+import com.mojang.blaze3d.systems.RenderSystem
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
+import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.*
 /** Draws recipe cards, junctions and module pins on the board. */
 object ClientRenderCard {
@@ -77,6 +80,15 @@ object ClientRenderCard {
     data class Lines(val big: String, val bigColor: Int, val small: String, val smallColor: Int = Theme.MUTED, val formulaOf: Stack? = null)
 
     /** Draws one card. mouseX and mouseY are in board units; (mx, my) is the same mouse, far away while it is not over this card or a wire dot on its edge. */
+    object Metal {
+        val names = HashMap<String, ResourceLocation>()
+        /** A casing of GregTech, as the player's resource pack has it. */
+        fun of(name: String): TextureAtlasSprite? {
+            val picture = names.getOrPut(name) { id("gtceu:block/casings/$name")!! }
+            return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(picture)?.takeIf { it.contents().name() == picture }
+        }
+    }
+
     class Painter(val widget: ClientGuiCard, val graphics: GuiGraphics, val mouseX: Int, val mouseY: Int) {
         val node = widget.node
         val x = node.posX.toInt()
@@ -124,6 +136,7 @@ object ClientRenderCard {
             graphics.fill(x + 2, y + height, x + cardW, y + height + 2, 0x55000000)
             graphics.fill(x + cardW, y + 2, x + cardW + 2, y + height, 0x55000000)
             graphics.fill(x + 1, y + 1, x + cardW - 1, y + height - 1, if (isOperational == ON) Theme.CARD else Theme.PROBLEM_FILL)
+            renderMetal()
             val accent = when {
                 node.anchoring == Anchoring.ANCHOR -> Theme.SELECTED
                 node.isModule -> Theme.MODULE
@@ -147,6 +160,38 @@ object ClientRenderCard {
             if (reason != null && reason.kind == CoreSolver.Reason.Kind.DEAD_LOOP) {
                 cutOutline(x - 2, y - 2, x + cardW + 2, y + height + 2, Theme.alpha(Theme.PROBLEM, pulse()))
             }
+        }
+
+        /** Behind the name, darkened: the metal of the machine's tier, over a line in the tier's colour. The user picked it from pictures. */
+        fun renderMetal() {
+            val tier = node.targetTier?.takeIf { !node.isModule && ClientGuiLayout.showsTier(node) }
+            val metal = when {
+                tier != null -> Metal.of("voltage/${lower(tier.name)}/side_machine") ?: Metal.of("voltage/${lower(tier.name)}/side")
+                node.steamMode.isSteam -> Metal.of(if (node.steamMode == SteamMode.HIGH_PRESSURE) "steam/steel/side" else "steam/bronze/side")
+                else -> null
+            } ?: return
+            // The middle of a casing, without its frame, which is wider from EV; every other piece is mirrored, so that no seam shows.
+            val from = if (tier != null && tier >= Voltage.EV) 15 / 64f else 9 / 64f
+            val wide = (1 - 2 * from) * 32
+            val batch = ClientRender.beginSprites(graphics)
+            val pose = graphics.pose().last().pose()
+            var left = x + 1f
+            val right = x + cardW - 1f
+            var mirrored = false
+            while (left < right) {
+                val end = Math.min(left + wide, right)
+                val (a, b) = from to from + (end - left) / 32
+                val (u, v) = if (mirrored) 1 - a to 1 - b else a to b
+                for ((px, py, pu) in listOf(Triple(left, 1, u), Triple(left, 17, u), Triple(end, 17, v), Triple(end, 1, v))) {
+                    batch.vertex(pose, px, (y + py).toFloat(), 0f).color(-1).uv(metal.getU(16.0 * pu), metal.getV(16.0 * (from + (py - 1) / 32f))).endVertex()
+                }
+                left = end
+                mirrored = !mirrored
+            }
+            ClientRender.endQuads()
+            RenderSystem.enableDepthTest()
+            graphics.fill(x + 1, y + 1, x + cardW - 1, y + 17, 0x8514161B.toInt())
+            graphics.fill(x + 1, y + 17, x + cardW - 1, y + 18, if (tier != null) Theme.tier(tier) else 0xFFB87A45.toInt())
         }
 
         /** The bar along the foot, "62% · short Iron Dust" or "0.33 machines spare". The input tile it names is tinted by renderTile. */

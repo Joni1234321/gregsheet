@@ -92,6 +92,7 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                 Picture(62, 15) { g, x, y -> g.at(x, y, 0.62f) { ClientFormulas.sample(g, look, 0, 0) } }
             })
             pick("wire_style", WireStyle.entries, settings::wireStyle, picture = ::wire)
+            check("belts", settings::belts)
             pick("wire_animation", WireAnimation.entries, settings::wireAnimationMode, { it.displayName }, ::dots)
             val benzene = Molecules.all["benzene"]!!
             pick("molecules", FlatLook.entries, settings::molecules, { tr("molecules." + lower(it.name)) }, { molecule(benzene.flat[it]) })
@@ -380,7 +381,7 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             }
             for (wire in wires.wires) {
                 val (x1, y1, x2, y2) = wire.box.map { it.toInt() }
-                mark(left, top, zoom, Box(x1 + 16, y1 + 8, x2 - x1 - 32, y2 - y1 - 16), "wire_animation", "wire_style")
+                mark(left, top, zoom, Box(x1 + 16, y1 + 8, x2 - x1 - 32, y2 - y1 - 16), "wire_animation", "wire_style", "belts")
                 mark(left, top, zoom, Box(wire.labelX.toInt() - 26, wire.labelY.toInt() - 2, 52, 12), "fluids", "rates")
             }
             for (card in cards) {

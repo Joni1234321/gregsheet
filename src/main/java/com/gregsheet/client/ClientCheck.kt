@@ -570,8 +570,8 @@ class ClientCheck(val name: String, val out: Path) {
     }
 
     /**
-     * A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire): as drawn, then in
-     * Right Angles with GT pipes a hovered wire, and the gap between the cards close up.
+     * A Macerator into two Ore Washers, one level with it and as close as Arrange puts it (its rate sits on top of the wire), and a fluid that has to cross
+     * over: as drawn, then in Right Angles with GT pipes a hovered wire, and the gap between the cards close up.
      */
     fun wires() {
         val mac = machine("gtceu:lv_macerator", "Crushed Iron", 2.0, 0.0, 80.0, "minecraft:raw_iron", "gtceu:crushed_iron_ore")
@@ -579,6 +579,17 @@ class ClientCheck(val name: String, val out: Path) {
         val b = machine("gtceu:lv_ore_washer", "Purified Iron", 1.0, W + CoreLayout.COLUMN_GAP, 240.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         wire(mac, a)
         wire(mac, b)
+        val split = machine("gtceu:hv_electrolyzer", "Water", 3.0, 0.0, 240.0, "minecraft:stick", "minecraft:stick").apply {
+            targetTier = Voltage.HV
+            clearOutputs()
+            addOutput(Stack.fluid(id("gtceu:hydrogen"), "Hydrogen", 2000.0))
+        }
+        val plant = machine("gtceu:iv_chemical_reactor", "Hydrogen", 3.0, W + 160, 0.0, "minecraft:stick", "minecraft:stick").apply {
+            targetTier = Voltage.IV
+            clearInputs()
+            addInput(Stack.fluid(id("gtceu:hydrogen"), "Hydrogen", 3000.0))
+        }
+        wire(split, plant)
         onPage {
             shot("wires")
             step {

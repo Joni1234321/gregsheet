@@ -492,7 +492,7 @@ function wireType(c) {
     return "ITEM";
 }
 
-/** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind. Like ClientRender.Wires.thicknessFor. */
+/** Thicker with more flow, in five steps like GregTech's tiny to huge pipes, against the biggest flow of the same kind. Like ClientRender.Wires.stepFor. */
 function wireThickness(rate, max) { return max <= 0 ? 1.5 : 1 + 0.5 * Math.round(4 * Math.sqrt(Math.min(1, Math.max(0, rate) / max))); }
 
 function drawConnections() {
