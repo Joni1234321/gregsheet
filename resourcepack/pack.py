@@ -229,12 +229,33 @@ def heat(t):
     for (a,c),(b,e) in zip(l,l[1:]):
         if t<=b: return mix(c,e,max(0,t-a)/(b-a))
     return l[-1][1]
-def coil(c,glow=None,dim=0,on=ALL):
-    """Four rods in a dark frame, of one colour or of four; with a glow only the rods and their light on the frame, for the layer that shines. They are 8 apart, so that they are even across joined blocks too."""
-    many=isinstance(c,list); i=none() if glow else skin(mix((120,124,134) if many else c,(30,30,34),.72),.16,.05,on); d=ImageDraw.Draw(i); v,w=3*('L' in on),31-3*('R' in on)
-    for y,b in zip((3,11,19,27),[mix(glow,(0,0,0),dim)]*4 if glow else c if many else [c]*4):
-        for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((v,y+o,w,y+o),fill=q)
-        if glow: d.line((v,y-2,w,y-2),fill=mix(b,(18,18,21),.72))
+def snake(x,y,on):
+    """A heating wire as in a kiln: one tube that bends back and forth over each row of blocks and goes on from block to block. The user picked it for the heating coils because real Kanthal and Nichrome are bent like this."""
+    u,a,b=(x-4)%16,10.5 if 'T' in on else 7.5,20.5 if 'B' in on else 23.5; X,Y=(7.5,a) if y<a else (u-u%8+3.5,y) if y<=b else (15.5,b)
+    if y<a or y>b: v,w=(u-X+8)%16-8,y-Y; r=math.hypot(v,w); d,t=r-4,(r-4)*(v+w)/r
+    else: d=t=u-X
+    if abs(d)<=2.5: t/=2.8; return .18 if t<=-.75 else .42 if t<=-.25 else 0 if t<=.2 else -.24 if t<=.65 else -.45,(x+4)//8
+def transformer(x,y,on):
+    """A fat round coil on every block, which runs on through those above and below, with an iron core across its ends. For the fusion coils, which are magnets and not heaters."""
+    e=y-3 if 'T' in on and y<16 else 28-y if 'B' in on and y>15 else 9; t=(x-15.5)/12.5
+    if e<5: return (.5 if x==14 or x<17 and (e==3)==(y<16) else -.35 if x==17 else .1) if 13<x<18 and 0<e<4 else ((.32,-.12,.1,-.12,-.4) if y<16 else (-.45,.02,-.2,.02,.3))[e],None
+    if abs(t)>1: return
+    f=.4*math.cos((t+.38)*1.75)-.24 if t>-.9 else -.05; v=y-2.6*math.sqrt(1-t*t)   # seen a little from above, so the wires sag
+    if 'T' in on and y<16 and v<8.2: return f+.35,None
+    if 'B' in on and y>15 and v>=19: return (f+.3,None) if v<21.6 else None
+    return max(-.62,min(.5,f+(.16,.02,-.1,-.42)[int(v%4)])),int(v//4)
+def coil(c,glow=None,dim=0,on=ALL,shape=snake):
+    """A coil in a dark frame, of one colour or of four; with a glow only the wire and its light on what is around it, for the layer that shines. A shape gives a pixel's light and the number of its wire, None for metal that stays cold, or nothing where it is dark."""
+    many=isinstance(c,list); q=(120,124,134) if many else c; i=none() if glow else skin(mix(q,(30,30,34),.72),.16,.05,on); metal=mix((104,108,118),q,.12); l,r,t,b=[3*(s in on) for s in ALL]
+    lit=lambda c,f:mix(c,(255,255,255) if f>0 else (0,0,0),abs(f))+(255,); at=lambda x,y:shape(x%32,y%32,on if 0<=y<32 else ''); wire=lambda p:p and p[1] is not None
+    for y in range(t,32-b):
+        for x in range(l,32-r):
+            p=at(x,y)
+            if glow:
+                g=mix(glow,(0,0,0),dim); n=sum(bool(wire(at(x+u,y+v))) for u,v in ((1,0),(-1,0),(0,1),(0,-1)))
+                if wire(p): i.putpixel((x,y),lit(g,p[0]*.75))
+                elif n: i.putpixel((x,y),mix(g,mix(metal,(0,0,0),.5) if p else (18,18,21),.8-.1*n)+(255,))
+            else: i.putpixel((x,y),lit(c[p[1]%4] if many else c,p[0]) if wire(p) else lit(metal,p[0]) if p else ((11,11,13) if at(x,y-1) or at(x-1,y) else (22,22,26))+(255,))
     return i
 def flames(k):
     """Fire behind the bars of a firebox, k from 0 to 1 and round again."""
@@ -844,8 +865,8 @@ def pack(name,text):
     for k,i in enumerate(l): i.paste(wall(own(c,n),parts,q,-k/5).crop((6,6,25,25)),(6,6))
     put('casings/mechanic/machine_casing_assembly_line_bloom.png',film(l),moves(3)); fire=film([flames(k/8) for k in range(8)]); put('casings/firebox/machine_casing_firebox_bloom.png',fire,moves(3)); put('casings/unique/heat_vent_bloom.png',fire,moves(3))
     parts,c,q=WORKS['unique/electrolytic_cell']; casing('casings/unique/electrolytic_cell_active.png',lambda on:[wall(c,parts,e,on=on) for e in ((226,214,84),(84,206,214))],moves(20,True))
-    casing('casings/fusion/fusion_coil.png',lambda on:[coil((150,152,160),on=on)]); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); casing('casings/fusion/superconducting_coil.png',lambda on:[coil(mix(c,(150,176,206),.5),on=on)])
-    for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on),coil(c,q,.2,on)],moves(24,True))
+    casing('casings/fusion/fusion_coil.png',lambda on:[coil((150,152,160),on=on,shape=transformer)]); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); casing('casings/fusion/superconducting_coil.png',lambda on:[coil(mix(c,(150,176,206),.5),on=on,shape=transformer)])
+    for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on,shape=transformer),coil(c,q,.2,on,transformer)],moves(24,True))
     for m in ('bronze','steel'):
         b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
         i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i); put(f'casings/steam/bricked_{m}/side_machine.png',panels(i,11,13))
