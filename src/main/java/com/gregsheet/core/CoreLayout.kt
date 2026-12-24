@@ -407,15 +407,17 @@ object CoreLayout {
                 return true
             }
 
-            /** Notes the cells the path runs through as taken by its output, where no other output has them yet. */
-            fun mark(p: FloatArray, source: String, taken: MutableMap<Long, String>) {
+            /** Notes the cells the path runs through, and those within reach beside it, as taken by its output, where no other output has them yet. */
+            fun mark(p: FloatArray, source: String, taken: MutableMap<Long, String>, reach: Float) {
                 for (k in 1 until p.size / 2) {
                     val dx = p[2 * k] - p[2 * k - 2]
                     val dy = p[2 * k + 1] - p[2 * k - 1]
                     val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     var t = 0f
                     while (t < len) {
-                        taken.putIfAbsent(key(cell(p[2 * k - 2] + dx * t / len), cell(p[2 * k - 1] + dy * t / len)), source)
+                        val x = p[2 * k - 2] + dx * t / len
+                        val y = p[2 * k - 1] + dy * t / len
+                        for (side in floatArrayOf(-reach, reach)) { taken.putIfAbsent(key(cell(x - dy / len * side), cell(y + dx / len * side)), source) }
                         t += CELL / 2f
                     }
                 }

@@ -2,7 +2,6 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.viewer.*
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
@@ -630,7 +629,7 @@ object ClientRender {
                 // What it should be, when no other wire helps and there is room between the cards.
                 if (belts && label != null && sat < CoreSolver.FULL_SPEED
                     && graph.connections.count { it.toNodeId == edge.toNodeId && it.inputIndex == edge.inputIndex } == 1) {
-                    val full = label + " " + tr("wire_of", ClientGuiFormat.formatRate(CoreSolver.demand(graph, wire.to, edge.inputIndex), carried))
+                    val full = label + " " + tr("wire_of", ClientGuiFormat.formatRate(graph.getInputPortStats(wire.to, edge.inputIndex).requiredOrProducedRate, carried))
                     if (font.width(full) + 10 < Math.abs(wire.pts.x2 - wire.pts.x1)) { label = full }
                 }
                 val half = if (label == null) 0.0f else font.width(label) / 2.0f
@@ -676,6 +675,8 @@ object ClientRender {
             val shapes = arrayOfNulls<FloatArray>(all.size)
             val keys = arrayOfNulls<FloatArray>(all.size)
             val taken = HashMap<Long, String>()
+            // Belts and pipes are as wide as a cell, so one between two cells takes both.
+            val reach = if (CoreStorage.settings.belts == ON) 4.9f else 0f
             val path = FloatArray(Connections.PATH_SIZE)
             for (w in all.indices) {
                 val wire = all[w]
@@ -685,7 +686,7 @@ object ClientRender {
                 shapes[w] = shape
                 val near = CoreLayout.Router.near(e.x1, e.y1, e.x2, e.y2, cards)
                 if (!CoreLayout.Router.hits(shape, n, near)) {
-                    CoreLayout.Router.mark(shape, wire.source, taken)
+                    CoreLayout.Router.mark(shape, wire.source, taken, reach)
                     continue
                 }
                 val key = FloatArray(7 + 4 * near.size)
@@ -711,7 +712,7 @@ object ClientRender {
                     }
                 }
                 kept?.path?.let { shapes[w] = it }
-                CoreLayout.Router.mark(shapes[w]!!, wire.source, taken)
+                CoreLayout.Router.mark(shapes[w]!!, wire.source, taken, reach)
             }
             routes.keys.retainAll(all.mapTo(HashSet()) { it.edge })
             return shapes.requireNoNulls()
@@ -809,11 +810,7 @@ object ClientRender {
 
             fun calculateSaturationRatio(graph: CoreModelGraph, toNode: CoreModelNode, inputIndex: Int): Float {
                 val stats = graph.getInputPortStats(toNode, inputIndex)
-                if (stats.wiring == Wiring.UNWIRED) return 1.0f
-                val targetReq = if (stats.effectiveRate > EPS) stats.effectiveRate else stats.requiredOrProducedRate
-                if (targetReq <= EPS) return 1.0f
-                if (stats.connectedRate <= EPS) return 0.0f
-                return Math.min(1.0, stats.connectedRate / targetReq).toFloat()
+                return if (stats.isInputDeficit) stats.ratio.toFloat() else 1.0f
             }
 
             /**
@@ -854,7 +851,8 @@ object ClientRender {
         /** How far a wire runs straight out of its slot before it turns, in Right Angles and Circuit. */
         const val STUB = 12.0f
         /** Space between two wires from different outputs that run up or down side by side. */
-        val LANE_GAP get() = if (CoreStorage.settings.belts == ON) 12.0f else 6.0f
+        const val NARROW_GAP = 6.0f
+        val LANE_GAP get() = if (CoreStorage.settings.belts == ON) 12.0f else NARROW_GAP
         val SCRATCH_PATH = FloatArray(PATH_SIZE)
         val SCRATCH_POINT = FloatArray(2)
 
@@ -950,13 +948,14 @@ object ClientRender {
                 val yLo = Math.min(e.y1, e.y2) - 2
                 val yHi = Math.max(e.y1, e.y2) + 2
                 lane[i] = m
-                for (k in 0..16) {
-                    val x = m + (k + 1) / 2 * LANE_GAP * (if (k % 2 == 1) 1 else -1)
+                // Where many wires share a gap, belts lie closer together than they are wide.
+                search@ for (gap in floatArrayOf(LANE_GAP, NARROW_GAP)) for (k in 0..16) {
+                    val x = m + (k + 1) / 2 * gap * (if (k % 2 == 1) 1 else -1)
                     if (x < lo || x > hi) continue
                     var free = true
                     for (p in placed) {
                         val q = ends[p]
-                        if (sources[p] == sources[i] || Math.abs(lane[p] - x) >= LANE_GAP) continue
+                        if (sources[p] == sources[i] || Math.abs(lane[p] - x) >= gap) continue
                         if (Math.min(q.y1, q.y2) < yHi && Math.max(q.y1, q.y2) > yLo) {
                             free = false
                             break
@@ -964,7 +963,7 @@ object ClientRender {
                     }
                     if (free) {
                         lane[i] = x
-                        break
+                        break@search
                     }
                 }
                 placed.add(i)
