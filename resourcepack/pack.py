@@ -335,19 +335,38 @@ def calm(i):
 # the colour of the glass in the sides of each single machine
 PANE=dict(air_scrubber=(70,222,104),alloy_smelter=(255,206,72),arc_furnace=(255,122,30),assembler=(92,140,255),autoclave=(236,104,255),bender=(255,208,56),block_breaker=(130,190,235),brewery=(214,140,255),canner=(70,222,104),centrifuge=(236,104,255),chemical_bath=(70,160,255),chemical_reactor=(70,222,104),circuit_assembler=(38,160,92),coal=(255,122,30),compressor=(255,164,52),cutter=(176,122,70),distillery=(70,160,255),electric_furnace=(255,122,30),electrolyzer=(255,214,56),electromagnetic_separator=(255,86,70),extractor=(60,190,255),extruder=(255,122,30),fermenter=(150,200,60),fluid_heater=(70,160,255),fluid_solidifier=(120,216,255),forge_hammer=(255,122,30),forming_press=(255,206,72),gas_collector=(70,160,255),laser_engraver=(130,150,220),lathe=(220,238,162),lava=(255,122,30),macerator=(255,86,70),miner=(255,206,72),mixer=(40,206,190),ore_washer=(70,160,255),packer=(176,122,70),polarizer=(70,160,255),rock_crusher=(70,160,255),scanner=(40,206,190),sifter=(236,134,84),thermal_centrifuge=(255,122,30),wiremill=(236,134,84))
 def window(name,state,k=0):
-    """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, grey with a red lamp when paused.
+    """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, and with a rim in the colour of its sign when it is stuck (STUCK).
     The user picked this over two others that also work, and for the front the machine's inside (insides.py): the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
     wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w=ImageDraw.Draw(wall); q=PANE[name]; run=state=='run'; x=glow if run else wall; d=ImageDraw.Draw(x)
     w.rounded_rectangle((22,15,41,46),4,fill=(24,26,31)); w.line((26,47,38,47),fill=(255,255,255,90)); w.line((26,14,38,14),fill=(0,0,0,110)); w.rounded_rectangle((23,16,40,45),3,outline=(92,98,110)); w.line((26,16,37,16),fill=(126,133,146)); w.rounded_rectangle((24,17,39,44),2,fill=(16,18,22))
     for y in range(19,43):
-        f=(y-19)/23; g=mix(q,(62,66,74),.8) if state=='pause' else q; d.line((25,y,38,y),fill=mix(mix(g,(255,255,255),.22),mix(g,(0,0,0),.30),f) if run else mix(mix(g,(34,37,44),.62),mix(g,(18,20,25),.80),f))
+        f=(y-19)/23; g=mix(q,(62,66,74),.8) if state in STUCK else q; d.line((25,y,38,y),fill=mix(mix(g,(255,255,255),.22),mix(g,(0,0,0),.30),f) if run else mix(mix(g,(34,37,44),.62),mix(g,(18,20,25),.80),f))
     if run:
         for n in range(4): y=42-int((k/8+n*.29)%1*23); a=(27,34,30,36)[n]; d.rectangle((a,y,a+1,min(42,y+1)),fill=mix(q,(255,255,255),.72))
     px=x.load()
     for X,Y,h,s in ((26,21,11,.7 if run else .22),(27,21,5,.4 if run else .12)):   # light on the glass
         for y in range(Y,Y+h): px[X,y]=mix(px[X,y][:3],(255,255,255),s)+(255,)
-    if state=='pause': ImageDraw.Draw(glow).rectangle((36,19,37,20),fill=RED)
+    if state in STUCK: ImageDraw.Draw(glow).rounded_rectangle((24,17,39,44),2,outline=STUCK[state])
     return wall,glow
+STUCK=dict(power=(255,184,40),steam=(255,184,40),full=(255,96,70),pause=(150,190,255),charged=(92,226,120))
+def stuck(i,why):
+    """A machine that stands still for a reason: its window goes dark and a sign glows in it, and so does the frame around it, to be seen from across the base. As the wall and what glows, which swells and fades unless the machine is only paused.
+    A bolt: out of power halfway (GregTech shows that like a working machine). An exclamation mark: a steam machine without steam or with its vent blocked. Boxes: no room for what it made (CompatGregtechMultiblocks says when). Bars: paused. A full battery: a generator whose power nobody takes."""
+    c=STUCK[why]; i=i.copy(); box=(14,15,50,49); i.paste(Image.eval(i.crop(box).convert('RGB'),lambda v:round(v*.34)).convert('RGBA'),box[:2]); sign=Image.new('RGBA',(36,34)); e=ImageDraw.Draw(sign)
+    if why=='power': e.polygon([(20,3),(9,18),(16,18),(13,30),(26,13),(19,13),(23,3)],fill=c)
+    elif why=='steam': e.polygon([(14,4),(21,4),(19,20),(16,20)],fill=c); e.rounded_rectangle((15,24,20,29),1,fill=c)
+    elif why=='full': [(e.rectangle((x,y,x+9,y+8),fill=c),e.line((x+3,y+2,x+6,y+2),fill=lit(c,-.5))) for x,y in ((7,21),(19,21),(13,11))]; e.polygon(((14,7),(21,7),(17,2)),fill=c)
+    elif why=='pause': [e.rectangle((x,8,x+5,25),fill=c) for x in (10,20)]
+    else: e.rounded_rectangle((10,6,25,29),2,outline=c,width=2); e.rectangle((15,3,20,5),fill=c); [e.rectangle((13,y,22,y+3),fill=c) for y in (9,14,19,24) if y<24 or not e.rectangle((13,24,22,26),fill=c)]
+    halo=sign.filter(ImageFilter.GaussianBlur(3)); halo.alpha_composite(edged(sign)); glow=[]
+    for k in range(1 if why=='pause' else 8):
+        f=.62+.38*math.cos(math.tau*k/8); g=Image.new('RGBA',(64,64)); d=ImageDraw.Draw(g); w=i.crop(box); w.alpha_composite(Image.merge('RGBA',[*halo.split()[:3],halo.getchannel('A').point(lambda v:round(v*f))])); near=halo.getchannel('A').filter(ImageFilter.MaxFilter(3)).point(lambda v:255*(v>12)); g.paste(w,box[:2],near)
+        for m,q in ((0,.0),(1,-.35)): d.rounded_rectangle((12-m,13-m,51+m,50+m),3,outline=mix((26,28,34),lit(c,q),f))
+        glow.append(g)
+    return i,film(glow)
+def signs(folder):
+    """What this machine can be stuck for, by the ending of its pictures; the folder of a single machine serves the steam machine too."""
+    first='charged' if 'generator' in folder and 'boiler' not in folder else 'steam' if 'steam' in folder or 'boiler' in folder else 'power'; return {'_paused':'pause','_waiting':first,'_full':'full',**({'_waiting_steam':'steam'} if folder.startswith('machines/') else {})}
 # Every coil block's own colour, as far apart as they go
 COILS=dict(cupronickel=(236,124,48),kanthal=(246,208,60),nichrome=(246,132,186),rtm_alloy=(62,104,246),hssg=(76,196,92),naquadah=(74,78,90),trinium=(168,78,238),tritanium=(228,34,34),
     molybdenum_disilicide=(150,98,58),tungstensteel=(48,200,208),superconductor=(240,243,248))
@@ -484,7 +503,7 @@ FRONTS.update({'multiblock/generator/'+a:b for a,b in dict(extreme_combustion_en
 WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers: with coloured glass on their sides
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
 SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine_side','generators/gas_turbine':'gas_turbine_side'}; TOP={'generators/boiler/solar':'solar','generators/combustion':'combustion_top','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}   # generators stand upright, so their top shows something else than their sides: the wheel of a turbine and its shaft, an engine's cylinder from above (the user found the same picture all round unreal)
-WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
+WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); OFFC=(92,99,109); clear=none()
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
     o=i.copy(); p=o.load()
@@ -631,16 +650,18 @@ def pack(name,text):
     led=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]
     bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # of a window: the room is lit, its frame is not
     def fronts(folder,name,face='front'):
-        """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
+        """Idle stands still with a grey lamp, running moves with a green one, and a machine that is stuck shows a sign (stuck()). A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
         In the inventory they show it at work but still, for at rest it is too dull to tell apart at that size. What else GregTech has there is left out."""
-        a=f'{folder}/overlay_{face}'; dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
+        a=f'{folder}/overlay_{face}'; dull=lambda q:mix((sum(q)//3,)*3,(40,42,46),.45)
         i=insides.icon(name); q=f'{folder}/icon'+'_top'*(face=='top'); put(q+'.png',i); put(q+'_emissive.png',bright(i))
         rest=insides.still(name); idle,run=led(rest.copy(),OFFC),[led(insides.picture(name,k),LAMP) for k in range(insides.N)]
-        for q,i,g in (('',idle,bright(idle)),('_paused',each(led(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
+        put(a+'.png',idle); put(a+'_emissive.png',bright(idle))
+        for q,why in signs(folder).items(): i,g=stuck(each(idle,dull),why); put(a+q+'.png',i); put(a+q+'_emissive.png',g,moves(4) if g.height>64 else None)
         put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
         if folder in WINDOWS:
-            a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; stop=window(name,'pause')
-            put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film([x for _,x in f]),moves(SPEED.get(name,3))); put(a+'_paused.png',stop[0]); put(a+'_paused_emissive.png',stop[1])
+            a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]
+            put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film([x for _,x in f]),moves(SPEED.get(name,3)))
+            for q,why in signs(folder).items(): i,g=window(name,why); put(a+q+'.png',i); put(a+q+'_emissive.png',g)
         for n in ns:
             if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done and not ('/overlay_top' in n and folder in TOP and face!='top'): put(n[len(P):],clear)
     for folder,m in FRONTS.items():
@@ -946,12 +967,13 @@ def pack(name,text):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f in TOP): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
+                    elif 'waiting' in k: x=f"{root}{f}/overlay_{side}_waiting{'_steam' if re.search(r'/[lh]p_steam',n) else ''}"
                     elif f in ALIVE and 'is_formed=false' not in k: x=f'{root}{f}/overlay_front_active'
                     if f in SIDES: body=q['side'][len(root):-4]; x=re.sub('overlay_(top|side)','overlay_side',x); y=x.replace('overlay_side','overlay_top') if f in TOP else x; q.update(overlay_side=x,overlay_side_emissive=x+'_emissive',overlay_top=y,overlay_top_emissive=y+'_emissive'); break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()):
-                    run='_active' in json.dumps(q); v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if run else IDLE_LIGHT)
+                    run='_active' in json.dumps(q); v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if run or 'waiting' in k else IDLE_LIGHT)
                     dress(q,body,run)
                 for f in {*FRONTS,*SIDES,*TOP} if 'idle' in k else ():
                     held=n.replace('/block/machine/','/item/'); faces={f'{root}{f}/overlay_{side}':f'{root}{f}/{i}' for l,side,i in ((FRONTS,'front','icon'),(SIDES,'side','icon'),(TOP,'top','icon_top')) if f in l}
