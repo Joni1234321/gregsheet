@@ -1,7 +1,7 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
-import zipfile,io,re,json,math,os
+import zipfile,io,re,json,math,os,colorsys
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
@@ -146,6 +146,11 @@ WORKS.update({'fusion/fusion_casing'+m:('k q10 b',None,(216,222,232)) for m in (
 OWN={'monilabs:casing/'+n:q for n,q in dict(bioalloy='f4 q8 b',bioalloy_fusion='k q8 b',cryolobus='8 b',eltz='x q9 b',energetic_titanium='k q8 b',energetic_titanium_active='k q8 b',lapotronic_tungstensteel='k q8 b',lapotronic_tungstensteel_active='k q8 b',microverse='f4 f8',netherite='f5 i8').items()}
 OWN.update({f'kubejs:casing/{n}/casing':q for n,q in dict(biosculk='o6 b',cryococcus='h15 o8 b',dark_steel='h15 v15 i7',soularium='h15 v15 i11 b').items()})
 OWN.update({'monilabs:casing/chromodynamic/chromodynamic_conduction_casing'+n:'z b' for n in ('','_azure','_blue','_cyan','_green','_indigo','_lime','_magenta','_orange','_pink','_red','_teal','_yellow')})
+# glass: the colour of its frame, what the pane is filled with, and what else it has: a second line inside, or plates with bolts in the corners
+GLASS={'gtceu:casings/transparent/'+n:q for n,q in dict(cleanroom_glass=((222,227,229),(0,0,0,0),''),tempered_glass=((206,222,208),(218,238,224,76),''),laminated_glass=((116,119,118),(0,0,0,0),'line'),fusion_glass=((108,116,130),(0,0,0,0),'plates')).items()}
+GLASS.update({'kubejs:lines/prism/'+n:(c,(0,0,0,0),'') for n,c in dict(red_aligned_glass=(186,70,64),green_aligned_glass=(74,156,68),blue_aligned_glass=(78,90,190),lyso_ce_glass=(146,146,166)).items()})
+# batteries: how many cells, the tier, and the colour of the charge
+BATTERY=dict(empty_tier_i=(1,'',DARK),empty_tier_ii=(2,'',DARK),empty_tier_iii=(3,'',DARK),ev_lapotronic=(1,'EV',(204,136,236)),iv_lapotronic=(1,'IV',(110,160,255)),luv_lapotronic=(2,'LuV',(255,92,240)),zpm_lapotronic=(2,'ZPM',(88,226,216)),uv_lapotronic=(3,'UV',(84,222,96)),uhv_ultimate=(3,'UHV',(255,84,64)))
 PULSE=re.compile('bioalloy$|eltz$|_active$|conduction_casing_')
 HOT=dict(cupronickel=1800,kanthal=2700,nichrome=3600,rtm_alloy=4500,hssg=5400,naquadah=7200,trinium=9001,tritanium=10800,omnic=12600)   # the heat a coil gives, in kelvin
 def heat(t):
@@ -178,7 +183,7 @@ def cog(i,n,r,R,hole,c,k=0,slant=0,twist=0):
             if hole<q<(r+(R-r)*a if slant else R if a<.5 else r): f=-(u+v)/(q+1)*.2; i.putpixel((x,y),(mix(c,(255,255,255),f) if f>0 else mix(c,(0,0,0),-f*1.5))+(255,))
 def wall(c,parts,inner,turn=0):
     """A multiblock's casing: h v a seam across or down, g a short groove, r a rib, f a sunken square, w a square and p a fan in the metal inside, o a round and 8 an eight-sided dent, k corner brackets, x a cross brace, + a slot, d holes, n bricks,
-    b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets, q a round light, e the end of a pipe, s l slots across or down, u the bars of a firebox, C a chip, z a wire;
+    b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets, q a round light, e the end of a pipe, s l slots across or down, u the bars of a firebox, C a chip, z a wire, c battery cells, dark ones empty;
     and behind a window G a gear, S a saw blade, T two rollers, F a fan, which turn."""
     i=skin(c,.17,.05); d=ImageDraw.Draw(i); L,D,S=mix(c,(255,255,255),.22),mix(c,(0,0,0),.32),mix(c,(0,0,0),.09)
     def dent(shape,a,fill): shape((a+1,a+1,31-a,31-a),fill=L); shape((a,a,30-a,30-a),fill=D); shape((a+1,a+1,30-a,30-a),fill=fill)
@@ -224,6 +229,12 @@ def wall(c,parts,inner,turn=0):
             d.rectangle((9,9,22,22),fill=(44,43,48)); d.line((9,9,22,9),fill=(78,77,84)); d.line((9,9,9,22),fill=(78,77,84)); d.rectangle((13,13,18,18),fill=inner); d.line((13,13,18,13),fill=mix(inner,(255,255,255),.45)); d.line((13,18,18,18),fill=mix(inner,(0,0,0),.25))
         elif k=='z':
             for q,o in ((mix(c,(0,0,0),.5),1),(inner,0)): d.line([(x+o,y+o) for x,y in ((11,24),(7,24),(7,7),(24,7),(24,23),(16,23),(16,17),(12,17),(12,12),(19,12),(19,17))],fill=q,width=2)
+        elif k=='c':
+            for a,b in {1:((9,22),),2:((5,14),(17,26)),3:((6,11),(13,18),(20,25))}[n]:
+                m=(a+b)//2; d.rectangle((m-1,4,m+2-(b-a)%2,5),fill=mix(c,(255,255,255),.45)); d.rectangle((a,6,b,23),fill=DARK); d.line((a,6,b,6),fill=D); d.line((a,6,a,23),fill=D); d.line((a,24,b,24),fill=L); d.line((b,7,b,24),fill=L)
+                for y in (8,12,16,20):
+                    if inner==DARK: d.line((a+2,y+1,b-2,y+1),fill=(48,51,58))
+                    else: d.rectangle((a+2,y,b-2,y+2),fill=inner); d.line((a+2,y,b-2,y),fill=mix(inner,(255,255,255),.4)); d.line((a+2,y+2,b-2,y+2),fill=mix(inner,(0,0,0),.25))
         elif k in 'GSTF':
             dent(d.rectangle,5,DARK)
             if k=='G': cog(i,8,6.6,9.4,2.2,inner,turn)
@@ -477,10 +488,41 @@ def each(i,f):
 over=lambda i,g:(lambda o:(o.alpha_composite(g),o)[1])(i.copy())
 def mean(b,cut=0): i=Image.open(io.BytesIO(b)).convert('RGB'); w=i.width; return i.crop((round(w*cut),)*2+(w-round(w*cut),)*2).resize((1,1),Image.BOX).getpixel((0,0))
 def rich(c,colour=1.25,light=1.0): g=sum(c)/3; return tuple(max(0,min(255,round((g+(v-g)*colour)*light))) for v in c)
+def glass(c,pane,extra):
+    """A block of glass, and the picture it joins with: four tiles with no edge, the edges left and right, those above and below, and only the inner corners."""
+    L,D=mix(c,(255,255,255),.3),mix(c,(0,0,0),.35)
+    def tile(sides='',corners=False):
+        i=Image.new('RGBA',(32,32),pane); d=ImageDraw.Draw(i)
+        if extra=='line':
+            q=mix(c,(0,0,0),.15)
+            for s,l in dict(l=(5,0,5,31),r=(26,0,26,31),t=(0,5,31,5),b=(0,26,31,26)).items():
+                if s in sides: d.line(l,fill=q)
+            if len(sides)==4:
+                for x,y in ((2,2),(27,2),(2,27),(27,27)): d.rectangle((x,y,x+2,y+2),fill=pane)
+                d.line((2,5,4,5),fill=pane); d.line((27,5,29,5),fill=pane); d.line((2,26,4,26),fill=pane); d.line((27,26,29,26),fill=pane)
+                for x in (5,26): d.line((x,2,x,4),fill=pane); d.line((x,27,x,29),fill=pane)
+            if corners:
+                for l in ((0,5,5,5),(5,0,5,5),(26,5,31,5),(26,0,26,5),(0,26,5,26),(5,26,5,31),(26,26,31,26),(26,26,26,31)): d.line(l,fill=q)
+        if len(sides)==4:
+            if extra=='plates':
+                for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,29,1,-1),(29,29,-1,-1)):
+                    for m in range(7): d.line((x,y+v*m,x+u*(6-m),y+v*m),fill=c)
+                bolts(i,c)
+            for x,y,n in ((8,12,5),(8,15,8),(18,23,6)): d.line((x,y,x+n-1,y-n+1),fill=mix(c,(255,255,255),.6)+((pane[3]+90,) if pane[3] else ()))
+        for s,a,b,q in (('l',(1,0,1,31),(0,0,0,31),L),('t',(0,1,31,1),(0,0,31,0),L),('r',(30,0,30,31),(31,0,31,31),D),('b',(0,30,31,30),(0,31,31,31),D)):
+            if s in sides: d.line(a,fill=c); d.line(b,fill=q)
+        if len(sides)==4: d.line((1,1,30,1),fill=c); d.line((1,1,1,30),fill=c)
+        if corners:
+            for x in (0,30):
+                for y in (0,30): d.rectangle((x,y,x+1,y+1),fill=c)
+        return i
+    o=Image.new('RGBA',(64,64))
+    for i,at in ((tile(),(0,0)),(tile('lr'),(32,0)),(tile('tb'),(0,32)),(tile(corners=True),(32,32))): o.paste(i,at)
+    return tile('lrtb'),o
 def film(l):
     """Pictures under each other, as Minecraft wants a moving one."""
-    o=Image.new('RGBA',(32,32*len(l)))
-    for k,i in enumerate(l): o.paste(i,(0,32*k))
+    w=l[0].width; o=Image.new('RGBA',(w,w*len(l)))
+    for k,i in enumerate(l): o.paste(i,(0,w*k))
     return o
 moves=lambda time,soft=False:{'animation':{'frametime':time,'interpolate':soft}}
 def pack(name,text):
@@ -506,12 +548,14 @@ def pack(name,text):
     for folder,m in SIDES.items(): fronts(folder,m,'side')
     fronts('generators/boiler/solar','solar','top')
     # casings: the tiers with bolts and a strip in the colour of our label, steam machines with bolts, and multiblocks each with its own shapes
+    def hull(t): f=f'casings/voltage/{t.lower()}/top.png'; k=os.path.join(KUBE,'gtceu/textures/block',f); return TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f)),1.4,1.1)
+    def strip(i,c):
+        for y,q in ((29,mix(c,(255,255,255),.25)),(30,c),(31,mix(c,(0,0,0),.3))): ImageDraw.Draw(i).line((0,y,31,y),fill=q)
+        return i
     for t,c in STRIPE.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        i=skin(TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f+'top.png')),1.4,1.1)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); bolts(i,i.getpixel((15,15))[:3],25); d=ImageDraw.Draw(i)
-        for y,q in ((29,mix(c,(255,255,255),.25)),(30,c),(31,mix(c,(0,0,0),.3))): d.line((0,y,31,y),fill=q)
-        put(f+'side.png',i)
+        i=skin(hull(t)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); put(f+'side.png',strip(bolts(i,i.getpixel((15,15))[:3],25),c))
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -539,6 +583,14 @@ def pack(name,text):
         a,f=n.split(':'); f=f'{a}/textures/block/{f}.png'; b=MONI.read('assets/'+f) if a=='monilabs' else open(os.path.join(KUBE,f),'rb').read(); c,q=rich(mean(b)),rich(mean(b,.35),1.3,1.1)
         if parts[0]=='z': i=Image.open(io.BytesIO(b)).convert('RGB'); c=(62,65,71); q=(122,126,134) if n.endswith('casing') else max(i.getdata(),key=lambda q:(max(q)-min(q),sum(q)))
         lamp='q' in parts or parts[0]=='z'; i=wall(c,parts,q); put('assets/'+f,*((film([i,wall(c if lamp else mix(c,(255,255,255),.1),parts,mix(q,(255,255,255),.35) if '_active' in n else mix(q,(0,0,0),.3))]),moves(30,True)) if PULSE.search(n) else (i,)))
+    for n,q in GLASS.items():
+        a,f=n.split(':'); i,o=glass(*q); put(f'assets/{a}/textures/block/{f}.png',i,{'ldlib':{'connection':f'{a}:block/{f}_ctm'}}); put(f'assets/{a}/textures/block/{f}_ctm.png',o)
+    for n,strong in (('prism_frame',.25),('prism_frame_active',.6)):   # MoniLabs' prism glass goes round the rainbow
+        l=[glass(tuple(round(v*255) for v in colorsys.hsv_to_rgb(k/8,strong,.76)),(0,0,0,0),'') for k in range(8)]; f='assets/monilabs/textures/block/prismac/'+n
+        put(f+'.png',film([i for i,o in l]),{**moves(10,True),'ldlib':{'connection':f'monilabs:block/prismac/{n}_ctm'}}); put(f+'_ctm.png',film([o for i,o in l]),moves(10,True))
+    for n,(cells,t,q) in BATTERY.items():
+        c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c,25 if t else 28) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
+        put(f'casings/battery/{n}/side.png',film([strip(i,STRIPE[t]) for i in l]) if t else l[0],moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
     b=lambda n:open(os.path.join(KUBE,f'kubejs/textures/block/coil/omnic_matrix/{n}.png'),'rb').read(); c,t=rich(mean(b('coil')),1.5,1.25),heat(HOT['omnic']); put('assets/kubejs/textures/block/coil/omnic_matrix/coil.png',coil(c)); put('assets/kubejs/textures/block/coil/omnic_matrix/coil_bloom.png',film([coil(c,t),coil(c,t,.2)]),moves(24,True))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
