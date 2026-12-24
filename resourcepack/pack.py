@@ -542,7 +542,7 @@ MULTIS=dict(simulation_supercomputer=(DARK_,'simulation_chamber','simulation'),s
     naquadah_refinery=(GCYM_+'stress_proof_casing','naquadah_refinery','naquadah_refinery'),quintessence_infuser=('kubejs:block/casing/soularium/casing','quintessence_infuser','quintessence'),discharger=('monilabs:block/casing/cryolobus','discharger','discharger'),
     omnic_synthesizer=(GCYM_+'atomic_casing','omnic_synthesizer','omnic'),antimatter_manipulator=(NETHERITE_,'antimatter_manipulator','manipulator'),dimensional_superassembler=(NETHERITE_,'dimensional_superassembler','superassembler'),
     rock_cycle_simulator=(GCYM_+'high_temperature_smelting_casing','rock_cycle_simulator','rock_crusher'),atmospheric_accumulator=(GCYM_+'corrosion_proof_casing','atmospheric_accumulator','gas_collector'),
-    implosion_collider=(STEEL_,'implosion_compressor','implosion_compressor'),mega_alloy_blast_smelter=(GCYM_+'high_temperature_smelting_casing','gcym/blast_alloy_smelter','alloy_smelter'))
+    helical_fusion_reactor=(GCYM_+'atomic_casing','helical_fusion_reactor','helix'),implosion_collider=(STEEL_,'implosion_compressor','implosion_compressor'),mega_alloy_blast_smelter=(GCYM_+'high_temperature_smelting_casing','gcym/blast_alloy_smelter','alloy_smelter'))
 NEW={**{'multiblock/'+f:m for _,f,m in MULTIS.values()},'multiblock/prismatic_crucible':'prism','multiblock/sculk_vat':'sculk_vat','multiblock/generator/lapotronic':'lapotronic','machines/reconstructor':'reconstructor'}; FRONTS.update(NEW)
 def made():
     """The models that are in no file of GregTech's: Monifactory's are made while the game starts, after those of the Vacuum Freezer and the Centrifuge, and MoniLabs' get folders of their own for their pictures."""
@@ -550,6 +550,7 @@ def made():
     for n,(casing,f,_) in MULTIS.items():
         j=json.loads(G.read(at+'vacuum_freezer.json').decode().replace('gtceu:vacuum_freezer','gtceu:'+n).replace(root+'casings/solid/machine_casing_frost_proof',casing).replace('multiblock/vacuum_freezer/','multiblock/'+f+'/'))
         if n=='greenhouse': j['dynamic_renders']=[{'type':'gtceu:growing_plant','offsets':[[x,1,z] for z in (-1,-3,-5) for x in (-1,1)]}]
+        if n=='helical_fusion_reactor': j['dynamic_renders']=[{'type':'monilabs:helical_fusion'}]
         o[at+n+'.json']=j
     for t in map(str.lower,TIERS[1:11]):
         j=json.loads(G.read(at+'lv_centrifuge.json').decode().replace('gtceu:lv_centrifuge',f'gtceu:{t}_atomic_reconstructor').replace('voltage/lv',f'voltage/{t}').replace('machines/centrifuge/','machines/reconstructor/')); o[f'{at}{t}_atomic_reconstructor.json']=j

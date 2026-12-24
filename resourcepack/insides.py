@@ -1128,6 +1128,24 @@ def sculk_vat(k):
             for v,row in enumerate(('.##.','#oo#','####','.#.#')): [spark(i,x+u,y+v,mix(i.getpixel((x+u,max(Y0,y+v))),(10,60,72) if s=='o' else (176,255,255),min(1,1.6*(1-p)))) for u,s in enumerate(row) if s!='.']
         glow(i,31.5,35,17,q,.30)
     rim(i,17,15,46,42); return i
+@functools.lru_cache(None)
+def eight():
+    """A tube through a lying eight, by pixel: how far along it (0 to 1), how far from its middle and to which side, and whether it is the part that passes in front."""
+    way=[(s/360,31.5+14*math.sin(TAU*s/360),28.5+11*math.sin(2*TAU*s/360)) for s in range(360)]; o={}
+    for y in range(Y0,Y1+1):
+        for x in range(X0,X1+1):
+            near=lambda l:min(((math.hypot(x-X,y-Y),s,X,Y) for s,X,Y in l)); d,s,X,Y=near(way); front=near([p for p in way if math.cos(TAU*p[0])>.3])
+            if front[0]<=4.4 and math.cos(TAU*front[1])>.33: d,s,X,Y=front   # not at its ends, where it goes on into the part behind
+            if d<=4.4: u,v=math.cos(TAU*s)*14,2*math.cos(2*TAU*s)*11; o[x,y]=s,(d if u*(y-Y)-v*(x-X)>0 else -d),math.cos(TAU*s)>0,-(x-X+y-Y)/(d+1)
+    return o
+def helix(k):
+    """Two plasmas twist round each other through a lying eight, as in the Helical Fusion Reactor."""
+    t=k/N; i=room((150,110,255),.16)
+    for (x,y),(s,d,front,light) in eight().items():
+        if abs(d)>2.9: put(i,x,y,lit((136,142,160) if (s*20)%1<.72 else (70,76,92),light*.32-(0 if front else .18)-(.3 if abs(d)>3.9 else 0))); continue
+        w=.5+.5*math.sin(TAU*(s*4-t)+d*.9); c=mix((92,70,255),(244,96,255),w); core=(1-(d/3.2)**2)*(.45+.55*math.sin(TAU*(s*3-t*2))**2)
+        put(i,x,y,lit(mix(c,(150,226,255),max(0,.45-w)*1.6),.62*core-(.04 if front else .24)) if not REST else lit((64,58,96),.18*(1-abs(d)/2.9)-(0 if front else .2)))
+    glow(i,31.5,28.5,10,(210,150,255),.28); return i
 def crystal(i,cx,cy,w,h,t,q):
     """A long crystal with six sides that turns."""
     for y in range(round(cy-h),round(cy+h)+1):
@@ -1152,7 +1170,7 @@ def lapotronic_top(k):
     for n in range(4): a=TAU*(n/4+.125); x,y=cx+math.cos(a)*14.5,cy+math.sin(a)*14.5; wheel(i,x,y,3,(176,184,200),0,hub=0); glow(i,x,y,6,(120,170,255),.5); (n+k//2)%2 and arc(i,x,y,cx+math.cos(a)*7,cy+math.sin(a)*7,k*4+n,(150,190,255))
     glow(i,cx,cy,13,(90,140,255),.36); return i
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
-SLOW=set('simulation loot reconstructor collider greenhouse naquadah_reactor naquadah_refinery quintessence discharger omnic manipulator superassembler prism sculk_vat lapotronic lapotronic_top solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
+SLOW=set('helix simulation loot reconstructor collider greenhouse naquadah_reactor naquadah_refinery quintessence discharger omnic manipulator superassembler prism sculk_vat lapotronic lapotronic_top solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
 AT=dict(simulation=6,loot=14,reconstructor=10,collider=9,greenhouse=17,discharger=19,omnic=10,manipulator=9,superassembler=10,charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,combustion_top=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k,**how): return ImageChops.offset(framed(globals()[name](k,**how)),0,3)   # into the middle of the block
 def icon(name): return picture(name,{**AT,'combustion':1,'combustion_top':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
