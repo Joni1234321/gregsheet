@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
 from tiers import *
-import goods,insides,materials,tools,screens,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
+import goods,insides,suits,materials,tools,screens,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -882,6 +882,10 @@ def pack(name,text):
     n=held+'liquid_fuel_jetpack.json'; j=json.loads(G.read(n)); del j['textures']['cover']; z.writestr(n,json.dumps(j))
     for k in range(8): put(f'{I_}electric_jetpack/{k+1}.png',goods.jetpack(1,k)[0])
     put(I_+'advanced_electric_jetpack.png',goods.jetpack(2)[0])
+    worn='assets/gtceu/textures/armor/'; own='assets/gregsheet/textures/worn/'
+    for n in suits.PIECES: put(f'{I_}{n}.png',suits.item(n))
+    for f,s in [(f'{n}_{k+1}',suits.suit(n,k==1)) for n in suits.SUITS for k in (0,1)]+[(n,suits.jetpack(n)) for n in list(suits.PACKS)[:3]]: put(f'{worn}{f}.png',s.base); put(f'{own}{f}.png',s.shine())
+    for n in suits.PACKS: s=suits.pack(n); put(f'{own}{n}_pack.png',s.base); put(f'{own}{n}_pack_light.png',s.shine())
     for k,t in enumerate(('LV','HV','LuV')): put(f'{I_}prospector.{t.lower()}.png',film([goods.prospector(k,hull(t),f) for f in range(8)]),moves(4))
     for k,t in enumerate(('lv','hv')): put(f'{I_}{t}_item_magnet.png',goods.magnet(k))
     for n in goods.COINS: put(item_at('kubejs:item/coins/monimoney/'+n),goods.coin(n))
