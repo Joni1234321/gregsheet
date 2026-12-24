@@ -364,6 +364,8 @@ def window(name,state,k=0):
     return wall,glow
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
 flat=lambda:plated(None)[0]
+# How bright the pictures glow, of 15. Shaders make full light about twice as bright as the picture itself: colours turn white, and idle machines shone like running ones.
+RUN_LIGHT,IDLE_LIGHT,HATCH_LIGHT=11,7,9
 SPEED=dict(steam_turbine=1,gas_turbine=1,plasma_turbine=1,centrifuge=1,cutter=1,mixer=2,combustion=1,thermal_centrifuge=2,forge_hammer=2,lathe=2,freezer=4,autoclave=4,canner=4,tank=6,evaporation_plant=5,chemical_bath=4,ore_washer=4,gear=2,solar=5)
 SAME='alloy_smelter arc_furnace assembler autoclave bender block_breaker brewery canner centrifuge chemical_bath chemical_reactor circuit_assembler compressor cutter distillery electric_furnace electrolyzer electromagnetic_separator extractor extruder fermenter fluid_heater fluid_solidifier forge_hammer forming_press gas_collector air_scrubber laser_engraver lathe macerator miner mixer ore_washer packer polarizer rock_crusher scanner sifter thermal_centrifuge wiremill'.split()
 FRONTS={'machines/'+m:m for m in SAME}
@@ -446,9 +448,18 @@ def pack(name,text):
     for n in ('hatch_machine_emissive','hatch_machine_emissive_color_ring'):
         j=json.loads(G.read(M+f'template/part/{n}.json'))
         for e in j['elements']:
-            if any(f['texture']=='#overlay' for f in e['faces'].values()): e.update(forge_data={'block_light':15,'sky_light':15},shade=False)
+            if any(f['texture'] in('#overlay','#overlay_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
         z.writestr(M+f'template/part/{n}.json',json.dumps(j))
-    models=0; root='gtceu:block/'
+    models=0; root='gtceu:block/'; lit={}
+    def light(parent,level):
+        """A machine's base model again, with its glowing layer at this light."""
+        if (parent,level) not in lit:
+            p=parent
+            while 'elements' not in (j:=json.loads(G.read(f'assets/gtceu/models/{p[6:]}.json'))): p=j['parent']
+            for e in j['elements']:
+                if 'forge_data' in e: e['forge_data']={'block_light':level,'sky_light':0}
+            lit[parent,level]=f'{root}lit/{parent[len(root):]}_{level}'; z.writestr(f'assets/gtceu/models/{lit[parent,level][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
+        return lit[parent,level]
     for n in ns:
         if not n.startswith(M) or not n.endswith('.json') or '/template/' in n: continue
         t=G.read(n).decode()
@@ -466,6 +477,7 @@ def pack(name,text):
                     if f in SIDES: x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
+                if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     icon=bolts(skin(TIER['MV']),TIER['MV']); i,g=plated('chemical_reactor'); icon.alpha_composite(over(i,g)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
     z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py')
