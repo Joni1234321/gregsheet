@@ -298,6 +298,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         fun onClientTick(event: TickEvent.ClientTickEvent) {
             if (event.phase != TickEvent.Phase.END) return
             ClientWebIcons.Prewarmer.tick()
+            if (ModCompat.isGTLoaded()) { CompatGregtechPipes.Loads.tick() }
             val mc = Minecraft.getInstance()
             if (mc.player == null || mc.level == null) {
                 while (Keys.OPEN_BOARD.consumeClick()) {} // drop presses made outside a world

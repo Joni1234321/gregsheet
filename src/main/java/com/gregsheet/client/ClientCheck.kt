@@ -62,7 +62,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -2177,6 +2177,24 @@ class ClientCheck(val name: String, val out: Path) {
             step {}
         }
         found.forEach(::say)
+    }
+
+    /** What the lines on cables cost in the player's own base, for 30 seconds from where they stand, and what they look at. */
+    fun cables() {
+        val loads = CompatGregtechPipes.Loads
+        // The world drawn before a push still has the old look.
+        onGame { Minecraft.getInstance().levelRenderer.allChanged() }
+        Thread.sleep(8000)
+        val (looks, nanos, redrawn) = get { Triple(loads.looks, loads.nanos, loads.redrawn) }
+        val frames = (1..30).map {
+            Thread.sleep(1000)
+            get { Minecraft.getInstance().fps }
+        }
+        say("Cables that carry something: " + get { loads.seen.values.groupingBy { it.load }.eachCount().toSortedMap() })
+        say(get { fmt("%d looks, %.2f ms each, on the server's thread", loads.looks - looks, (loads.nanos - nanos) / 1e6 / maxOf(1, loads.looks - looks)) })
+        say("Parts of the world drawn again in 30 seconds: ${get { loads.redrawn } - redrawn}")
+        say("Frames a second: ${frames.min()} to ${frames.max()}, ${frames.average().toInt()} on average")
+        shot("world", 0)
     }
 
     fun measure(graphics: GuiGraphics, found: ArrayList<String>) {

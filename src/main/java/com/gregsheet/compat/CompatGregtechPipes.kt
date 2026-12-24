@@ -4,6 +4,7 @@ import com.gregtechceu.gtceu.api.block.*
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
+import com.gregtechceu.gtceu.common.blockentity.CableBlockEntity
 import com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine
 import com.gregtechceu.gtceu.common.pipelike.cable.Insulation
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.FluidPipeType
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.block.model.*
 import net.minecraft.client.renderer.texture.*
@@ -65,6 +67,89 @@ object CompatGregtechPipes {
     fun blockPicture(name: String): TextureAtlasSprite? = Minecraft.getInstance().modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS)
         .getSprite(id(name)!!).takeIf { it.contents().name() != MissingTextureAtlasSprite.getLocation() }
 
+    /**
+     * How much of its amps a cable carries, as the line along it shows: dark at rest, brighter with more, glowing from about half, red when it is nearly full.
+     * Each starts at that share of the cable's amps.
+     */
+    enum class Load(val from: Double, val color: Int, val glow: Int) {
+        IDLE(0.0, 0x555555, 0), LOW(Double.MIN_VALUE, 0x999999, 0), HALF(.4, 0xCCCCCC, 7), HIGH(.7, 0xFFFFFF, 15), FULL(.9, 0xEB3830, 15);
+        /** The line keeps the metal's colour, only darker or brighter, but red is red on every metal. */
+        fun on(line: BakedQuad) = BakedQuad(line.vertices.clone(), if (this == FULL) -1 else line.tintIndex, line.direction, line.sprite, line.isShade).also {
+            QuadTransformers.applyingColor(color or (255 shl 24)).andThen(QuadTransformers.settingEmissivity(glow)).processInPlace(it)
+        }
+    }
+
+    /**
+     * GregTech tells the client nothing about amps, so they come from the world's server, which runs in the same game: once a second, for the cables around the
+     * player. Only the parts of the world where a cable's load changed are drawn again. On someone else's server cables have their plain look.
+     */
+    object Loads {
+        /** In chunks. */
+        const val AROUND = 6
+        /** For how many looks in a row it has carried less than its load says. */
+        class Seen(val load: Load, val less: Int)
+        /** The cables that carry something. */
+        val seen = ConcurrentHashMap<BlockPos, Seen>()
+        var world: ClientLevel? = null
+        var ticks = 0
+        /** What this costs, for `dev/check.ps1 cables`: looks, time spent looking, and parts of the world drawn again. */
+        var looks = 0
+        var nanos = 0L
+        var redrawn = 0
+
+        fun of(pos: BlockPos) = if (Minecraft.getInstance().hasSingleplayerServer()) seen[pos]?.load ?: Load.IDLE else null
+
+        fun tick() {
+            val game = Minecraft.getInstance()
+            if (world !== game.level) {
+                world = game.level
+                seen.clear()
+            }
+            val level = world ?: return
+            val server = game.singleplayerServer ?: return
+            if (++ticks % 20 != 0 || picture("light_metal") == null) { return }
+            val middle = game.player?.chunkPosition() ?: return
+            server.execute {
+                val from = System.nanoTime()
+                val chunks = server.getLevel(level.dimension())?.chunkSource ?: return@execute
+                val near = ChunkPos.rangeClosed(middle, AROUND).toList().mapNotNull { chunks.getChunkNow(it.x, it.z) }.associateBy { it.pos }
+                val used = HashMap<BlockPos, Double>()
+                for (chunk in near.values) {
+                    for (cable in chunk.blockEntities.values) {
+                        if (cable !is CableBlockEntity || !(cable.pipeType as Insulation).isCable) continue
+                        cable.averageAmperage.let { if (it > 0) { used[cable.blockPos] = it / cable.maxAmperage } }
+                    }
+                }
+                nanos += System.nanoTime() - from
+                looks++
+                game.execute { if (world === level) { show(used, seen.keys.filter { ChunkPos(it) in near }) } }
+            }
+        }
+
+        fun show(used: Map<BlockPos, Double>, before: List<BlockPos>) {
+            val changed = HashSet<SectionPos>()
+            for (pos in used.keys + before) {
+                val old = seen[pos]
+                val now = next(old, used[pos] ?: 0.0)
+                if (now == null) { seen.remove(pos) }
+                else { seen[pos] = now }
+                if (now?.load != old?.load) { changed.add(SectionPos.of(pos)) }
+            }
+            changed.forEach { Minecraft.getInstance().levelRenderer.setSectionDirty(it.x, it.y, it.z) }
+            redrawn += changed.size
+        }
+
+        /** More shows at once, less only after five looks in a row: machines take their power in bursts, and each change has a part of the world drawn again. */
+        fun next(old: Seen?, used: Double): Seen? {
+            val load = Load.entries.last { used >= it.from }
+            return when {
+                old != null && load < old.load && old.less < 4 -> Seen(old.load, old.less + 1)
+                load == Load.IDLE -> null
+                else -> Seen(load, 0)
+            }
+        }
+    }
+
     /** One kind of pipe in one size, in units of 1/16 block. The pictures are as wide as the pipe, in the middle of 32 by 32 pixels. */
     class Look(kind: String, thickness: Float, light: String, val mark: Mark, picture: (String) -> TextureAtlasSprite? = ::picture) {
         val pixels = Math.round(thickness * 32)
@@ -79,22 +164,23 @@ object CompatGregtechPipes {
         /** The line lies on the first of a cable's cords, which pack.py draws. */
         val line = (low + if (pixels == 12 || pixels == 20) 1f else 1.5f).let { it..it + if (pixels < 20) 1f else 1.5f }
         val ring = if (pixels < 14) .5f else 1f
-        val middles = ConcurrentHashMap<Int, List<BakedQuad>>()
-        val arms = ConcurrentHashMap<Pair<Direction, Toggle>, List<BakedQuad>>()
+        val middles = ConcurrentHashMap<Pair<Int, Load?>, List<BakedQuad>>()
+        val arms = ConcurrentHashMap<Triple<Direction, Toggle, Load?>, List<BakedQuad>>()
         val ends = ConcurrentHashMap<Direction, List<BakedQuad>>()
 
         /** The middle of a block: goes on like the pipe when it is straight, and is a joint with a small light where it turns, branches or stops. */
-        fun middle(connections: Int) = middles.computeIfAbsent(connections) {
-            val axis = straight(it)
-            Direction.values().filter { face -> it shr face.ordinal and 1 == 0 }
-                .flatMap { face -> if (axis == null || face.axis == axis) joint(face) else run(face, axis, low..high) }
+        fun middle(connections: Int, load: Load?) = middles.computeIfAbsent(connections to load) {
+            val axis = straight(connections)
+            Direction.values().filter { face -> connections shr face.ordinal and 1 == 0 }
+                .flatMap { face -> if (axis == null || face.axis == axis) joint(face, load) else run(face, axis, low..high, load) }
         }
 
-        fun arm(to: Direction, ringed: Toggle) = arms.computeIfAbsent(to to ringed) { sides(to.axis).flatMap { face -> arm(face, to, ringed) } }
+        fun arm(to: Direction, ringed: Toggle, load: Load?) =
+            arms.computeIfAbsent(Triple(to, ringed, load)) { sides(to.axis).flatMap { face -> arm(face, to, ringed, load) } }
 
-        fun arm(face: Direction, to: Direction, ringed: Toggle): List<BakedQuad> {
+        fun arm(face: Direction, to: Direction, ringed: Toggle, load: Load?): List<BakedQuad> {
             val up = to.axisDirection == Direction.AxisDirection.POSITIVE
-            if (ringed == OFF) return run(face, to.axis, if (up) high..16f else 0f..low)
+            if (ringed == OFF) return run(face, to.axis, if (up) high..16f else 0f..low, load)
             return run(face, to.axis, if (up) high..16 - ring else ring..low) + ring(face, to.axis, if (up) 16 - ring..16f else 0f..ring)
         }
 
@@ -108,24 +194,24 @@ object CompatGregtechPipes {
             } + end(Direction.NORTH) + end(Direction.SOUTH)
         }
 
-        fun run(face: Direction, axis: Direction.Axis, along: Span): List<BakedQuad> {
+        fun run(face: Direction, axis: Direction.Axis, along: Span, load: Load? = null): List<BakedQuad> {
             // The arm of the thickest pipes is only as long as its ring.
             if (along.start >= along.endInclusive) return listOf()
             val across = Direction.Axis.values().first { it != axis && it != face.axis }
             fun strip(over: Span, picture: TextureAtlasSprite?, tint: Int) = tile(face, across, over, axis, along, edge(face, low), picture!!, tint)
             return if (mark != Mark.LINE) listOf(strip(low..high, side, 0))
-            else listOf(strip(low..line.start, side, 0), strip(line, light, 1), strip(line.endInclusive..high, side, 0))
+            else listOf(strip(low..line.start, side, 0), strip(line, light, 1).let { load?.on(it) ?: it }, strip(line.endInclusive..high, side, 0))
         }
 
         fun ring(face: Direction, axis: Direction.Axis, along: Span) =
             tile(face, Direction.Axis.values().first { it != axis && it != face.axis }, low..high, axis, along, edge(face, low), light!!, -1, 0f..16f, 7f..9f)
 
         /** The light lies a little deeper, behind a hole in the joint's picture. */
-        fun joint(face: Direction): List<BakedQuad> {
+        fun joint(face: Direction, load: Load?): List<BakedQuad> {
             val (a, b) = across(face)
             val hole = 8 - pixels * .13f..8 + pixels * .13f
             return listOf(tile(face, a, low..high, b, low..high, edge(face, low), joint!!, 0),
-                tile(face, a, hole, b, hole, edge(face, low + .2f), light!!, lightTint, 7f..9f, 7f..9f))
+                tile(face, a, hole, b, hole, edge(face, low + .2f), light!!, lightTint, 7f..9f, 7f..9f).let { load?.on(it) ?: it })
         }
     }
 
@@ -162,11 +248,12 @@ object CompatGregtechPipes {
             val connections = data.get(CONNECTIONS)
             val look = state?.let { look(it.block) }
             if (look == null || connections == null) return super.getQuads(state, cull, random, data, layer)
-            if (to == null) return if (cull == null) look.middle(connections) else listOf()
+            val load = if (look.mark == Mark.LINE) data.get(POS)?.let(Loads::of) else null
+            if (to == null) return if (cull == null) look.middle(connections, load) else listOf()
             if (cull != null && cull != to) return listOf()
             val goesOn = data.get(POS)?.let { data.get(LEVEL)?.getBlockState(it.relative(to))?.block } == state.block
             return when {
-                cull == null -> look.arm(to, toggle(look.mark == Mark.RING && (!goesOn || straight(connections) == null)))
+                cull == null -> look.arm(to, toggle(look.mark == Mark.RING && (!goesOn || straight(connections) == null)), load)
                 goesOn -> listOf()
                 else -> look.end(to)
             }
