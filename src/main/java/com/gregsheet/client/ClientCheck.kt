@@ -135,6 +135,7 @@ class ClientCheck(val name: String, val out: Path) {
             step { mc.player!!.closeContainer() }
         }
         if (pictures.isEmpty()) { say("WRONG: no machine of GregTech's near the player") }
+        say("Recipes with GregTech's own bar: ${get { CompatGregtechGui.Windows.plain() }}")
         CompatGregtechWatch.room.answers.let { all -> say("${all.size} idle machines, no room for what they make: ${all.filterValues { it == OFF }.keys.joinToString { it.pos().toShortString() }}") }
         say("drums: " + CompatGregtechWatch.drums.answers.entries.joinToString { (at, held) -> "${at.pos().toShortString()} ${keyOf(held.fluid)} ${held.height}" })
     }

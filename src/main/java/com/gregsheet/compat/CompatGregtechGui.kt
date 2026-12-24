@@ -192,11 +192,14 @@ class CompatGregtechGui : CompatGui.Handler {
             }).get()
         }
 
-        /** What the front of its machine shows at rest and at work. Null without Greg Pictures, whose fronts are 64 pixels wide. */
+        /**
+         * What the front of its machine shows at rest and at work. Of the placed block, as the pack has a model of its own for the item. Null without Greg
+         * Pictures, whose fronts are 64 pixels wide.
+         */
         fun fronts(type: GTRecipeType): Pair<List<TextureAtlasSprite>, List<TextureAtlasSprite>>? {
             val machines = GTRegistries.MACHINES.filter { it.recipeTypes?.contains(type) == true }
             val machine = machines.firstOrNull { it !is MultiblockMachineDefinition } ?: machines.firstOrNull() ?: return null
-            val model = Minecraft.getInstance().itemRenderer.getModel(machine.asStack(), null, null, 0) as? MachineModel ?: return null
+            val model = Minecraft.getInstance().blockRenderer.getBlockModel(machine.block.defaultBlockState()) as? MachineModel ?: return null
             val (rest, work) = listOf(machine.defaultRenderState(), Working.state(machine)).map { state ->
                 listOf(Direction.NORTH, null).flatMap { side ->
                     ArrayList<BakedQuad>().also { model.renderBaseModel(it, state, null, side, RandomSource.create(42), ModelData.EMPTY, null) }
@@ -205,11 +208,15 @@ class CompatGregtechGui : CompatGui.Handler {
             return if (work.isEmpty()) null else rest to work
         }
 
+        /** For the check "windows": the kinds of recipes that keep GregTech's bar. */
+        fun plain() = GTRegistries.RECIPE_TYPES.filter { attempt { fronts(it) } == null }.map { it.registryName.path }.sorted()
+
         /** A progress bar that is the inside of the machine: dark, and at work up to where the recipe is. */
         class Inside(val type: GTRecipeType, plain: ProgressTexture) : ProgressTexture(plain.emptyBarArea, plain.filledBarArea) {
             init { fillDirection = plain.fillDirection }
             override fun drawInternal(graphics: GuiGraphics, mouseX: Int, mouseY: Int, x: Float, y: Float, width: Int, height: Int) {
-                val (rest, work) = pictures.getOrPut(type) { attempt { fronts(type) } } ?: return super.drawInternal(graphics, mouseX, mouseY, x, y, width, height)
+                if (type !in pictures) { pictures[type] = attempt { fronts(type) } }
+                val (rest, work) = pictures[type] ?: return super.drawInternal(graphics, mouseX, mouseY, x, y, width, height)
                 val left = fillDirection.getDrawnU(progress).toFloat()
                 val top = fillDirection.getDrawnV(progress).toFloat()
                 val right = left + fillDirection.getDrawnWidth(progress).toFloat()
