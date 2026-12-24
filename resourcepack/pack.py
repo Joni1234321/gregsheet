@@ -230,9 +230,9 @@ def heat(t):
         if t<=b: return mix(c,e,max(0,t-a)/(b-a))
     return l[-1][1]
 def coil(c,glow=None,dim=0,on=ALL):
-    """Four rods in a dark frame, of one colour or of four; with a glow only the rods and their light on the frame, for the layer that shines."""
+    """Four rods in a dark frame, of one colour or of four; with a glow only the rods and their light on the frame, for the layer that shines. They are 8 apart, so that they are even across joined blocks too."""
     many=isinstance(c,list); i=none() if glow else skin(mix((120,124,134) if many else c,(30,30,34),.72),.16,.05,on); d=ImageDraw.Draw(i); v,w=3*('L' in on),31-3*('R' in on)
-    for y,b in zip((5,12,19,26),[mix(glow,(0,0,0),dim)]*4 if glow else c if many else [c]*4):
+    for y,b in zip((3,11,19,27),[mix(glow,(0,0,0),dim)]*4 if glow else c if many else [c]*4):
         for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((v,y+o,w,y+o),fill=q)
         if glow: d.line((v,y-2,w,y-2),fill=mix(b,(18,18,21),.72))
     return i
