@@ -366,10 +366,10 @@ object ClientItemMarks {
         }
     }
 
-    /** On while Settings draws its sample of an inventory. */
-    var sample = OFF
+    /** On while Settings draws its sample of an inventory. An object of its own, as a live push leaves a new field here empty. */
+    object InSettings { var drawing = OFF }
     /** Not before a world is open, when our settings can't be read yet. The board's own pictures stay: its cards say all this. */
-    val outside get() = Minecraft.getInstance().let { it.level != null && (sample == ON || it.screen !is ClientGuiScreen) }
+    val outside get() = Minecraft.getInstance().let { it.level != null && (InSettings.drawing == ON || it.screen !is ClientGuiScreen) }
 
     /** The brighter picture of a machine; null for what the game draws. The first time it is painted before the next frame, as this one is half drawn. */
     fun picture(stack: ItemStack): ResourceLocation? {

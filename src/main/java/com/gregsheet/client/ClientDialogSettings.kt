@@ -337,8 +337,8 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
             val underY = room.y + 2 * HEAD + boardH + 6
             window(k, "board", Box(room.x, room.y + HEAD, room.width, boardH)) { drawBoard(k.g, it) }
             window(k, "inventory", Box(room.x, underY, room.width, room.y + room.height - underY)) {
-                ClientItemMarks.sample = ON
-                try { drawInventory(k.g, it) } finally { ClientItemMarks.sample = OFF }
+                ClientItemMarks.InSettings.drawing = ON
+                try { drawInventory(k.g, it) } finally { ClientItemMarks.InSettings.drawing = OFF }
             }
             for ((box, key) in marks) {
                 if (!k.hit(box.x, box.y, box.width, box.height, rows.getValue(key).next)) continue
