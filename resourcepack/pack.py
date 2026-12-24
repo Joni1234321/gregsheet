@@ -584,7 +584,7 @@ moves=lambda time,soft=False:{'animation':{'frametime':time,'interpolate':soft}}
 PIPES=dict(fluid={8:1,12:1,16:1,20:1,24:1},fluid4={28:2},fluid9={28:3},item={12:1,16:1,20:1,24:1},cable={8:1,12:2,16:2,20:3,28:4},wire={6:1,10:2,14:2,18:3,26:4})
 PIPES.update(fluid_wood=PIPES['fluid'],item_wood=PIPES['item'])
 def pipe(kind,T,n):
-    """The side as it runs on, the joint with a hole for its light, and the end, all in greys: the game colours them like the metal. Fluids are round, items square; a cable has as many cords as it carries amps.
+    """The side as it runs on, the joint with a hole for its light, and the end, all in greys: the game colours them like the metal. Fluids are round, items square; a cable has as many cords as it carries amps, each in a woven sleeve.
     The user found windows, bolts and a ring on every block too busy."""
     grey=lambda v:(round(v*255),)*3+(255,); a=16-T//2; b=a+T-1; w=T/n; item,cable,wood=kind.startswith('item'),kind=='cable',kind.endswith('wood'); side,joint,end=[Image.new('RGBA',(32,32),grey(.88)) for _ in range(3)]
     low=.38 if cable else .58 if n>1 or kind=='wire' else .62; d=ImageDraw.Draw(side)
@@ -593,6 +593,8 @@ def pipe(kind,T,n):
         if item: v=1 if k<e else .56 if k>=T-e else .8
         if wood and k%4==3: v*=.8
         d.line((x,0,x,31),fill=grey(v))
+        for y in range(32 if cable else 0):   # strands of four pixels, which go over and under each other
+            c=int(k%w-w/2+32); over=((c+y)//4+(c-y)//4)%2; side.putpixel((x,y),grey(v*((1,.96,.88,.5) if over else (.88,.82,.72,.42))[(c+y if over else c-y)%4]))
     d=ImageDraw.Draw(joint); d.rectangle((a,a,b,b),fill=grey(.72 if cable else .86),outline=grey(.45 if cable else .56)); r=max(1.5,T*.2); q=[16-r,16-r,15+r,15+r]; hole=Image.new('L',(32,32),255); e=ImageDraw.Draw(hole); (e.rectangle if item else e.ellipse)([round(v) for v in q],fill=0); joint.putalpha(hole)
     d=ImageDraw.Draw(end); d.rectangle((0,0,31,31),fill=grey(.15 if cable else .42 if kind=='wire' else .86)); core=grey(1) if kind in ('cable','wire') else (15,18,24,255)
     if kind not in ('cable','wire'): d.rectangle((a,a,b,b),outline=grey(.56))
