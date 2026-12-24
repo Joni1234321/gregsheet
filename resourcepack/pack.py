@@ -934,19 +934,23 @@ def pack(name,text):
             if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING) and not plain: j['elements'].insert(1,lines(level))
             lit[parent,level,plain]=f'{root}lit/{parent[len(root):]}_{level}{plain}'; z.writestr(f'assets/gtceu/models/{lit[parent,level,plain][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
         return lit[parent,level,plain]
+    def around(e):
+        """The lines around a block of these parts. The front of quantum chests and tanks is a frame around a window: there the lines are only on the frame."""
+        layer=lines(IDLE_LIGHT); frame=[q for q in e if q['faces'].get('north',{}).get('texture')=='#side' and q['from'][2]==q['to'][2]==0]; front=layer['faces'].pop('north') if frame else {}
+        return [layer,*({**layer,'from':[*q['from'][:2],-.005],'to':[*q['to'][:2],-.005],'faces':{'north':{**front,'uv':q['faces']['north']['uv']}}} for q in frame)]
     def lined(j):
-        """The lines of a high tier on blocks that are no single machine: hatches, transformers, battery buffers, chargers. A hatch has them only while it is loose, for an assembled multiblock gives it its own casing. Says whether it changed anything."""
+        """The lines of a high tier on blocks that are no single machine: hatches, transformers, battery buffers, chargers, quantum chests and tanks. A hatch has them only while it is loose, for an assembled multiblock gives it its own casing. Says whether it changed anything."""
         found=False
         for k,v in [*j.get('variants',{}).items(),*((json.dumps(p.get('when','')),p.get('apply')) for p in j.get('multipart',[]))]:
             if 'replaceable_textures' in j and not re.search(r'is_formed\W+false',k): continue
             for v in v if isinstance(v,list) else [v]:
                 m=v.get('model') if isinstance(v,dict) else None; x=re.fullmatch(root+r'(casings/voltage/(\w+))/side',m.get('textures',{}).get('side','')) if isinstance(m,dict) else None
-                if not x or x[2] not in map(str.lower,SHINING) or '/quantum/' in m['parent']: continue
+                if not x or x[2] not in map(str.lower,SHINING): continue
                 p=parent=m['parent']; read=lambda p:json.loads(next(q for q in (z,G,MONI,*MUTILS) if f'assets/{p.replace(":","/models/",1)}.json' in q.NameToInfo).read(f'assets/{p.replace(":","/models/",1)}.json'))
                 if parent not in lit:
                     while 'elements' not in (e:=read(p)): p=e['parent']
                     e=e['elements']; at=[n for n,q in enumerate(e) if any(f['texture']=='#side' for f in q['faces'].values())]; lit[parent]=parent
-                    if at and not any(f['texture']=='#lines_side' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e.insert(at[-1]+1,lines(IDLE_LIGHT)); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
+                    if at and not any(f['texture']=='#lines_side' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e[at[-1]+1:at[-1]+1]=around(e); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
                 if lit[parent]!=parent: m['parent']=lit[parent]; m['textures'].update({f'lines_{q}':f'{root}{x[1]}/lines_{q}' for q in ('top','side')}); found=True
         return found
     # hatches that share one picture in GregTech get one each, and all glow alike
