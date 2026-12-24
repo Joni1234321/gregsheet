@@ -1,9 +1,9 @@
-"""Things that get better with their tier and are no single machines: Micro Miners and their parts, Microverse Projectors.
+"""Things that get better with their tier and are no single machines: Micro Miners and their parts, electronic parts, Fluid Cells, crystals, data, gear, money, and what is on projectors, Super and Quantum Chests and Item Collectors.
 Like tiers.py every drawing is a function; pack.py puts them where the game looks for them. Items are 32 x 32, windows 64 x 64."""
 from PIL import Image,ImageDraw
 import math,random
 from insides import mix,lit,WHITE,STEEL,TAU
-from tiers import edged,rbox,GOLD
+from tiers import edged,rbox,shine,charge_colour,GOLD,TIERS
 new=lambda n=32:Image.new('RGBA',(n,n))
 rainbow=lambda x:tuple(round(127+127*math.cos(TAU*(x+z))) for z in (0,-.333,-.667))
 PIT=(74,78,90)
@@ -117,3 +117,148 @@ def warp_engine(n,k=0):
     i=new(); d=ImageDraw.Draw(i); c=((168,174,188),(70,76,90))[n]; q=((110,232,255),(40,190,190))[n]
     for s,(x,y) in enumerate(((5,4),(3,12),(6,20))): rbox(d,x,y,31-x,y+6,lit(c,-.1*s),.45); d.rectangle((x+3,y+2,28-x,y+4),fill=(24,28,36)); [d.rectangle((z,y+2,z+1,y+4),fill=lit(q,.45*math.cos(TAU*((z-x)/12-k/8+s/3)))) for z in range(x+3,28-x,3)]
     d.polygon(((9,27),(22,27),(20,30),(11,30)),fill=q); d.line((12,27,19,27),fill=WHITE); d.rectangle((13,1,18,3),fill=lit(c,.2)); return edged(i)
+KINDS=dict(resistor=(222,190,140),capacitor=(80,150,230),diode=(214,70,62),inductor=(216,122,60),transistor=(64,68,80))
+def electronic(kind,grade):
+    """The kind keeps its colour and shape; the grade shows in its ends: wire, silver, gold, and light on a board of its own."""
+    i=new(); d=ImageDraw.Draw(i); q=KINDS[kind]; end=((186,192,202),(214,220,230),GOLD,(110,190,255))[grade]; bands=((190,60,50),(70,170,80),(60,60,70))
+    if grade==0:
+        [d.rectangle((x,21,x+1,30),fill=end) for x in ((9,15,21) if kind=='transistor' else (9,21))]
+        if kind=='resistor': d.rounded_rectangle((4,11,27,21),4,fill=q); d.line((7,12,24,12),fill=lit(q,.5)); d.line((7,20,24,20),fill=lit(q,-.35)); [d.rectangle((x,11,x+2,21),fill=c) for x,c in zip((8,13,18,23),(*bands,GOLD))]
+        elif kind=='capacitor': [d.line((x,4,x,22),fill=lit(q,.55*math.cos((x-8)/5-.7)-.12)) for x in range(8,24)]; d.ellipse((8,2,23,7),fill=(206,214,226)); d.line((12,4,19,5),fill=(130,138,152)); d.rectangle((20,8,22,21),fill=(230,236,244))
+        elif kind=='diode': d.rounded_rectangle((5,11,26,21),3,fill=q); d.line((7,12,24,12),fill=lit(q,.5)); d.line((7,20,24,20),fill=lit(q,-.4)); d.rectangle((20,11,22,21),fill=(232,236,242))
+        elif kind=='inductor': d.rectangle((4,14,27,18),fill=(90,94,106)); [d.line((x+z,9,x+z,22),fill=lit(q,(.4,.1,-.25)[z])) for x in range(6,25,4) for z in range(3)]
+        else: d.rounded_rectangle((7,6,24,22),5,fill=q); d.rectangle((7,14,24,22),fill=q); d.line((10,6,21,6),fill=lit(q,.4)); d.rectangle((10,12,21,17),fill=lit(q,.14)); d.line((12,14,19,14),fill=(220,226,234))
+        return edged(i)
+    a,b=(9,23) if grade<3 else (8,24); legs=kind=='transistor'; body=((48,52,62) if grade<3 else (34,44,92)) if kind in ('diode','transistor') else q
+    if grade==3: d.rounded_rectangle((2,4,29,27),3,fill=(28,34,74)); [d.point((x,y),fill=end) for x in (4,27) for y in (6,25)]
+    for x,u in ((3,8),(23,28)): [rbox(d,x,y,u,y+4 if legs else b,end,.45) for y in ((a,b-4) if legs else (a,))]
+    if legs and grade>1: rbox(d,3,14,8,18,end,.45)
+    rbox(d,8,a,23,b,body)
+    if kind=='resistor': [d.rectangle((x,a+1,x+1,b-1),fill=c) for x,c in list(zip((10,14,18,21),(*bands,end)))[:grade+1]]
+    elif kind=='capacitor': d.ellipse((10,10,21,21),fill=lit(q,-.4)); d.ellipse((11,11,20,20),fill=(206,214,226)); grade>1 and d.ellipse((13,13,18,18),fill=end); d.line((13,13,15,12),fill=WHITE)
+    elif kind=='diode': [d.polygon(((x,11),(x+5,15.5),(x,20)),fill=q) for x in ((12,) if grade<3 else (10,15))]; d.rectangle((18 if grade<3 else 21,11,19 if grade<3 else 21,20),fill=end if grade>1 else (232,236,242))
+    elif kind=='inductor': d.rectangle((9,a+1,22,b-1),fill=(48,52,62)); s=(4,3,2)[grade-1]; [(d.line((x,a+2,x,b-2),fill=lit(q,.3)),d.line((x+1,a+2,x+1,b-2),fill=lit(q,-.25))) for x in range(10,22,s+(s==2))]
+    else: rbox(d,12,12,19,19,((110,116,130),GOLD,(110,190,255))[grade-1]); grade>1 and d.rectangle((14,14,17,17),fill=(30,33,40))
+    return edged(i)
+# Fluid Cells: metal, how good it is
+CELLS=dict(fluid_cell=((170,176,188),0),universal_fluid_cell=((206,212,222),0),steel_fluid_cell=((134,140,152),1),aluminium_fluid_cell=((120,178,214),2),stainless_steel_fluid_cell=((214,218,232),3),titanium_fluid_cell=((214,150,214),4),tungsten_steel_fluid_cell=((96,112,170),5))
+def fluid_cell(name):
+    """The better its metal, the wider its glass and the more rings hold it. As the cell, where the fluid goes, and what lies over the fluid."""
+    c,n=CELLS[name]; i,fluid,cover=new(),new(),new(); p=i.load(); h=(6,7,7,8,9,10)[n]; g=(3,4,4,5,6,7)[n]; a,b=(11,12,11,10,9,8)[n],(22,23,24,25,25,26)[n]; d=ImageDraw.Draw(i); f=ImageDraw.Draw(fluid); s=ImageDraw.Draw(cover); rings=([5,27],[5,8,27],[5,8,24,27])[n//2]
+    for x in range(16-h,16+h):
+        w=.5*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.15
+        for y in range(5,29): p[x,y]=lit(c,w)+(255,)
+        for y in rings:
+            for z in (0,1): p[x,min(28,y+z)]=lit(lit(c,.35) if n<5 else GOLD,w+(.1,-.25)[z])+(255,)
+    d.rectangle((13,2,18,5),fill=(200,206,216)); d.line((18,2,18,5),fill=(120,126,138)); shape=(lambda q,z:q.ellipse((10-z,11-z,21+z,22+z),fill=(255,)*3)) if name[0]=='u' else (lambda q,z:q.rectangle((16-g-z,a-z,15+g+z,b+z),fill=(255,)*3))
+    rim,hole=new(),new(); shape(ImageDraw.Draw(rim),1); shape(ImageDraw.Draw(hole),0); shape(f,0); i.paste((26,28,34,255),(0,0),rim); i.paste((18,22,30,255),(0,0),hole)
+    x=11 if name[0]=='u' else 16-g; s.line((x,a+2,x,b-2),fill=(255,255,255,120)); s.line((x+1,a+1,x+1,a+3),fill=(255,255,255,90)); [s.point((14+g if name[0]!='u' else 19,y),fill=(255,255,255,170)) for y in range(b-2,a+1,-3)]
+    return edged(i),fluid,cover
+def boule(c,n):
+    i=new(); p=i.load(); h=5+n
+    for x in range(16-h,16+h):
+        f=.55*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.18
+        for y in range(3+round(abs((x-15.5)/h)**1.6*(6-n*.4)),30): p[x,y]=lit(c,f+(.12 if (y-x//3)%6==0 else 0)-(.2 if y>27 else 0))+(255,)
+    ImageDraw.Draw(i).line((18-h,10,18-h,24),fill=lit(c,.75)); return edged(i)
+CRYSTALS=dict(raw_crystal_chip=(0,(110,226,120)),engraved_crystal_chip=(1,(110,226,120)),engraved_lapotron_crystal_chip=(1,(90,150,255)),crystal_cpu=(2,(110,226,120)),crystal_soc=(3,(110,150,255)))
+def crystal(n,c):
+    """Raw, carved, then mounted as a processor and as a system."""
+    i=new(); d=ImageDraw.Draw(i); k=lit(c,-.6); s=9 if n<2 else 7; r=s*.55
+    if n>1: [(d.rectangle((x,2,x+1,29),fill=GOLD),d.rectangle((2,x,29,x+1),fill=GOLD)) for x in ((8,13,18,23) if n==2 else (6,10,14,18,22,25))]; rbox(d,5,5,26,26,(40,43,51))
+    ring=[(15.5+x*s,15.5+y*s) for x,y in ((-1,-.45),(-.45,-1),(.45,-1),(1,-.45),(1,.45),(.45,1),(-.45,1),(-1,.45))]; [d.polygon((ring[z],ring[(z+1)%8],(15.5,15.5)),fill=lit(c,(.35,.55,.2,-.05,-.3,-.45,-.25,.1)[z])) for z in range(8)]
+    d.rectangle((15.5-r,15.5-r,15.5+r,15.5+r),fill=c); d.line((15.5-r,15.5-r,15.5+r,15.5-r),fill=lit(c,.5))
+    if n: d.rectangle((13,13,18,18),outline=k); [d.line(z,fill=k) for z in ((10,15,12,15),(19,16,21,16),(15,10,15,12),(16,19,16,21))]
+    if n>1: d.rectangle((15,15,16,16),fill=WHITE)
+    return edged(i)
+def shards(c):
+    """What is left of a crystal that broke."""
+    i=new(); d=ImageDraw.Draw(i)
+    for x,y,s in ((9,12,6),(21,10,5),(15,22,7),(25,22,4),(5,24,3)): d.polygon(((x,y-s),(x+s*.6,y),(x+s*.1,y+s*.8),(x-s*.6,y+s*.2)),fill=c); d.polygon(((x,y-s),(x-s*.6,y+s*.2),(x,y)),fill=lit(c,.5)); d.polygon(((x+s*.6,y),(x+s*.1,y+s*.8),(x,y)),fill=lit(c,-.35))
+    return edged(i)
+def memory(n):
+    """Data Stick, Data Orb and Data Module: 2, 6 and 12 blocks of memory."""
+    i=new(); d=ImageDraw.Draw(i); q=(90,232,140)
+    if n==0: rbox(d,10,8,21,29,(52,110,74)); rbox(d,12,2,19,8,(206,212,222),.4); [d.rectangle((x,4,x,5),fill=(60,64,74)) for x in (14,17)]; [(rbox(d,12,y,19,y+5,(40,43,51)),d.point((13,y+1),fill=q)) for y in (11,19)]
+    elif n==1:
+        [i.putpixel((x,y),lit(GOLD if math.hypot(x-15.5,y-15.5)>12 else (52,110,74),-(x+y-31)/34)+(255,)) for x in range(32) for y in range(32) if math.hypot(x-15.5,y-15.5)<14]
+        [rbox(d,x,y,x+4,y+4,(40,43,51)) for x,y in ((8,8),(14,6),(20,8),(8,19),(14,21),(20,19))]; d.ellipse((12.5,12.5,18.5,18.5),fill=q); d.ellipse((13.5,13.5,15.5,15.5),fill=WHITE)
+    else: rbox(d,2,3,29,28,(92,70,160)); d.rectangle((5,6,26,25),fill=(28,26,46)); [(rbox(d,6+x*5,7+y*6,9+x*5,11+y*6,(120,96,214),.4),d.point((8+x*5,9+y*6),fill=(150,250,255))) for x in range(4) for y in range(3)]; [d.rectangle((x,28,x+1,30),fill=GOLD) for x in range(4,28,4)]
+    return edged(i)
+def jetpack(n,charge=None):
+    """Liquid fuel in glass, electric with its charge of 7 between the tanks, and advanced. The first also as where its fuel goes."""
+    i,fuel=new(),new(); d=ImageDraw.Draw(i); c=((150,96,60),(140,146,160),(226,232,242))[n]; q=((255,150,50),(255,206,60),(110,220,255))[n]; h=(4,5,6)[n]
+    for x in (8,23):
+        for X in range(x-h+1,x+h): d.line((X,5+(abs(X-x)>h-2)*2,X,22),fill=lit(c,.5*math.cos(((X-x+h)/(2*h)-.28)*math.pi*1.25)-.12))
+        d.rectangle((x-h+1,8,x+h-1,9),fill=lit(q if n else (90,94,106),.1)); n>1 and d.rectangle((x-h+1,15,x+h-1,16),fill=q); d.polygon(((x-2,23),(x+2,23),(x+3,25),(x-3,25)),fill=PIT); d.polygon(((x-2,26),(x+2,26),(x,30)),fill=q); d.line((x,26,x,28),fill=WHITE)
+        if n==0: d.rectangle((x-2,11,x+2,20),fill=(26,28,34)); d.rectangle((x-1,12,x+1,19),fill=(18,22,30)); ImageDraw.Draw(fuel).rectangle((x-1,12,x+1,19),fill=WHITE)
+    rbox(d,12,6,19,21,PIT)
+    if charge is None: d.rectangle((14,11,17,15),fill=q); d.point((14,11),fill=WHITE)
+    else: [d.line((14,19-z*2,17,19-z*2),fill=charge_colour(charge/7) if z<charge else (36,39,46)) for z in range(7)]
+    return edged(i),fuel
+def prospector(n,c,k=0):
+    """What it can find shows on its screen: ores, more of them, then fluids too. The line on it scans, in 8 pictures."""
+    i=new(); d=ImageDraw.Draw(i); r=random.Random(3); m=(4,5,6)[n]; rbox(d,4,5,27,29,c,.4); d.rectangle((22,1,24,5),fill=(180,186,196)); d.point((23,1),fill=(255,90,80)); d.rectangle((6,7,25,22),fill=(16,30,26))
+    [i.putpixel((x,y),(24,60,48,255)) for x in range(6,26) for y in range(7,23) if (x-6)%m==0 or (y-7)%m==0]
+    for z in range((4,9,14)[n]): x,y=r.randint(7,23),r.randint(8,20); d.rectangle((x,y,x+1,y+1),fill=((255,150,50),(120,210,255),(250,226,90),(236,100,100))[z%(2+n)])
+    if n==2: d.ellipse((8,15,16,20),fill=(56,150,255)); d.line((10,16,13,16),fill=(170,214,255))
+    d.line((6,7+k*2,25,7+k*2),fill=(90,232,140)); [d.rectangle((x,25,x+2,27),fill=q) for x,q in ((8,(214,70,62)),(14,(90,200,100)),(20,(80,150,230)))]; return edged(i)
+def magnet(n):
+    i=new(); d=ImageDraw.Draw(i); c=(206,64,58)
+    for y in range(32):
+        for x in range(32):
+            u,v=x-15.5,y-19; m=math.hypot(u,v) if v>=0 else abs(u)
+            if 5<m<11.5 and y>7: i.putpixel((x,y),(lit((214,220,230),.3 if u<-10 else -.1) if y<12 else lit(GOLD if n and abs(m-8.2)<=1 else c,-(u+v)/22 if v>=0 else (.25 if u<-10 else 0)-.1*(u>0)))+(255,))
+    for z in range(2+n*2): x,y=(8,23)[z%2],5-z//2*3; d.line((x-2,y,x,y-1),fill=(110,220,255)); d.line((x,y-1,x+2,y),fill=(110,220,255))
+    return edged(i)
+COINS=dict(penny=(196,92,206),nickel=(246,140,50),quarter=(60,170,250),dollar=None)
+def coin(name):
+    """Monifactory's own money: the rim has the colour it always had, and a gem more for every step up."""
+    n,c=list(COINS).index(name),COINS[name]; i=new(); p=i.load(); inner=(150,60,164)
+    for y in range(32):
+        for x in range(32):
+            u,v=x-15.5,y-15.5; m=math.hypot(u,v); w=-(u+v)/(m*1.42+.1); a=math.atan2(v,u)/TAU; q=c or rainbow(a)
+            if m<14.6: p[x,y]=(lit(q,w*.5-(.25 if m>13.4 and a*28%1<.5 else 0)) if m>11.8 else lit(inner,-.45) if m>11 else lit(inner,.2-.014*(x+y-16)))+(255,)
+    d=ImageDraw.Draw(i)
+    for s,q in ((1,lit(inner,-.6)),(0,(250,232,252))): d.rectangle((9+s,10+s,10+s,20+s),fill=q); d.rectangle((20+s,10+s,21+s,20+s),fill=q); d.line((11+s,11+s,15+s,16+s),fill=q,width=2); d.line((19+s,11+s,15+s,16+s),fill=q,width=2)
+    for z in range(n+1): a=(z-n/2)*.5-math.pi/2; x,y=round(15+12.7*math.cos(a)),round(15+12.7*math.sin(a)); d.rectangle((x,y,x+1,y+1),fill=(255,250,220)); d.point((x+1,y+1),fill=(210,180,120))
+    return edged(i)
+DRAWERS=dict(copper=(230,124,84),gold=(250,206,80),diamond=(96,220,226),netherite=(92,80,92))
+def drawer_upgrade(name):
+    """An arrow more for every step up."""
+    n,c=list(DRAWERS).index(name),DRAWERS[name]; i=new(); d=ImageDraw.Draw(i); rbox(d,4,3,27,28,c,.4); d.rectangle((6,5,25,26),fill=lit(c,-.55)); rbox(d,8,14,23,24,(150,108,62)); d.line((8,18,23,18),fill=(84,58,36)); d.rectangle((14,17,17,20),fill=(214,220,230))
+    for k in range(n+1): x=15.5+(k-n/2)*5; d.polygon(((x-2,11),(x,7.6),(x+2,11)),fill=lit(c,.45))
+    [d.rectangle((x,y,x+1,y+1),fill=lit(c,.7)) for x in (5,25) for y in (4,26)]; return edged(i)
+# ---- on blocks, 64 x 64, over the casing of the tier
+def vault(t,q,fluid):
+    """The sides of a Super or Quantum Chest or Tank, for its front is a window: more drawers or a wider glass with every tier; from IV a rift with a ring more, until UHV. As the wall and what glows."""
+    n=TIERS.index(t); i,g=new(64),new(64); d=ImageDraw.Draw(i); p=i.load()
+    if n<5 and not fluid:
+        rows,cols=((2,1),(3,2),(4,2),(5,3))[n-1]; d.rectangle((11,11,52,52),fill=(40,43,51)); d.rectangle((13,13,50,50),fill=(22,24,30))
+        for y in range(rows):
+            for x in range(cols): a,b,u,v=round(14+x*36/cols),round(14+y*37/rows),round(12+(x+1)*36/cols),round(12+(y+1)*37/rows); m,k=(a+u)//2,(b+v)//2; rbox(d,a,b,u,v,(186,139,87),.4); d.rectangle((m-2,k,m+2,k+1),fill=(60,50,42)); d.line((m-2,k,m+2,k),fill=(236,226,210))
+        return i,g
+    R=9+n*3; c=(56,150,255); e=g.load()
+    if n>4: c=(70,170,255) if fluid else shine(q) if n>6 else GOLD if n==6 else (120,150,255); R=20; rings=min(5,n-4); core=2.5+max(0,n-5)*.8; gap=(R-core)/rings
+    for y in range(64):
+        for x in range(64):
+            u,v=x-31.5,y-31.5; m=math.hypot(u,v)
+            if m>=R+3.6: continue
+            if m>R: p[x,y]=((26,28,34) if m>R+2.6 else lit(STEEL if n<5 else GOLD if n==6 else (112,118,132),-(u+v)/(m*1.42+.1)*.45))+(255,)
+            elif n<5: w=-3-n+1.5*math.sin(x*.45); p[x,y]=mix(lit(c,.55) if abs(v-w)<1 else lit(c,.1-.4*v/R) if v>w else (24,30,42),WHITE,.45 if abs(m-R*.72)<.8 and u<-2 and v<-1 else 0)+(255,)
+            else: s=(math.atan2(v,u)/TAU*2+m/R*1.2)%1; z=0 if m<core else max(0,1-abs((m-core)/gap%1-.62)*gap/1.7)*(.45+.55*s); p[x,y]=e[x,y]=mix(mix((10,10,18),c,.12),mix(c,WHITE,.35*(1-m/R)),max(z,min(1,max(0,1.5-m/core))))+(255,)
+    if n<5: [d.ellipse((31.5+(R+1)*math.cos(a)-1,31.5+(R+1)*math.sin(a)-1,31.5+(R+1)*math.cos(a)+1,31.5+(R+1)*math.sin(a)+1),fill=lit(STEEL,.6)) for a in [z*TAU/8+.39 for z in range(8)]]
+    else:
+        for z in range(m:=2*min(6,n-3)): a=z*TAU/m; x,y=round(31+21.4*math.cos(a)),round(31+21.4*math.sin(a)); [w.rectangle((x,y,x+1,y+1),fill=c) for w in (d,ImageDraw.Draw(g))]
+    return i,g
+def radar(t,k=None):
+    """The top of an Item Collector: a ring more with every tier, for it reaches further. Without k at rest, with k, of 16, only what glows in a round of its beam."""
+    n=TIERS.index(t); i=new(64); d=ImageDraw.Draw(i); p=i.load(); q=(90,232,140); night=(14,30,26); far=5+n*4
+    for y in range(64):
+        for x in range(64):
+            u,v=x-31.5,y-31.5; m=math.hypot(u,v)
+            if m<22: a=(math.atan2(v,u)/TAU-(k or 0)/16)%1; p[x,y]=mix(night,q,0 if k is None or m>far else .55*max(0,a-.6)/.4)+(255,)
+            elif m<26 and k is None: p[x,y]=((26,28,34) if m>25 else lit(STEEL,-(u+v)/(m*1.42+.1)*.45))+(255,)
+    for z in range(n): r=9+z*4; [p.__setitem__((round(31.5+r*math.cos(a)),round(31.5+r*math.sin(a))),mix(q,night,.12*z+(.55 if k is None else 0))+(255,)) for a in [s*TAU/200 for s in range(200)]]
+    s=random.Random(5)
+    for _ in range(n*3 if k is not None else 0): a,r=s.random()*TAU,s.uniform(7,4+n*4.2); x,y=31.5+r*math.cos(a),31.5+r*math.sin(a); d.rectangle((x,y,x+1,y+1),fill=mix((255,170,70),night,.6*((k/16-a/TAU)%1)))
+    d.ellipse((28,28,35,35),fill=lit(STEEL,.3)); d.ellipse((30,30,33,33),fill=PIT if k is None else q); return i

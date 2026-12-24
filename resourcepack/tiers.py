@@ -277,9 +277,10 @@ def edged(i): o=Image.new('RGBA',i.size); o.paste((16,18,22,255),(0,0),i.getchan
 BATTERIES={**{f'{t.lower()}_{m}_battery':(t,'cell',k,c) for m,l,c in (('cadmium','LV MV HV',(236,140,60)),('lithium','LV MV HV',(230,232,240)),('sodium','LV MV HV',(60,90,220)),('vanadium','EV IV LuV',(170,62,74)),('naquadria','- ZPM UV',(80,190,110))) for k,t in enumerate(l.split()) if t!='-'},
     'energy_crystal':('HV','crystal',1,(230,60,50)),'lapotron_crystal':('EV','crystal',1,(60,90,230)),'lapotronic_energy_orb':('IV','orb',1,(70,110,240)),'lapotronic_energy_orb_cluster':('LuV','cluster',1,(90,130,250)),'energy_module':('ZPM','orb',1,(70,200,200)),'energy_cluster':('UV','cluster',1,(60,190,90)),
     'zero_point_module':('ZPM','crystal',1,(120,220,236)),'max_battery':('UHV','cluster',1,(200,90,240))}
+charge_colour=lambda k:mix((255,70,60),(255,206,60),k*2) if k<.5 else mix((255,206,60),(84,226,104),k*2-1)   # from empty to full
 def battery(c,t,q,shape,size,inner,charge):
     """The case has the colour of the tier, the band on it that of what is inside, and the bar is the charge, of 7: from red over yellow to green, from ZPM in the colour the tier glows in. Without a colour inside it is only the hull."""
-    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); k=charge/7; case=(88,92,102) if n==7 else c; glow=mix(shine(q),BLACK,.1) if n>6 else mix((255,70,60),(255,206,60),k*2) if k<.5 else mix((255,206,60),(84,226,104),k*2-1)
+    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); k=charge/7; case=(88,92,102) if n==7 else c; glow=mix(shine(q),BLACK,.1) if n>6 else charge_colour(k)
     if shape=='cell':
         h,y=(7,9,11)[size],(9,7,5)[size]; round_=lambda x,f:lit(f,.5*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.15)+(255,)
         for x in (14,) if size<2 else (9,19): d.rectangle((x,y-3,x+3,y),fill=(200,206,216)); d.line((x+3,y-3,x+3,y),fill=(120,126,138))

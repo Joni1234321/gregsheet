@@ -835,6 +835,29 @@ def pack(name,text):
     for k,n in enumerate(('basic_micro_miner_guidance_system','advanced_micro_miner_guidance_system')): put(f'{U}component/{n}.png',goods.navigator(k))
     for k,n in enumerate(('universal','extradimensional'),2): put(f'{U}component/{n}_navigator.png',film([goods.navigator(k,f) for f in range(8)]),moves(5))
     for k,n in enumerate(('','hadal_')): put(f'{U}component/{n}warp_engine.png',film([goods.warp_engine(k,f) for f in range(8)]),moves(3))
+    # electronic parts, Fluid Cells, crystals, data, gear, Monifactory's money and the upgrades of its drawers
+    for n in goods.KINDS:
+        for k,f in enumerate((I_,I_+'smd_',I_+'advanced_smd_',item_at('kubejs:item/circuits/component/smd/complex/')[:-4])): put(f'{f}{n}.png',goods.electronic(n,k))
+    held='assets/gtceu/models/item/'
+    for n in goods.CELLS:
+        for k,i in zip(('base','overlay','cover'),goods.fluid_cell(n)): put(f'{I_}{n}/{k}.png',i)
+        j=json.loads(G.read(f'{held}{n}.json')); j['textures']['cover']=f'gtceu:item/{n}/cover'; z.writestr(f'{held}{n}.json',json.dumps({**j,'cover_is_mask':False}))
+    for k,n in enumerate(('silicon','phosphorus','naquadah','neutronium')): put(f'{I_}{n}_boule.png',goods.boule(rich(mean(G.read(f'{I_}{n}_wafer.png'),.3)),k))
+    f=item_at('kubejs:item/circuits/component/wafer/null_boule/')[:-4]; put(f+'boule.png',goods.boule((62,34,92),4)); put(f+'wafer.png',wafer((62,34,92)))
+    for n,looks in goods.CRYSTALS.items(): put(f'{I_}{n}.png',goods.crystal(*looks))
+    put(I_+'raw_crystal_chip_parts.png',goods.shards(goods.CRYSTALS['raw_crystal_chip'][1]))
+    for k,n in enumerate(('stick','orb','module')): put(f'{I_}data_{n}.png',goods.memory(k))
+    for k,i in zip(('base','overlay'),goods.jetpack(0)): put(f'{I_}liquid_fuel_jetpack/{k}.png',i)
+    n=held+'liquid_fuel_jetpack.json'; j=json.loads(G.read(n)); del j['textures']['cover']; z.writestr(n,json.dumps(j))
+    for k in range(8): put(f'{I_}electric_jetpack/{k+1}.png',goods.jetpack(1,k)[0])
+    put(I_+'advanced_electric_jetpack.png',goods.jetpack(2)[0])
+    for k,t in enumerate(('LV','HV','LuV')): put(f'{I_}prospector.{t.lower()}.png',film([goods.prospector(k,hull(t),f) for f in range(8)]),moves(4))
+    for k,t in enumerate(('lv','hv')): put(f'{I_}{t}_item_magnet.png',goods.magnet(k))
+    for n in goods.COINS: put(item_at('kubejs:item/coins/monimoney/'+n),goods.coin(n))
+    for n in goods.DRAWERS: put(item_at(f'functionalstorage:item/{n}_upgrade'),goods.drawer_upgrade(n))
+    for t in TIERS[1:14]:   # the sides of Super and Quantum Chests and Tanks, and the top of Item Collectors
+        for n in ('chest','tank'): i,g=goods.vault(t,LABEL[t],n=='tank'); put(f'machines/vault/{n}_{t}.png'.lower(),i); TIERS.index(t)>4 and put(f'machines/vault/{n}_{t}_emissive.png'.lower(),g)
+        if TIERS.index(t)<5: f=f'machines/item_collector/{t}'.lower(); l=[goods.radar(t,k) for k in range(16)]; put(f+'.png',goods.radar(t)); put(f+'_emissive.png',film(l),moves(2)); put(f+'_icon.png',l[3])
     # batteries by their charge, their hulls, and the chips with the wafers they are cut from
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
@@ -959,6 +982,19 @@ def pack(name,text):
             for x in ('front','back','side'): q['overlay_'+x]=f+('_leaf' if 'mode=true' in k else ''); q[f'overlay_{x}_emissive']=f+'_emissive' if run else root+'void'
             v['model']={'parent':light(root+body,RUN_LIGHT if run else IDLE_LIGHT),'textures':q}
             if run and 'mode=false' in k: z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,**{f'overlay_{x}_emissive':f+'_icon' for x in ('front','back','side')}}}))
+        z.writestr(n,json.dumps(j))
+    for kind in ('chest','tank'):
+        e=json.loads(G.read(M+'template/quantum/quantum_container.json'))['elements']; put_on=lambda a,q,**more:{'from':[-a]*3,'to':[16+a]*3,**more,'faces':{f:{'uv':[0,0,16,16],'texture':'#vault'+('_top' if f=='up' else '')+q,'cullface':f} for f in ('south','west','east','up')}}
+        e+=[put_on(.01,''),put_on(.02,'_glow',forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)]; z.writestr(M+f'template/quantum/vault_{kind}.json',json.dumps({'parent':f'{root}machine/template/quantum/quantum_{kind}','elements':e}))
+        for t in TIERS[1:14]:
+            high=TIERS.index(t)>4; t=t.lower(); n=f"{M}{t}_{'quantum' if high else 'super'}_{kind}.json"; f=f'{root}machines/vault/{kind}_{t}'; void=root+'void'
+            if n not in have: continue
+            j=json.loads(G.read(n)); m=j['variants']['']['model']; m['parent']=f'{root}machine/template/quantum/vault_{kind}'; m['textures'].update(vault=f,vault_glow=f+'_emissive' if high else void,vault_top=f if high else void,vault_top_glow=f+'_emissive' if high else void); lined(j); z.writestr(n,json.dumps(j))
+    for t in map(str.lower,TIERS[1:5]):
+        n=f'{M}{t}_item_collector.json'; j=json.loads(G.read(n)); body=f'casings/voltage/{t}'; f=f'{root}machines/item_collector/{t}'
+        for k,v in j['variants'].items():
+            q=v['model']['textures']; run=k=='active=true,working_enabled=true'; top=q['top']; dress(q,body+'/'); q.pop('front',None); q.update(top=top,overlay_top=f,overlay_top_emissive=f+'_emissive' if run else root+'void'); v['model']['parent']=light(root+body,RUN_LIGHT if run else IDLE_LIGHT)
+            if run: z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,'overlay_top_emissive':f+'_icon'}}))
         z.writestr(n,json.dumps(j))
     for t in goods.UNIVERSES:
         n=f'assets/monilabs/models/block/machine/{t}_microverse_projector.json'; j=json.loads(MONI.read(n)); f='monilabs:block/machines/projectors/'+t
