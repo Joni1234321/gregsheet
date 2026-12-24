@@ -12,17 +12,30 @@ import com.gregsheet.compat.CompatStarTech.HellForge
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
 import com.gregtechceu.gtceu.api.gui.widget.TankWidget
+import com.gregtechceu.gtceu.api.machine.MachineDefinition
+import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic
+import com.gregtechceu.gtceu.client.model.machine.*
 import com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer
 import com.lowdragmc.lowdraglib.gui.widget.*
+import com.mojang.blaze3d.vertex.PoseStack
 import java.util.function.DoubleConsumer
 import java.util.regex.Pattern
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.renderer.RenderType
+import net.minecraft.client.renderer.block.model.BakedQuad
+import net.minecraft.client.resources.model.BakedModel
+import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.item.Items
+import net.minecraft.util.RandomSource
+import net.minecraft.world.item.*
+import net.minecraft.world.level.block.state.BlockState
 import net.minecraftforge.api.distmarker.*
+import net.minecraftforge.client.model.*
+import net.minecraftforge.client.model.data.ModelData
 /** GTCEu (and Star Technology) machine header in the machine settings dialog. */
 @OnlyIn(Dist.CLIENT)
 class CompatGregtechGui : CompatGui.Handler {
@@ -50,6 +63,47 @@ class CompatGregtechGui : CompatGui.Handler {
         /** The fluid in the tank of a machine's window at this point. */
         fun tankAt(screen: Screen?, x: Double, y: Double) =
             ((screen as? ModularUIGuiContainer)?.modularUI?.mainGroup?.getHoverElement(x, y) as? TankWidget)?.fluid?.takeIf { !it.isEmpty }?.let { keyOf(it.fluid) }
+    }
+
+    /** Machines as they look while they work, for the board's cards: the picture on the front moves, and what glows in the world is fully lit. */
+    object Working {
+        val models = HashMap<Item, BakedModel?>()
+        /** Null for what is no machine of GregTech's, or looks the same while it works. */
+        fun of(stack: ItemStack): BakedModel? {
+            if (stack.item !in models) {
+                models[stack.item] = attempt {
+                    (Minecraft.getInstance().itemRenderer.getModel(stack, null, null, 0) as? MachineModel)?.let { machine ->
+                        state(machine.definition).takeIf { it != machine.definition.defaultRenderState() }?.let { Model(machine, it) }
+                    }
+                }
+            }
+            return models[stack.item]
+        }
+        fun state(machine: MachineDefinition): MachineRenderState {
+            var state = machine.defaultRenderState()
+            for (on in listOf(GTMachineModelProperties.IS_FORMED, GTMachineModelProperties.IS_ACTIVE)) { if (state.hasProperty(on)) { state = state.setValue(on, true) } }
+            val status = GTMachineModelProperties.RECIPE_LOGIC_STATUS
+            return if (state.hasProperty(status)) state.setValue(status, RecipeLogic.Status.WORKING) else state
+        }
+
+        /** GregTech's own model draws an item only as an idle machine. */
+        class Model(machine: MachineModel, state: MachineRenderState) : BakedModelWrapper<MachineModel>(machine) {
+            val faces = (Direction.values().toList<Direction?>() + null).associateWith { side ->
+                ArrayList<BakedQuad>().also { machine.renderBaseModel(it, state, null, side, RandomSource.create(42), ModelData.EMPTY, null) }.map(::lit)
+            }
+            /** A glowing face counts as one that looks up, as a slot's lamp gives only the top all its light and the front 40%. */
+            fun lit(face: BakedQuad): BakedQuad {
+                if (face.vertices[IQuadTransformer.UV2] == 0) return face
+                val corners = face.vertices.clone()
+                for (i in IQuadTransformer.NORMAL until corners.size step IQuadTransformer.STRIDE) { corners[i] = 127 shl 8 }
+                return BakedQuad(corners, face.tintIndex, Direction.UP, face.sprite, false)
+            }
+            override fun getQuads(state: BlockState?, side: Direction?, random: RandomSource) = faces[side]!!
+            override fun getQuads(state: BlockState?, side: Direction?, random: RandomSource, data: ModelData, layer: RenderType?) = faces[side]!!
+            override fun isCustomRenderer() = false
+            override fun getRenderPasses(stack: ItemStack, fabulous: Boolean) = listOf<BakedModel>(this)
+            override fun applyTransform(place: ItemDisplayContext, pose: PoseStack, leftHand: Boolean) = also { super.applyTransform(place, pose, leftHand) }
+        }
     }
 
     override fun Header.draw() {

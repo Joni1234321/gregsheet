@@ -1,6 +1,6 @@
 package com.gregsheet.client
 import com.gregsheet.client.ClientGui.Theme
-import com.gregsheet.compat.CompatPipes
+import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreSolver.Wiring
 import com.gregsheet.viewer.*
@@ -11,8 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.*
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.renderer.GameRenderer
-import net.minecraft.client.renderer.texture.TextureAtlasSprite
+import net.minecraft.client.renderer.*
+import net.minecraft.client.renderer.texture.*
 import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
@@ -258,6 +258,19 @@ object ClientRender {
             if (!stack.hasTag()) { keyOf(stack.item)?.let { return renderItem(graphics, it, x, y) } }
             graphics.renderItem(stack, x, y)
             return true
+        }
+
+        /** A card's machine. While it works its picture moves and glows; one that has stopped stands still. */
+        fun renderMachine(graphics: GuiGraphics, stack: ItemStack, x: Int, y: Int, working: Toggle) {
+            val model = (if (working == ON && ModCompat.isGTLoaded()) CompatGregtechGui.Working.of(stack) else null)
+                ?: return renderItemStack(graphics, stack, x, y).let {}
+            // As the game draws an item in a slot, which takes no other model.
+            graphics.at(x + 8, y + 8, 1f, 150f) {
+                graphics.pose().mulPoseMatrix(Matrix4f().scaling(16f, -16f, 16f))
+                Minecraft.getInstance().itemRenderer.render(stack, ItemDisplayContext.GUI, false, graphics.pose(), graphics.bufferSource(), LightTexture.FULL_BRIGHT,
+                    OverlayTexture.NO_OVERLAY, model)
+                graphics.flush()
+            }
         }
 
         /** Flat single-layer items are drawn as a tinted sprite, which is much cheaper than a full item render. */

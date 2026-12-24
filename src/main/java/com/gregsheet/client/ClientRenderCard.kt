@@ -92,6 +92,8 @@ object ClientRenderCard {
         val mx = if (hovered == ON) mouseX else -9999
         val my = if (hovered == ON) mouseY else -9999
         val isOperational by lazy(LazyThreadSafetyMode.NONE) { toggle(node.role.isOperational(graph)) }
+        /** A machine short of something still works, only slower. */
+        val working get() = toggle(isOperational == ON && !node.isModule && (reason == null || reason.kind == CoreSolver.Reason.Kind.SHORT))
 
         fun draw() {
             if (node.isJunction) { return renderJunction() }
@@ -233,7 +235,7 @@ object ClientRenderCard {
                 graphics.renderOutline(iconX - 2, iconY - 2, 36, 36, ClientTutorial.getGlowBorderColor(Theme.SELECTED))
             }
             graphics.at(iconX, iconY, 2.0f) {
-                if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
+                if (!stack.isEmpty) { ClientRender.Ingredients.renderMachine(graphics, stack, 0, 0, working) }
                 else if (fluid != null) {
                     // Framed, or a dark fluid like Benzene can't be seen on the card.
                     ClientRender.Ingredients.plain(graphics, fluid, 0, 0)
@@ -485,7 +487,7 @@ object ClientRenderCard {
             val half = if (made == null) cardW else cardW / 2
             val stack = if (node.isModule) ItemStack.EMPTY else getOrCreateMachineIcon(node.machineIcon)
             lodGroup(x, half, y + room / 2f, scale, if (CoreSolverModules.ratedBy(node) == null) "×" + formatCompactNumber(node.machineCount) else "", Theme.TEXT, 3f) {
-                if (!stack.isEmpty) { ClientRender.Ingredients.renderItemStack(graphics, stack, 0, 0) }
+                if (!stack.isEmpty) { ClientRender.Ingredients.renderMachine(graphics, stack, 0, 0, working) }
                 else { graphics.drawString(font, if (node.isModule) "▦" else "?", 4, 4, if (node.isModule) Theme.MODULE else Theme.FAINT, false) }
             }
             if (made != null) {

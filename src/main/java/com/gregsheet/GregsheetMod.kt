@@ -106,6 +106,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 ClientRender.Ingredients.FLUID_RENDER_CACHE.clear()
                 /** Another resource pack gives machines another look. */
                 ClientItemMarks.pictures.clear()
+                if (ModCompat.isGTLoaded()) { CompatGregtechGui.Working.models.clear() }
             })
         }
     }
