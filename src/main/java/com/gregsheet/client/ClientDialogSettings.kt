@@ -141,9 +141,10 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
         /** The name on the left, lit while the mouse is on the row or on one of its places in the samples. Gives the row's top. */
         fun row(key: String, height: Int, next: Runnable): Int {
             rows[key] = Row(y - scroll.y + scroll.offset, height, next)
-            if (k.hover(x - 6, y, w + 12, height)) {
-                over = key
-                if (I18n.exists("gui.gregsheet.settings.$key.tip")) k.tooltip = listOf(ClientDialog.line(tr("settings.$key.tip"), Theme.TEXT))
+            if (k.hover(x - 6, y, w + 12, height)) { over = key }
+            // On the name only: over the choices it would cover them.
+            if (k.hover(x - 6, y, font.width(tr("settings.$key")) + 10, height) && I18n.exists("gui.gregsheet.settings.$key.tip")) {
+                k.tooltip = listOf(ClientDialog.line(tr("settings.$key.tip"), Theme.TEXT))
             }
             if (key == lit) { Theme.hoverBox(k.g, x - 6, y, w + 12, height) }
             k.text(tr("settings.$key"), x, y + (height - 8) / 2, if (key == lit) Theme.TEXT else Theme.MUTED)
@@ -341,9 +342,7 @@ class ClientDialogSettings(parent: ClientGuiScreen) : ClientDialog.Popup(parent,
                 try { drawInventory(k.g, it) } finally { ClientItemMarks.InSettings.drawing = OFF }
             }
             for ((box, key) in marks) {
-                if (!k.hit(box.x, box.y, box.width, box.height, rows.getValue(key).next)) continue
-                over = key
-                k.tooltip = listOf(ClientDialog.line(tr("settings.$key"), Theme.TEXT))
+                if (k.hit(box.x, box.y, box.width, box.height, rows.getValue(key).next)) { over = key }
             }
             if (over != lit && k.mouseX >= room.x) { rows[over]?.let { scroll.show(it.top, it.height) } }
             k.g.layer(1500f) { for ((box, key) in marks) { if (key == lit) k.g.outline(box.grow(1), Theme.SELECTED) } }

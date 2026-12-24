@@ -2144,6 +2144,8 @@ class ClientCheck(val name: String, val out: Path) {
                     copyFields(settingsBefore.saved, CoreStorage.settings.saved)
                     if (it == 0) { screenBefore.let { s -> if (s is ClientGuiScreen) ClientGuiScreen.openScreen(s.previousScreen) else mc.setScreen(s) } }
                 }
+                // What it did may have saved the board, with its page and settings.
+                CoreStorage.saveForCurrentContext()
             }
         }
     }
