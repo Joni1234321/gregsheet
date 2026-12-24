@@ -2,7 +2,8 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
 from tiers import *
-import insides,zipfile,io,re,json,math,os,colorsys,random,glob
+import insides,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
+warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
@@ -641,7 +642,7 @@ def pack(name,text):
             a=f'{folder}/overlay_side'; f=[window(name,'run',k) for k in range(8)]; stop=window(name,'pause')
             put(a+'.png',window(name,'idle')[0]); put(a+'_emissive.png',clear); put(a+'_active.png',f[0][0]); put(a+'_active_emissive.png',film([x for _,x in f]),moves(SPEED.get(name,3))); put(a+'_paused.png',stop[0]); put(a+'_paused_emissive.png',stop[1])
         for n in ns:
-            if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done: put(n[len(P):],clear)
+            if n.startswith(P+folder+'/overlay_') and n.endswith('.png') and n[len(P):] not in done and not ('/overlay_top' in n and folder in TOP and face!='top'): put(n[len(P):],clear)
     for folder,m in FRONTS.items():
         if any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
     for folder,m in SIDES.items(): fronts(folder,m,'side')
