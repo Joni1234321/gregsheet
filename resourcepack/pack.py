@@ -230,6 +230,14 @@ def linked(i,c,dim,on):
             q=mix(c,core,1.3 if r<2.6 else .85 if r<4.4 else .2) if r<5.2 else core if e<1 else c if e<2 else mix(i.getpixel((x,y))[:3],c,.45 if r<6.3 else .25) if r<7.6 or e<3 else None
             if q: g.putpixel((x,y),tuple(min(255,v) for v in q)+(255,))
     return g
+def panel_light(c,on,burns=True):
+    """One soft light in a thin steel frame around all the lamps that are joined. The user picked it over a strip of light through their middle and a neon line around the outside."""
+    i=skin((74,80,92),.25,.05,on); far=.30+.42*max(c)/255; a,b=(insides.lit(c,-.12),insides.lit(c,far)) if burns else (insides.lit(c,-.66),insides.lit(c,-.46))
+    for y in range(32):
+        for x in range(32):
+            d=min([v for s,v in (('L',x),('R',31-x),('T',y),('B',31-y)) if s in on]+[math.hypot(min(x,31-x)+1,min(y,31-y)+1) if on=='C' else 40]); f=min(1,(d-4)/11)
+            if d>=3: i.putpixel((x,y),(insides.lit(c,-.42 if burns else -.8) if d<4 else mix(a,b,f*f*(3-2*f)))+(255,))
+    return i
 def flames(k):
     """Fire behind the bars of a firebox, k from 0 to 1 and round again."""
     i=none(); T=2*math.pi
@@ -709,6 +717,9 @@ def pack(name,text):
         a,f=n.split(':'); f=f'{a}/textures/block/{f}.png'; b=MONI.read('assets/'+f) if a=='monilabs' else open(os.path.join(KUBE,f),'rb').read(); c,q=rich(mean(b)),rich(mean(b,.35),1.3,1.1)
         if parts[0]=='z': i=Image.open(io.BytesIO(b)).convert('RGB'); c=(62,65,71); q=(122,126,134) if n.endswith('casing') else max(i.getdata(),key=lambda q:(max(q)-min(q),sum(q)))
         lamp='q' in parts or parts[0]=='z'; casing('assets/'+f,lambda on:[wall(c,parts,q,on=on),wall(c if lamp else mix(c,(255,255,255),.1),parts,mix(q,(255,255,255),.35) if '_active' in n else mix(q,(0,0,0),.3),on=on)],moves(30,True)) if PULSE.search(n) else casing('assets/'+f,lambda on:[wall(c,parts,q,on=on)])
+    for f in [n for n in ns if re.fullmatch(P+r'lamps/[a-z]+(_[a-z]+)?_borderless\.png',n) and '_off_' not in n]:
+        q=f[len(P):-15]; c=(255,146,40) if q.endswith('orange') else mean(G.read(f)); put(q+'_borderless.png',panel_light(c,'')); put(q+'_borderless_emissive.png',panel_light(c,'')); put(q+'_off_borderless.png',panel_light(c,'',False))
+        casing(q+'.png',lambda on:[panel_light(c,on)]); casing(q+'_emissive.png',lambda on:[panel_light(c,on)]); casing(q+'_off.png',lambda on:[panel_light(c,on,False)])
     for n,q in GLASS.items():
         a,f=n.split(':'); i,o=glass(*q); put(f'assets/{a}/textures/block/{f}.png',i,{'ldlib':{'connection':f'{a}:block/{f}_ctm'}}); put(f'assets/{a}/textures/block/{f}_ctm.png',o)
     for n,strong in (('prism_frame',.25),('prism_frame_active',.6)):   # MoniLabs' prism glass goes round the rainbow
