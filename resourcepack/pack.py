@@ -940,7 +940,7 @@ def pack(name,text):
             j=json.loads(G.read(M+f'part/energy_{k}_hatch{amp}.json')); [e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0}) for e in j['elements'] if 'forge_data' in e]; z.writestr(M+f'part/energy_{k}_hatch{amp}.json',json.dumps(j))
     def swap(n,glow=False,**new):
         """This block's model again, with other pictures; glow: with its bright layer as bright as other hatches."""
-        j=json.loads(G.read(M+n+'.json'))
+        f=os.path.join(KUBE,M[7:]+n+'.json'); j=json.loads(open(f,encoding='utf8').read() if os.path.exists(f) else G.read(M+n+'.json'))   # Monifactory made ME stocking EV
         for v in j['variants'].values(): v['model'].setdefault('textures',{}).update({k:f'{root}{x}' for k,x in new.items()}); v['model']['parent']=light(v['model']['parent'],HATCH_LIGHT) if glow else v['model']['parent']
         z.writestr(M+n+'.json',json.dumps(j))
     for n in ns:
