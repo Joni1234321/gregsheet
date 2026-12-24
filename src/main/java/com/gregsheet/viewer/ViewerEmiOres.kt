@@ -31,7 +31,9 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
         const val LINE = 40
         /** Where the crushed ore goes down to the other lines. */
         const val RAIL = 63
+        /** Where the totals are, and how wide. */
         const val TOTALS = 194
+        const val TOTAL_W = 66
         const val INK = 0xFF141414.toInt()
 
         fun register(registry: EmiRegistry) {
@@ -88,7 +90,7 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
     override fun getInputs(): List<EmiIngredient> = listOf(products.ores) + listOf(1, 3, 7, 9, 13).map { products.items[it] } + products.fluids.flatten()
     override fun getOutputs(): List<EmiStack> = products.items.filter { !it.isEmpty }.distinctBy { it.key }
     override fun supportsRecipeTree() = false
-    override fun getDisplayWidth() = 238
+    override fun getDisplayWidth() = TOTALS + TOTAL_W
     override fun getDisplayHeight() = 178
 
     override fun addWidgets(widgets: WidgetHolder) {
@@ -115,8 +117,8 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
         }
         fun total(y: Int, vararg made: Int) {
             val rows = p.total(*made)
-            widgets.addDrawable(TOTALS, y, 44, 36) { graphics, _, _, _ -> drawTotal(graphics, rows) }
-            widgets.addTooltipText(listOf(label("emi.ores.total")) + rows.map { (dust, n) -> label("emi.ores.amount", trim(n), dust.name) }, TOTALS, y, 44, 36)
+            widgets.addDrawable(TOTALS, y, TOTAL_W, 36) { graphics, _, _, _ -> drawTotal(graphics, rows) }
+            widgets.addTooltipText(listOf(label("emi.ores.total")) + rows.map { (dust, n) -> label("emi.ores.amount", trim(n), dust.name) }, TOTALS, y, TOTAL_W, 36)
         }
 
         item(0, 0, p.raw)
@@ -167,29 +169,42 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
             for (i in 0..5) item(82 + 18 * i, LINE * 4, p.items[28 + i])
         }
         widgets.add(Machine(p.cauldron, 0, LINE * 4)).appendTooltip(label("emi.ores.cauldron"))
-        widgets.addDrawable(TOTALS, LINE * 4 + 1, 44, 16) { graphics, _, _, _ ->
+        widgets.addDrawable(TOTALS, LINE * 4 + 1, TOTAL_W, 16) { graphics, _, _, _ ->
             val from = ClientFormulas.letters(tr("emi.ores.from"), 0xD5D5D5)
             val w = ClientFormulas.width(graphics, from, ClientFormulas.PLAIN_SIZE)
-            ClientFormulas.write(graphics, from, (31 - w) / 2, 10.5f, ClientFormulas.PLAIN_SIZE)
-            graphics.at((31 - w) / 2 + w + 2, 2.5f, 11 / 16f) { p.raw.render(graphics, 0, 0, 0f, EmiIngredient.RENDER_ICON) }
+            val left = (TOTAL_W - 13 - w) / 2
+            ClientFormulas.write(graphics, from, left, 10.5f, ClientFormulas.PLAIN_SIZE)
+            graphics.at(left + w + 2, 2.5f, 11 / 16f) { p.raw.render(graphics, 0, 0, 0f, EmiIngredient.RENDER_ICON) }
         }
     }
 
-    /** Rows of a small picture, how many, and the chemical symbol where it fits; lower rows when there are more than four. */
+    /** Rows of a small picture, how many, and the chemical formula; lower rows when there are more than four. */
     fun drawTotal(graphics: GuiGraphics, rows: List<Pair<EmiStack, Double>>) {
         val font = Minecraft.getInstance().font
-        graphics.fill(0, 0, 44, 36, 0xFF505050.toInt())
+        graphics.fill(0, 0, TOTAL_W, 36, 0xFF505050.toInt())
         val size = minOf(1f, 4f / rows.size)
         rows.forEachIndexed { i, (dust, n) ->
             graphics.at(2f, 18 + (i - rows.size / 2f) * 9 * size, size) {
                 graphics.at(0f, 0f, 9 / 16f) { dust.render(graphics, 0, 0, 0f, EmiIngredient.RENDER_ICON) }
                 val scale = ClientGui.crisp(graphics, 0.7f)
                 graphics.at(11f, 2f, scale) { graphics.drawString(font, trim(n), 0, 0, if (i == 0) 0xFFFFFF else 0xFFE08A) }
-                val symbol = ClientFormulas.letters(if (CoreStorage.emiFormulas == ON) ClientFormulas.of(Stack.item(dust.id, null, 1.0)).text else "", 0xD5D5D5)
-                val left = 40 / size - ClientFormulas.width(graphics, symbol, ClientFormulas.PLAIN_SIZE)
-                if (left > 12 + font.width(trim(n)) * scale) { ClientFormulas.write(graphics, symbol, left, 7f, ClientFormulas.PLAIN_SIZE) }
+                if (CoreStorage.emiFormulas == ON) {
+                    drawFormula(graphics, ClientFormulas.of(Stack.item(dust.id, null, 1.0)).text, (TOTAL_W - 4) / size, 12 + font.width(trim(n)) * scale)
+                }
             }
         }
+    }
+
+    /** At the right end of a total's row: smaller the longer it is, and the longest, like red garnet's, in two lines. */
+    fun drawFormula(graphics: GuiGraphics, text: String, right: Float, left: Float) {
+        fun wide(line: String, size: Float) = ClientFormulas.width(graphics, ClientFormulas.letters(line, 0xD5D5D5), size)
+        fun draw(line: String, base: Float, size: Float) = ClientFormulas.write(graphics, ClientFormulas.letters(line, 0xD5D5D5), right - wide(line, size), base, size)
+        listOf(ClientFormulas.PLAIN_SIZE, 0.62f, 0.54f).firstOrNull { wide(text, it) <= right - left }?.let { return draw(text, 7f, it) }
+        val parts = ClientFormulas.Formula.PART.findAll(text).map { it.value }.toList()
+        val lines = (1 until parts.size).map { listOf(parts.take(it).joinToString(""), parts.drop(it).joinToString("")) }.minBy { it.maxOf { line -> wide(line, 1f) } }
+        val size = listOf(0.48f, 0.43f, 0.38f).firstOrNull { size -> lines.all { wide(it, size) <= right - left } } ?: return
+        draw(lines[0], 4f, size)
+        draw(lines[1], 8.4f, size)
     }
 
     /** A slot in EMI's plain grey also with a chance, which stands small in its top right corner. */
