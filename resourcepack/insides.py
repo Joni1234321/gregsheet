@@ -563,6 +563,38 @@ def turbine(k,q,s):
         for u in range(4): X,Y=round(31.5+math.cos(a+p*3-u*.12)*R),round(28.5+math.sin(a+p*3-u*.12)*R); put(i,X,Y,mix(i.getpixel((X,Y)),s,(.8-.2*u)*math.sin(math.pi*p)))
     return i
 steam_turbine=lambda k:turbine(k,(150,196,232),WHITE); gas_turbine=lambda k:turbine(k,(240,132,54),(255,240,150))
+def blades(i,cy,h,R,n,t,q):
+    """A wheel of blades on an upright shaft, seen from the side, with a rim above and below them: those in front run to the left, as the wheel in the top turns."""
+    for y in range(cy-h,cy+h+1):
+        for x in range(X0,X1+1):
+            u=(x-31.5)/R
+            if abs(u)>1: continue
+            v=math.asin(u); a=((v/TAU+t)*n+(y-cy)*.07)%1; rim=h>1 and abs(y-cy)==h
+            put(i,x,y,lit(lit(q,.3 if y<cy else -.32) if rim else lit(q,.42-.95*a/.6) if a<.6 else mix((26,29,35),q,.12),-.6*(1-math.cos(v))))
+def housing(i,wide,q):
+    """The cut-open wall around the wheels, as far from the shaft as wide says for each height, lit along its edge."""
+    for y in range(Y0,Y1+1):
+        for x in range(X0,X1+1):
+            e=abs(x-31.5)-wide(y)
+            if e>0: put(i,x,y,lit(q,(.34 if x<31.5 else -.3) if e<=1 else (.02 if x<31.5 else -.14)-(.2 if (y-Y0)%8==7 else 0)))
+def steam_turbine_side(k):
+    """Steam comes in at the top and spreads on its way down, so every wheel is wider than the one above; fixed rings between them turn it back into the blades."""
+    t=k/N; q=(150,196,232); i=room(q,.12); wide=lambda y:7+(y-Y0)*.31; vcyl(i,29,12,34,45,(176,182,194))
+    for y in (20,29,38): [put(i,x,y+v,lit((88,96,112),(.25,-.2)[v]-.5*(abs(x-31.5)/wide(y))**2)) for x in range(X0,X1+1) if 5<abs(x-31.5)<wide(y) for v in (0,1)]
+    r=random.Random(4)
+    for _ in range(0 if REST else 34):
+        p,a=(t+r.random())%1,r.uniform(-1,1); y=Y0+p*33; X=round(31.5+a*(wide(y)-2))
+        for u in range(4): Y=round(y-u); X0<=X<=X1 and Y0<=Y<=Y1 and abs(X-31.5)<wide(Y)-1 and put(i,X,Y,mix(i.getpixel((X,Y)),WHITE,(.85-.2*u)*(1-.5*p)))
+    for n,y in enumerate((15,24,33,42)): blades(i,y,3 if n>1 else 2,wide(y)-1,(6,9,9,12)[n],t*2/3,(166,200,228))
+    housing(i,wide,(104,112,128)); return i
+def gas_turbine_side(k):
+    """Air is pressed together by smaller and smaller wheels, burns around the shaft, and drives the wheels below."""
+    t=k/N; q=(240,132,54); i=room(q,.12); vcyl(i,29,12,34,45,(176,182,194)); wide=lambda y:16-(y-Y0)*.42 if y<24 else 11 if y<34 else 11+(y-34)*.42
+    for y,n in ((14,12),(18,12),(22,9)): blades(i,y,1,wide(y)-1.2,n,t*2/3,(186,200,220))
+    for x,h,o in ((23.5,9,0),(27,7,.4),(36,7,.7),(39.5,9,.2)): flame(i,x,34,3,h,t,o)
+    glow(i,31.5,30,13,(255,170,70),.55+.1*math.sin(TAU*2*t))
+    for y,n,w in ((37,9,.55),(43,12,.25)): blades(i,y,2,wide(y)-1.2,n,t*2/3,hot(mix((206,200,204),(255,128,50),w)))
+    housing(i,wide,(108,106,116)); return i
 def framed(inner):
     """The frame around it, the shadow it throws inwards, and light on the glass."""
     o=new(); d=ImageDraw.Draw(o); d.rounded_rectangle((10,8,53,49),4,fill=(24,26,31)); d.line((14,50,49,50),fill=(255,255,255,90)); d.line((14,7,49,7),fill=(0,0,0,110))

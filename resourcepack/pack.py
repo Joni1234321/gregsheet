@@ -473,7 +473,7 @@ FRONTS.update({'multiblock/generator/'+a:b for a,b in dict(extreme_combustion_en
     large_steel_boiler='boiler',large_titanium_boiler='boiler',large_tungstensteel_boiler='boiler').items()})
 WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers: with coloured glass on their sides
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
-SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}; TOP={'generators/boiler/solar':'solar'}
+SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine_side','generators/gas_turbine':'gas_turbine_side'}; TOP={'generators/boiler/solar':'solar','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}   # a turbine stands upright: its top shows the wheel, its sides the shaft (the user found the same wheel all round unreal)
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
@@ -623,7 +623,7 @@ def pack(name,text):
         In the inventory they show it at work but still, for at rest it is too dull to tell apart at that size. What else GregTech has there is left out."""
         a=f'{folder}/overlay_{face}'; dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
         lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
-        i=insides.icon(name); put(f'{folder}/icon.png',i); put(f'{folder}/icon_emissive.png',bright(i))
+        i=insides.icon(name); q=f'{folder}/icon'+'_top'*(face=='top'); put(q+'.png',i); put(q+'_emissive.png',bright(i))
         rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
         for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
         put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
@@ -834,16 +834,19 @@ def pack(name,text):
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f in TOP): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
                     elif f in ALIVE and 'is_formed=false' not in k: x=f'{root}{f}/overlay_front_active'
-                    if f in SIDES: body=q['side'][len(root):-4]; x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
+                    if f in SIDES: body=q['side'][len(root):-4]; x=re.sub('overlay_(top|side)','overlay_side',x); y=x.replace('overlay_side','overlay_top') if f in TOP else x; q.update(overlay_side=x,overlay_side_emissive=x+'_emissive',overlay_top=y,overlay_top_emissive=y+'_emissive'); break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,*TOP) for s,x in q.items()):
                     run='_active' in json.dumps(q); v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if run else IDLE_LIGHT)
                     for s,x in dict(side='side_machine',bottom='bottom_machine',front='front_machine',top='top_machine',lines='lines_side',lines_front='lines_front',lines_top='lines_top').items():
                         if body+x+'.png' in done: q[s]=root+body+x+('_active' if run and body+x+'_active.png' in done else '')
-                for f in (*FRONTS,*SIDES,*TOP) if 'idle' in k else ():
-                    face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'top' if f in TOP else 'front'}",n.replace('/block/machine/','/item/')
-                    if any(x.startswith(face) for x in q.values()) and held in have and held not in z.NameToInfo: z.writestr(held,json.dumps({**v['model'],'textures':{s:x.replace(face,f'{root}{f}/icon').replace('icon_active','icon') for s,x in q.items()}}))
+                for f in {*FRONTS,*SIDES,*TOP} if 'idle' in k else ():
+                    held=n.replace('/block/machine/','/item/'); faces={f'{root}{f}/overlay_{side}':f'{root}{f}/{i}' for l,side,i in ((FRONTS,'front','icon'),(SIDES,'side','icon'),(TOP,'top','icon_top')) if f in l}
+                    if any(x.startswith(tuple(faces)) for x in q.values()) and held in have and held not in z.NameToInfo:
+                        shown=dict(q)
+                        for a,i in faces.items(): shown={s:x.replace(a,i).replace(i+'_active',i) for s,x in shown.items()}
+                        z.writestr(held,json.dumps({**v['model'],'textures':shown}))
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     for q in (G,MONI,*MUTILS):
         for n in q.namelist():
