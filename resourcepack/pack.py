@@ -777,6 +777,32 @@ def film(l):
     for k,i in enumerate(l): o.paste(i,(0,w*k))
     return o
 moves=lambda time,soft=False:{'animation':{'frametime':time,'interpolate':soft}}
+# pipes, cables and wires (CompatGregtechPipes puts them together): each kind's sizes in pixels, and how many tubes or cords lie side by side
+PIPES=dict(fluid={8:1,12:1,16:1,20:1,24:1},fluid4={28:2},fluid9={28:3},item={12:1,16:1,20:1,24:1},cable={8:1,12:2,16:2,20:3,28:4},wire={6:1,10:2,14:2,18:3,26:4})
+PIPES.update(fluid_wood=PIPES['fluid'],item_wood=PIPES['item'])
+def pipe(kind,T,n):
+    """The side as it runs on, the joint with a hole for its light, and the end, all in greys: the game colours them like the metal. Fluids are round, items square; a cable has as many cords as it carries amps.
+    The user found windows, bolts and a ring on every block too busy."""
+    grey=lambda v:(round(v*255),)*3+(255,); a=16-T//2; b=a+T-1; w=T/n; item,cable,wood=kind.startswith('item'),kind=='cable',kind.endswith('wood'); side,joint,end=[Image.new('RGBA',(32,32),grey(.88)) for _ in range(3)]
+    low=.38 if cable else .58 if n>1 or kind=='wire' else .62; d=ImageDraw.Draw(side)
+    for x in range(32):
+        k=min(max(x-a,0),T-1); u=abs((k-int(k/w)*w+.5)/w*2-1); v=low+(1-low)*max(0,1-u**2.5); e=1 if T<16 else 2
+        if item: v=1 if k<e else .56 if k>=T-e else .8
+        if wood and k%4==3: v*=.8
+        d.line((x,0,x,31),fill=grey(v))
+    d=ImageDraw.Draw(joint); d.rectangle((a,a,b,b),fill=grey(.72 if cable else .86),outline=grey(.45 if cable else .56)); r=max(1.5,T*.2); q=[16-r,16-r,15+r,15+r]; hole=Image.new('L',(32,32),255); e=ImageDraw.Draw(hole); (e.rectangle if item else e.ellipse)([round(v) for v in q],fill=0); joint.putalpha(hole)
+    d=ImageDraw.Draw(end); d.rectangle((0,0,31,31),fill=grey(.15 if cable else .42 if kind=='wire' else .86)); core=grey(1) if kind in ('cable','wire') else (15,18,24,255)
+    if kind not in ('cable','wire'): d.rectangle((a,a,b,b),outline=grey(.56))
+    if item: d.rectangle((a+2,a+2,b-2,b-2),fill=core); return side,joint,end
+    # 2x has two cords and 8x eight, which make no square
+    many=[(x,y) for x in range(n) for y in range(n) if not (kind in ('cable','wire') and (T in (10,12) and x!=y or T in (18,20) and x==y==1))]; s=.17 if n>1 else 2/T
+    for x,y in many: d.ellipse((round(a+(x+s)*w),round(a+(y+s)*w),round(a+(x+1-s)*w)-1,round(a+(y+1-s)*w)-1),fill=core)
+    return side,joint,end
+def glowing(c):
+    """The ring round a pipe, darker towards its edges; its middle is also the light on a joint."""
+    i=none(); d=ImageDraw.Draw(i)
+    for x in range(32): u=abs((x+.5)/16-1); d.line((x,0,x,31),fill=mix(mix(c,(255,255,255),.18),mix(c,(0,0,0),.4),u*u)+(255,))
+    return i
 def pack(name,text):
     z=zipfile.ZipFile(f'{OUT}/{name}.zip','w',zipfile.ZIP_DEFLATED); done=set(); ns=G.namelist(); have=set(ns)
     def put(p,i,meta=None):
@@ -851,6 +877,10 @@ def pack(name,text):
         c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
         put(f'casings/battery/{n}/side.png',film(l),moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
     c,t=[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],heat(HOT['omnic']); f='assets/kubejs/textures/block/coil/omnic_matrix/coil'; casing(f+'.png',lambda on:[coil(c,on=on)]); casing(f+'_bloom.png',lambda on:[coil(c,t,on=on),coil(c,t,.2,on)],moves(24,True))
+    L_='assets/gregsheet/textures/block/pipe/'
+    for kind,sizes in PIPES.items():
+        for T,n in sizes.items(): [put(f'{L_}{kind}_{T}{q}.png',i) for q,i in zip(('','_joint','_end'),pipe(kind,T,n))]
+    for n,c in dict(fluid=BLUE,item=ORANGE,restrictive=(235,56,48),metal=(255,255,255)).items(): put(f'{L_}light_{n}.png',glowing(c) if n!='metal' else Image.new('RGBA',(32,32),c+(255,)))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
     for k in ('pipe','pipe 4x','pipe 9x'): put(H+k.replace(' ','_')+'.png',base(k))
