@@ -737,6 +737,16 @@ def pack(name,text):
         it={'filter':None,'ore_dictionary_filter':'item_tag_filter','smart_item_filter':'item_smart_filter','item_filter':'item_filter','fluid_filter':'fluid_filter','shutter':'shutter_module_cover','crafting':'crafting_table_cover'}.get(n,n+'_cover')
         if it: put(I_+it+'.png',item(cover(n)))
     COVERS['fluid_tag']='filter fluid tag'; put(I_+'fluid_tag_filter.png',item(cover('fluid_tag')))
+    # the parts of machines and the circuits, in the colour of their tier. MoniLabs makes the MAX parts, Monifactory itself the last two families and the universal circuits; the vacuum tube is no board and keeps its picture
+    item_at=lambda k:'assets/{}/textures/{}.png'.format(*k.split(':'))
+    for t in TIERS[1:]:
+        for k in PARTS: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}"),part(k,hull(t),t,LABEL[t]))
+    for k,(l,c) in CIRCUITS.items():
+        for m,t in enumerate(l.split()):
+            f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuit_board(hull(t),t,LABEL[t],(1,2,4,9)[m],c)
+            if k[0]=='k' and m==3: put(item_at(f+'_base'),i); put(item_at(f+'_lights'),clear)
+            else: put(item_at(f),i)
+    for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuit_board(hull(t),t,LABEL[t],1,WHITE))
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
     for n in ns:

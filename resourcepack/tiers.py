@@ -1,6 +1,6 @@
 """What grows with the tier, so that a machine's or part's looks say how far up it is. The casing's colour comes from pack.py; here it gets its bolts, frame and lines (armour), its metal (surface), the cooling on top (roof) and the frame of its window (front).
 The user picked all of these from pictures of every tier side by side, and wants more of this kind: a new step up should show, not only a new colour."""
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFilter
 import math,random,colorsys
 from insides import mix,lit,WHITE,BLACK,STEEL,COPPER,TAU
 ALL='LRTB'
@@ -146,3 +146,109 @@ def front(i,g,t,q):
         if n>12: [z.rectangle((x,y,x+3,y+3),fill=mix(s,WHITE,.75)) for x in (l,r-3) for y in (o,b-3)]
         if n>13: [z.rectangle(a,fill=mix(s,WHITE,.75)) for a in ((29,o,34,o+2),(29,b-2,34,b),(l,29,l+2,34),(r-2,29,r,34))]
     return i,g
+PARTS='electric_motor electric_piston electric_pump conveyor_module robot_arm emitter sensor field_generator'.split()
+ITEM,FLUID=(255,150,50),(56,150,255)
+def part(k,c,t,q):
+    """The parts machines are made of, in the casing's colour. With every tier they get larger and have more windings, rods, rollers and rings; from ZPM what was copper glows in the label's colour. What moves items has an orange one, the pump a blue window."""
+    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); s=shine(q); hot=s if n>6 else (246,204,90) if n==6 else COPPER; W=WHITE; dark=(22,24,30); D=lambda c,f=-.2:lit(c,f)
+    def tube(x,y,u,v,c,up=False,f=.55):
+        for Y in range(y,v+1):
+            for X in range(x,u+1): i.putpixel((X,Y),lit(c,f*(math.cos((((X-x+.5)/(u-x+1) if up else (Y-y+.5)/(v-y+1))-.28)*math.pi*1.25)-.42))+(255,))
+    def box(x,y,u,v,c): d.rectangle((x,y,u,v),fill=c); d.line((x,y,u,y),fill=lit(c,.4)); d.line((x,y,x,v),fill=lit(c,.2)); d.line((x,v,u,v),fill=lit(c,-.4)); d.line((u,y,u,v),fill=lit(c,-.3))
+    def disc(x,y,r,f):
+        """f gives the colour by the distance from the middle, the angle from 0 to 1, and the way to the light."""
+        for Y in range(32):
+            for X in range(32):
+                u,v=X+.5-x,Y+.5-y; m=math.hypot(u,v)
+                if m<r and (e:=f(m,math.atan2(v,u)/TAU%1,-(u+v)/(m*1.42+.01))): i.putpixel((X,Y),e+(255,))
+    orb=lambda x,y,r,s:disc(x,y,r,lambda m,a,w:mix(W,s,min(1,(m/r)**1.4*1.15))); knob=lambda x,y,r,c:disc(x,y,r,lambda m,a,w:lit(c,.45*w*m/r))
+    if k=='electric_motor':
+        h=(5,6,6,7,7,8,8,8,9,9,9,9,9,10)[n-1]; a,b=16-h,15+h; l=(9,8,7,6,6,5,5,4,4,4,3,3,3,3)[n-1]
+        if n>1: [box(x,b-1,x+3,min(31,b+3),D(c)) for x in (l+1,18)]
+        if n>4: [box(x,a-2,x+1,a+1,c) for x in range(l+3,21,3)]
+        g=n>5; tube(24,14-g,30,17+g,STEEL)
+        if n>3: box(27,11,29,20,STEEL); [d.line((27,y,29,y),fill=D(STEEL,-.5)) for y in (13,16,19)]
+        tube(l,a,23,b,c); m=(1,2,3,3,4,4,4,4,5,5,5,6,6,6)[n-1]; w=2 if n<9 else 1; e=(18-l)/m
+        for j in range(m):
+            x=round(l+3+j*e+(e-w)/2)
+            if n<7: tube(x,a+1,x+w-1+(n<4),b-1,hot,f=.6)
+            else: d.rectangle((x-1,a+1,x+w,b-1),fill=D(c,-.5)); d.rectangle((x,a+2,x+w-1,b-2),fill=s); d.line((x,a+3,x,a+5),fill=mix(s,W,.6))
+        [tube(x,a,x+1,b,D(c,-.15)) for x in (l,22)]
+    elif k=='electric_piston':
+        w=(7,8,8,9,9,10,10,10,11,11,11,11,11,12)[n-1]; l,r=16-w,15+w
+        if n>6: d.rectangle((l+3,8,r-3,19),fill=D(s,-.35)); [d.line((l+3,y,r-3,y),fill=s) for y in range(9,20,3 if n<9 else 2)]
+        for x,u in ((14,17),) if n<4 else ((10,12),(19,21)) if n<7 else ((8,10),(14,17),(21,23)): tube(x,7,u,20,STEEL,True,.65)
+        if 1<n<4: [(d.line((13,y,18,y),fill=hot),d.line((13,y+1,18,y+1),fill=D(hot,-.4))) for y in (10,13,16)]
+        box(l,3+(n<3),r,7,STEEL if n<6 else lit(c,.15)); box(l,19,r,29,c); box(l+2,18,r-2,20,D(c))
+        if n>2: [bolt(i,x,y,c) for x in (l+1,r-3) for y in ((26,) if n<5 else (21,26))]
+        if n>3: box(13,22,18,26,D(c,-.35)); d.rectangle((14,23,17,25),fill=hot)
+        if n>8: d.line((l+4,28,r-4,28),fill=s); d.line((l+2,5,r-2,5),fill=s)
+        if n>10: [d.line((x,21,x,27),fill=s) for x in (l+4,r-4)]
+    elif k=='electric_pump':
+        h=(5,6,6,7,7,8,8,8,9,9,9,9,9,10)[n-1]; r=(3,3.3,3.6,4,4.3,4.7,5,5.2,5.5,5.8,6,6.2,6.4,6.8)[n-1]
+        tube(1,12,30,19,D(STEEL,-.05)); [tube(x,10-(n>2),x+1+(n>5),21+(n>2),STEEL) for x in ((1,) if n<4 else (1,5))+((29-(n>5),) if n<4 else (29-(n>5),25-(n>5)))]
+        if n>4: box(12,14-h,19,17-h,D(c)); d.line((13,15-h,18,15-h),fill=hot)
+        tube(9-(n>3),16-h,22+(n>3),15+h,c)
+        if n>2: [bolt(i,x,y,c) for x in (9-(n>3),21+(n>3)) for y in (17-h,13+h)]
+        disc(16,16,r+1.4,lambda m,a,w:lit(STEEL,-.4*w) if n<7 else s)
+        disc(16,16,r,lambda m,a,w:lit(FLUID,.55) if (a*(2 if n<4 else 3 if n<7 else 4)+m*.07)%1<.3 and m>1 else lit(FLUID,-.35+.25*w*m/r)); orb(16,16,1.6,STEEL)
+        if n>8: [d.line((x,18-h,x,13+h),fill=s) for x in (10,21) if h>r+1]
+    elif k=='conveyor_module':
+        m=2 if n<4 else 3 if n<9 else 4; l,r=(4,27) if n<3 else (3,28); y=19; e=4 if n<7 else 4.6
+        for x in range(l,r+1): d.line((x,y-5,x,y+4),fill=dark)
+        knob(l,y,5.4,dark); knob(r+1,y,5.4,dark); d.line((l,y-5,r,y-5),fill=(74,79,90)); d.line((l,y+4,r,y+4),fill=(48,52,60))
+        for x in range(l,r,4 if n<7 else 3): d.point((x,y-5),fill=(130,136,148) if n<7 else s); n>6 and d.point((x+1,y-5),fill=s)
+        for j in range(m): x=l+.5+j*(r-l)/(m-1); knob(x,y,e if m<4 else 3.6,c); disc(x,y,1.5,lambda m,a,w:hot if n>3 else D(c,-.5))
+        box(l+1,y+1,r-1,y+(3 if n<6 else 4),D(c)); box(l+2,y+4,l+5,y+9,c); box(r-5,y+4,r-2,y+9,c)
+        if n>2: [bolt(i,x,y+1,c) for x in ((15,) if n<5 else (9,21))]
+        if n>8: d.line((l+3,y+2,r-3,y+2),fill=s)
+        for x,w in {1:((12,7),),2:((6,6),(18,6)),3:((4,6),(13,6),(22,6))}[1 if n<4 else 2 if n<9 else 3]: box(x,y-5-w,x+w-1,y-6,ITEM); d.line((x+1,y-3-w,x+w-2,y-3-w),fill=D(ITEM,-.35))
+    elif k=='robot_arm':
+        w=3 if n<3 else 4 if n<7 else 5
+        def limb(x,y,u,v): d.line((x,y,u,v),fill=D(c,-.35),width=w+1); d.line((x-.5,y-.5,u-.5,v-.5),fill=c,width=w-1); d.line((x-1,y-1,u-1,v-1),fill=lit(c,.35)); n>8 and d.line((x,y,u,v),fill=s)
+        box(3 if n>3 else 5,27,18 if n>3 else 16,30,D(c)); box(7,23,14,27,c)
+        if n>3: d.line((15,25,12,11),fill=D(hot,-.35),width=3); d.line((15,25,12,11),fill=hot)
+        limb(10,24,7,9); limb(7,8,23,7); [knob(x,y,(2.4 if n<4 else 3 if n<7 else 3.5),STEEL if n<7 else (58,62,72)) for x,y in ((10.5,23.5),(7.5,8.5),(23.5,7.5))]
+        [disc(x,y,1.2 if n<7 else 1.9,lambda m,a,w:hot if n>3 else dark) for x,y in ((10.5,23.5),(7.5,8.5),(23.5,7.5))]
+        box(22,10,25,12,STEEL); [box(x,12,x+1,17 if n<6 else 19,STEEL) for x in ((19,27) if n>2 else (20,26))]; d.line((20,12,27,12),fill=STEEL)
+        j=4 if n<3 else 5 if n<7 else 6; box(24-j//2-j%2,15,23+j//2,14+j,ITEM)
+        if n>4: [bolt(i,x,28,c) for x in (4,16)]
+    elif k=='emitter':
+        r=(3,3.5,4,4.4,4.8,5.2,5.6,6,6.3,6.6,6.9,7.2,7.5,8)[n-1]; ray=s if n>6 else (255,206,92)
+        box(9-(n>3)-(n>8),27,22+(n>3)+(n>8),30,c); tube(13 if n>4 else 14,13,18 if n>4 else 17,27,STEEL,True)
+        for y in range(25-3*((1,2,2,3,3,4)[min(n,6)-1])+1,26,3) if n<7 else range(16,27,2): d.line((11-(n>4),y,20+(n>4),y),fill=hot); n<7 and d.line((11-(n>4),y+1,20+(n>4),y+1),fill=D(hot,-.4))
+        if n>2: [box(x,12,x+1,20 if n<6 else 24,c) for x in (10-(n>5),20+(n>5))]
+        d.polygon(((15.5,9-r),(15.5+r*.8,9),(15.5,9+r),(15.5-r*.8,9)),fill=ray); d.polygon(((15.5,9-r),(15.5,9+r),(15.5-r*.8,9)),fill=mix(ray,W,.55)); d.line((15,9-r*.4,15,9+r*.4),fill=W)
+        for j in range(0 if n<2 else 1 if n<5 else 2 if n<9 else 3): a=r+3+j*3; [d.arc((15.5-a,9-a,15.5+a,9+a),*z,fill=mix(ray,W,.2) if j%2==0 else D(ray,-.15)) for z in ((-32,32),(148,212))]
+    elif k=='sensor':
+        R=(7.5,8.2,9,9.8,10.5,11,11.4,11.8,12.2,12.6,13,13,13,13.4)[n-1]; box(14,22,17,28,STEEL); box(10-2*(n>3),27,21+2*(n>3),30,D(c,-.15)); e=8 if n<9 else 12
+        def dish(m,a,w):
+            if m>R-1.6: return lit(c,.42 if w>0 else -.05)
+            if n>6 and (abs(m-R*.55)<.6 or n>8 and abs(m-R+2.3)<.6 or n>11 and abs(m-R*.33)<.5): return s
+            return lit(c,.2 if n>2 and abs(m-R*.55)<.55 else .02 if n>5 and m>4 and (a*e)%1*TAU*m/e<1 else -.42-.42*w*m/R+.1*m/R)
+        disc(16,14,R,dish); n>3 and [d.line((x,y,16,14),fill=STEEL) for x,y in ((9,9),(22,9),(16,22))]
+        orb(16,14,(1.7,1.9,2.2,2.4,2.6,2.9,3.2,3.5,3.8,4.1,4.4,4.7,5,5.6)[n-1],(255,92,80) if n<7 else s)
+    else:
+        R=13.6; r=1.9+.5*n; e=(2,2,4,4,4,6,6,6,8,8,8,10,10,12)[n-1]
+        def ring(m,a,w):
+            if n>6 and abs(m-R+1.5)<.55 and (n>9 or (a*8)%1<.55): return s
+            if m>R-3: return lit(c,.5*w+.05)
+            if n>4 and abs(m-(r+R-3)/2)<.7: return COPPER if n<7 else mix(s,dark,.25)
+            return lit(STEEL,.42*w) if abs(((a+.125)*e+.5)%1-.5)*TAU*m/e<(1.8 if n<9 else 1.4) and m>r+.8 else dark
+        disc(16,16,R,ring); orb(16,16,r,mix((90,190,220),dark,.3*(n<4)) if n<7 else s)
+        if 2<n<7: [bolt(i,x,y,c) for x,y in ((15,2),(15,27),(3,14),(27,14))]
+    o=Image.new('RGBA',(32,32)); o.paste((16,18,22,255),(0,0),i.getchannel('A').point(lambda v:255*(v>0)).filter(ImageFilter.MaxFilter(3))); o.alpha_composite(i); return o   # a dark edge, as items have
+# circuits: the picture, the tiers of the processor, assembly, computer and mainframe, and the colour of the chips
+CIRCUITS={'gtceu:item/nand_chip':('ULV',(120,126,138)),'gtceu:item/microchip_processor':('LV',(170,206,70)),'gtceu:item/%s_electronic_circuit':('LV MV',(150,98,52)),'gtceu:item/%s_integrated_circuit':('LV MV HV',(82,88,98)),
+    **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',(38,150,96)),nano=('HV EV IV LuV',(48,120,220)),quantum=('EV IV LuV ZPM',(150,70,220)),crystal=('IV LuV ZPM UV',(80,226,232)),wetware=('LuV ZPM UV UHV',(236,120,150))).items()},
+    **{f'kubejs:item/circuits/theme/{m}/circuit/{m}_processor':q for m,q in dict(optical=('ZPM UV UHV UEV',(255,196,60)),extradimensional=('UV UHV UEV MAX',(236,70,236))).items()}}
+def circuit_board(c,t,q,much,chip):
+    """A circuit: the board has the colour of its tier, since circuits of one tier can replace each other, and the chips that of their family: one for a processor, two for an assembly, four for a computer and nine for a mainframe."""
+    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); line=lit(c,.32) if n<7 else shine(q)
+    for a in range(5,27,3): d.rectangle((a,1,a+1,30),fill=(232,190,84)); much>2 and d.rectangle((1,a,30,a+1),fill=(232,190,84))
+    d.rectangle((3,3,28,28),fill=lit(c,-.12)); d.line((3,3,28,3),fill=lit(c,.45)); d.line((3,3,3,28),fill=lit(c,.3)); d.line((3,28,28,28),fill=lit(c,-.5)); d.line((28,3,28,28),fill=lit(c,-.4))
+    for l in {1:((6,6,6,25),(25,6,25,25),(6,15,25,15),(15,5,15,26)),2:((5,10,26,10),(5,21,26,21),(15,5,15,26)),4:((5,15,26,15),(5,16,26,16),(15,5,15,26),(16,5,16,26))}.get(much,()): d.line(l,fill=line)
+    w,at={1:(12,((10,10),)),2:(11,((5,5),(16,16))),4:(10,[(x,y) for x in (5,17) for y in (5,17)]),9:(6,[(x,y) for x in (5,13,21) for y in (5,13,21)])}[much]; e=1 if w<8 else 2
+    for x,y in at:
+        u,v=x+w-1,y+w-1; d.rectangle((x,y,u,v),fill=(30,32,38)); d.line((x,y,u,y),fill=(72,76,86)); d.line((x,v,u,v),fill=(16,17,21)); d.rectangle((x+e,y+e,u-e,v-e),fill=chip); d.line((x+e,y+e,x+e,v-e),fill=lit(chip,.3)); d.line((x+e,v-e,u-e,v-e),fill=lit(chip,-.35)); d.line((x+e,y+e,u-e,y+e),fill=lit(chip,.55))
+    return i
