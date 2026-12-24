@@ -703,6 +703,7 @@ def pack(name,text):
         for T,n in sizes.items(): [put(f'{L_}{kind}_{T}{q}.png',i) for q,i in zip(('','_joint','_end'),pipe(kind,T,n))]
     for n,c in dict(fluid=BLUE,item=ORANGE,restrictive=(235,56,48),metal=(255,255,255)).items(): put(f'{L_}light_{n}.png',glowing(c) if n!='metal' else Image.new('RGBA',(32,32),c+(255,)))
     # hatches: simple, with a little shading
+    for n in range(len(TIERS)): put(f'overlay/machine/slots_{n}.png',slots(n)); put(f'overlay/machine/tank_{n}.png',tank(n))
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
     for k in ('pipe','pipe 4x','pipe 9x'): put(H+k.replace(' ','_')+'.png',base(k))
     for amp in ('1a','2a','4a','8a','16a','64a'): put(H+f'energy_{amp}_tinted.png',clear)
@@ -773,6 +774,16 @@ def pack(name,text):
             if k[0]=='k' and m==3: put(item_at(f+'_base'),i); put(item_at(f+'_lights'),clear)
             else: put(item_at(f),i)
     for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuit_board(hull(t),t,LABEL[t],1,WHITE))
+    # batteries by their charge, their hulls, and the chips with the wafers they are cut from
+    for n,(t,*looks) in BATTERIES.items():
+        for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
+    for k,t in enumerate(TIERS[1:9]): put(f'{I_}{t.lower()}_battery_hull.png',battery(hull(t),t,LABEL[t],'cell',(0,1,2,0,1,2,1,2)[k],None,0))
+    for n,(much,what,c) in CHIPS.items(): put(f"{I_}{n}{'' if n.endswith('soc') else '_chip'}.png",chip(much,what,c)); put(f'{I_}{n}_wafer.png',wafer(c,much))
+    for n in ('silicon','phosphorus','naquadah','neutronium'): put(f'{I_}{n}_wafer.png',wafer(rich(mean(G.read(f'{I_}{n}_wafer.png'),.3))))
+    for n,(much,what,c) in CHIPS2.items():   # as they come from the machine they are dull
+        for k,i in (('chip',chip(much,what,c)),('wafer',wafer(c,much)),('chip_base',chip(much,what,c,False)),('wafer_base',wafer(c,much,False))):
+            f=f'kubejs/textures/item/circuits/component/wafer/{n}/{k}.png'
+            if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
     for n in ns:
@@ -894,7 +905,10 @@ def pack(name,text):
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
     for q in (G,MONI,*MUTILS):
         for n in q.namelist():
-            if re.fullmatch(r'assets/\w+/models/block/machine/\w+\.json',n) and n not in z.NameToInfo and lined(j:=json.loads(q.read(n))): z.writestr(n,json.dumps(j))
+            if not re.fullmatch(r'assets/\w+/models/block/machine/\w+\.json',n) or n in z.NameToInfo: continue
+            j=json.loads(q.read(n)); new=lined(j); m=re.search(rf"/({'|'.join(TIERS).lower()}|steam)_(in|out)put_(bus|hatch)\.json",n)
+            if m: new=True; k=(1 if m[3]=='bus' else 3) if m[1]=='steam' else [t.lower() for t in TIERS].index(m[1]); [v['model']['textures'].update(overlay_pipe=f"{root}overlay/machine/{'slots' if m[3]=='bus' else 'tank'}_{k}") for v in j['variants'].values()]
+            if new: z.writestr(n,json.dumps(j))
     # running coils, fireboxes and other casings shine as bright as running machines; the lamps that share their model keep their light
     for f,t in [*((n,G.read(n).decode()) for n in ns if n.startswith('assets/gtceu/models/block/') and n.endswith('_active.json')),('assets/kubejs/models/block/omnic_matrix_coil_block_active.json',open(os.path.join(KUBE,'kubejs/models/block/omnic_matrix_coil_block_active.json'),encoding='utf8').read())]:
         j=json.loads(t)

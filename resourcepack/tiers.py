@@ -237,7 +237,7 @@ def part(k,c,t,q):
             return lit(STEEL,.42*w) if abs(((a+.125)*e+.5)%1-.5)*TAU*m/e<(1.8 if n<9 else 1.4) and m>r+.8 else dark
         disc(16,16,R,ring); orb(16,16,r,mix((90,190,220),dark,.3*(n<4)) if n<7 else s)
         if 2<n<7: [bolt(i,x,y,c) for x,y in ((15,2),(15,27),(3,14),(27,14))]
-    o=Image.new('RGBA',(32,32)); o.paste((16,18,22,255),(0,0),i.getchannel('A').point(lambda v:255*(v>0)).filter(ImageFilter.MaxFilter(3))); o.alpha_composite(i); return o   # a dark edge, as items have
+    return edged(i)
 # circuits: the picture, the tiers of the processor, assembly, computer and mainframe, and the colour of the chips
 CIRCUITS={'gtceu:item/nand_chip':('ULV',(120,126,138)),'gtceu:item/microchip_processor':('LV',(170,206,70)),'gtceu:item/%s_electronic_circuit':('LV MV',(150,98,52)),'gtceu:item/%s_integrated_circuit':('LV MV HV',(82,88,98)),
     **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',(38,150,96)),nano=('HV EV IV LuV',(48,120,220)),quantum=('EV IV LuV ZPM',(150,70,220)),crystal=('IV LuV ZPM UV',(80,226,232)),wetware=('LuV ZPM UV UHV',(236,120,150))).items()},
@@ -252,3 +252,72 @@ def circuit_board(c,t,q,much,chip):
     for x,y in at:
         u,v=x+w-1,y+w-1; d.rectangle((x,y,u,v),fill=(30,32,38)); d.line((x,y,u,y),fill=(72,76,86)); d.line((x,v,u,v),fill=(16,17,21)); d.rectangle((x+e,y+e,u-e,v-e),fill=chip); d.line((x+e,y+e,x+e,v-e),fill=lit(chip,.3)); d.line((x+e,v-e,u-e,v-e),fill=lit(chip,-.35)); d.line((x+e,y+e,u-e,y+e),fill=lit(chip,.55))
     return i
+def slots(n):
+    """The square of a bus shows as many slots as the bus has: 1 at ULV, 4, 9 and so on up to 100. 64 x 64."""
+    i=socket_square(); d=ImageDraw.Draw(i); s=min(10,n+1); w=30//s; a=32-w*s//2
+    for y in range(s):
+        for x in range(s):
+            X,Y=a+x*w+(w>7),a+y*w+(w>7); e=w-2-2*(w>7)
+            if w<6: d.rectangle((X,Y,X+e,Y+e),fill=lit(ITEM,.15-.25*y/s)); d.point((X,Y),fill=lit(ITEM,.5)); continue
+            d.rectangle((X,Y,X+e,Y+e),fill=ITEM); d.line((X,Y,X+e,Y),fill=lit(ITEM,.45)); d.line((X,Y,X,Y+e),fill=lit(ITEM,.25)); d.line((X,Y+e,X+e,Y+e),fill=lit(ITEM,-.45)); d.line((X+e,Y,X+e,Y+e),fill=lit(ITEM,-.3)); d.line((X+1,Y+1+e//3,X+e-1,Y+1+e//3),fill=lit(ITEM,-.3))
+    return i
+def tank(n):
+    """The tank of a fluid hatch gets wider with every tier, which doubles what it holds; its scale has one line for every doubling."""
+    n=min(9,n); i=Image.new('RGBA',(64,64)); x,u,y,v=28-n,35+n,17,46; socket_square(i,x-1,y-1,u+1,v+1); r=random.Random(n)
+    for Y in range(y+4,v+1):
+        for X in range(x,u+1): i.putpixel((X,Y),(lit(FLUID,.6) if Y==y+4 else lit(FLUID,.28-.55*(X-x)/(u-x)-.2*(Y-y-4)/(v-y-4)))+(255,))
+    for _ in range(n+1): i.putpixel((r.randint(x+1,u-5),r.randint(y+7,v-2)),lit(FLUID,.65)+(255,))
+    for k in range(n+1): Y=round(v-3-k*2.4); ImageDraw.Draw(i).line((u-(3 if k%3==0 else 1),Y,u,Y),fill=WHITE)
+    return i
+def socket_square(i=None,x=16,y=16,u=47,v=47):
+    """The dark square in the middle of a hatch, with a light rim."""
+    i=i or Image.new('RGBA',(64,64)); d=ImageDraw.Draw(i); d.rectangle((x-1,y-1,u+1,v+1),fill=(58,63,71)); d.rectangle((x,y,u,v),fill=(196,203,212)); d.line((x,y,u,y),fill=(232,237,243)); d.line((x,y,x,v),fill=(220,226,233)); d.line((x,v,u,v),fill=(140,147,158)); d.rectangle((x+1,y+1,u-1,v-1),fill=(22,24,30)); return i
+def edged(i): o=Image.new('RGBA',i.size); o.paste((16,18,22,255),(0,0),i.getchannel('A').point(lambda v:255*(v>0)).filter(ImageFilter.MaxFilter(3))); o.alpha_composite(i); return o   # a dark edge, as items have
+# batteries: the tier, the shape, how large, and the colour of what is inside
+BATTERIES={**{f'{t.lower()}_{m}_battery':(t,'cell',k,c) for m,l,c in (('cadmium','LV MV HV',(236,140,60)),('lithium','LV MV HV',(230,232,240)),('sodium','LV MV HV',(60,90,220)),('vanadium','EV IV LuV',(170,62,74)),('naquadria','- ZPM UV',(80,190,110))) for k,t in enumerate(l.split()) if t!='-'},
+    'energy_crystal':('HV','crystal',1,(230,60,50)),'lapotron_crystal':('EV','crystal',1,(60,90,230)),'lapotronic_energy_orb':('IV','orb',1,(70,110,240)),'lapotronic_energy_orb_cluster':('LuV','cluster',1,(90,130,250)),'energy_module':('ZPM','orb',1,(70,200,200)),'energy_cluster':('UV','cluster',1,(60,190,90)),
+    'zero_point_module':('ZPM','crystal',1,(120,220,236)),'max_battery':('UHV','cluster',1,(200,90,240))}
+def battery(c,t,q,shape,size,inner,charge):
+    """The case has the colour of the tier, the band on it that of what is inside, and the bar is the charge, of 7: from red over yellow to green, from ZPM in the colour the tier glows in. Without a colour inside it is only the hull."""
+    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); k=charge/7; case=(88,92,102) if n==7 else c; glow=mix(shine(q),BLACK,.1) if n>6 else mix((255,70,60),(255,206,60),k*2) if k<.5 else mix((255,206,60),(84,226,104),k*2-1)
+    if shape=='cell':
+        h,y=(7,9,11)[size],(9,7,5)[size]; round_=lambda x,f:lit(f,.5*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.15)+(255,)
+        for x in (14,) if size<2 else (9,19): d.rectangle((x,y-3,x+3,y),fill=(200,206,216)); d.line((x+3,y-3,x+3,y),fill=(120,126,138))
+        for x in range(16-h,16+h): d.line((x,y,x,29),fill=round_(x,case)); d.line((x,y,x,y+3),fill=round_(x,inner or (128,134,146)))
+        a,b,u,v=16-h+3+size//2,y+6,12+h-size//2,26
+    else:
+        if shape=='crystal': d.polygon(((15.5,2),(24,10),(24,21),(15.5,30),(7,21),(7,10)),fill=lit(inner,-.25)); d.polygon(((15.5,2),(15.5,30),(7,21),(7,10)),fill=inner); d.polygon(((15.5,2),(15.5,12),(7,10)),fill=lit(inner,.45)); d.polygon(((15.5,2),(24,10),(15.5,12)),fill=lit(inner,.15))
+        r={'crystal':0,'orb':10,'cluster':12}[shape]
+        for y in range(32) if r else ():
+            for x in range(32):
+                m=math.hypot(x-15.5,y-15.5)
+                if m<r+3: i.putpixel((x,y),(lit(case,-.25*(x+y-31)/(m+1)) if m>r else lit(inner,.5-m/r*.7))+(255,))
+        if shape=='cluster': [d.ellipse((x,y,x+7,y+7),fill=lit(inner,.35),outline=lit(inner,-.5)) for x in (6,18) for y in (6,18)]
+        a,b,u,v=12,6,19,26
+    d.rectangle((a-1,b-1,u+1,v+1),fill=(24,26,31)); s=(v-b+1)/7
+    for z in range(7):
+        y,e=round(v+1-(z+1)*s),round(v-z*s)-(s>2.2); d.rectangle((a,y,u,max(y,e)),fill=glow if z<charge else (36,39,46) if inner else (18,20,24)); z<charge and d.line((a,y,u-1,y),fill=lit(glow,.4))
+    return edged(i)
+# chips: how good, what for (power, system, processor, memory, logic), and the colour, which their wafer has too
+CHIPS=dict(ulpic=(1,'p',(104,150,96)),lpic=(2,'p',(120,190,226)),mpic=(3,'p',(255,146,50)),hpic=(4,'p',(255,214,60)),uhpic=(5,'p',(178,92,250)),simple_soc=(1,'s',(120,180,120)),soc=(2,'s',(70,200,190)),advanced_soc=(3,'s',(70,130,240)),highly_advanced_soc=(4,'s',(220,80,220)),
+    cpu=(2,'c',(90,210,110)),nano_cpu=(3,'c',(60,140,240)),qbit_cpu=(4,'c',(160,80,230)),ram=(3,'m',(230,190,80)),nand_memory=(3,'m',(214,120,80)),nor_memory=(3,'m',(200,90,110)),ilc=(1,'l',(150,158,172)))
+CHIPS2=dict(uxpic=(6,'p',(255,92,64)),quantum_soc=(6,'s',(120,110,255)),multidimensional_cpu=(6,'c',(240,70,200)),hyperdynamic_ram=(5,'m',(255,226,110)))   # Monifactory's own
+def chip(much,what,c,on=True):
+    """A chip: the sign says what it is for, and the better it is, the more legs it has."""
+    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); legs=much+1; w=4 if legs<6 else 3; k=lit(c,-.62)
+    for z in range(legs): p=16-(legs*w-w+2)//2+z*w; d.rectangle((p,2,p+1,29),fill=(246,204,90)); what!='m' and d.rectangle((2,p,29,p+1),fill=(246,204,90))
+    d.rectangle((5,5,26,26),fill=(40,43,51)); d.line((5,5,26,5),fill=(84,89,101)); d.line((5,5,5,26),fill=(64,68,78)); d.line((5,26,26,26),fill=(22,24,29)); d.line((26,5,26,26),fill=(27,29,35)); d.point((7,7),fill=WHITE)
+    c=c if on else mix(c,(70,74,84),.7); d.rectangle((9,9,22,22),fill=c); d.line((9,9,22,9),fill=lit(c,.45)); d.line((9,9,9,22),fill=lit(c,.25)); d.line((9,22,22,22),fill=lit(c,-.35)); d.line((22,9,22,22),fill=lit(c,-.25))
+    if what=='p': d.polygon(((17,10),(12,16),(15,16),(13,21),(19,14),(16,14),(18,10)),fill=k)
+    elif what=='c': d.rectangle((12,12,19,19),outline=k); d.rectangle((14,14,17,17),fill=k)
+    elif what=='l': d.polygon(((13,12),(18,15),(18,16),(13,19)),fill=k); d.line((11,15,19,15),fill=k); d.line((11,16,20,16),fill=k)
+    else: [d.rectangle(z,fill=k) for z in (((11,11,15,15),(17,11,20,13),(17,15,20,20),(11,17,15,20)) if what=='s' else [(11,y,20,y+1) for y in (11,14,17,20)])]
+    return edged(i)
+def wafer(c,much=0,on=True):
+    """A wafer in the colour of its chips, cut into smaller squares the better they are; a bare one has none yet."""
+    i=Image.new('RGBA',(32,32)); s=(0,8,6,5,4,4,3)[much]; c=c if on else mix(c,(70,74,84),.7)
+    for y in range(29):
+        for x in range(32):
+            m=math.hypot(x-15.5,y-15.5)
+            if m<14.6: i.putpixel((x,y),(lit(c if not s else (120,126,140),.45 if x+y<31 else -.25) if m>13 else lit(c,-.55) if s and 0 in ((x-1)%s,(y-1)%s) else lit(c,.25-.02*(x+y-16)+(.3 if (x-y)%19<3 else 0)))+(255,))
+    return edged(i)
