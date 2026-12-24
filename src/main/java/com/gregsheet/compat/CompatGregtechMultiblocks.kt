@@ -4,10 +4,10 @@ import com.gregtechceu.gtceu.api.gui.widget.PatternPreviewWidget
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
-import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate
+import com.gregtechceu.gtceu.api.pattern.*
 import com.gregtechceu.gtceu.api.pattern.predicates.*
 import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection
-import com.gregtechceu.gtceu.common.block.CoilBlock
+import com.gregtechceu.gtceu.common.block.*
 import com.gregsheet.GregsheetMod
 import com.gregsheet.compat.CompatGregtechHardware.CoilModifiers.CoilMachineKind
 import com.gregsheet.core.*
@@ -26,18 +26,48 @@ import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 import kotlin.math.*
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.GameRenderer
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
+import net.minecraft.core.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.levelgen.structure.BoundingBox
 import net.minecraft.world.phys.*
 import net.minecraftforge.registries.ForgeRegistries
 import org.joml.Vector3f
 object CompatGregtechMultiblocks {
+    /**
+     * Casings run together into one machine only once their multiblock is assembled; before that each is a block of its own. GregTech joins equal casings
+     * wherever they touch and tells the client nothing about them, so the blocks come from the world's server, which runs in the same game
+     * (`MixinMultiblocks`). On someone else's server they join as GregTech does it. Glass and lamps, which people build with, always join.
+     */
+    object Assembled {
+        /** By controller. */
+        val blocks = ConcurrentHashMap<GlobalPos, Set<BlockPos>>()
+
+        fun together(state: BlockState, a: BlockPos, b: BlockPos): Boolean {
+            val game = Minecraft.getInstance()
+            if (!game.hasSingleplayerServer() || !state.canOcclude() || state.block is LampBlock) { return true }
+            val here = game.level?.dimension()
+            return blocks.any { (controller, all) -> controller.dimension() == here && a in all && b in all }
+        }
+
+        fun assembled(machine: MultiblockState) = machine.getCache().toHashSet().let { blocks[at(machine)] = it; redraw(it) }
+
+        fun broken(machine: MultiblockState) { blocks.remove(at(machine))?.let(::redraw) }
+
+        fun at(machine: MultiblockState): GlobalPos = GlobalPos.of(machine.world.dimension(), machine.controllerPos)
+
+        fun redraw(all: Set<BlockPos>) = Minecraft.getInstance().execute {
+            BoundingBox.encapsulatingPositions(all).ifPresent {
+                Minecraft.getInstance().levelRenderer.setBlocksDirty(it.minX(), it.minY(), it.minZ(), it.maxX(), it.maxY(), it.maxZ())
+            }
+        }
+    }
+
     object Scanner {
         fun scan(emiRecipeManager: Any?) {
             if (!ModCompat.isGTLoaded()) return

@@ -125,19 +125,32 @@ def plated(name,lamp=True):
     s=pic2(name); a=s.getchannel('A').point(lambda v:255*(v>0)); i.paste(Image.new('RGBA',(16,16),(14,15,19,255)),(9,9),a); g.alpha_composite(calm(shade(s)),(8,8))
     if lamp: ImageDraw.Draw(g).rectangle((24,6,25,7),fill=LAMP)
     return i,g
-def skin(c,edge=.28,soft=.09):
-    """A casing: one colour, a little lighter at the top than at the bottom, with a light and a dark edge."""
-    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i)
-    for y in range(32): d.line((0,y,31,y),fill=mix(c,(255,255,255),soft*(1-y/15.5)) if y<16 else mix(c,(0,0,0),soft*1.3*(y/15.5-1)))
-    L,D=mix(c,(255,255,255),edge),mix(c,(0,0,0),edge+.1)
-    d.line((0,0,31,0),fill=L); d.line((0,0,0,31),fill=L); d.line((1,1,30,1),fill=mix(c,L,.5)); d.line((1,1,1,30),fill=mix(c,L,.5)); d.line((0,31,31,31),fill=D); d.line((31,0,31,31),fill=D); d.line((1,30,30,30),fill=mix(c,D,.5)); d.line((30,1,30,30),fill=mix(c,D,.5)); return i
+ALL='LRTB'
+def skin(c,edge=.28,soft=.09,on=ALL):
+    """A casing: one colour, a little lighter at the top than at the bottom, with a light and a dark edge. In an assembled multiblock it has only the edges named in on, and C is where four of them leave a corner open."""
+    i=Image.new('RGBA',(32,32),c+(255,)); d=ImageDraw.Draw(i); L,D=mix(c,(255,255,255),edge),mix(c,(0,0,0),edge+.1); l,k=mix(c,L,.5),mix(c,D,.5); a,b=[2*(s in on) for s in 'LR']; e,f=[2*(s in on) for s in 'TB']
+    for y in range(32):
+        if y<16 and 'T' in on: d.line((0,y,31,y),fill=mix(c,(255,255,255),soft*(1-y/15.5)))
+        if y>15 and 'B' in on: d.line((0,y,31,y),fill=mix(c,(0,0,0),soft*1.3*(y/15.5-1)))
+    if 'T' in on: d.line((0,0,31,0),fill=L)
+    if 'L' in on: d.line((0,0,0,31),fill=L)
+    if 'T' in on: d.line((a//2,1,31-b//2,1),fill=l)
+    if 'L' in on: d.line((1,e//2,1,31-f//2),fill=l)
+    if 'B' in on: d.line((0,31,31,31),fill=D)
+    if 'R' in on: d.line((31,0,31,31),fill=D)
+    if 'B' in on: d.line((a//2,30,31-b//2,30),fill=k)
+    if 'R' in on: d.line((30,e//2,30,31-f//2),fill=k)
+    if 'C' in on: [d.rectangle((x,y,x+1,y+1),fill=q) for x,y,q in ((0,0,l),(30,0,l),(0,30,k),(30,30,k))]
+    return i
 def bolt(i,x,y,c):
     """A bolt of two by two pixels, lit from the top left, with its shadow."""
     for a,b,q in ((2,1,-.38),(2,2,-.38),(1,2,-.38),(0,0,.55),(1,0,.3),(0,1,.3),(1,1,-.12)): i.putpixel((x+a,y+b),mix(c,(255,255,255) if q>0 else (0,0,0),abs(q))+(255,))
-def bolts(i,c,low=28):
-    """One in each corner, just outside the plate of a machine's picture."""
-    for x in (2,28):
-        for y in (2,low): bolt(i,x,y,c)
+def bolts(i,c,low=28,on=ALL):
+    """One in each corner, just outside the plate of a machine's picture; in an assembled multiblock they go on along its outer edges."""
+    for s,x in (('L',2),('R',28)):
+        for v,y in (('T',2),('B',low)):
+            if s in on and v in on: bolt(i,x,y,c)
+    if on in ('LR','TB'): [bolt(i,*(q if on=='LR' else q[::-1]),c) for q in ((2,7),(28,7),(2,22),(28,22))]
     return i
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
@@ -172,12 +185,12 @@ def heat(t):
     for (a,c),(b,e) in zip(l,l[1:]):
         if t<=b: return mix(c,e,max(0,t-a)/(b-a))
     return l[-1][1]
-def coil(c,glow=None,dim=0):
+def coil(c,glow=None,dim=0,on=ALL):
     """Four rods in a dark frame, of one colour or of four; with a glow only the rods and their light on the frame, for the layer that shines."""
-    many=isinstance(c,list); i=none() if glow else skin(mix((120,124,134) if many else c,(30,30,34),.72),.16,.05); d=ImageDraw.Draw(i)
+    many=isinstance(c,list); i=none() if glow else skin(mix((120,124,134) if many else c,(30,30,34),.72),.16,.05,on); d=ImageDraw.Draw(i); v,w=3*('L' in on),31-3*('R' in on)
     for y,b in zip((5,12,19,26),[mix(glow,(0,0,0),dim)]*4 if glow else c if many else [c]*4):
-        for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((3,y+o,28,y+o),fill=q)
-        if glow: d.line((3,y-2,28,y-2),fill=mix(b,(18,18,21),.72))
+        for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((v,y+o,w,y+o),fill=q)
+        if glow: d.line((v,y-2,w,y-2),fill=mix(b,(18,18,21),.72))
     return i
 def flames(k):
     """Fire behind the bars of a firebox, k from 0 to 1 and round again."""
@@ -194,40 +207,47 @@ def cog(i,n,r,R,hole,c,k=0,slant=0,twist=0):
         for x in range(32):
             u,v=x-15.5,y-15.5; q=math.hypot(u,v); a=(math.atan2(v,u)/(2*math.pi)*n+k+q*twist)%1
             if hole<q<(r+(R-r)*a if slant else R if a<.5 else r): f=-(u+v)/(q+1)*.2; i.putpixel((x,y),(mix(c,(255,255,255),f) if f>0 else mix(c,(0,0,0),-f*1.5))+(255,))
-def wall(c,parts,inner,turn=0):
+def wall(c,parts,inner,turn=0,on=ALL):
     """A multiblock's casing: h v a seam across or down, g a short groove, r a rib, f a sunken square, w a square and p a fan in the metal inside, o a round and 8 an eight-sided dent, k corner brackets, x a cross brace, + a slot, d holes, n bricks,
     b bolts in the corners, B V bolts beside the seam, i bolts further in, R rows of rivets, q a round light, e the end of a pipe, s l slots across or down, u the bars of a firebox, C a chip, z a wire, c battery cells, dark ones empty;
-    and behind a window G a gear, S a saw blade, T two rollers, F a fan, which turn."""
-    i=skin(c,.17,.05); d=ImageDraw.Draw(i); L,D,S=mix(c,(255,255,255),.22),mix(c,(0,0,0),.32),mix(c,(0,0,0),.09)
+    and behind a window G a gear, S a saw blade, T two rollers, F a fan, which turn.
+    In an assembled multiblock the casing has only the edges named in on: seams, ribs, bricks and sunken squares go on into the next one, and the bolts and brackets stay at the outside."""
+    i=skin(c,.17,.05,on); d=ImageDraw.Draw(i); l,r,t,b=[s in on for s in ALL]; L,D,S=mix(c,(255,255,255),.22),mix(c,(0,0,0),.32),mix(c,(0,0,0),.09)
     def dent(shape,a,fill): shape((a+1,a+1,31-a,31-a),fill=L); shape((a,a,30-a,30-a),fill=D); shape((a+1,a+1,30-a,30-a),fill=fill)
+    def panel(a,fill):
+        x,y,u,v=a if l else -4,a if t else -4,30-a if r else 35,30-a if b else 35; d.rectangle((x+1,y+1,u+1,v+1),fill=L); d.rectangle((x,y,u,v),fill=D); d.rectangle((x+1,y+1,u,v),fill=fill)
+        if on=='C':
+            for x in (0,31-a):
+                for y in (0,31-a): d.rectangle((x,y,x+a,y+a),fill=c); d.line((a if x==0 else x,y,a if x==0 else x,y+a),fill=D if x==0 else L); d.line((x,a if y==0 else y,x+a,a if y==0 else y),fill=D if y==0 else L)
     def ring(a,fill): b=(a,a,31-a,31-a); d.ellipse(b,fill=fill); d.arc(b,135,315,fill=D); d.arc(b,315,135,fill=L)
     for part in parts.split():
         k,n=part[0],int(part[1:] or 0)
-        if k in 'hg': a=2 if k=='h' else 6; d.line((a,n,31-a,n),fill=D); d.line((a,n+1,31-a,n+1),fill=L)
-        elif k=='v': d.line((n,2,n,29),fill=D); d.line((n+1,2,n+1,29),fill=L)
-        elif k=='r': a,b=(9,22) if 'h6' in parts else (5,26); d.line((n,a,n,b),fill=L); d.line((n+1,a,n+1,b),fill=mix(c,(0,0,0),.05)); d.line((n+2,a,n+2,b),fill=D)
-        elif k in 'fw': dent(d.rectangle,n,inner if k=='w' else S)
+        if k in 'hg': a=2 if k=='h' else 6; u,v=a*l,31-a*r; d.line((u,n,v,n),fill=D); d.line((u,n+1,v,n+1),fill=L)
+        elif k=='v': d.line((n,2*t,n,31-2*b),fill=D); d.line((n+1,2*t,n+1,31-2*b),fill=L)
+        elif k=='r': u,v=(9,22) if 'h6' in parts else (5*t,31-5*b); d.line((n,u,n,v),fill=L); d.line((n+1,u,n+1,v),fill=mix(c,(0,0,0),.05)); d.line((n+2,u,n+2,v),fill=D)
+        elif k in 'fw': panel(n,inner if k=='w' else S)
         elif k=='o': ring(n,S)
         elif k=='8': dent(lambda b,fill:d.polygon([(b[0]+5,b[1]),(b[2]-5,b[1]),(b[2],b[1]+5),(b[2],b[3]-5),(b[2]-5,b[3]),(b[0]+5,b[3]),(b[0],b[3]-5),(b[0],b[1]+5)],fill=fill),6,S)
         elif k=='p':
             ring(n,mix(inner,(0,0,0),.24))
-            for t in range(0,360,60): d.pieslice((n+2,n+2,29-n,29-n),t,t+34,fill=inner)
+            for a in range(0,360,60): d.pieslice((n+2,n+2,29-n,29-n),a,a+34,fill=inner)
             d.ellipse((13,13,18,18),fill=D); d.ellipse((14,14,17,17),fill=mix(inner,(255,255,255),.3))
         elif k=='k':
-            for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,29,1,-1),(29,29,-1,-1)):
-                for m in range(9): d.line((x,y+v*m,x+u*(9-m),y+v*m),fill=mix(c,(255,255,255),.13)); d.point((x+u*(9-m),y+v*m),fill=D)
+            for x,y,u,v,s in ((2,2,1,1,l and t),(29,2,-1,1,r and t),(2,29,1,-1,l and b),(29,29,-1,-1,r and b)):
+                for m in range(9*s): d.line((x,y+v*m,x+u*(9-m),y+v*m),fill=mix(c,(255,255,255),.13)); d.point((x+u*(9-m),y+v*m),fill=D)
         elif k=='x':
-            for m in range(5,27):
+            for m in range(0,32) if on in ('','C') else range(5,27):
                 for x in (m,31-m): d.point((x,m-1),fill=L); d.point((x,m),fill=mix(c,(255,255,255),.1)); d.point((x,m+1),fill=D)
         elif k=='+': d.rectangle((14,7,18,25),fill=L); d.rectangle((7,14,25,18),fill=L); d.rectangle((13,6,17,24),fill=D); d.rectangle((6,13,24,17),fill=D); d.rectangle((14,7,17,24),fill=mix(c,(0,0,0),.45)); d.rectangle((7,14,24,17),fill=mix(c,(0,0,0),.45))
         elif k=='d':
-            for x in range(7,24,5):
-                for y in range(7,24,5): d.rectangle((x+1,y+1,x+2,y+2),fill=L); d.rectangle((x,y,x+1,y+1),fill=mix(c,(0,0,0),.42))
+            for x in (*[2]*(not l),*range(7,24,5),*[27]*(not r)):
+                for y in (*[2]*(not t),*range(7,24,5),*[27]*(not b)): d.rectangle((x+1,y+1,x+2,y+2),fill=L); d.rectangle((x,y,x+1,y+1),fill=mix(c,(0,0,0),.42))
         elif k=='n':
-            for y in (7,15,23): d.line((2,y,29,y),fill=D); d.line((2,y+1,29,y+1),fill=L)
-            for y,xs in ((2,(15,)),(9,(7,23)),(17,(15,)),(25,(7,23))):
-                for x in xs: d.line((x,y,x,min(y+5,29)),fill=D); d.line((x+1,y,x+1,min(y+5,29)),fill=L)
-        elif k=='b': bolts(i,c)
+            for y in (*[-1]*(not t),7,15,23,*[31]*(not b)): d.line((2*l,y,31-2*r,y),fill=D); d.line((2*l,y+1,31-2*r,y+1),fill=L)
+            for y,xs in ((1,(-1,15,31)),(9,(7,23)),(17,(-1,15,31)),(25,(7,23))):
+                for x in xs:
+                    if not (x<0 and l or x>30 and r): d.line((x,y+(y<2 and t),x,min(y+5,29 if b else 31)),fill=D); d.line((x+1,y+(y<2 and t),x+1,min(y+5,29 if b else 31)),fill=L)
+        elif k=='b': bolts(i,c,on=on.replace('LR','') if 'B' in parts and on=='LR' else on)
         elif k=='q': ring(n,inner); d.ellipse((n+2,n+2,29-n,29-n),fill=mix(inner,(255,255,255),.12)); d.ellipse((n+3,n+3,n+5,n+5),fill=mix(inner,(255,255,255),.55))
         elif k=='e': d.ellipse((n,n,31-n,31-n),fill=mix(c,(255,255,255),.16)); d.arc((n,n,31-n,31-n),315,135,fill=D); d.arc((n,n,31-n,31-n),135,315,fill=L); ring(n+3,mix(inner,(0,0,0),.3)); d.ellipse((n+5,n+5,27-n,27-n),fill=mix(inner,(0,0,0),.6))
         elif k=='s':
@@ -257,8 +277,12 @@ def wall(c,parts,inner,turn=0):
                 for y,w in ((6,1),(16,-1)):
                     for v in range(9):
                         for x in range(6,26): f=math.sin((v+.5)/9*math.pi); i.putpixel((x,y+v),mix((30,32,37),mix(inner,(0,0,0),.45 if (x+w*v+round(turn*5)*w)%5<2 else 0),.25+.75*f)+(255,))
-        elif k=='R': [bolt(i,x,y,c) for x in (2,7,12,18,23,28) for y in (2,28)]
-        else: [bolt(i,x,y,c) for x,y in dict(B=((2,11),(28,11),(2,18),(28,18)),V=((11,2),(11,28),(18,2),(18,28)),i=((n,n),(29-n,n),(n,29-n),(29-n,29-n)))[k]]
+        elif k=='R': [bolt(i,x,y,c) for x in (2,7,12,18,23,28) for y in (*[2]*t,*[28]*b)]
+        elif k=='i': [bolt(i,x,y,c) for x in (n,29-n) for y in (n,29-n)]
+        else: [bolt(i,*((x,y) if k=='B' else (y,x)),c) for x,s in ((2,l if k=='B' else t),(28,r if k=='B' else b)) if s for y in (11,18)]
+    if parts=='b' or set('fwk')&set(parts):   # the plain ones show faintly where one plate ends
+        if not r: d.line((31,2*t,31,31-2*b),fill=mix(i.getpixel((31,15))[:3],(0,0,0),.10))
+        if not b: d.line((2*l,31,31-2*r,31),fill=mix(i.getpixel((15,31))[:3],(0,0,0),.10))
     return i
 
 PH=0.0   # where in its round a running machine is, 0 to 1; standing still is 0
@@ -660,6 +684,11 @@ def pack(name,text):
     def put(p,i,meta=None):
         b=io.BytesIO(); i.save(b,'PNG',optimize=True); f=p if p.startswith('assets/') else P+p; z.writestr(f,b.getvalue()); done.add(p)
         if meta: z.writestr(f+'.mcmeta',json.dumps(meta))
+    def casing(p,draw,meta={}):
+        """A multiblock's casing, loose, and beside it what the game puts together once it is assembled (Gregsheet says when: CompatGregtechMultiblocks.Assembled): the middle of a wall, its left and right edge, its top and bottom edge, and an inner corner."""
+        l=[draw(on) for on in ('','LR','TB','C')]; joined=[Image.new('RGBA',(64,64)) for _ in l[0]]; f=p if p.startswith('assets/') else P+p
+        for k,o in enumerate(joined): [o.paste(x[k],(n%2*32,n//2*32)) for n,x in enumerate(l)]
+        put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Single machines have a window on their sides, and what else GregTech has there is left out."""
         i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,TURN[name][1] if name in TURN else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
@@ -689,22 +718,22 @@ def pack(name,text):
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
-        if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): m=re.sub(r'.*/|machine_casing_|_casing$','',q); put(q+'.png',wall(WALLS.get(m) or rich(mean(G.read(n))),WALL.get(m,'b'),rich(mean(G.read(n),.35))))
+        if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): m=re.sub(r'.*/|machine_casing_|_casing$','',q); a=(WALLS.get(m) or rich(mean(G.read(n))),WALL.get(m,'b'),rich(mean(G.read(n),.35))); put(q+'.png',wall(*a)) if '/steam/' in q else casing(q+'.png',lambda on:[wall(*a,on=on)])
         m=re.fullmatch(r'(casings/coils/machine_coil_\w+?)(_bloom)?',q)
         if m and P+m[1]+'.png' in have:
-            c,t=COILS[m[1][27:]],heat(HOT.get(m[1][27:],4500)); put(q+'.png',*((film([coil(c,t),coil(c,t,.2)]),moves(24,True)) if m[2] else (coil(c),)))
+            c,t=COILS[m[1][27:]],heat(HOT.get(m[1][27:],4500)); casing(q+'.png',lambda on:[coil(c,t,on=on),coil(c,t,.2,on)],moves(24,True)) if m[2] else casing(q+'.png',lambda on:[coil(c,on=on)])
     # casings that do something: pipes, gearboxes, fireboxes, fans, computers and the like, and what moves or shines while they run
     own=lambda c,n: rich(mean(G.read(P+'casings/'+(c or n)+'.png'))) if c is None or isinstance(c,str) else c
     for n,(parts,c,q) in WORKS.items():
-        if P+f'casings/{n}.png' in have: put(f'casings/{n}.png',wall(own(c,n),parts,q))
+        if P+f'casings/{n}.png' in have: casing(f'casings/{n}.png',lambda on:[wall(own(c,n),parts,q,on=on)])
     for n in ('pipe/machine_casing_engine_intake','pipe/machine_casing_extreme_engine_intake','unique/crushing_wheels','unique/slicing_blades'):
-        parts,c,q=WORKS[n]; put(f'casings/{n}_active.png',film([wall(own(c,n),parts,q,-k/5) for k in range(5)]),moves(2))
+        parts,c,q=WORKS[n]; casing(f'casings/{n}_active.png',lambda on:[wall(own(c,n),parts,q,-k/5,on) for k in range(5)],moves(2))
     parts,c,q=WORKS['mechanic/machine_casing_assembly_line']; l=[none() for k in range(5)]
     for k,i in enumerate(l): i.paste(wall(own(c,n),parts,q,-k/5).crop((6,6,25,25)),(6,6))
     put('casings/mechanic/machine_casing_assembly_line_bloom.png',film(l),moves(3)); fire=film([flames(k/8) for k in range(8)]); put('casings/firebox/machine_casing_firebox_bloom.png',fire,moves(3)); put('casings/unique/heat_vent_bloom.png',fire,moves(3))
-    parts,c,q=WORKS['unique/electrolytic_cell']; put('casings/unique/electrolytic_cell_active.png',film([wall(c,parts,e) for e in ((226,214,84),(84,206,214))]),moves(20,True))
-    put('casings/fusion/fusion_coil.png',coil((150,152,160))); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); put('casings/fusion/superconducting_coil.png',coil(mix(c,(150,176,206),.5)))
-    for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): put(f'casings/fusion/{n}_bloom.png',film([coil(c,q),coil(c,q,.2)]),moves(24,True))
+    parts,c,q=WORKS['unique/electrolytic_cell']; casing('casings/unique/electrolytic_cell_active.png',lambda on:[wall(c,parts,e,on=on) for e in ((226,214,84),(84,206,214))],moves(20,True))
+    casing('casings/fusion/fusion_coil.png',lambda on:[coil((150,152,160),on=on)]); c=rich(mean(G.read(P+'casings/fusion/superconducting_coil.png'))); casing('casings/fusion/superconducting_coil.png',lambda on:[coil(mix(c,(150,176,206),.5),on=on)])
+    for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on),coil(c,q,.2,on)],moves(24,True))
     for m in ('bronze','steel'):
         b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
         i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i)
@@ -712,7 +741,7 @@ def pack(name,text):
     for n,parts in OWN.items():
         a,f=n.split(':'); f=f'{a}/textures/block/{f}.png'; b=MONI.read('assets/'+f) if a=='monilabs' else open(os.path.join(KUBE,f),'rb').read(); c,q=rich(mean(b)),rich(mean(b,.35),1.3,1.1)
         if parts[0]=='z': i=Image.open(io.BytesIO(b)).convert('RGB'); c=(62,65,71); q=(122,126,134) if n.endswith('casing') else max(i.getdata(),key=lambda q:(max(q)-min(q),sum(q)))
-        lamp='q' in parts or parts[0]=='z'; i=wall(c,parts,q); put('assets/'+f,*((film([i,wall(c if lamp else mix(c,(255,255,255),.1),parts,mix(q,(255,255,255),.35) if '_active' in n else mix(q,(0,0,0),.3))]),moves(30,True)) if PULSE.search(n) else (i,)))
+        lamp='q' in parts or parts[0]=='z'; casing('assets/'+f,lambda on:[wall(c,parts,q,on=on),wall(c if lamp else mix(c,(255,255,255),.1),parts,mix(q,(255,255,255),.35) if '_active' in n else mix(q,(0,0,0),.3),on=on)],moves(30,True)) if PULSE.search(n) else casing('assets/'+f,lambda on:[wall(c,parts,q,on=on)])
     for n,q in GLASS.items():
         a,f=n.split(':'); i,o=glass(*q); put(f'assets/{a}/textures/block/{f}.png',i,{'ldlib':{'connection':f'{a}:block/{f}_ctm'}}); put(f'assets/{a}/textures/block/{f}_ctm.png',o)
     for n,strong in (('prism_frame',.25),('prism_frame_active',.6)):   # MoniLabs' prism glass goes round the rainbow
@@ -721,7 +750,7 @@ def pack(name,text):
     for n,(cells,t,q) in BATTERY.items():
         c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c,25 if t else 28) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
         put(f'casings/battery/{n}/side.png',film([strip(i,STRIPE[t]) for i in l]) if t else l[0],moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
-    c,t=[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],heat(HOT['omnic']); put('assets/kubejs/textures/block/coil/omnic_matrix/coil.png',coil(c)); put('assets/kubejs/textures/block/coil/omnic_matrix/coil_bloom.png',film([coil(c,t),coil(c,t,.2)]),moves(24,True))
+    c,t=[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],heat(HOT['omnic']); f='assets/kubejs/textures/block/coil/omnic_matrix/coil'; casing(f+'.png',lambda on:[coil(c,on=on)]); casing(f+'_bloom.png',lambda on:[coil(c,t,on=on),coil(c,t,.2,on)],moves(24,True))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
     for k in ('pipe','pipe 4x','pipe 9x'): put(H+k.replace(' ','_')+'.png',base(k))

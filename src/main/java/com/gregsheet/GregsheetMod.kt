@@ -20,6 +20,7 @@ import net.minecraftforge.client.event.*
 import net.minecraftforge.client.settings.*
 import net.minecraftforge.common.*
 import net.minecraftforge.event.TickEvent
+import net.minecraftforge.event.server.ServerStoppedEvent
 import net.minecraftforge.eventbus.api.*
 import net.minecraftforge.fml.IExtensionPoint
 import net.minecraftforge.fml.common.Mod
@@ -190,6 +191,9 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             if (ModCompat.isEmiLoaded()) ViewerEmi.Lifecycle.reset()
             attempt { ClientWeb.SyncBus.reset() }
         }
+
+        @SubscribeEvent @JvmStatic
+        fun onServerStopped(event: ServerStoppedEvent) { if (ModCompat.isGTLoaded()) { CompatGregtechMultiblocks.Assembled.blocks.clear() } }
 
         @SubscribeEvent @JvmStatic
         fun onRecipesUpdated(event: RecipesUpdatedEvent) {
