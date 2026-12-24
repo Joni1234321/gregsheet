@@ -395,11 +395,27 @@ def pic2(m):
     elif m=='gear': cog(S_,7.5,7.5,6); E((40,44,54),4,4,11,11); E(BLUE_,6,6,9,9)
     else: raise KeyError(m)
     return i
+TURN=dict.fromkeys(('steam_turbine','gas_turbine','plasma_turbine','centrifuge','thermal_centrifuge'),(3,4))   # how many bright streaks, and frames until the next one stands where this one was
+def blur(name,k):
+    """What spins fast, as the eye sees it: no blades any more, but a disc with streaks of light that trail off behind them."""
+    n,steps=TURN[name]; turbine='turbine' in name; y0=5.5 if name=='thermal_centrifuge' else 7.5; c=(255,122,30) if name in('gas_turbine','thermal_centrifuge') else (104,190,246) if name=='steam_turbine' else (190,110,255) if turbine else (236,104,255)
+    r0,r1=(3.1,7.9) if turbine else (2.2,5.7) if name=='centrifuge' else (1.6,4.3); dark=mix(c,(20,22,28),.52); o=Image.new('RGBA',(16,16),(0,0,0,0)); p=o.load()
+    for y in range(16):
+        for x in range(16):
+            s=h=0
+            for a in (-.33,0,.33):
+                for b in (-.33,0,.33):
+                    X,Y=x+a-7.5,y+b-y0; r=math.hypot(X,Y)
+                    if not r0<=r<=r1: continue
+                    # u: how far behind the front of a streak this spot is, 0 to 1. Streaks lean back towards the rim.
+                    u=((k/steps*360/n-math.degrees(math.atan2(Y,X))-(r-r0)*(5 if turbine else 0))%(360/n))/(360/n); h+=1; s+=(1-u)**1.35
+            if h>=5: f=round(s/h*6)/6; p[x,y]=(mix(mix(dark,c,min(1,f*1.5)),(255,255,255),max(0,f-.66)*1.3))+(255,)
+    return o
 def frames(name,n=8):
     """A running machine: every frame with its own shadow, the lamp green."""
     global PH; out=[]
     for k in range(n):
-        PH=k/n; s=pic2(name); a=s.getchannel('A').point(lambda v:255*(v>0)); g=none(); g.paste(Image.new('RGBA',(16,16),(14,15,19,255)),(9,9),a); g.alpha_composite(calm(shade(s)),(8,8)); ImageDraw.Draw(g).rectangle((24,6,25,7),fill=LAMP); out.append(g)
+        PH=k/n; s=shade(pic2(name)); s.alpha_composite(blur(name,k)) if name in TURN else None; a=s.getchannel('A').point(lambda v:255*(v>0)); g=none(); g.paste(Image.new('RGBA',(16,16),(14,15,19,255)),(9,9),a); g.alpha_composite(calm(s),(8,8)); ImageDraw.Draw(g).rectangle((24,6,25,7),fill=LAMP); out.append(g)
     PH=0.0; return out
 def calm(i):
     """Glowing pictures: white steel a little darker, or shaders turn it into one white spot."""
@@ -417,25 +433,24 @@ def inside(name):
         if a and max(r,g,b)-min(r,g,b)>70: n[r,g,b]=n.get((r,g,b),0)+c
     return max(n,key=n.get) if n else (130,190,235)
 def window(name,state,k=0):
-    """The window in a single machine's sides, 64 x 64, as the wall and what glows on it. Behind the glass is the machine's own picture: dark when it stands still, lit and moving while it runs, grey with a red lamp when paused."""
-    global PH; wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w,g=ImageDraw.Draw(wall),ImageDraw.Draw(glow); q=inside(name); run=state=='run'
-    w.rounded_rectangle((18,16,45,45),4,fill=(24,26,31)); w.line((22,46,42,46),fill=(255,255,255,90)); w.line((22,15,42,15),fill=(0,0,0,110)); w.rounded_rectangle((19,17,44,44),3,outline=(92,98,110)); w.line((22,17,41,17),fill=(126,133,146)); w.rounded_rectangle((20,18,43,43),2,fill=(16,18,22))
-    x=glow if run else wall; d=ImageDraw.Draw(x)
-    for y in range(20,42):
-        f=(y-20)/21; c=mix(mix(q,(12,14,18),.80),mix(q,(12,14,18),.42),f) if run else mix(mix(q,(22,25,31),.90),mix(q,(14,16,20),.92),f); d.line((21,y,42,y),fill=c)
-    if run:   # light rises behind the picture
-        for n in range(5):
-            y=41-int((k/8+n*.37)%1*21); a=(22,40,25,37,30)[n]; d.rectangle((a,y,a+1,min(41,y+1)),fill=mix(q,(255,255,255),.35))
-    PH=k/8 if run else 0.0; s=shade(pic2(name)); PH=0.0; a=s.getchannel('A').point(lambda v:255*(v>0)); x.paste(Image.new('RGBA',(16,16),(10,11,14,255)),(25,24),a)
-    x.alpha_composite(calm(s) if run else each(s,lambda c:mix(c,(20,23,29),.5) if state=='idle' else mix((sum(c)//3,)*3,(30,32,36),.55)),(24,23))
-    for n in range(7): px=x.load(); X,Y=22+n,28-n; px[X,Y]=mix(px[X,Y][:3],(255,255,255),.42 if run else .22)+(255,); px[X,Y-2]=mix(px[X,Y-2][:3],(255,255,255),.22 if run else .12)+(255,)   # glass
-    if state=='pause': g.rectangle((40,20,41,21),fill=RED)
+    """The window in a single machine's sides, 64 x 64, as the wall and what glows on it: glass in the machine's colour, dark when it stands still, lit with small lights rising while it runs, grey with a red lamp when paused.
+    The user picked this over two others that also work: the machine's own picture, small, on the side, and that picture moving behind the glass (this function in commit 7df7b436 draws it)."""
+    wall,glow=Image.new('RGBA',(64,64),(0,0,0,0)),Image.new('RGBA',(64,64),(0,0,0,0)); w=ImageDraw.Draw(wall); q=inside(name); run=state=='run'; x=glow if run else wall; d=ImageDraw.Draw(x)
+    w.rounded_rectangle((22,15,41,46),4,fill=(24,26,31)); w.line((26,47,38,47),fill=(255,255,255,90)); w.line((26,14,38,14),fill=(0,0,0,110)); w.rounded_rectangle((23,16,40,45),3,outline=(92,98,110)); w.line((26,16,37,16),fill=(126,133,146)); w.rounded_rectangle((24,17,39,44),2,fill=(16,18,22))
+    for y in range(19,43):
+        f=(y-19)/23; g=mix(q,(62,66,74),.8) if state=='pause' else q; d.line((25,y,38,y),fill=mix(mix(g,(255,255,255),.22),mix(g,(0,0,0),.30),f) if run else mix(mix(g,(34,37,44),.62),mix(g,(18,20,25),.80),f))
+    if run:
+        for n in range(4): y=42-int((k/8+n*.29)%1*23); a=(27,34,30,36)[n]; d.rectangle((a,y,a+1,min(42,y+1)),fill=mix(q,(255,255,255),.72))
+    px=x.load()
+    for X,Y,h,s in ((26,21,11,.7 if run else .22),(27,21,5,.4 if run else .12)):   # light on the glass
+        for y in range(Y,Y+h): px[X,y]=mix(px[X,y][:3],(255,255,255),s)+(255,)
+    if state=='pause': ImageDraw.Draw(glow).rectangle((36,19,37,20),fill=RED)
     return wall,glow
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
 flat=lambda:plated(None)[0]
 # How bright the pictures glow, of 15. Shaders make full light about twice as bright as the picture itself: colours turn white, and idle machines shone like running ones.
 RUN_LIGHT,IDLE_LIGHT,HATCH_LIGHT=11,7,9
-SPEED=dict(steam_turbine=1,gas_turbine=1,plasma_turbine=1,centrifuge=1,cutter=1,mixer=2,combustion=1,thermal_centrifuge=2,forge_hammer=2,lathe=2,freezer=4,autoclave=4,canner=4,tank=6,evaporation_plant=5,chemical_bath=4,ore_washer=4,gear=2,solar=5)
+SPEED=dict(steam_turbine=1,gas_turbine=1,plasma_turbine=1,centrifuge=1,cutter=1,mixer=2,combustion=1,thermal_centrifuge=1,forge_hammer=2,lathe=2,freezer=4,autoclave=4,canner=4,tank=6,evaporation_plant=5,chemical_bath=4,ore_washer=4,gear=2,solar=5)
 SAME='alloy_smelter arc_furnace assembler autoclave bender block_breaker brewery canner centrifuge chemical_bath chemical_reactor circuit_assembler compressor cutter distillery electric_furnace electrolyzer electromagnetic_separator extractor extruder fermenter fluid_heater fluid_solidifier forge_hammer forming_press gas_collector air_scrubber laser_engraver lathe macerator miner mixer ore_washer packer polarizer rock_crusher scanner sifter thermal_centrifuge wiremill'.split()
 FRONTS={'machines/'+m:m for m in SAME}
 FRONTS.update({'machines/furnace':'electric_furnace','machines/steam_miner':'miner','machines/high_pressure_steam_miner':'miner','generators/boiler/coal':'coal','generators/boiler/lava':'lava'})
@@ -475,7 +490,7 @@ def pack(name,text):
         if meta: z.writestr(f+'.mcmeta',json.dumps(meta))
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, paused is grey with a red one. Single machines have a window on their sides, and what else GregTech has there is left out."""
-        i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,4 if 'turbine' in name else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
+        i,g=plated(name); lamp=lambda c:each(g,lambda q:c if q==LAMP else q); idle,stop=lamp(OFFC),lamp(RED); f=frames(name,TURN[name][1] if name in TURN else 8); film=Image.new('RGBA',(32,32*len(f))); [film.paste(x,(0,32*k)) for k,x in enumerate(f)]
         grey=each(stop,lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)); a=f'{folder}/overlay_{face}'
         put(a+'.png',over(i,idle)); put(a+'_emissive.png',idle); wall=Image.new('RGBA',film.size); [wall.paste(over(flat(),x),(0,32*k)) for k,x in enumerate(f)]
         # both layers move, in step, for machines that use only the first
