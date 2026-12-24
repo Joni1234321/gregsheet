@@ -1,8 +1,10 @@
 package com.gregsheet.compat
 import com.google.gson.*
 import com.gregtechceu.gtceu.api.gui.widget.PatternPreviewWidget
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.MachineDefinition
 import com.gregtechceu.gtceu.api.machine.MultiblockMachineDefinition
+import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility
 import com.gregtechceu.gtceu.api.pattern.*
 import com.gregtechceu.gtceu.api.pattern.predicates.*
@@ -65,6 +67,27 @@ object CompatGregtechMultiblocks {
             BoundingBox.encapsulatingPositions(all).ifPresent {
                 Minecraft.getInstance().levelRenderer.setBlocksDirty(it.minX(), it.minY(), it.minZ(), it.maxX(), it.maxY(), it.maxZ())
             }
+        }
+    }
+
+    /** The tier an assembled multiblock runs at, from its energy hatches. Only the machine on the server knows it, so each look at it asks for the next look. */
+    object Running {
+        val tiers = ConcurrentHashMap<GlobalPos, Voltage>()
+
+        fun tier(controller: GlobalPos): Voltage? {
+            val server = Minecraft.getInstance().singleplayerServer ?: return null
+            server.execute {
+                val machine = (server.getLevel(controller.dimension())?.getBlockEntity(controller.pos()) as? IMachineBlockEntity)?.metaMachine
+                // Without energy hatches it is 0, which would be ULV.
+                tiers.compute(controller) { _, _ -> (machine as? ITieredMachine)?.tier?.takeIf { it > 0 }?.let { Voltage.getByIndex(it) } }
+            }
+            return tiers[controller]
+        }
+
+        /** Of the controller under the crosshair; null for any other block. */
+        fun lookedAt(): Voltage? {
+            val hit = Minecraft.getInstance().hitResult as? BlockHitResult ?: return null
+            return tier(GlobalPos.of(Minecraft.getInstance().level!!.dimension(), hit.blockPos).takeIf(Assembled.blocks::containsKey) ?: return null)
         }
     }
 

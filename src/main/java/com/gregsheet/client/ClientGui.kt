@@ -1,7 +1,7 @@
 package com.gregsheet.client
 import com.google.gson.*
 import com.gregsheet.GregsheetMod
-import com.gregsheet.compat.CompatPipes
+import com.gregsheet.compat.*
 import com.gregsheet.core.*
 import com.mojang.blaze3d.font.GlyphInfo
 import com.mojang.blaze3d.font.SheetGlyphInfo
@@ -515,7 +515,14 @@ object ClientGui {
 
             /** The tier that stands as a label in the name on top of Jade's box, "§7LV"; null for none. The name is always written first. */
             var jadeTier: String? = null
-            fun jadeName(name: Component) = named(name, name).also { jadeTier = if (it === name) null else coloured(tier(name)!!) }
+            fun jadeName(name: Component): Component {
+                val shown = named(name, name)
+                // The name of a multiblock's controller says no tier: it gets the one the multiblock runs at.
+                val running = if (tier(name) == null && ModCompat.isGTLoaded() && CoreStorage.outsideLabels == OutsideLabels.EVERYWHERE && letters.isNotEmpty())
+                    CompatGregtechMultiblocks.Running.lookedAt() else null
+                jadeTier = (running ?: if (shown === name) null else tier(name))?.let(::coloured)
+                return if (running == null) shown else Component.empty().append(Letters.of(running)).append(" ").append(name)
+            }
             /** "Producing 1 A @ LV (32 EU/t)" without "@ LV", when that is the tier in the name. */
             fun jadeLine(line: Component) = line.also {
                 for (parts in line.siblings.map { it.siblings }) {
