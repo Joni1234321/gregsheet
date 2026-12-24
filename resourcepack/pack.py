@@ -719,6 +719,15 @@ def pack(name,text):
     W='machines/power/'; rounds=lambda n:[insides.picture(n,k) for k in range(insides.N)]
     def power(n,l,amps='',way='out'):
         b=insides.badge(amps,way) if amps else insides.new(); put(W+n+'.png',over(l[0],b)); put(W+n+'_emissive.png',film([over(bright(i),b) for i in l]),moves(2) if len(l)>1 else None)
+    for t in TIERS:   # what their tier brings lies still on top
+        put(f'{W}transformer_{t}.png'.lower(),windings(t,LABEL[t])); put(f'{W}charger_{t}.png'.lower(),cases(hull(t),t,LABEL[t],[(15+c*9,17,7,20) for c in range(4)]))
+        for a,l in insides.BUFFERS.items(): put(f'{W}battery_buffer_{a}_{t}.png'.lower(),cases(hull(t),t,LABEL[t],[x[2:] for x in l]))
+    for t in TIERS[1:9]:   # World Accelerators: the hand goes round faster with every tier
+        f=f'machines/world_accelerator/{t}'.lower(); put(f+'.png',clock(t,LABEL[t])); put(f+'_leaf.png',clock(t,LABEL[t],leaf=True)); l=[clock(t,LABEL[t],k) for k in range(12)]; put(f+'_emissive.png',film(l),moves(max(1,9-TIERS.index(t)))); put(f+'_icon.png',l[2])
+    C='storage/crates/'; D='storage/drums/'; put('overlay/machine/overlay_crate_taped.png',taped())
+    put(C+'wooden_crate.png',crate(0)[0]); i,o,l,m=drum(0); put(D+'wooden_drum/side.png',over(i,o)); put(D+'wooden_drum/top.png',over(l,m)); put(D+'wooden_drum/bottom.png',l)
+    for n,k in METALS.items():
+        i,o=crate(k); put(f'{C}{n}.png',i); put(f'{C}{n}_parts.png',o); put(f'{C}{n}_taped.png',over(o,taped())); i,o,l,m=drum(k); put(f'{D}{n}/side.png',i); put(f'{D}{n}/side_parts.png',o); put(f'{D}{n}/top.png',l); put(f'{D}{n}/top_parts.png',m)
     for a in ('4','8','16'): n='battery_buffer_'+a; power(n,rounds(n),a); power(n+'_icon',[insides.icon(n)],a)
     for n,amps in (('transformer',('1','2','4','16')),('diode',('1','2','4','8','16'))):
         for a in amps:
@@ -785,6 +794,8 @@ def pack(name,text):
         for k,i in (('chip',chip(much,what,c)),('wafer',wafer(c,much)),('chip_base',chip(much,what,c,False)),('wafer_base',wafer(c,much,False))):
             f=f'kubejs/textures/item/circuits/component/wafer/{n}/{k}.png'
             if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
+    for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))
+    put(I_+'solar_panel.png',solar((120,126,138),'',None)); put('cover/solar_panel.png',solar(hull('MV'),'MV',None)); [put(item_at(f'kubejs:item/{t.lower()}_voltage_coil'),voltage_coil(hull(t),t,LABEL[t])) for t in ('UHV','UEV')]
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
     for n in ns:
@@ -819,6 +830,11 @@ def pack(name,text):
         """The lines around a block of these parts. The front of quantum chests and tanks is a frame around a window: there the lines are only on the frame."""
         layer=lines(IDLE_LIGHT); frame=[q for q in e if q['faces'].get('north',{}).get('texture')=='#side' and q['from'][2]==q['to'][2]==0]; front=layer['faces'].pop('north') if frame else {}
         return [layer,*({**layer,'from':[*q['from'][:2],-.005],'to':[*q['to'][:2],-.005],'faces':{'north':{**front,'uv':q['faces']['north']['uv']}}} for q in frame)]
+    def topped(parent):
+        """That model with one more still picture on its front, #tier."""
+        if (n:=parent+'_tier') not in lit:
+            j=json.loads(z.read(f'assets/gtceu/models/{parent[6:]}.json')); j['elements'].append({'from':[-.03]*3,'to':[16.03]*3,'forge_data':{'block_light':HATCH_LIGHT,'sky_light':0},'shade':False,'faces':{'north':{'uv':[0,0,16,16],'texture':'#tier','cullface':'north'}}}); z.writestr(f'assets/gtceu/models/{n[6:]}.json',json.dumps(j)); lit[n]=n
+        return n
     def lined(j):
         """The lines of a high tier on blocks that are no single machine: hatches, transformers, battery buffers, chargers, quantum chests and tanks. A hatch has them only while it is loose, for an assembled multiblock gives it its own casing. Says whether it changed anything."""
         found=False
@@ -851,10 +867,23 @@ def pack(name,text):
             for side in ('back','side','top','bottom') if plug else (): q['overlay_'+side]=f'{root}{W}socket_{plug}'; q[f'overlay_{side}_emissive']=f'{root}{W}socket_{plug}_emissive'
             if 'is_formed=true' in k: parent=light(root+'machine/template/sided/sided',HATCH_LIGHT)   # a diode in the wall of a cleanroom looks like the wall
             else: parent=light(root+body,RUN_LIGHT if run else IDLE_LIGHT if face=='idle' else HATCH_LIGHT); dress(q,body+'/',run)
+            if kind!='diode': parent=topped(parent); q['tier']=f"{root}{W}{kind}_{a+'_' if kind=='battery_buffer' else ''}{t}"
             v['model']={'parent':parent,'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}
             if k in ('','charger_state=idle','transform_up=false','amp_mode=1a,is_formed=false'):
                 inside=f"{root}{W}{kind}_{'icon' if kind=='charger' else a+'_icon'}"; z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,'overlay_front':inside,'overlay_front_emissive':inside+'_emissive'}}))
         z.writestr(n,json.dumps(j))
+    for t in map(str.lower,TIERS[1:9]):
+        n=f'{M}{t}_world_accelerator.json'; j=json.loads(G.read(n)); body=f'casings/voltage/{t}'; f=f'{root}machines/world_accelerator/{t}'
+        for k,v in j['variants'].items():
+            q={x:v['model']['textures'][x] for x in ('side','top','bottom')}; run='active=true' in k and 'working_enabled=true' in k; dress(q,body+'/',run); [q.pop(x,None) for x in ('front','lines_front')]   # a clock on every side instead of a window
+            for x in ('front','back','side'): q['overlay_'+x]=f+('_leaf' if 'mode=true' in k else ''); q[f'overlay_{x}_emissive']=f+'_emissive' if run else root+'void'
+            v['model']={'parent':light(root+body,RUN_LIGHT if run else IDLE_LIGHT),'textures':q}
+            if run and 'mode=false' in k: z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,**{f'overlay_{x}_emissive':f+'_icon' for x in ('front','back','side')}}}))
+        z.writestr(n,json.dumps(j))
+    for n in METALS:
+        f=f'{root}storage/crates/{n}'; two=root+'cube_2_layer/tinted_bot/'
+        if n!='gold': z.writestr(f'{M}{n}_crate.json',json.dumps({**json.loads(G.read(f'{M}{n}_crate.json')),'variants':{f'taped={k}':{'model':{'parent':two+'all','textures':{'bot_all':f,'top_all':f+x,'particle':f}}} for k,x in (('false','_parts'),('true','_taped'))}}))
+        f=f'{root}storage/drums/{n}/'; z.writestr(f'{M}{n}_drum.json',json.dumps({**json.loads(G.read(f'{M}{n}_drum.json')),'variants':{'':{'model':{'parent':two+'bottom_top','textures':dict(bot_bottom=f+'top',bot_top=f+'top',bot_side=f+'side',top_bottom=root+'void',top_top=f+'top_parts',top_side=f+'side_parts')}}}}))
     # hatches that share one picture in GregTech get one each, and all glow alike
     for k in ('input','output'):
         for amp in ('','_4a','_16a','_64a'):

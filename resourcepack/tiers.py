@@ -321,3 +321,113 @@ def wafer(c,much=0,on=True):
             m=math.hypot(x-15.5,y-15.5)
             if m<14.6: i.putpixel((x,y),(lit(c if not s else (120,126,140),.45 if x+y<31 else -.25) if m>13 else lit(c,-.55) if s and 0 in ((x-1)%s,(y-1)%s) else lit(c,.25-.02*(x+y-16)+(.3 if (x-y)%19<3 else 0)))+(255,))
     return edged(i)
+GOLD=(246,204,90)
+# transformers, battery buffers and chargers: their moving inside is the same for every tier, and this lies still on top of it. Its corner stays free for the amps
+def wire(n,q): return COPPER if n<6 else GOLD if n==6 else shine(q)
+def corner_free(i): p=i.load(); [p.__setitem__((x,y),(0,0,0,0)) for x in range(64) for y in range(64) if math.hypot(x-49,y-49)<9.8]; return i
+def windings(t,q):
+    """The two coils of a transformer: more turns and thicker with every tier, of gold at LuV and glowing from ZPM."""
+    n=min(8,TIERS.index(t)); i=Image.new('RGBA',(64,64)); p=i.load(); c=wire(TIERS.index(t),q); a,b=23-n//3,40+n//3
+    for x0,x1,turns in ((14,26,2+n),(37,49,min(12,3+n*1.3))):
+        for y in range(a,b+1):
+            w=((y-a)*turns/(b-a+1))%1
+            for x in range(x0,x1+1): p[x,y]=lit(c if n<7 or w<.6 else mix(c,BLACK,.45),.45*math.cos(w*TAU*.8)-.12-.04*abs(x-(x0+x1)/2))+(255,)
+    return corner_free(i)
+def cases(c,t,q,places):
+    """The batteries in a buffer or charger get a case in the colour of the tier; its caps are gold at LuV and glow from ZPM."""
+    n=TIERS.index(t); i=Image.new('RGBA',(64,64)); p=i.load(); cap=(200,206,216) if n<6 else wire(n,q)
+    for x,y,w,h in places:
+        y+=3
+        for u in range(x,x+w):
+            f=.42-1.05*abs((u-x+.5)/w-.3)
+            for v in range(y,y+h):
+                if v<y+3 or v>y+h-3 or u in (x,x+w-1) or w>4 and u in (x+1,x+w-2): p[u,v]=lit((92,96,106) if n==7 else c,f-.3*(v==y+h-1))+(255,)
+        m=x+(w-1)/2; [p.__setitem__((u,v),lit(cap,.3-.3*(v-y+2))+(255,)) for u in range(math.floor(m-(w>4)),math.ceil(m+(w>4))+1) for v in (y-2,y-1)]
+    return corner_free(i)
+# crates and drums: how well made they are. Their metal is in greys, which the game gives the colour of the metal or the paint; what keeps its own colour is a second picture on top
+METALS=dict(bronze=1,gold=1,steel=2,aluminium=3,stainless_steel=4,titanium=5,tungsten_steel=6)
+METAL=(222,222,222); WOOD=(150,108,62)
+def rbox(d,a,b,u,v,c,f=.35): d.rectangle((a,b,u,v),fill=c); d.line((a,b,u,b),fill=lit(c,f)); d.line((a,b,a,v),fill=lit(c,f*.6)); d.line((a,v,u,v),fill=lit(c,-f)); d.line((u,b,u,v),fill=lit(c,-f*.8))
+def crate(n):
+    """Planks, then a diagonal strap, ribs, a lock, a belt around it, and gold. 64 x 64."""
+    i=Image.new('RGBA',(64,64),(WOOD if n==0 else lit(METAL,-.12))+(255,)); d=ImageDraw.Draw(i); o=Image.new('RGBA',(64,64)); e=ImageDraw.Draw(o); r=random.Random(3)
+    if n==0:
+        for k in range(5): y=2+k*12; q=lit(WOOD,r.uniform(-.12,.1)); rbox(d,2,y,61,y+11,q,.25); [d.line((x:=r.randint(4,40),y+r.randint(3,9),x+r.randint(6,16),y+5),fill=lit(q,-.18)) for _ in range(3)]
+        for x in (0,54): rbox(d,x,0,x+9,63,lit(WOOD,-.18),.3); [d.rectangle((x+4,y,x+5,y+1),fill=(70,60,52)) for y in range(6,64,12)]
+        return i,o
+    c=lit(METAL,-.12); ribs=(0,0,3,5,4,5,6)[n]
+    for k in range(ribs): x=round(14+k*36/(ribs-1)); d.line((x-1,8,x-1,55),fill=lit(c,.6)); d.line((x,8,x,55),fill=lit(c,-.06)); d.line((x+1,8,x+1,55),fill=lit(c,-.36))
+    if n==1: [(d.line((8+k,54-k,9+k,54-k),fill=WHITE),d.line((8+k,55-k,11+k,55-k),fill=METAL),d.line((8+k,56-k,11+k,56-k),fill=lit(c,-.42))) for k in range(48)]
+    for a in ((0,0,63,7),(0,56,63,63),(0,0,7,63),(56,0,63,63)): rbox(d,*a,METAL,.4)
+    corner=(150,156,168) if n<6 else GOLD
+    for x in (0,63):
+        for y in (0,63):
+            u,v=(1 if x==0 else -1),(1 if y==0 else -1); z=9+n
+            for k in range(z): (e if n>3 else d).line((x,y+v*k,x+u*(z-k),y+v*k),fill=lit(corner,.12) if n>3 else WHITE)
+            (e if n>3 else d).line((x+u*z,y,x,y+v*z),fill=lit(corner if n>3 else c,-.45)); X,Y=x+u*3-(x>0),y+v*3-(y>0); e.rectangle((X,Y,X+1,Y+1),fill=(240,243,248)); e.point((X+2,Y+2),fill=(70,74,84))
+    if n>1: [(d.rectangle((x,3,x+1,4),fill=WHITE),d.rectangle((x,59,x+1,60),fill=WHITE)) for x in range(18,48,7 if n<4 else 5)]
+    if n>3: rbox(d,2,28,61,35,METAL,.4)
+    if n>2: rbox(e,25,24,38,39,STEEL if n<6 else GOLD,.4); e.ellipse((29,27,34,32),fill=(22,24,30)); e.rectangle((31,30,32,36),fill=(22,24,30))
+    if n>5: rbox(e,5,24,14,39,GOLD,.4); rbox(e,49,24,58,39,GOLD,.4)
+    return i,o
+def taped():
+    """Two strips of tape across a crate that keeps what is in it when it is broken."""
+    i=Image.new('RGBA',(64,64)); d=ImageDraw.Draw(i)
+    for u,v,x,y in ((6,10,57,53),(57,10,6,53)):
+        m=math.hypot(x-u,y-v); a,b=(v-y)/m,(x-u)/m; q=lambda w,f=0:[(u+a*w+f,v+b*w+f),(x+a*w+f,y+b*w+f),(x-a*w+f,y-b*w+f),(u-a*w+f,v-b*w+f)]
+        d.polygon(q(7),fill=(96,80,50)); d.polygon(q(6),fill=(232,204,140)); d.polygon(q(2.2),fill=(244,222,166))
+    return i
+def drum(n):
+    """Side and lid, each as the metal and what lies on it: a hoop more with every metal, and a glass with a higher level the more fits in it. 64 x 64."""
+    c=WOOD if n==0 else lit(METAL,-.08); h=STEEL if n==0 else lit(METAL,.5); hoops=(2,2,3,4,5,6,7)[n]; i,o,l,m=(Image.new('RGBA',(64,64)) for _ in range(4)); p=i.load(); d=ImageDraw.Draw(o)
+    for x in range(64):
+        f=.42*math.cos((x/63-.32)*math.pi*1.15)-.12
+        for y in range(64): p[x,y]=lit(c,f-(.22 if n==0 and x%9==0 else 0)-(.05 if y>50 else 0))+(255,)
+        for k in range(hoops):
+            y=round(3+k*54/(hoops-1))
+            for z in range(5): p[x,min(63,y+z)]=lit(h,f*.9+(.3,.12,0,-.14,-.4)[z])+(255,)
+    d.rounded_rectangle((25,18,38,44),3,fill=(30,33,39)); d.rounded_rectangle((26,19,37,43),2,fill=(16,18,22)); top=41-round(20*(n+1)/7); d.rectangle((28,top,35,41),fill=FLUID); d.line((28,top,35,top),fill=lit(FLUID,.6)); d.line((29,top+1,29,40),fill=lit(FLUID,.4)); [d.line((34,y,35,y),fill=WHITE) for y in range(24,41,4)]
+    p=l.load()
+    for y in range(64):
+        for x in range(64): q=max(abs(x-31.5),abs(y-31.5)); p[x,y]=(lit(h,.3 if x+y<63 else -.15) if q>28 else lit(h,-.45) if q>26 else lit(c,.12-.2*(x+y)/126-(.1 if n==0 and x%9==0 else 0)))+(255,)
+    e=ImageDraw.Draw(m); k=STEEL if n<5 else GOLD; e.ellipse((35,9,52,26),fill=(40,44,52)); e.ellipse((37,11,50,24),fill=k); e.arc((37,11,50,24),140,310,fill=lit(k,.5)); e.ellipse((40,14,47,21),fill=lit(k,-.45))
+    return i,o,l,m
+def clock(t,q,k=None,leaf=False):
+    """The clock of a World Accelerator: the light behind its hand gets longer with every tier. Without k its face, with a leaf or a block for what it speeds up; with k, out of 12, only what glows in a round of the hand, and never over the leaf or block."""
+    n=min(8,TIERS.index(t)); i=Image.new('RGBA',(64,64)); p=i.load(); s=shine(q) if n>6 else (120,220,255); long=.09*n+.02; ring=STEEL if n<6 else GOLD if n==6 else (92,98,110)
+    for y in range(64):
+        for x in range(64):
+            u,v=x-31.5,y-31.5; r=math.hypot(u,v); a=(math.atan2(u,-v)/TAU)%1; w=-(u+v)/(r*1.42+.01)
+            if k is None:
+                if r<26: p[x,y]=((24,26,31) if r>25 else lit(ring,.4*w) if r>22 else (200,206,216) if 18.5<r<=21 and min(a*12%1,1-a*12%1)*r<.9 else (20,22,28))+(255,)
+            elif r<18:
+                b=(k/12-a)%1
+                if b<long and not (26<=x<=38 and 36<=y<=47): p[x,y]=mix((20,22,28),s,(1-b/long)*.9)+(255,)
+    d=ImageDraw.Draw(i); a=TAU*(k or 0)/12
+    if k is None:
+        if leaf: d.polygon(((27,45),(27,40),(31,37),(37,37),(37,41),(33,45)),fill=(90,200,90)); d.line((27,46,34,39),fill=(40,110,50))
+        else: d.rectangle((28,38,36,46),fill=(150,156,168)); d.line((28,38,36,38),fill=WHITE); d.line((28,38,28,46),fill=(206,212,222)); d.rectangle((31,41,33,43),fill=(60,64,74))
+    d.line((31.5,31.5,31.5+17*math.sin(a),31.5-17*math.cos(a)),fill=(150,156,168) if k is None else WHITE,width=2); d.rectangle((30,30,33,33),fill=(110,116,128) if k is None else s); return i
+def solar(c,t,q):
+    """More cells, and better ones: silver lines, then gold at LuV, then light. Without a tier it is the first, simple one."""
+    n=TIERS.index(t)+1 if t else 0; i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); m=(1,1,2,2,3,3,4,4,5,6)[n]; rbox(d,1,1,30,30,c); d.rectangle((3,3,28,28),fill=(20,22,28)); p=26/m
+    b=((92,98,112),(70,92,130),(52,104,190),(44,92,200),(40,76,204),(48,58,190),(62,48,176),(36,44,120),(24,70,96),(20,90,62))[n]; edge=None if n<7 else GOLD if n==7 else shine(q)
+    for y in range(m):
+        for x in range(m):
+            x0,y0,x1,y1=[round(3+z*p) for z in (x,y,x+1,y+1)]; x1-=2 if x<m-1 else 1; y1-=2 if y<m-1 else 1
+            for Y in range(y0,y1+1):
+                for X in range(x0,x1+1): i.putpixel((X,Y),lit(b,.34-.5*((X-x0)+(Y-y0))/(x1-x0+y1-y0+1)+(.22 if (X+Y+x*5+y*3)%17<2 else 0))+(255,))
+            if 0<n<5: [d.line((z,y0,z,y1),fill=lit(b,.45)) for z in range(x0+3,x1,5)]
+            if edge: d.line((x0,y0,x1,y0),fill=edge); d.line((x0,y0,x0,y1),fill=edge)
+    if n>4: [bolt(i,x,y,c) for x in (1,29) for y in (1,29)]
+    return i
+def voltage_coil(c,t,q):
+    """More turns of thinner wire around the rod, of gold at LuV and glowing from ZPM."""
+    n=min(10,TIERS.index(t)); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); w=wire(n,q); h=(5,6,6,7,8,8,9,9,10,10,11)[n]; m=(3,4,5,6,7,8,9,10,11,11,11)[n]; l=(7,6,6,5,5,4,4,3,3,3,3)[n]; s=(32-2*l)/m
+    for y in range(14,18): d.line((1,y,30,y),fill=lit(STEEL,.4-.25*(y-14)))
+    for k in range(m):
+        x=l+k*s
+        for y in range(16-h,16+h):
+            for X in range(round(x),max(round(x)+1,round(x+s)-(s>2.4))): i.putpixel((min(31,X),y),lit(w if n<7 or k%2==0 else mix(w,BLACK,.62),.62*math.cos(((y-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.2+(.12 if X==round(x) else -.08))+(255,))
+    for x in (l-2,30-l): rbox(d,x,15-h,x+3,16+h,c if n!=7 else (88,92,102))
+    return edged(i)

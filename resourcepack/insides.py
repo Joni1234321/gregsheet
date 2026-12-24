@@ -849,13 +849,14 @@ def busbar(i,y,k=None):
     """A copper bar; with k, charge runs along it to the middle."""
     for x in range(X0,X1+1):
         for v in range(3): put(i,x,y+v,lit(ENERGY,.35) if k is not None and (abs(x-31.5)+k*.75)%9<2.4 else lit(COPPER,(.3,-.05,-.35)[v]))
-def battery_buffer(k,w,h,cols,rows,gap):
+places=lambda w,h,cols,rows,gap:[(c,r,round(32-(cols*w+(cols-1)*gap)/2)+c*(w+gap),16+r*13,w,h) for r in range(rows) for c in range(cols)]
+BUFFERS={'4':places(7,22,4,1,2),'8':places(7,10,4,2,2),'16':places(3,10,8,2,1)}   # column, row and box of each battery
+def battery_buffer(k,much):
     """As many batteries as fit in it. GregTech never says how many there are or how full, so they light up in turn all the time."""
-    i=room(ENERGY,.12); left=round(32-(cols*w+(cols-1)*gap)/2)
-    for r in range(rows):
-        for c in range(cols): on=max(0,math.sin(TAU*(k/N-c/cols-r*.5))); x=left+c*(w+gap); y=16+r*13; cell(i,x,y,w,h,ENERGY,on); glow(i,x+w/2,y+h/2,w+2,ENERGY,.22*on)
+    i=room(ENERGY,.12); cols=8 if much=='16' else 4
+    for c,r,x,y,w,h in BUFFERS[much]: on=max(0,math.sin(TAU*(k/N-c/cols-r*.5))); cell(i,x,y,w,h,ENERGY,on); glow(i,x+w/2,y+h/2,w+2,ENERGY,.22*on)
     busbar(i,41,k); return i
-battery_buffer_4,battery_buffer_8,battery_buffer_16=(functools.partial(battery_buffer,w=w,h=h,cols=c,rows=r,gap=g) for w,h,c,r,g in ((7,22,4,1,2),(7,10,4,2,2),(3,10,8,2,1)))
+battery_buffer_4,battery_buffer_8,battery_buffer_16=(functools.partial(battery_buffer,much=n) for n in BUFFERS)
 def charger(k,full=False):
     t=k/N; i=room((90,220,255),.12)
     for c in range(4): cell(i,15+c*9,17,7,20,(96,226,110),level=0 if REST else 1 if full else (min(1,t/.72) if t<.84 else (1-t)/.16)*(.8+.07*c)+.1); put(i,18+c*9,40,(40,80,96) if REST or not full and (k//3+c)%4==0 else (90,220,255))
