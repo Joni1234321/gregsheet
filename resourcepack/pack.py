@@ -964,8 +964,8 @@ def pack(name,text):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f=='generators/boiler/solar'): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
-                    if body+'.png' in done and f not in SIDES: q['side']=root+body
-                    if f in SIDES: x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
+                    if f in SIDES: q['side']+='_machine'; x=re.sub('overlay_(top|side)','overlay_side',x); q['overlay_top']=q['overlay_side']=x; q['overlay_top_emissive']=q['overlay_side_emissive']=x+'_emissive'; break
+                    if body+'.png' in done: q['side']=root+body
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
