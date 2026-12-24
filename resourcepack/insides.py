@@ -556,6 +556,21 @@ def combustion(k):
     for y in range(15,P): [put(i,x,y,mix((36,38,45),mix((255,244,180),(255,120,30),min(1,abs(x-31.5)/9+.2)),f if f>.05 else 0)) for x in range(23,41)]
     if f>.3: glow(i,31.5,18,14,(255,190,80),.5*f)
     wheel(i,cx,cy,7,(92,98,112),t,hub=2); ln(i,31,P+5,X,Y,(196,202,212),2); wheel(i,X,Y,2,(214,218,226),0,hub=.8); box(i,23,P,40,P+6,(186,192,204)); [ln(i,23,P+v,40,P+v,(80,84,95)) for v in (2,4)]; box(i,29,12,34,14,(240,214,120)); return i
+def combustion_top(k):
+    """Straight down the same cylinder, in step with the sides: the piston comes up, the fuel burns under the spark plug, and it goes down into the dark."""
+    t=k/N*2%1; cx,cy,R=31.5,28.5,13; i=new(); box(i,X0,Y0,X1,Y1,(104,110,122),.06); up=wave(t,.5); r=R-1-4*(1-up); f=0 if REST else max(0,1-t*2.6)
+    for y in range(Y0,Y1+1):
+        for x in range(X0,X1+1):
+            u,v=x-cx,y-cy; q=math.hypot(u,v); l=-(u+v)/(q+1)
+            if q>R+1.6: continue
+            if q>R: put(i,x,y,lit(mix(COPPER,IRON,.35),l*.3-.12))
+            elif q>r: put(i,x,y,mix(lit((74,78,90),-l*.22-.8*(R-q)/(R-r+1)*(1-up)),(255,130,40),.7*f))
+            else:
+                c=lit((186,192,204),l*.16-.5*(1-up)+(.2 if q>r-1.1 and l>0 else -.3 if q>r-1.1 else -.22 if abs(q-r*.62)<.55 else 0)); put(i,x,y,mix(c,mix((255,246,190),(255,120,30),min(1,q/r*1.05)),min(1,f*1.25)))
+    if f>.3: glow(i,cx,cy,19,(255,190,80),.45*f)
+    for x in (17,46):
+        for y in (15,42): wheel(i,x,y,2.2,(176,182,194),0,hub=1)
+    ln(i,31,Y0,31,25,(150,58,48),2); wheel(i,cx,cy,3.4,(240,214,120),0,hub=1.8); return i
 def turbine(k,q,s):
     t=k/N; i=room(q,.12); fan(i,31.5,28.5,15.6,9,t*2/3,q,.09,4,.62); r=random.Random(2)
     for _ in range(0 if REST else 14):
@@ -894,8 +909,8 @@ def socket(text,way):
     g=amps(new(),text,way,c,c,11.4,2); o.alpha_composite(g); return o,g
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
 SLOW=set('solar assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
-AT=dict(charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
+AT=dict(charger=12,freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,combustion_top=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
 def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
-def icon(name): return picture(name,{**AT,'combustion':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
+def icon(name): return picture(name,{**AT,'combustion':1,'combustion_top':1,'fluid_solidifier':7}.get(name,4))   # for the inventory: at work, at a moment that shows what it does
 def still(name):
     global REST; REST=True; i=picture(name,AT.get(name,0)); REST=False; return i
