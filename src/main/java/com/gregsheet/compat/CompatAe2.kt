@@ -1,6 +1,7 @@
 package com.gregsheet.compat
 import appeng.api.crafting.*
 import appeng.api.stacks.*
+import appeng.client.gui.me.common.RepoSlot
 import appeng.integration.modules.jeirei.EncodingHelper
 import appeng.menu.me.items.PatternEncodingTermMenu
 import com.gregsheet.client.*
@@ -28,6 +29,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 object CompatAe2 {
     /** The fluid an ME terminal shows with this item, which only stands for it. */
     fun fluidIn(item: ItemStack) = (GenericStack.unwrapItemStack(item)?.what() as? AEFluidKey)?.let { keyOf(it.fluid) }
+
+    /** An ME terminal's own slots have a number on everything, on a single item too. */
+    fun writesCount(slot: Slot) = slot is RepoSlot
 
     /** Estimates how long an AE2 crafting plan takes, using the board pages linked to its patterns. */
     object PlanEvaluator {

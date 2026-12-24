@@ -32,19 +32,20 @@ class CompatGregtechGui : CompatGui.Handler {
     /** Chemical formulas on the tanks and item slots of a machine's window (Formulas Outside the Board in Settings), over the amount. The mixins call it. */
     object Formulas {
         fun onTank(graphics: GuiGraphics, tank: TankWidget) {
-            if (!tank.fluid.isEmpty) write(graphics, tank, StackType.FLUID, keyOf(tank.fluid.fluid), 1f)
+            if (!tank.fluid.isEmpty && inWindow(tank)) {
+                ClientFormulas.onScreen(graphics, StackType.FLUID, keyOf(tank.fluid.fluid), tank.position.x + 1, tank.position.y + 1, 1f, 10.5f)
+            }
         }
 
         /** The machine's and the player's own below. */
         fun onSlot(graphics: GuiGraphics, slot: SlotWidget) {
-            if (!slot.item.isEmpty) write(graphics, slot, StackType.ITEM, keyOf(slot.item.item), 200f)
+            if (!slot.item.isEmpty && inWindow(slot)) {
+                ClientFormulas.InInventories.inSlot(graphics, slot.item, slot.position.x + 1, slot.position.y + 1, 200f, OFF)
+            }
         }
 
         /** Only in a window: on a recipe page EMI's own slots, which lie over GregTech's, have them. */
-        fun write(graphics: GuiGraphics, slot: Widget, type: StackType, id: ResourceLocation?, z: Float) {
-            if (Minecraft.getInstance().screen !is ModularUIGuiContainer || slot.size.width != 18 || slot.size.height != 18) return
-            ClientFormulas.onScreen(graphics, type, id, slot.position.x + 1, slot.position.y + 1, z, 10.5f)
-        }
+        fun inWindow(slot: Widget) = Minecraft.getInstance().screen is ModularUIGuiContainer && slot.size.width == 18 && slot.size.height == 18
 
         /** The fluid in the tank of a machine's window at this point. */
         fun tankAt(screen: Screen?, x: Double, y: Double) =

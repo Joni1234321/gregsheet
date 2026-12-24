@@ -20,9 +20,12 @@ import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.world.SimpleContainer
-import net.minecraft.world.inventory.ChestMenu
+import net.minecraft.world.inventory.*
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.client.event.ScreenEvent
+import net.minecraftforge.common.capabilities.ForgeCapabilities
+import net.minecraftforge.fluids.FluidStack
+import net.minecraftforge.fluids.capability.IFluidHandler
 import org.lwjgl.glfw.GLFW
 import org.lwjgl.opengl.GL11
 import org.lwjgl.system.MemoryUtil
@@ -871,7 +874,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Labels on Items and Machines from the Front, on a chest that only this screen knows of. */
+    /** Labels on Items and Machines from the Front, and in the last row what cells, drums and tanks hold, on a chest that only this screen knows of. */
     fun icons() {
         val items = listOf("lv_input_bus", "mv_output_bus", "hv_input_hatch", "ev_output_hatch_4x", "ev_energy_input_hatch", "iv_energy_input_hatch_16a", "lv_macerator",
             "mv_extractor", "electric_blast_furnace", "vacuum_tube", "good_electronic_circuit", "nano_processor", "quantum_processor_mainframe", "hv_electric_motor",
@@ -879,10 +882,18 @@ class ClientCheck(val name: String, val out: Path) {
             "silicon_boule", "gear_casting_mold", "gear_extruder_mold", "copper_dust").map { id("gtceu:$it")!! }
         onPage({}) {
             shot("icons") {
-                val chest = SimpleContainer(27)
+                val chest = SimpleContainer(36)
                 items.forEachIndexed { i, it -> chest.setItem(i, ItemStack(item(it)!!, if (i % 2 == 0) 1 else 16)) }
+                fun full(name: String, fluid: String, amount: Int, count: Int = 1) = ItemStack(item(id("gtceu:$name"))!!).also {
+                    it.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).resolve().get().fill(FluidStack(fluid(id(fluid))!!, amount), IFluidHandler.FluidAction.EXECUTE)
+                    it.count = count
+                }
+                listOf(full("fluid_cell", "gtceu:hydrochloric_acid", 1000), full("fluid_cell", "gtceu:sulfuric_acid", 1000, 16),
+                    full("universal_fluid_cell", "gtceu:oxygen", 144), full("steel_fluid_cell", "gtceu:benzene", 2500), full("steel_drum", "minecraft:water", 16000),
+                    full("lv_super_tank", "gtceu:ethylene", 4_000_000), ItemStack(item(id("gtceu:hydrochloric_acid_bucket"))!!))
+                    .forEachIndexed { i, it -> chest.setItem(27 + i, it) }
                 val inventory = Minecraft.getInstance().player!!.inventory
-                Minecraft.getInstance().setScreen(ContainerScreen(ChestMenu.threeRows(0, inventory, chest), inventory, Component.literal("Check: icons")))
+                Minecraft.getInstance().setScreen(ContainerScreen(ChestMenu(MenuType.GENERIC_9x4, 0, inventory, chest, 4), inventory, Component.literal("Check: icons")))
             }
         }
         say(items.joinToString { "${it.path}=${ClientItemMarks.of(it).run { "${tier ?: ""} $text" }}" })

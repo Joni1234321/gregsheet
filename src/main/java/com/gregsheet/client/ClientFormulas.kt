@@ -19,6 +19,7 @@ import net.minecraft.world.item.*
 import net.minecraft.world.level.block.Block
 import net.minecraftforge.client.event.ContainerScreenEvent
 import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.common.capabilities.ForgeCapabilities
 import net.minecraftforge.eventbus.api.SubscribeEvent
 /**
  * The chemical formula on a tile, in the design picked in Settings (Formulas). The web board draws the same designs in draw.js, from what [json] tells it.
@@ -192,6 +193,13 @@ object ClientFormulas {
             if (Minecraft.getInstance().screen !is ClientGuiScreen) { toCorner(graphics, x, y) }
         }
 
+        /** [text] in the place of a count, smaller where it is too long for that. */
+        fun write(graphics: GuiGraphics, text: String, x: Int, y: Int, z: Float) {
+            val font = Minecraft.getInstance().font
+            val size = Math.min(size(graphics), 17f / font.width(text))
+            graphics.at(x + 17 - font.width(text) * size, y + 17 - 8 * size, size, z) { graphics.drawString(font, text, 0, 0, 0xFFFFFF) }
+        }
+
         /** An item with its formula and how many there are, as in a chest. */
         fun sample(graphics: GuiGraphics, x: Int, y: Int) {
             val copper = ItemStack(item(id("gtceu:copper_dust"))!!, 64)
@@ -219,9 +227,27 @@ object ClientFormulas {
                 for (slot in screen.menu.slots) {
                     if (!slot.isActive || !slot.hasItem()) continue
                     val fluid = if (ModCompat.isAe2Loaded()) CompatAe2.fluidIn(slot.item) else null
-                    onScreen(event.guiGraphics, if (fluid == null) StackType.ITEM else StackType.FLUID,
-                        fluid ?: keyOf(slot.item.item), slot.x, slot.y, 300f, 10.5f)
+                    if (fluid != null) { onScreen(event.guiGraphics, StackType.FLUID, fluid, slot.x, slot.y, 300f, 10.5f) }
+                    else { inSlot(event.guiGraphics, slot.item, slot.x, slot.y, 300f, toggle(ModCompat.isAe2Loaded() && CompatAe2.writesCount(slot))) }
                 }
+            }
+        }
+
+        /**
+         * A cell, drum or tank also shows what is in it: its formula, under the tier label if it has one, and how much in the place of the count, where that is
+         * free ([counted] when another mod writes one there even for a single item). A bucket or bottle always holds the same.
+         */
+        fun inSlot(graphics: GuiGraphics, item: ItemStack, x: Int, y: Int, z: Float, counted: Toggle) {
+            val id = keyOf(item.item) ?: return
+            onScreen(graphics, StackType.ITEM, id, x, y, z, 10.5f)
+            val held = attempt { item.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).resolve().orElse(null)?.getFluidInTank(0) }
+            if (held == null || held.isEmpty) return
+            if (CoreStorage.emiFormulas == ON) {
+                val labelled = CoreStorage.itemLabels == ON && ClientItemMarks.of(id).tier != null
+                graphics.layer(z) { onItem(graphics, of(Stack.fluid(keyOf(held.fluid)!!, null, 1.0)).text, x, if (labelled) y + 5 else y, 10.5f) }
+            }
+            if (counted == OFF && item.count == 1 && item.item !is BucketItem && item.item !is PotionItem) {
+                Counts.write(graphics, ClientGuiFormat.formatRecipeBatchAmount(held.amount.toDouble(), StackType.FLUID).replace(" ", ""), x, y, z)
             }
         }
     }
