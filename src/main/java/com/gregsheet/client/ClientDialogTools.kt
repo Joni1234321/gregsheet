@@ -96,6 +96,8 @@ class ClientDialogTools {
             /** These are functions of their own, so that the rows after them keep their numbers and a push into the running game is not refused. */
             fun outsideLabels() {
                 pick("outside_labels", OutsideLabels.entries, CoreStorage.settings::outsideLabels, { tr("outside_labels." + lower(it.name)) })
+                check("item_labels", CoreStorage.settings::itemLabels)
+                check("front_icons", CoreStorage.settings::frontIcons)
             }
             fun formulas() {
                 pick("formulas", FormulaLook.entries, CoreStorage.settings::formulas, { tr("formulas." + lower(it.name)) }, { look ->

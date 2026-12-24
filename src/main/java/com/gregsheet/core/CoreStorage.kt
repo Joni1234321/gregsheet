@@ -41,6 +41,8 @@ object CoreStorage {
 
     val tierLabels get() = or(settings.tierLabels, TierDesign.WIKI)
     val outsideLabels get() = or(settings.outsideLabels, OutsideLabels.EVERYWHERE)
+    val frontIcons get() = or(settings.frontIcons, ON)
+    val itemLabels get() = or(settings.itemLabels, ON)
     val formulas get() = or(settings.formulas, FormulaLook.PICTURE)
     val emiFormulas get() = or(settings.emiFormulas, ON)
     val outsideCard get() = or(settings.outsideCard, OutsideCard.ALT)
@@ -243,6 +245,9 @@ object CoreStorage {
         var typeface = Typeface.CONSOLAS
         var tierLabels = TierDesign.WIKI
         var outsideLabels = OutsideLabels.EVERYWHERE
+        /** In slots outside the board: machines from the front, and what the picture of an item doesn't tell ([com.gregsheet.client.ClientItemMarks]). */
+        var frontIcons = ON
+        var itemLabels = ON
         var formulas = FormulaLook.PICTURE
         /** Written outside the board too: in our pop-ups and lists, on EMI's pictures, in chests, inventories and machine windows. */
         var emiFormulas = ON
@@ -273,7 +278,7 @@ object CoreStorage {
         val saved get() = fields(::hasSeenWelcomePrompt, ::powerDisplayMode, ::fluidUnitMode, ::timeUnit, ::pauseGameInSingleplayer,
             ::summaryOverlayCollapsed, ::dockTab, ::boardGuiScale, ::wireAnimationMode, ::maxHarmonizeScale, ::harmonizeSurplusTolerance, ::gridSnapEnabled,
             ::typeface, ::tierLabels, ::formulas, ::emiFormulas, ::outsideCard, ::molecules, ::molecules3d, ::wireStyle, ::pipeMod, ::gtFluidPipe, ::gtItemPipe,
-            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels)
+            ::countSize, ::gridSnapSize, ::showDebugInfo, ::slowRatesAsTime, ::myTier, ::outsideLabels, ::frontIcons, ::itemLabels)
 
         fun serializeNBT(tag: CompoundTag) {
             tag.putFields(saved)

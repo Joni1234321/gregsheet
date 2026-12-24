@@ -16,8 +16,11 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
+import net.minecraft.world.SimpleContainer
+import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.client.event.ScreenEvent
 import org.lwjgl.glfw.GLFW
@@ -49,7 +52,7 @@ class ClientCheck(val name: String, val out: Path) {
 
     /** Every check; dev/check.ps1 asks for one by its name in lower case. Listed anew each time, so a live push can add one. */
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
-        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
+        ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
         ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap)
 
@@ -866,6 +869,24 @@ class ClientCheck(val name: String, val out: Path) {
                 ClientPinned.changed()
             }
         }
+    }
+
+    /** Labels on Items and Machines from the Front, on a chest that only this screen knows of. */
+    fun icons() {
+        val items = listOf("lv_input_bus", "mv_output_bus", "hv_input_hatch", "ev_output_hatch_4x", "ev_energy_input_hatch", "iv_energy_input_hatch_16a", "lv_macerator",
+            "mv_extractor", "electric_blast_furnace", "vacuum_tube", "good_electronic_circuit", "nano_processor", "quantum_processor_mainframe", "hv_electric_motor",
+            "ev_emitter", "lv_lithium_battery", "mv_sodium_battery", "epoxy_circuit_board", "ram_chip", "ram_wafer", "highly_advanced_soc", "uhpic_chip", "naquadah_wafer",
+            "silicon_boule", "gear_casting_mold", "gear_extruder_mold", "copper_dust").map { id("gtceu:$it")!! }
+        onPage({}) {
+            shot("icons") {
+                val chest = SimpleContainer(27)
+                items.forEachIndexed { i, it -> chest.setItem(i, ItemStack(item(it)!!, if (i % 2 == 0) 1 else 16)) }
+                val inventory = Minecraft.getInstance().player!!.inventory
+                Minecraft.getInstance().setScreen(ContainerScreen(ChestMenu.threeRows(0, inventory, chest), inventory, Component.literal("Check: icons")))
+            }
+        }
+        say(items.joinToString { "${it.path}=${ClientItemMarks.of(it).run { "${tier ?: ""} $text" }}" })
+        expect("tier of a Nanoprocessor", ClientItemMarks.of(id("gtceu:nano_processor")!!).tier, Voltage.HV)
     }
 
     /** Chemical formulas: Settings with the slider for item counts, its list of designs, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */

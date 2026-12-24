@@ -498,10 +498,9 @@ object ClientGui {
                     // What follows the tier has its colour.
                     out.append(Component.literal(if (i > 0) coloured.removeSuffix(tier.name) + piece else piece).withStyle(part.style))
                 }
-                val isMachine = key.size == 3 && Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.api.block.IMachineBlock"), block(id(key[1] + ":" + key[2])))
                 return when {
                     found == ON -> out
-                    isMachine -> Component.empty().append(Letters.of(tier)).append(" ").append(title)
+                    key.size == 3 && ClientItemMarks.isMachine(block(id(key[1] + ":" + key[2]))) -> Component.empty().append(Letters.of(tier)).append(" ").append(title)
                     else -> title
                 }
             }

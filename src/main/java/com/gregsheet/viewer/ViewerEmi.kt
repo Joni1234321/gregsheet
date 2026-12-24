@@ -238,8 +238,11 @@ class ViewerEmi : EmiPlugin {
             write(graphics, slot.stack, b.x() + (b.width() - 16) / 2, b.y() + (b.height() - 16) / 2, if (chance) 16f else 10.5f)
         }
 
-        /** Not where several things take turns in one picture. */
+        /** Not where several things take turns in one picture, but for circuits: any LV one is still LV. */
         fun write(graphics: GuiGraphics, shown: EmiIngredient, x: Int, y: Int, high: Float, z: Float = 300f) {
+            if (shown is TagEmiIngredient && CoreStorage.itemLabels == ON && shown.emiStacks.size > 1) {
+                Voltage.fromName(shown.key.location.path.substringAfter("circuits/", ""))?.let { ClientItemMarks.drawTier(graphics, it, x, y, z) }
+            }
             val one = shown.emiStacks.singleOrNull()?.takeIf { !it.isEmpty } ?: return
             ClientFormulas.onScreen(graphics, if (one.key is Fluid) StackType.FLUID else StackType.ITEM, one.id, x, y, z, high)
         }
@@ -830,14 +833,8 @@ class ViewerEmi : EmiPlugin {
         }
 
         /** The lowest tier that fits the slot, circuits first; null when something without a tier fits, like a wrench beside the powered ones. */
-        fun slotLevel(slot: EmiIngredient): Voltage? = slot.emiStacks.mapNotNull(::circuitLevel).minOrNull()
+        fun slotLevel(slot: EmiIngredient): Voltage? = slot.emiStacks.mapNotNull { ClientItemMarks.circuitTier(it.itemStack) }.minOrNull()
             ?: slot.emiStacks.map { part -> Voltage.entries.firstOrNull { hasWord(part.id.path, lower(it.name)) } ?: return null }.minOrNull()
-
-        /** By its tag, gtceu:circuits/iv; a circuit may be in other circuits/ tags too. */
-        fun circuitLevel(part: EmiStack): Voltage? {
-            val tags = part.itemStack.tags.toList().map { it.location.path }
-            return Voltage.entries.firstOrNull { "circuits/" + lower(it.name) in tags }
-        }
     }
 
     /**

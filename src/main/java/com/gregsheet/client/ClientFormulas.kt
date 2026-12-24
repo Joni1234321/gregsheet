@@ -15,7 +15,8 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.*
+import net.minecraft.world.level.block.Block
 import net.minecraftforge.client.event.ContainerScreenEvent
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.eventbus.api.SubscribeEvent
@@ -164,8 +165,10 @@ object ClientFormulas {
             graphics.layer(z) { onPicture(graphics, stack, x, y, high) }
         }
     }
-    fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) =
+    fun onScreen(graphics: GuiGraphics, type: StackType, id: ResourceLocation?, x: Int, y: Int, z: Float, high: Float) {
         onScreen(graphics, Stack(type, id, null, 1.0, 1.0), x, y, z, high)
+        if (type == StackType.ITEM) { ClientItemMarks.draw(graphics, id ?: return, x, y, z, high) }
+    }
 
     /** How many there are of an item, smaller than Minecraft and EMI write it (Item Count Size in Settings), so that it goes with the formula over it. */
     object Counts {
@@ -211,7 +214,7 @@ object ClientFormulas {
         @SubscribeEvent
         fun draw(event: ContainerScreenEvent.Render.Foreground) {
             val screen = event.containerScreen
-            if (CoreStorage.emiFormulas == OFF || Reflect.`is`(Reflect.cls("com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer"), screen)) return
+            if (Reflect.`is`(Reflect.cls("com.lowdragmc.lowdraglib.gui.modular.ModularUIGuiContainer"), screen)) return
             event.guiGraphics.drawManaged {
                 for (slot in screen.menu.slots) {
                     if (!slot.isActive || !slot.hasItem()) continue
@@ -231,14 +234,7 @@ object ClientFormulas {
     fun onPicture(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, high: Float = 16f): Boolean {
         val formula = of(stack)
         fun lineW(line: String, size: Float) = width(graphics, letters(line, formula.inkColor), size)
-        if (!stack.isFluid) {
-            val size = SIZES.drop(1).firstOrNull { lineW(formula.text, it) <= 16 } ?: return false
-            val left = if (high < 16) x.toFloat() else x + 16 - lineW(formula.text, size)
-            val base = if (high < 16) y + 7 * size else y + 16f
-            write(graphics, letters(formula.text, 0x1A1A1C), left + 0.6f, base + 0.6f, size)
-            write(graphics, letters(formula.text, 0xFFFFFF), left, base, size)
-            return true
-        }
+        if (!stack.isFluid) return onItem(graphics, formula.text, x, y, high)
         for (size in SIZES) {
             // Broken from the end, so that H₂SO₄ is H₂ over SO₄.
             val lines = ArrayList<String>()
@@ -257,6 +253,16 @@ object ClientFormulas {
             return true
         }
         return false
+    }
+
+    /** One line on an item: at the top left where an amount stands under it, else in the bottom right corner. */
+    fun onItem(graphics: GuiGraphics, text: String, x: Int, y: Int, high: Float): Boolean {
+        val size = SIZES.drop(1).firstOrNull { width(graphics, letters(text, 0xFFFFFF), it) <= 16 } ?: return false
+        val left = if (high < 16) x.toFloat() else x + 16 - width(graphics, letters(text, 0xFFFFFF), size)
+        val base = if (high < 16) y + 7 * size else y + 16f
+        write(graphics, letters(text, 0x1A1A1C), left + 0.6f, base + 0.6f, size)
+        write(graphics, letters(text, 0xFFFFFF), left, base, size)
+        return true
     }
 
     /** A slot tile of sulfuric acid in this design, for the list in Settings. */
@@ -278,4 +284,67 @@ object ClientFormulas {
             "onPicture" to when { stack.hasAlternatives() -> null; stack.isFluid -> "SQUARE"; else -> "CORNER" },
             "groups" to list(f.groups), "boxes" to list(f.boxes))
     }
+}
+
+/**
+ * What the pictures of items don't tell, in slots outside the board (Labels on Items in Settings): the player's own tier label in the top left corner of
+ * machines, hatches, circuits and parts, and a short name on what has no tier, as in the resource pack GTCEuM Indicators. Machines are also turned to
+ * show their front (Machines from the Front, `MixinMachineIcons`): on a tilted cube it has less than half of the slot.
+ */
+object ClientItemMarks {
+    /** [text] is "RAM" on a chip and its wafer, "T4" on an epoxy board, "Cast" on a mold, "Li" on a battery and "4A" on a hatch. */
+    class Mark(val tier: Voltage?, val text: String)
+    val marks = HashMap<ResourceLocation, Mark>()
+    val machines = HashMap<Item, Boolean>()
+
+    val BOARDS = listOf("resin", "phenolic", "plastic", "epoxy", "fiber_reinforced", "multilayer_fiber_reinforced", "wetware",
+        "carbon_mesh_reinforced", "null_infused")
+    val METALS = mapOf("cadmium" to "Cd", "lithium" to "Li", "sodium" to "Na", "vanadium" to "V", "naquadria" to "*Nq*")
+    val DOPES = mapOf("silicon" to "Si", "phosphorus" to "P", "naquadah" to "Nq", "neutronium" to "Nt", "null" to "Null")
+    val CHIPS = mapOf("ram" to "RAM", "cpu" to "CPU", "ilc" to "ILC", "nano_cpu" to "nCPU", "qbit_cpu" to "Qubit", "nand_memory" to "NAND", "nor_memory" to "NOR",
+        "ulpic" to "ULPIC", "lpic" to "LPIC", "mpic" to "MPIC", "hpic" to "HPIC", "uhpic" to "UHPIC", "uxpic" to "UXPIC", "simple_soc" to "SSoC", "soc" to "SoC",
+        "advanced_soc" to "ASoC", "highly_advanced_soc" to "HSoC", "crystal_soc" to "CSoC", "hyperdynamic_ram" to "HRAM", "multidimensional_cpu" to "MCPU")
+    val AMPS = Regex("_(\\d+[ax])$")
+
+    fun isMachine(block: Block?) = Reflect.`is`(Reflect.cls("com.gregtechceu.gtceu.api.block.IMachineBlock"), block)
+    /** By its tag, gtceu:circuits/iv; a circuit may be in other circuits/ tags too. */
+    fun circuitTier(stack: ItemStack): Voltage? {
+        val tags = stack.tags.toList().map { it.location.path }
+        return Voltage.entries.firstOrNull { "circuits/" + lower(it.name) in tags }
+    }
+
+    fun of(id: ResourceLocation) = marks.getOrPut(id) {
+        val tier = Voltage.fromName(id.path.substringBefore('_')) ?: circuitTier(ItemStack(item(id) ?: return@getOrPut Mark(null, "")))
+        Mark(tier, if (id.namespace == "gtceu" || id.namespace == "kubejs") text(id.path, tier) else "")
+    }
+    fun text(path: String, tier: Voltage?): String {
+        val kind = path.substringBeforeLast('_')
+        return when {
+            path.endsWith("_casting_mold") -> "Cast"
+            path.endsWith("_extruder_mold") -> "Extr"
+            path.endsWith("_circuit_board") ->
+                (BOARDS.indexOf(path.removeSuffix("_circuit_board").removeSuffix("_printed")) + 1).let { if (it == 0) "" else "T$it" }
+            path.endsWith("_battery") -> METALS[kind.substringAfterLast('_')].orEmpty()
+            path.endsWith("_boule") -> DOPES[kind].orEmpty()
+            path.endsWith("_wafer") -> CHIPS[kind] ?: DOPES[kind].orEmpty()
+            path.endsWith("_chip") -> CHIPS[kind].orEmpty()
+            path.endsWith("soc") -> CHIPS[path].orEmpty()
+            else -> if (tier == null) "" else AMPS.find(path)?.groupValues?.get(1)?.replace('a', 'A').orEmpty()
+        }
+    }
+
+    /** Not before a world is open, when our settings can't be read yet. The board's own pictures stay: its cards say all this. */
+    val outside get() = Minecraft.getInstance().let { it.level != null && it.screen !is ClientGuiScreen }
+    fun fromTheFront(stack: ItemStack) =
+        machines.getOrPut(stack.item) { isMachine((stack.item as? BlockItem)?.block) } && outside && CoreStorage.frontIcons == ON
+
+    fun draw(graphics: GuiGraphics, id: ResourceLocation, x: Int, y: Int, z: Float, high: Float) {
+        if (CoreStorage.itemLabels == OFF || !outside) return
+        val mark = of(id)
+        mark.tier?.let { drawTier(graphics, it, x, y, z) }
+        if (mark.text.isEmpty()) return
+        // Under the label, or in the other corner.
+        graphics.layer(z) { ClientFormulas.onItem(graphics, mark.text, x, if (mark.tier != null && high < 16) y + 5 else y, high) }
+    }
+    fun drawTier(graphics: GuiGraphics, tier: Voltage, x: Int, y: Int, z: Float) = graphics.at(x, y, 0.5f, z) { ClientGui.TierLabel.draw(graphics, tier, 0, 0) }
 }
