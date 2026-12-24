@@ -172,6 +172,29 @@ def panels(i,low=25,end=28):
         for k in range(4):
             if y<=end: tone(x+k,y-k//2,.27 if 0<k<3 else .144)
     return i
+TIERS='ULV LV MV HV EV IV LuV ZPM UV UHV UEV UIV UXV OpV MAX'.split()
+def shine(c): h,s,v=colorsys.rgb_to_hsv(*(v/255 for v in c)); return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h,min(s,.68),1))
+def armour(i,c,t,q,low=28):
+    """The higher its tier, the heavier a machine's casing: bolts, more bolts from HV, a raised frame from EV, plates on the corners from LuV, and from ZPM lines that glow in the colour of the tier's label, more of them with every tier.
+    Gives the casing and the lines alone, for the layer that shines. What lies further out than 4 pixels also shows around the picture on the front; the window on the sides leaves the seams at 8, 15 and 23 free."""
+    n=TIERS.index(t); g=none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); W,K=(255,255,255),(0,0,0); L,D=mix(c,W,.32),mix(c,K,.42); foot=low-1 if low<28 else 26
+    if n>=4:
+        for y in range(2,29):
+            for x in range(2,30):
+                if not (5<=x<=26 and 5<=y<=foot): i.putpixel((x,y),mix(i.getpixel((x,y))[:3],W,.13)+(255,))
+        d.line((5,5,26,5),fill=D); d.line((5,5,5,foot),fill=D); d.line((6,6,25,6),fill=mix(c,K,.2)); d.line((6,6,6,foot-1),fill=mix(c,K,.2)); d.line((6,foot,26,foot),fill=L); d.line((26,6,26,foot),fill=L)
+    if n>=6:
+        for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,low+(2 if low<28 else 1),1,-1),(29,low+(2 if low<28 else 1),-1,-1)):
+            for m in range(8): d.line((x,y+v*m,x+u*(8-m),y+v*m),fill=mix(c,W,.24)); d.point((x+u*(8-m),y+v*m),fill=mix(c,K,.24))
+    bolts(i,c,low)
+    if n in (3,5,6): [bolt(i,x,y,c) for x,y in ((15,2),(15,low),(2,14),(28,14))]
+    if n>=7:
+        a,b=(8,23) if n>8 else (11,20); l=[(a,3,b,3),(a,28,b,28)]+[(x,a,x,b) for x in (3,28) if n>7]
+        if n>9: a,b=(9,22) if n>10 else (12,19); l+=[(x,a,x,b) for x in (8,23)]
+        if n>12: l+=[(4,15,7,15),(24,15,27,15)]
+        for x,y,u,v in l: d.line((x+(x==u),y+(y==v),u+(x==u),v+(y==v)),fill=mix(c,K,.3))
+        for x,y,u,v in l: d.line((x,y,u,v),fill=mix(shine(q),K,.12)); e.line((x,y,u,v),fill=shine(q))
+    return i,g
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
     inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
@@ -197,6 +220,7 @@ GLASS={'gtceu:casings/transparent/'+n:q for n,q in dict(cleanroom_glass=((222,22
 GLASS.update({'kubejs:lines/prism/'+n:(c,(0,0,0,0),'') for n,c in dict(red_aligned_glass=(186,70,64),green_aligned_glass=(74,156,68),blue_aligned_glass=(78,90,190),lyso_ce_glass=(146,146,166)).items()})
 # batteries: how many cells, the tier, and the colour of the charge
 BATTERY=dict(empty_tier_i=(1,'',DARK),empty_tier_ii=(2,'',DARK),empty_tier_iii=(3,'',DARK),ev_lapotronic=(1,'EV',(204,136,236)),iv_lapotronic=(1,'IV',(110,160,255)),luv_lapotronic=(2,'LuV',(255,92,240)),zpm_lapotronic=(2,'ZPM',(88,226,216)),uv_lapotronic=(3,'UV',(84,222,96)),uhv_ultimate=(3,'UHV',(255,84,64)))
+SHINING=TIERS[7:]
 PULSE=re.compile('bioalloy$|eltz$|_active$|conduction_casing_')
 HOT=dict(cupronickel=1800,kanthal=2700,nichrome=3600,rtm_alloy=4500,hssg=5400,naquadah=7200,trinium=9001,tritanium=10800,omnic=12600)   # the heat a coil gives, in kelvin
 def heat(t):
@@ -792,7 +816,9 @@ def pack(name,text):
     for t,c in STRIPE.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        i=skin(hull(t)); j=bolts(i.copy(),i.getpixel((15,15))[:3]); put(f+'top.png',j); put(f+'bottom.png',j); put(f+'side.png',strip(bolts(i,i.getpixel((15,15))[:3],25),c)); put(f+'side_machine.png',panels(i))
+        w=hull(t); top,shining=armour(skin(w),w,t,c); side,lines=armour(skin(w),w,t,c,25)
+        for n,i in (('top',top),('bottom',top),('side',strip(side,c)),('side_machine',strip(armour(panels(skin(w)),w,t,c,25)[0],c))): put(f+n+'.png',i)
+        if t in SHINING: put(f+'lines_top.png',shining); put(f+'lines_side.png',lines)
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -894,13 +920,18 @@ def pack(name,text):
             if any(f['texture'] in('#overlay','#overlay_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
         z.writestr(M+f'template/part/{n}.json',json.dumps(j))
     models=0; root='gtceu:block/'; lit={}
+    # the lines on machines from ZPM up: a layer of their own between the casing and the picture, soft at rest and brighter while the machine runs
+    lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines_top' if f in ('up','down') else '#lines_side','cullface':f} for f in ('north','south','west','east','up','down')}}
+    for t in map(str.lower,SHINING):
+        n=f'assets/gtceu/models/block/casings/voltage/{t}.json'; j=json.loads(G.read(n)); e=json.loads(G.read(M+'template/sided/sided.json'))['elements']; e.insert(1,lines(IDLE_LIGHT)); j['textures'].update({f'lines_{k}':f'{root}casings/voltage/{t}/lines_{k}' for k in ('top','side')}); z.writestr(n,json.dumps({**j,'elements':e}))
     def light(parent,level):
         """A machine's base model again, with its glowing layer at this light."""
         if (parent,level) not in lit:
-            p=parent
+            p,t=parent,parent.rsplit('/',1)[1]
             while 'elements' not in (j:=json.loads(G.read(f'assets/gtceu/models/{p[6:]}.json'))): p=j['parent']
             for e in j['elements']:
                 if 'forge_data' in e: e['forge_data']={'block_light':level,'sky_light':0}
+            if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING): j['elements'].insert(1,lines(level))
             lit[parent,level]=f'{root}lit/{parent[len(root):]}_{level}'; z.writestr(f'assets/gtceu/models/{lit[parent,level][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
         return lit[parent,level]
     # hatches that share one picture in GregTech get one each, and all glow alike
