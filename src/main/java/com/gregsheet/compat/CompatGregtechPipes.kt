@@ -95,8 +95,9 @@ object CompatGregtechPipes {
             return when {
                 mark == Mark.RING && this == IDLE -> Shine(DRY, 0, OFF, DRY)
                 // The edge stands out from the fluid, so that it can be told from a pipe of the same colour. A black fluid cannot get brighter, its edge does.
-                mark == Mark.RING && FluidLights.isDark(fluid) -> Shine(fluid, 5 * (ordinal - 1), OFF, FastColor.ARGB32.lerp(.2f + .2f * ordinal, DRY, PALE))
-                mark == Mark.RING -> Shine(FastColor.ARGB32.lerp(.2f + .2f * ordinal, DRY, fluid), 5 * (ordinal - 1), OFF, DRY)
+                mark == Mark.RING && FluidLights.isDark(fluid) -> Shine(fluid, 2 * (ordinal - 1), OFF, FastColor.ARGB32.lerp(.2f + .125f * ordinal, DRY, PALE))
+                // Full ones are far from the brightest there is: pipes are full most of the time, and white steam lit up every block of them.
+                mark == Mark.RING -> Shine(FastColor.ARGB32.lerp(.2f + .125f * ordinal, DRY, fluid), 2 * (ordinal - 1), OFF, DRY)
                 this == FULL -> Shine(strong, glow, OFF)
                 // A cable's line keeps the metal's colour. On a bare wire that would hardly show; it is yellow, half as dark, as dark yellow is a muddy green.
                 mark == Mark.LINE -> Shine(strong, glow, ON)
