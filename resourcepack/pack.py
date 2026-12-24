@@ -58,7 +58,27 @@ def sign2(k):
     elif k=='muffler':
         for y in (3,8,13): r(2,y,17,y+2)
     return i
+W_,S_,D_,K_=(228,234,241),(164,174,188),(98,107,122),(30,33,39)
 LIGHTG,DARKG,ORANGE,BLUE,YELLOW=(216,222,229),(38,42,48),(255,138,36),(56,150,255),(255,210,56)
+def points(i,c,way,shift=0,sides='across down'):
+    """The arrows at the edges: pointing in for input, out for output. The same on hatches and covers."""
+    d=ImageDraw.Draw(i)
+    for n in range(4):
+        a=(4+n if way=='in' else 7-n)-shift; l,r=12+n,19-n
+        for q in ((a,l,a,r),(31-a,l,31-a,r))*('across' in sides)+((l,a,r,a),(l,31-a,r,31-a))*('down' in sides): d.rectangle(q,fill=c+(255,))
+    return i
+BIG=dict(zip('0123456789K','0E11111111110E 040C040404040E 0E11010608101F 0E11010601110E 02060A121F0202 1F101E0101110E 0608101E11110E 1F010204080808 0E11110E11110E 0E11110F01020C 11121418141211'.split()))
+SMALL=dict(zip('0123456789K','75557 26227 71747 71317 55711 74717 74757 71122 75757 75717 55655'.split()))
+def number(i,text,c,x=16,y=16,edge=K_,small=None):
+    """How much, in the middle at x, y: letters of 5 by 7, or 3 by 5 when small or three of them, each dot two by two pixels, with a dark edge."""
+    small=len(text)>2 if small is None else small; w,h,step=(3,5,1) if small else (5,7,2); m=Image.new('L',i.size,0); d=ImageDraw.Draw(m); left=x-(len(text)*(w+1)-1)
+    for n,k in enumerate(text):
+        for r in range(h):
+            row=int((SMALL if small else BIG)[k][r*step:r*step+step],16)
+            for q in range(w):
+                if row>>(w-1-q)&1: X,Y=left+2*(n*(w+1)+q),y-h+2*r; d.rectangle((X,Y,X+1,Y+1),fill=255)
+    if edge: stamp(i,m.filter(ImageFilter.MaxFilter(3)),(0,0),edge)
+    stamp(i,m,(0,0),c); return i
 def hatch(col,k='pipe'):
     """The same in every style, as simple as GT Revival's: a square with arrows at the edges, a ring for energy, a wrench."""
     i=plate(col,.16); g=none(); d=ImageDraw.Draw(i); e=ImageDraw.Draw(g); kind,_,more=k.partition(' '); pale=min(col)>200; LIGHTG,YELLOW=((92,98,108),(224,160,0)) if pale else ((216,222,229),(255,210,56))
@@ -67,16 +87,10 @@ def hatch(col,k='pipe'):
         if more=='4x': d.rectangle((15,11,16,20),fill=LIGHTG); d.rectangle((11,15,20,16),fill=LIGHTG)
         if more=='9x':
             for q in (13,17): d.rectangle((q,11,q+1,20),fill=LIGHTG); d.rectangle((11,q,20,q+1),fill=LIGHTG)
-        if kind!='pipe':
-            c=(ORANGE if 'item' in kind else BLUE)+(255,)
-            for n in range(4):
-                a=4+n if 'in' in kind.split('_')[1] else 7-n; l,r=12+n,19-n
-                for q in ((l,a,r,a),(l,31-a,r,31-a),(a,l,a,r),(31-a,l,31-a,r)): e.rectangle(q,fill=c)
+        if kind!='pipe': points(g,ORANGE if 'item' in kind else BLUE,kind.split('_')[1])
     elif kind in('energy','energy_out'):
-        y=YELLOW+(255,); a=dict([('',10),('4A',8),('16A',6)])[more]; e.ellipse((a,a,31-a,31-a),fill=y)
-        if kind=='energy': e.ellipse((a+3,a+3,28-a,28-a),fill=(0,0,0,0))
-        if more and kind=='energy': e.rectangle((15,a+2,16,29-a),fill=y); e.rectangle((a+2,15,29-a,16),fill=y)
-        if more=='16A': e.ellipse((12,12,19,19),fill=y)
+        y=YELLOW+(255,); a=4 if more else 10; e.ellipse((a,a,31-a,31-a),fill=y)
+        if kind=='energy': e.ellipse((a+3,a+3,28-a,28-a),fill=K_+(255,) if more else (0,0,0,0))
     elif kind=='maintenance': s_=sign2('maintenance'); stamp(i,s_,(6,6),LIGHTG)
     elif kind=='muffler':
         d.ellipse((7,7,24,24),fill=LIGHTG); d.ellipse((9,9,22,22),fill=DARKG)
@@ -85,7 +99,6 @@ def hatch(col,k='pipe'):
 TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
 STRIPE.update(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0))
 
-W_,S_,D_,K_=(228,234,241),(164,174,188),(98,107,122),(30,33,39)
 def shade(i,push=1.0):
     """Light from the top left: every patch of one colour goes from light to dark, with a dark right edge."""
     s=i.load(); o=i.copy(); p=o.load(); W,H=i.size
@@ -160,9 +173,9 @@ def heat(t):
         if t<=b: return mix(c,e,max(0,t-a)/(b-a))
     return l[-1][1]
 def coil(c,glow=None,dim=0):
-    """Four rods in a dark frame; with a glow only the rods and their light on the frame, for the layer that shines."""
-    i,b=(none(),mix(glow,(0,0,0),dim)) if glow else (skin(mix(c,(30,30,34),.72),.16,.05),c); d=ImageDraw.Draw(i)
-    for y in (5,12,19,26):
+    """Four rods in a dark frame, of one colour or of four; with a glow only the rods and their light on the frame, for the layer that shines."""
+    many=isinstance(c,list); i=none() if glow else skin(mix((120,124,134) if many else c,(30,30,34),.72),.16,.05); d=ImageDraw.Draw(i)
+    for y,b in zip((5,12,19,26),[mix(glow,(0,0,0),dim)]*4 if glow else c if many else [c]*4):
         for o,q in ((-1,mix(b,(255,255,255),.3)),(0,b),(1,mix(b,(0,0,0),.3)),(2,mix(b,(18,18,21),.72) if glow else (18,18,21))): d.line((3,y+o,28,y+o),fill=q)
         if glow: d.line((3,y-2,28,y-2),fill=mix(b,(18,18,21),.72))
     return i
@@ -431,8 +444,8 @@ def frames(name,n=8):
 def calm(i):
     """Glowing pictures: white steel a little darker, or shaders turn it into one white spot."""
     o=i.copy(); p=o.load()
-    for y in range(16):
-        for x in range(16):
+    for y in range(o.height):
+        for x in range(o.width):
             r,g,b,a=p[x,y]
             if a and min(r,g,b)>150 and max(r,g,b)-min(r,g,b)<45: p[x,y]=(round(r*.92),round(g*.93),round(b*.95),a)
     return o
@@ -457,6 +470,123 @@ def window(name,state,k=0):
         for y in range(Y,Y+h): px[X,y]=mix(px[X,y][:3],(255,255,255),s)+(255,)
     if state=='pause': ImageDraw.Draw(glow).rectangle((36,19,37,20),fill=RED)
     return wall,glow
+# Every coil block's own colour, as far apart as they go
+COILS=dict(cupronickel=(236,124,48),kanthal=(246,208,60),nichrome=(246,132,186),rtm_alloy=(62,104,246),hssg=(76,196,92),naquadah=(74,78,90),trinium=(168,78,238),tritanium=(228,34,34),
+    molybdenum_disilicide=(150,98,58),tungstensteel=(48,200,208),superconductor=(240,243,248))
+ITEM,ENDER,VIOLET,LASER,DATA=(255,150,50),(26,150,126),(178,92,250),(255,72,64),(60,214,196)
+def mark(m):
+    """What covers and the rarer hatches show, 16 x 16. Orange is items, blue is fluids, yellow is energy."""
+    i=Image.new('RGBA',(16,16),(0,0,0,0)); d=ImageDraw.Draw(i); R=lambda c,*q:d.rectangle(q,fill=c); E=lambda c,*q:d.ellipse(q,fill=c); T=lambda c,*q:d.polygon(q,fill=c); hi=lambda c:mix(c,(255,255,255),.5); lo=lambda c:mix(c,(0,0,0),.4); RED_,GOLD,PIT=(255,64,56),(255,206,72),(12,13,17)
+    def cube(x,y,n,c=ITEM): R(c,x,y,x+n,y+n); R(hi(c),x,y,x+n,y+n//3); R(lo(c),x+n//2,y+n//3+1,x+n//2+(n>6),y+n//3+2)
+    def drop(x,y,c=BLUE): T(c,(x+3,y),(x+4,y),(x+7,y+5),(x,y+5)); E(c,x,y+3,x+7,y+10); R(hi(c),x+2,y+5,x+2,y+8)
+    def bolt(x,y): T(YELLOW,(x+5,y),(x,y+6),(x+3,y+6),(x+1,y+11),(x+7,y+4),(x+4,y+4),(x+7,y))
+    kind,_,what=m.partition(' ')
+    if kind=='conveyor': R(D_,0,9,15,14); [E(S_,x,9,x+5,14) for x in (0,5,10)]; [R(K_,x+2,11,x+3,12) for x in (0,5,10)]; cube(4,1,7)
+    elif kind=='pump': drop(4,2)
+    elif kind=='arm': R(S_,1,13,8,15); R(W_,3,5,5,13); R(W_,3,3,12,5); E(S_,2,2,6,6); R(D_,4,4,4,4); R(S_,11,5,13,6); R(S_,10,7,10,9); R(S_,14,7,14,9); cube(10,10,5)
+    elif kind=='filter':
+        c=BLUE if 'fluid' in what else ITEM; T(W_,(0,1),(15,1),(15,3),(9,9),(9,15),(6,13),(6,9),(0,3)); R(c,2,2,13,3); R(c,4,4,11,4); R(c,5,5,10,5)
+        if 'tag' in what: [R(GOLD,*q) for q in ((11,8,11,14),(14,8,14,14),(10,9,15,9),(10,13,15,13))]
+        if 'smart' in what: E(GOLD,10,9,15,14); R(PIT,12,11,13,12)
+    elif kind=='detector':
+        if what=='item': cube(3,3,9)
+        elif what=='fluid': drop(4,2)
+        elif what=='energy': bolt(4,2)
+        elif what=='activity': T((90,232,120),(4,2),(5,2),(12,7),(12,8),(5,13),(4,13))
+        elif what=='maintenance': d.line((3,12,10,5),fill=W_,width=3); E(W_,8,1,14,7); T((0,0,0,0),(11,4),(15,0),(15,4)); R((0,0,0,0),11,0,13,3); E(W_,1,10,5,14); R(PIT,3,12,3,12)
+    elif kind=='voiding': R(S_,2,2,13,3); R(S_,6,0,9,1); T(S_,(3,5),(12,5),(11,15),(4,15)); [R(D_,x,6,x,14) for x in (5,10)]; (cube(6,7,3) if what=='item' else [E(BLUE,6,9,9,12),R(BLUE,7,7,8,9)])
+    elif kind=='ender': c=dict(item=ITEM,fluid=BLUE,redstone=RED_)[what]; E(lo(ENDER),0,0,15,15); E(ENDER,1,1,14,14); E(hi(ENDER),3,2,7,5); E(PIT,4,4,11,11); (cube(5,5,5) if what=='item' else E(c,5,5,10,10))
+    elif kind=='shutter': [(R(S_,0,y,15,y+2),R(D_,0,y+3,15,y+3)) for y in (0,4,8,12)]
+    elif kind=='controller': R(D_,2,10,13,15); R(S_,3,11,12,14); R(PIT,7,12,8,13); d.line((8,12,12,3),fill=W_,width=2); E(RED_,10,0,14,4)
+    elif kind=='storage': c=(196,132,62); R(c,1,2,14,14); R(hi(c),1,2,14,4); R(lo(c),1,7,14,7); R(W_,6,6,9,9); R(PIT,7,7,8,8)
+    elif kind=='crafting': c=(196,132,62); R(c,0,0,15,15); [R(PIT,x,y,x+2,y+2) for x in (2,6,11) for y in (2,6,11)]
+    elif kind=='water': drop(4,0); R(W_,2,12,13,12); E(W_,0,10,7,15); E(W_,8,10,15,15); E(PIT,2,12,5,13); E(PIT,10,12,13,13)
+    elif kind=='monitor': R(S_,0,1,15,12); R(PIT,1,2,14,11); R(S_,5,13,10,14); [R((90,232,120),2,y,x,y) for y,x in ((4,10),(6,12),(8,7))]
+    elif kind=='wireless': R(S_,7,6,8,15); R(S_,5,14,10,15); E(ITEM,6,4,9,7); [d.arc(q,a,b,fill=ITEM) for q in ((3,1,12,10),(0,-2,15,13)) for a,b in ((145,215),(325,35))]
+    elif kind=='crystal': c=W_ if what else VIOLET; T(c,(7,1),(8,1),(12,6),(12,8),(8,14),(7,14),(3,8),(3,6)); T(hi(c) if not what else (255,255,255),(7,2),(7,8),(4,7)); T(lo(c) if not what else S_,(8,8),(11,7),(8,13))
+    elif kind=='pattern': [(R(VIOLET,x,y,x+3,y+3),R(hi(VIOLET),x,y,x+3,y)) for x in (1,6,11) for y in (1,6,11)]
+    elif kind=='proxy': [(R(VIOLET,x,y,x+6,y+6),R(hi(VIOLET),x,y,x+6,y),R(PIT,x+2,y+2,x+4,y+4)) for x,y in ((0,0),(9,9))]; d.line((5,5,10,10),fill=W_,width=2)
+    elif kind=='stick': R(D_,4,0,11,15); R(S_,5,0,10,2); R(DATA,5,5,10,12); [R(K_,6,y,9,y) for y in (7,9)]; R(hi(DATA),5,5,10,5)
+    elif kind=='bits':
+        for x,y,k in ((1,1,1),(5,1,0),(11,1,1),(1,9,0),(7,9,1),(11,9,0)): R(DATA,x,y,x+(k==0)*3,y+5); k or R(PIT,x+1,y+1,x+2,y+4)
+    elif kind=='chip': [(R(GOLD,k,0,k,15),R(GOLD,0,k,15,k)) for k in (4,7,8,11)]; R((52,60,74),2,2,13,13); R(DATA,5,5,10,10); R(hi(DATA),5,5,10,5)
+    return i
+def lay(i,s,at=(8,8)): a=s.getchannel('A').point(lambda v:255*(v>0)); i.paste(Image.new('RGBA',s.size,(14,15,19,255)),(at[0]+1,at[1]+1),a); i.alpha_composite(calm(shade(s)),at); return i
+MOVES={'conveyor':ORANGE,'arm':ORANGE,'pump':BLUE}
+COVERS=dict(filter='filter item',item_filter='filter item',fluid_filter='filter fluid',ore_dictionary_filter='filter item tag',smart_item_filter='filter item smart',shutter='shutter',machine_controller='controller',storage='storage',crafting='crafting',infinite_water='water',
+    computer_monitor='monitor',wireless_transmitter='wireless',**{f'{k}_detector':'detector '+k for k in ('item','fluid','energy','activity','maintenance')},**{f'{k}_voiding':'voiding '+k for k in ('item','fluid')},**{f'ender_{k}_link':'ender '+k for k in ('item','fluid','redstone')})
+def cover(name,way=None,k=0,more=False):
+    """A cover: its picture on a dark plate with a steel rim. What moves things has arrows, which slide the way it moves them; detectors have a red rim, filters and voiding the colour of what they are for, and advanced ones a gold plus."""
+    i=none(); d=ImageDraw.Draw(i)
+    if way: d.rectangle((7,7,24,24),fill=K_); d.rectangle((7,7,24,24),outline=(58,63,74)); lay(i,mark(name)); return points(i,MOVES[name],way,(2,1,0,0)[k] if way=='in' else (0,1,2,2)[k])
+    m=COVERS[name]; rim=(214,54,48) if 'detector' in m else BLUE if 'fluid' in m else ORANGE if 'item' in m else (214,54,48) if 'redstone' in m else (150,158,172)
+    d.rounded_rectangle((3,3,28,28),3,fill=mix(rim,(0,0,0),.45)); d.rounded_rectangle((3,3,27,27),3,fill=rim); d.line((5,3,25,3),fill=mix(rim,(255,255,255),.45)); d.line((3,5,3,25),fill=mix(rim,(255,255,255),.3)); d.rounded_rectangle((5,5,26,26),2,fill=K_); d.line((6,5,25,5),fill=(16,17,21)); lay(i,mark(m))
+    if more: d.rectangle((20,2,29,11),fill=K_); d.rectangle((24,3,25,10),fill=(255,214,70)); d.rectangle((21,6,28,7),fill=(255,214,70))
+    return i
+def item(i,c=(104,111,124)):
+    """The same picture as an item: on a steel plate, a little wider than the cover's own."""
+    o=none(); d=ImageDraw.Draw(o); d.rounded_rectangle((0,0,31,31),4,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((0,0,30,30),4,fill=mix(c,(255,255,255),.3)); d.rounded_rectangle((1,1,30,30),4,fill=c); o.alpha_composite(i); return o
+def wheel(n,r,r2,hole):
+    """A gear, drawn eight times as large and then made small, so that its teeth are all alike."""
+    m=Image.new('L',(256,256),0); d=ImageDraw.Draw(m); at=lambda q,b:(128+8*q*math.cos(b),128+8*q*math.sin(b)); w=math.pi/n*.62
+    for a in range(n): b=2*math.pi*a/n; d.polygon([at(r-1,b-w*1.25),at(r2,b-w*.8),at(r2,b+w*.8),at(r-1,b+w*1.25)],fill=255)
+    for q,c in ((r,255),(hole,0)): d.ellipse((128-8*q,128-8*q,128+8*q,128+8*q),fill=c)
+    return m.resize((32,32),Image.BOX).point(lambda v:255*(v>127))
+def shape(m):
+    """The hollow in a mold."""
+    i=Image.new('L',(32,32),0); d=ImageDraw.Draw(i); r=lambda *a,f=255:d.rectangle(a,fill=f); e=lambda *a,f=255:d.ellipse(a,fill=f); p=lambda *a,f=255:d.polygon(a,fill=f)
+    if m.endswith('_pipe'):
+        a,b=dict(tiny=(3,1),small=(5,2),normal=(7,4),large=(9,6),huge=(11,8))[m[:-5]]; r(16-a,16-a,15+a,15+a); r(16-b,16-b,15+b,15+b,f=0)
+    elif m=='anvil': r(6,8,25,13); p((3,8),(8,8),(8,13)); r(12,14,19,19); r(8,20,23,24)
+    elif m=='ball': e(6,6,25,25)
+    elif m=='block': r(7,7,24,24)
+    elif m=='bottle': r(13,4,18,8); p((13,9),(18,9),(23,15),(8,15)); r(8,15,23,26)
+    elif m=='cylinder': e(8,4,23,11); r(8,8,23,23); e(8,20,23,27); d.arc((8,4,23,11),0,180,fill=0)
+    elif m=='gear': return wheel(8,8.5,13,4)
+    elif m=='small_gear': return wheel(6,5.5,9,2)
+    elif m=='rotor':
+        for a in range(4): b=math.pi/2*a; p(*[(15.5+q*math.cos(b+s),15.5+q*math.sin(b+s)) for q,s in ((3,-.5),(12.5,-.12),(12.5,.62),(4,.9))])
+        e(11,11,20,20); e(14,14,17,17,f=0)
+    elif m=='ingot': p((9,10),(22,10),(27,22),(4,22))
+    elif m=='nugget': p((13,11),(18,11),(21,15),(20,20),(12,21),(10,16))
+    elif m=='plate': r(4,12,27,19)
+    elif m=='foil': r(4,15,27,16)
+    elif m=='name': [r(6,y,x,y+2) for y,x in ((8,25),(14,21),(20,24))]
+    elif m=='pill': d.line((11,20,20,11),fill=255,width=8); e(6,16,14,25); e(17,6,25,15); d.line((13,12,19,18),fill=0)
+    elif m=='bolt': r(10,8,21,12); r(14,13,17,24)
+    elif m=='cell': d.rounded_rectangle((9,5,22,26),3,fill=255); d.rounded_rectangle((12,8,19,23),2,fill=0)
+    elif m=='ring': e(5,5,26,26); e(9,9,22,22,f=0)
+    elif m=='rod': d.line((8,23,23,8),fill=255,width=5)
+    elif m=='wire': [e(x,y,x+5,y+5) for x,y in ((7,7),(19,7),(7,19),(19,19),(13,13))]
+    return i
+def mold(m,c):
+    """A mold: casting is blue, since a fluid runs in, and extruding orange, since items go in. The hollow is dark, with light on its lower edge."""
+    i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((1,1,30,30),4,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((1,1,29,29),4,fill=mix(c,(255,255,255),.45))
+    for y in range(2,30): d.line((2+(y in(2,29)),y,29-(y in(2,29)),y),fill=mix(mix(c,(255,255,255),.14),mix(c,(0,0,0),.12),(y-2)/27))
+    s=shape(m); light=Image.new('L',(32,32),0); light.paste(s,(1,1)); stamp(i,light,(0,0),mix(c,(255,255,255),.6)); stamp(i,s,(0,0),mix(c,(0,0,0),.82)); return i
+def circuit(n):
+    """A programmed circuit is its number; the tens have a colour of their own."""
+    c=((22,122,84),(38,88,186),(128,62,176),(184,64,40))[n//10]; i=none(); d=ImageDraw.Draw(i)
+    for x in (5,11,17,23): d.rectangle((x,1,x+3,30),fill=(214,176,74)); d.line((x+3,1,x+3,30),fill=(140,108,40))
+    d.rounded_rectangle((1,4,30,27),3,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((1,4,29,26),3,fill=mix(c,(255,255,255),.35))
+    for y in range(5,27): d.line((2,y,29,y),fill=mix(mix(c,(255,255,255),.08),mix(c,(0,0,0),.22),(y-5)/21))
+    return number(i,str(n),(255,255,255),16,16,mix(c,(0,0,0),.7))
+def parallel(text,on):
+    """The parallel hatch: how many at once, between two lines side by side. It lights up while its machine runs."""
+    i,_=plated(None); c=(120,236,255) if on else (150,178,190); d=ImageDraw.Draw(i); g=none(); [q.rectangle((7,y,24,y+1),fill=c) for q in (d,ImageDraw.Draw(g)) for y in (6,24)]; number(i,text,c); return i,number(g,text,c,edge=None)
+def laser(text,way):
+    """A laser hatch: a red lens, arrows for in or out, and its amps."""
+    i,g=none(),none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); d.rounded_rectangle((3,2,28,29),3,fill=(58,63,74)); d.rounded_rectangle((4,3,27,28),3,fill=K_)
+    for q in (d,e):
+        q.ellipse((11,4,20,13),fill=LASER); q.ellipse((13,6,18,11),fill=(255,214,204))
+        for n in range(4):
+            for a in ((5+n,) if way=='in' else (8-n,)): q.rectangle((a,5+n,a,12-n),fill=LASER); q.rectangle((31-a,5+n,31-a,12-n),fill=LASER)
+    number(i,text,(255,255,255),16,21); return i,g
+def boxed(pic,colour=None,frame=LIGHTG,fill=DARKG):
+    """A hatch with a picture in its square."""
+    i=none(); d=ImageDraw.Draw(i); d.rectangle((7,7,24,24),fill=frame); d.rectangle((8,8,23,23),fill=fill); i=shade(i,.8); i.alpha_composite(shade(mark(pic)),(8,8))
+    for side,c,way in colour or (): points(i,c,way,1,side)
+    return i
 plate=lambda c,edge=0:none()   # hatches are drawn on nothing; the casing below is its own picture
 flat=lambda:plated(None)[0]
 # How bright the pictures glow, of 15. Shaders make full light about twice as bright as the picture itself: colours turn white, and idle machines shone like running ones.
@@ -562,7 +692,7 @@ def pack(name,text):
         if re.fullmatch(r'casings/(solid/machine_casing_\w+|gcym/\w+_casing|mechanic/machine_casing_turbine_\w+|steam/(bronze|steel)/\w+)',q): m=re.sub(r'.*/|machine_casing_|_casing$','',q); put(q+'.png',wall(WALLS.get(m) or rich(mean(G.read(n))),WALL.get(m,'b'),rich(mean(G.read(n),.35))))
         m=re.fullmatch(r'(casings/coils/machine_coil_\w+?)(_bloom)?',q)
         if m and P+m[1]+'.png' in have:
-            c,t=rich(mean(G.read(P+m[1]+'.png')),1.5,1.25),heat(HOT.get(m[1][27:],4500)); put(q+'.png',*((film([coil(c,t),coil(c,t,.2)]),moves(24,True)) if m[2] else (coil(c),)))
+            c,t=COILS[m[1][27:]],heat(HOT.get(m[1][27:],4500)); put(q+'.png',*((film([coil(c,t),coil(c,t,.2)]),moves(24,True)) if m[2] else (coil(c),)))
     # casings that do something: pipes, gearboxes, fireboxes, fans, computers and the like, and what moves or shines while they run
     own=lambda c,n: rich(mean(G.read(P+'casings/'+(c or n)+'.png'))) if c is None or isinstance(c,str) else c
     for n,(parts,c,q) in WORKS.items():
@@ -591,20 +721,65 @@ def pack(name,text):
     for n,(cells,t,q) in BATTERY.items():
         c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c,25 if t else 28) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
         put(f'casings/battery/{n}/side.png',film([strip(i,STRIPE[t]) for i in l]) if t else l[0],moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
-    b=lambda n:open(os.path.join(KUBE,f'kubejs/textures/block/coil/omnic_matrix/{n}.png'),'rb').read(); c,t=rich(mean(b('coil')),1.5,1.25),heat(HOT['omnic']); put('assets/kubejs/textures/block/coil/omnic_matrix/coil.png',coil(c)); put('assets/kubejs/textures/block/coil/omnic_matrix/coil_bloom.png',film([coil(c,t),coil(c,t,.2)]),moves(24,True))
+    c,t=[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],heat(HOT['omnic']); put('assets/kubejs/textures/block/coil/omnic_matrix/coil.png',coil(c)); put('assets/kubejs/textures/block/coil/omnic_matrix/coil_bloom.png',film([coil(c,t),coil(c,t,.2)]),moves(24,True))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
     for k in ('pipe','pipe 4x','pipe 9x'): put(H+k.replace(' ','_')+'.png',base(k))
+    for amp in ('1a','2a','4a','8a','16a','64a'): put(H+f'energy_{amp}_tinted.png',clear)
     for side in ('in','out'):
         put(H+f'pipe_{side}_emissive.png',clear); a,b=arrows('item_'+side),arrows('fluid_'+side); dual=b.copy(); dual.paste(a.crop((8,0,24,32)),(8,0))
         for n,i in (('item',a),('fluid',b),('dual',dual)): put(H+f'{n}_hatch_{side}put.png',i)
         for amp in ('1a','2a','4a','8a','16a','64a'):
-            i=shade(over(*hatch((0,0,0),('energy' if side=='in' else 'energy_out')+{'1a':'','2a':' 4A','4a':' 4A'}.get(amp,' 16A'))),.8); put(H+f'energy_{amp}_{side}.png',i); put(H+f'energy_{amp}_{side}_emissive.png',i); put(H+f'energy_{amp}_tinted.png',clear)
+            i=shade(over(*hatch((0,0,0),('energy' if side=='in' else 'energy_out')+(amp!='1a')*' amps')),.8)
+            if amp!='1a': number(i,amp[:-1],*((YELLOW,16,16,None) if side=='in' else (K_,16,16,None)),True)
+            put(H+f'energy_{amp}_{side}.png',i); put(H+f'energy_{amp}_{side}_emissive.png',i)
     wrench=base('maintenance'); put(H+'maintenance.png',wrench); put(H+'maintenance_configurable.png',wrench); put(H+'muffler.png',base('muffler'))
     lamp=none(); ImageDraw.Draw(lamp).rectangle((5,5,9,9),fill=LAMP+(255,)); lamp=shade(lamp); put(H+'maintenance_full_auto.png',over(wrench,lamp)); put(H+'maintenance_full_auto_emissive.png',lamp)
+    tape=wrench.copy(); d=ImageDraw.Draw(tape); [d.line((4,9+y,27,18+y),fill=c) for y,c in ((0,(250,232,180)),(1,(232,204,140)),(2,(232,204,140)),(3,(232,204,140)),(4,(232,204,140)),(5,(168,138,82)))]; put(H+'maintenance_taped.png',tape); put(H+'maintenance_cleaning.png',lay(wrench.copy(),mark('pump').crop((3,1,13,14)),(19,17))); put(H+'maintenance_cleaning_emissive.png',clear)
+    # parallel, laser, ME and data hatches, and the rotor in its holder
+    for n,much in enumerate(('4','16','64','256','1K','4K'),1):
+        f=('assets/monilabs/textures/block/' if n>4 else '')+f'machines/parallel_hatch_mk{n}/overlay_front'; (i,_),(j,g)=parallel(much,False),parallel(much,True); put(f+'.png',i); put(f+'_active.png',j); put(f+'_emissive.png',clear); put(f+'_active_emissive.png',g)
+    put(H+'laser_base.png',clear); put(H+'laser_tinted.png',clear)
+    for side,way in (('source','out'),('target','in')):
+        for amp,much in (('','256'),('_256a','256'),('_1024a','1K'),('_4096a','4K')): i,g=laser(much,way); put(H+f'laser_{side}{amp}.png',i); put(H+f'laser_{side}{amp}_emissive.png',g)
+    A='overlay/appeng/me_'; both=lambda c,way:(('across down',c,way),)
+    for n,c in (('bus',ORANGE),('hatch',BLUE)):
+        for way in ('in','out'): put(A+f'{way}put_{n}.png',boxed('crystal',both(c,way)))
+        put(A+f'stocking_input_{n}.png',boxed('crystal white',both(c,'in'),(226,190,255),(128,56,190)))
+    mixed=(('across',BLUE,'in'),('down',ORANGE,'in')); put(A+'buffer_hatch.png',boxed('pattern',mixed)); put(A+'buffer_hatch_proxy.png',boxed('proxy',mixed))
+    for n,i in (('data_hatch',boxed('stick')),('data_hatch_creative',boxed('stick',None,(255,120,220))),('data_hatch_optical',boxed('bits')),*((f'{k}_{way}',boxed(m,both(DATA,way))) for k,m in (('optical','bits'),('computation','chip')) for way in ('in','out'))): put(H+n+'.png',i); put(H+n+'_emissive.png',clear)
+    T_='multiblock/large_turbine/'
+    def big_wheel(k):
+        """The rotor, 96 x 96 over three by three blocks, in greys: the game colours it like its metal."""
+        m=Image.new('RGBA',(384,384),(0,0,0,0)); d=ImageDraw.Draw(m); q=lambda r,a:(192+r*math.cos(math.radians(a)),192+r*math.sin(math.radians(a)))
+        for a in range(0,360,45): a+=k*45/6; d.polygon([q(36,a-20),q(160,a-13),q(164,a+3),q(160,a+13),q(36,a+16)],fill=(120,124,132)); d.polygon([q(36,a-20),q(160,a-13),q(164,a-1),q(36,a+2)],fill=(238,241,246))
+        d.ellipse((144,144,240,240),fill=(150,154,162)); d.ellipse((150,150,230,230),fill=(236,239,244)); d.ellipse((174,174,210,210),fill=(96,100,108)); m=m.resize((96,96),Image.BOX); m.putalpha(m.getchannel('A').point(lambda v:255*(v>127))); return m
+    put(T_+'rotor_idle.png',big_wheel(0)); put(T_+'rotor_spinning.png',film([big_wheel(k) for k in range(6)]),moves(1))
+    ring=Image.new('RGBA',(96,96),(0,0,0,0)); d=ImageDraw.Draw(ring); d.ellipse((2,2,93,93),fill=(20,22,27)); d.ellipse((2,2,92,92),fill=(150,158,172)); d.ellipse((4,4,92,92),fill=(92,99,112)); d.ellipse((6,6,89,89),fill=(26,28,34)); put(T_+'base_ring.png',ring); put(T_+'base_bg.png',Image.new('RGBA',(96,96),(0,0,0,0)))
+    i,_=plated(None); i.alpha_composite(big_wheel(0).resize((20,20),Image.BOX),(6,6)); put(H+'rotor_holder.png',i)
+    # covers, and their items
+    C='cover/'; I_='assets/gtceu/textures/item/'
+    for n in MOVES:
+        for way,q in (('out',''),('in','_inverted')):
+            put(C+n+q+'.png',film([cover(n,way,k) for k in range(4)]),moves(4))
+            if n!='pump': put(C+n+q+'_emissive.png',clear)
+    for n in COVERS:
+        put(C+n+'.png',cover(n)); q=n.split('_')[-1]
+        if q in('detector','voiding') and n!='maintenance_detector': put(C+n+'_advanced.png',cover(n,more=True)); put(f'{I_}advanced_{n}_cover.png',item(cover(n,more=True)))
+        if P+C+n+'_emissive.png' in have: put(C+n+'_emissive.png',clear)
+        if P+C+n+'_advanced_emissive.png' in have: put(C+n+'_advanced_emissive.png',clear)
+        it={'filter':None,'ore_dictionary_filter':'item_tag_filter','smart_item_filter':'item_smart_filter','item_filter':'item_filter','fluid_filter':'fluid_filter','shutter':'shutter_module_cover','crafting':'crafting_table_cover'}.get(n,n+'_cover')
+        if it: put(I_+it+'.png',item(cover(n)))
+    COVERS['fluid_tag']='filter fluid tag'; put(I_+'fluid_tag_filter.png',item(cover('fluid_tag')))
+    # the number of a programmed circuit, and the shapes of molds
+    for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
+    for n in ns:
+        m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',n)
+        if m and shape(m[1]).getbbox(): put(f'{I_}{m[1]}_{m[2]}_mold.png',mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))
+    put(I_+'empty_mold.png',mold('',(140,146,156)))
     # models: the arrows of hatches glow, so does every machine that has no glowing picture in GregTech, and all turn grey when paused
     M='assets/gtceu/models/block/machine/'
-    for n in ('hatch_machine_emissive','hatch_machine_emissive_color_ring'):
+    for n in ('hatch_machine_emissive','hatch_machine_emissive_color_ring','hatch_machine','hatch_machine_color_ring'):
         j=json.loads(G.read(M+f'template/part/{n}.json'))
         for e in j['elements']:
             if any(f['texture'] in('#overlay','#overlay_emissive') for f in e['faces'].values()): e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0},shade=False)
@@ -619,6 +794,21 @@ def pack(name,text):
                 if 'forge_data' in e: e['forge_data']={'block_light':level,'sky_light':0}
             lit[parent,level]=f'{root}lit/{parent[len(root):]}_{level}'; z.writestr(f'assets/gtceu/models/{lit[parent,level][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
         return lit[parent,level]
+    # hatches that share one picture in GregTech get one each, and all glow alike
+    for k in ('input','output'):
+        for amp in ('','_4a','_16a','_64a'):
+            j=json.loads(G.read(M+f'part/energy_{k}_hatch{amp}.json')); [e.update(forge_data={'block_light':HATCH_LIGHT,'sky_light':0}) for e in j['elements'] if 'forge_data' in e]; z.writestr(M+f'part/energy_{k}_hatch{amp}.json',json.dumps(j))
+    def swap(n,glow=False,**new):
+        """This block's model again, with other pictures; glow: with its bright layer as bright as other hatches."""
+        j=json.loads(G.read(M+n+'.json'))
+        for v in j['variants'].values(): v['model'].setdefault('textures',{}).update({k:f'{root}{x}' for k,x in new.items()}); v['model']['parent']=light(v['model']['parent'],HATCH_LIGHT) if glow else v['model']['parent']
+        z.writestr(M+n+'.json',json.dumps(j))
+    for n in ns:
+        m=re.fullmatch(M+r'(\w+_(\d+a)_laser_(source|target)_hatch|\w+_parallel_hatch)\.json',n)
+        if m: q=H+f'laser_{m[3]}_{m[2]}'; swap(m[1],True,**({f'overlay_laser_{m[3]}':q,f'overlay_laser_{m[3]}_emissive':q+'_emissive'} if m[2] else {}))
+    for n in ('bus','hatch'): swap(f'me_stocking_input_{n}',overlay=A+f'stocking_input_{n}')
+    for n,q in (('data_receiver','optical_in'),('data_transmitter','optical_out'),('computation_receiver','computation_in'),('computation_transmitter','computation_out')): swap(n+'_hatch',overlay=H+q,overlay_emissive=H+q+'_emissive')
+    z.writestr(M+'steam_input_hatch.json',G.read(M+'steam_input_hatch.json').decode().replace('cover/pump"','cover/pump_inverted"'))   # its arrows point in
     for n in ns:
         if not n.startswith(M) or not n.endswith('.json') or '/template/' in n: continue
         t=G.read(n).decode()
