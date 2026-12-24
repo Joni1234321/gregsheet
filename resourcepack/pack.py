@@ -36,7 +36,7 @@ def sign(m):
     return i
 mix=lambda a,b,t:tuple(round(x+(y-x)*t) for x,y in zip(a,b))
 def stamp(i,mask,at,c): i.paste(Image.new('RGBA',mask.size,c+(255,)),at,mask)
-TIER=dict(LV=(128,134,142),MV=(92,142,170),HV=(168,160,196),EV=(150,96,168)); STRIPE=dict(LV=(150,166,186),MV=(255,146,32),HV=(255,214,40),EV=(120,120,120))
+TIER=dict(LV=(128,134,142),MV=(92,142,170),HV=(168,160,196),EV=(150,96,168))
 none=lambda:Image.new('RGBA',(32,32),(0,0,0,0))
 def big(m,t='LV'):
     """C: a flat plate and nothing but a big sign with a dark edge."""
@@ -97,7 +97,6 @@ def hatch(col,k='pipe'):
         for y in (12,15,18): d.rectangle((11,y,20,y),fill=LIGHTG)
     return i,g
 TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
-STRIPE.update(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0))
 
 def shade(i,push=1.0):
     """Light from the top left: every patch of one colour goes from light to dark, with a dark right edge."""
@@ -152,12 +151,12 @@ def bolts(i,c,low=28,on=ALL):
             if s in on and v in on: bolt(i,x,y,c)
     if on in ('LR','TB'): [bolt(i,*(q if on=='LR' else q[::-1]),c) for q in ((2,7),(28,7),(2,22),(28,22))]
     return i
-def panels(i,low=25,end=28):
+def panels(i,low=28,end=29):
     """The sides of a single machine around its window: three plates with seams, rivets and two scratches, all slightly speckled. The user picked this over speckles alone, brushed metal, wear, vents and a tread plate.
     low: where its lower bolts are, end: the last row of metal. Below it a steam machine has bricks, which are only speckled."""
     r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(12) for y in range(12)}
     def tone(x,y,f):
-        if not (2<=x<=29 and 2<=y<=28) or any(a<=x<=a+2 and b<=y<=b+2 for a in (2,28) for b in (2,low)): return
+        if not (2<=x<=29 and 2<=y<=29) or any(a<=x<=a+2 and b<=y<=b+2 for a in (2,28) for b in (2,low)): return
         i.putpixel((x,y),mix(i.getpixel((x,y))[:3],(255,255,255) if f>0 else (0,0,0),abs(f))+(255,))
     for y in range(32):
         for x in range(32): tone(x,y,round((.6*r.uniform(-1,1)+.5*spot[x//3,y//3])*3)*.017)
@@ -174,20 +173,20 @@ def panels(i,low=25,end=28):
     return i
 TIERS='ULV LV MV HV EV IV LuV ZPM UV UHV UEV UIV UXV OpV MAX'.split()
 def shine(c): h,s,v=colorsys.rgb_to_hsv(*(v/255 for v in c)); return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h,min(s,.68),1))
-def armour(i,c,t,q,low=28):
+def armour(i,c,t,q):
     """The higher its tier, the heavier a machine's casing: bolts, more bolts from HV, a raised frame from EV, plates on the corners from LuV, and from ZPM lines that glow in the colour of the tier's label, more of them with every tier.
     Gives the casing and the lines alone, for the layer that shines. What lies further out than 4 pixels also shows around the picture on the front; the window on the sides leaves the seams at 8, 15 and 23 free."""
-    n=TIERS.index(t); g=none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); W,K=(255,255,255),(0,0,0); L,D=mix(c,W,.32),mix(c,K,.42); foot=low-1 if low<28 else 26
+    n=TIERS.index(t); g=none(); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); W,K=(255,255,255),(0,0,0); L,D=mix(c,W,.32),mix(c,K,.42)
     if n>=4:
-        for y in range(2,29):
+        for y in range(2,30):
             for x in range(2,30):
-                if not (5<=x<=26 and 5<=y<=foot): i.putpixel((x,y),mix(i.getpixel((x,y))[:3],W,.13)+(255,))
-        d.line((5,5,26,5),fill=D); d.line((5,5,5,foot),fill=D); d.line((6,6,25,6),fill=mix(c,K,.2)); d.line((6,6,6,foot-1),fill=mix(c,K,.2)); d.line((6,foot,26,foot),fill=L); d.line((26,6,26,foot),fill=L)
+                if not (5<=x<=26 and 5<=y<=26): i.putpixel((x,y),mix(i.getpixel((x,y))[:3],W,.13)+(255,))
+        d.line((5,5,26,5),fill=D); d.line((5,5,5,26),fill=D); d.line((6,6,25,6),fill=mix(c,K,.2)); d.line((6,6,6,25),fill=mix(c,K,.2)); d.line((6,26,26,26),fill=L); d.line((26,6,26,26),fill=L)
     if n>=6:
-        for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,low+(2 if low<28 else 1),1,-1),(29,low+(2 if low<28 else 1),-1,-1)):
+        for x,y,u,v in ((2,2,1,1),(29,2,-1,1),(2,29,1,-1),(29,29,-1,-1)):
             for m in range(8): d.line((x,y+v*m,x+u*(8-m),y+v*m),fill=mix(c,W,.24)); d.point((x+u*(8-m),y+v*m),fill=mix(c,K,.24))
-    bolts(i,c,low)
-    if n in (3,5,6): [bolt(i,x,y,c) for x,y in ((15,2),(15,low),(2,14),(28,14))]
+    bolts(i,c)
+    if n in (3,5,6): [bolt(i,x,y,c) for x,y in ((15,2),(15,28),(2,14),(28,14))]
     if n>=7:
         a,b=(8,23) if n>8 else (11,20); l=[(a,3,b,3),(a,28,b,28)]+[(x,a,x,b) for x in (3,28) if n>7]
         if n>9: a,b=(9,22) if n>10 else (12,19); l+=[(x,a,x,b) for x in (8,23)]
@@ -195,15 +194,6 @@ def armour(i,c,t,q,low=28):
         for x,y,u,v in l: d.line((x+(x==u),y+(y==v),u+(x==u),v+(y==v)),fill=mix(c,K,.3))
         for x,y,u,v in l: d.line((x,y,u,v),fill=mix(shine(q),K,.12)); e.line((x,y,u,v),fill=shine(q))
     return i,g
-LETTERS=dict(L='18181818181F1F',V='33333333331E0C',U='33333333333F1E',M='63777F6B636363',H='33333F3F333333',E='1F18181E18181F',I='03030303030303',u='00001B1B1B1F0F',Z='3F3F060C183F3F',P='3E33333E303030',X='33331E0C1E3333',O='1E33333333331E',p='00001E1B1B1E18',A='1E33333F333333')
-def sign_plate(i,t,c):
-    """The name of the tier under the window of a single machine or generator, like a rating plate in real life: the hull's colour and the strip alone did not tell, LV is grey on grey (the user missed it). It looks like the tier's label, with dark letters on light colours.
-    Gives the side at 64 x 64, where letters of 7 pixels fit, and where the plate is."""
-    i=i.resize((64,64),0); d=ImageDraw.Draw(i); W,K=(255,255,255),(0,0,0); ink=(20,20,22) if .299*c[0]+.587*c[1]+.114*c[2]>140 else W
-    rows=[bytes.fromhex(LETTERS[k]) for k in t]; wide=[max(q).bit_length() for q in rows]; w=sum(wide)+len(t)-1; x=32-w//2; box=(x-3,52,x+w+2,62)
-    d.rectangle(box,fill=(24,26,31)); d.rectangle((x-2,53,x+w+1,61),fill=c); d.line((x-2,53,x+w+1,53),fill=mix(c,W,.3)); d.line((x-2,61,x+w+1,61),fill=mix(c,K,.25))
-    for q,n in zip(rows,wide): [d.point((x+a,54+y),fill=ink) for y in range(7) for a in range(n) if q[y]>>(n-1-a)&1]; x+=n+1
-    return i,box
 # what is on each multiblock casing, after the shapes GregTech gives it; wall() says what the letters mean
 WALL=dict(heatproof='h15 b B',frost_proof='h10 h20 b',solid_steel='r8 r14 r20 b',clean_stainless_steel='f6 b',stable_titanium='g10 g15 g20 b',robust_tungstensteel='k b',palladium_substation='k o9 b',sturdy_hsse='v15 b V',sturdy_hsse_green='v10 v20 b',
     inert_ptfe='f4',bronze_plated_bricks='n',stainless_evaporation='w6 b',atomic='f6 f11 b',blank='b',corrosion_proof='h6 h24 r8 r14 r20 b',high_temperature_smelting='h15 v15 b',industrial_steam='f4 i7',large_scale_assembling='f5 o9 b',laser_safe_engraving='w6 b',
@@ -691,7 +681,7 @@ ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitiv
 SIDES={'generators/combustion':'combustion','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}
 WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); RED,OFFC=(255,70,70),(92,99,109); clear=none()
 TIER.update(ULV=(104,98,96),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
-STRIPE.update(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))
+LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
     o=i.copy(); p=o.load()
     for y in range(o.height):
@@ -812,7 +802,7 @@ def pack(name,text):
         a=f'{folder}/overlay_{face}'; i,g=plated(name); shown=lambda c:each(g,lambda q:c if q==LAMP else q); idle=shown(OFFC); dull=lambda q:q if q==RED else mix((sum(q)//3,)*3,(40,42,46),.45)
         if name!='solar':
             put(f'{folder}/icon.png',over(i,idle)); put(f'{folder}/icon_emissive.png',idle)
-            lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,14,48,16),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0,insides.X1+1,insides.Y1+1))   # the room is lit, its frame is not
+            lamp=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]; bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # the room is lit, its frame is not
             rest=insides.still(name); idle,run=lamp(rest.copy(),OFFC),[lamp(insides.picture(name,k),LAMP) for k in range(insides.N)]
             for q,i,g in (('',idle,bright(idle)),('_paused',each(lamp(rest,RED),dull),clear)): put(a+q+'.png',i); put(a+q+'_emissive.png',g)
             put(a+'_active.png',run[0]); put(a+'_active_emissive.png',film([bright(i) for i in run]),moves(2 if name in insides.SLOW else 1))
@@ -830,18 +820,14 @@ def pack(name,text):
         if any(n.startswith(P+folder+'/overlay_front') for n in ns): fronts(folder,m)
     for folder,m in SIDES.items(): fronts(folder,m,'side')
     fronts('generators/boiler/solar','solar','top')
-    # casings: the tiers with bolts and a strip in the colour of our label, steam machines with bolts, and multiblocks each with its own shapes
+    # casings: the tiers with bolts (their colour alone says which it is: the user wants no strip in the label's colour and no plate with the name), steam machines with bolts, and multiblocks each with its own shapes
     def hull(t): f=f'casings/voltage/{t.lower()}/top.png'; k=os.path.join(KUBE,'gtceu/textures/block',f); return TIER.get(t) or rich(mean(open(k,'rb').read() if os.path.exists(k) else G.read(P+f)),1.4,1.1)
-    def strip(i,c):
-        for y,q in ((29,mix(c,(255,255,255),.25)),(30,c),(31,mix(c,(0,0,0),.3))): ImageDraw.Draw(i).line((0,y,31,y),fill=q)
-        return i
-    for t,c in STRIPE.items():
+    for t,c in LABEL.items():
         f=f'casings/voltage/{t.lower()}/'; k=os.path.join(KUBE,'gtceu/textures/block',f,'top.png')
         if P+f+'side.png' not in have and not os.path.exists(k): continue
-        w=hull(t); top,shining=armour(skin(w),w,t,c); side,lines=armour(skin(w),w,t,c,25)
-        machine,box=sign_plate(strip(armour(panels(skin(w)),w,t,c,25)[0],c),t,c)
-        for n,i in (('top',top),('bottom',top),('side',strip(side,c)),('side_machine',machine)): put(f+n+'.png',i)
-        if t in SHINING: put(f+'lines_top.png',shining); put(f+'lines_side.png',lines); lines=lines.resize((64,64),0); ImageDraw.Draw(lines).rectangle(box,fill=(0,0,0,0)); put(f+'lines_side_machine.png',lines)
+        w=hull(t); i,shining=armour(skin(w),w,t,c)
+        for n,i in (('top',i),('bottom',i),('side',i),('side_machine',armour(panels(skin(w)),w,t,c)[0])): put(f+n+'.png',i)
+        if t in SHINING: put(f+'lines.png',shining)
     for n in ns:
         if not n.startswith(P+'casings/') or not n.endswith('.png') or '_ctm' in n: continue
         q=n[len(P):-4]
@@ -877,8 +863,8 @@ def pack(name,text):
     for m in WARN: put(f'casings/signs/machine_casing_{m}.png',warn(m,own(METAL['steel'],'')))
     for k,q in dict(a=(True,8),b=(False,8),c=(True,24),d=(False,24)).items(): put(f'casings/signs/machine_casing_stripes_{k}.png',stripes(*q))
     for n,(cells,t,q) in BATTERY.items():
-        c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c,25 if t else 28) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
-        put(f'casings/battery/{n}/side.png',film([strip(i,STRIPE[t]) for i in l]) if t else l[0],moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
+        c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]
+        put(f'casings/battery/{n}/side.png',film(l),moves(40,True) if t else None); put(f'casings/battery/{n}/top.png',wall(c,'o6 q11 b',q if t else (104,108,116)))
     c,t=[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],heat(HOT['omnic']); f='assets/kubejs/textures/block/coil/omnic_matrix/coil'; casing(f+'.png',lambda on:[coil(c,on=on)]); casing(f+'_bloom.png',lambda on:[coil(c,t,on=on),coil(c,t,.2,on)],moves(24,True))
     # hatches: simple, with a little shading
     H='overlay/machine/overlay_'; base=lambda k:shade(hatch((0,0,0),k)[0],.8); arrows=lambda k:shade(hatch((0,0,0),k)[1],.8)
@@ -944,9 +930,9 @@ def pack(name,text):
         z.writestr(M+f'template/{n}.json',json.dumps(j))
     models=0; root='gtceu:block/'; lit={}
     # the lines on machines from ZPM up: a layer of their own between the casing and the picture, soft at rest and brighter while the machine runs
-    lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines_top' if f in ('up','down') else '#lines_side','cullface':f} for f in ('north','south','west','east','up','down')}}
+    lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines','cullface':f} for f in ('north','south','west','east','up','down')}}
     for t in map(str.lower,SHINING):
-        n=f'assets/gtceu/models/block/casings/voltage/{t}.json'; j=json.loads(G.read(n)); e=json.loads(G.read(M+'template/sided/sided.json'))['elements']; e.insert(1,lines(IDLE_LIGHT)); j['textures'].update({f'lines_{k}':f'{root}casings/voltage/{t}/lines_{k}' for k in ('top','side')}); z.writestr(n,json.dumps({**j,'elements':e}))
+        n=f'assets/gtceu/models/block/casings/voltage/{t}.json'; j=json.loads(G.read(n)); e=json.loads(G.read(M+'template/sided/sided.json'))['elements']; e.insert(1,lines(IDLE_LIGHT)); j['textures']['lines']=f'{root}casings/voltage/{t}/lines'; z.writestr(n,json.dumps({**j,'elements':e}))
     def light(parent,level,plain=''):
         """A machine's base model again, with its glowing layer at this light; plain='_plain': without a high tier's lines, for a hatch in an assembled multiblock."""
         if (parent,level,plain) not in lit:
@@ -973,8 +959,8 @@ def pack(name,text):
                 if parent not in lit:
                     while 'elements' not in (e:=read(p)): p=e['parent']
                     e=e['elements']; at=[n for n,q in enumerate(e) if any(f['texture']=='#side' for f in q['faces'].values())]; lit[parent]=parent
-                    if at and not any(f['texture']=='#lines_side' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e[at[-1]+1:at[-1]+1]=around(e); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
-                if lit[parent]!=parent: m['parent']=lit[parent]; m['textures'].update({f'lines_{q}':f'{root}{x[1]}/lines_{q}' for q in ('top','side')}); found=True
+                    if at and not any(f['texture']=='#lines' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e[at[-1]+1:at[-1]+1]=around(e); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
+                if lit[parent]!=parent: m['parent']=lit[parent]; m['textures']['lines']=f'{root}{x[1]}/lines'; found=True
         return found
     # hatches that share one picture in GregTech get one each, and all glow alike
     for k in ('input','output'):
@@ -1016,7 +1002,6 @@ def pack(name,text):
                     if body+'.png' in done: q['side']=root+body
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
-                if body[16:-13] in map(str.lower,SHINING) and q.get('side')==root+body: q['lines_side']=root+body[:-12]+'lines_side_machine'   # they stop at the plate with the tier
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
                 for f in (*FRONTS,*SIDES) if 'idle' in k else ():
                     face,held=f"{root}{f}/overlay_{'side' if f in SIDES else 'front'}",n.replace('/block/machine/','/item/')

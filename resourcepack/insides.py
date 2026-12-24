@@ -1,7 +1,7 @@
 """What is inside a machine or multiblock: a painted room behind the window in its front, 64 x 64, with the machine's parts at work in it. pack.py puts it on the casing.
 picture(name,k) is one of the N pictures of a round, still(name) the machine at rest: no fire, sparks, bubbles or beams, and what is hot has gone dull.
 A drawing is a function named as the machine, which gets k from 0 to N-1; whatever moves must be back where it was at N, or the picture jumps once a round."""
-from PIL import Image,ImageDraw
+from PIL import Image,ImageChops,ImageDraw
 import math,random,functools
 N=24
 X0,Y0,X1,Y1=14,12,49,45   # the opening; put() draws nothing outside it
@@ -773,6 +773,6 @@ def boiler(k):
 plasma_turbine=lambda k:turbine(k,(176,104,250),(244,214,255))
 SLOW=set('assembly_line coke_oven cracking_unit distillation_tower evaporation_plant multi_furnace tank primitive_pump pyrolyse_oven research_station freezer processing_array power_substation network_switch data_bank primitive_blast_furnace ebf fusion_reactor tank_valve assembler autoclave canner chemical_bath circuit_assembler compressor forming_press fluid_solidifier packer scanner laser_engraver lathe rock_crusher fermenter block_breaker electric_furnace extractor extruder alloy_smelter lava brewery distillery fluid_heater'.split())   # a round takes two seconds and a half, for the others half that
 AT=dict(freezer=16,cracking_unit=6,primitive_pump=12,cutter=10,canner=12,combustion=4,fluid_solidifier=18,rock_crusher=15,circuit_assembler=22,laser_engraver=12,autoclave=14,lathe=8,assembler=14,block_breaker=8)   # where in its round a machine rests, when its start would show too little
-def picture(name,k): return framed(globals()[name](k))
+def picture(name,k): return ImageChops.offset(framed(globals()[name](k)),0,3)   # into the middle of the block
 def still(name):
     global REST; REST=True; i=picture(name,AT.get(name,0)); REST=False; return i
