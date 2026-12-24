@@ -1,8 +1,8 @@
 """Draws the Greg Pictures resource pack. python pack.py <folder for the zip> <GregTech jar> <Monifactory's kubejs/assets> <MoniLabs jar>"""
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
-import zipfile,io,re,json,math,os,colorsys,random
-OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); P='assets/gtceu/textures/block/'
+import zipfile,io,re,json,math,os,colorsys,random,glob
+OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
 COL=dict(centrifuge=SPLIT,extractor=FLUID,assembler=BUILD,hatch=FLUID,circuit_assembler=BUILD,chemical_reactor=CHEM,macerator=CRUSH,electric_furnace=HEAT,
     electrolyzer=SPLIT,mixer=CHEM,bender=METAL,compressor=METAL,wiremill=METAL,lathe=METAL)
@@ -924,16 +924,31 @@ def pack(name,text):
     lines=lambda level:{'from':[-.005]*3,'to':[16.005]*3,'forge_data':{'block_light':level,'sky_light':0},'shade':False,'faces':{f:{'uv':[0,0,16,16],'texture':'#lines_top' if f in ('up','down') else '#lines_side','cullface':f} for f in ('north','south','west','east','up','down')}}
     for t in map(str.lower,SHINING):
         n=f'assets/gtceu/models/block/casings/voltage/{t}.json'; j=json.loads(G.read(n)); e=json.loads(G.read(M+'template/sided/sided.json'))['elements']; e.insert(1,lines(IDLE_LIGHT)); j['textures'].update({f'lines_{k}':f'{root}casings/voltage/{t}/lines_{k}' for k in ('top','side')}); z.writestr(n,json.dumps({**j,'elements':e}))
-    def light(parent,level):
-        """A machine's base model again, with its glowing layer at this light."""
-        if (parent,level) not in lit:
+    def light(parent,level,plain=''):
+        """A machine's base model again, with its glowing layer at this light; plain='_plain': without a high tier's lines, for a hatch in an assembled multiblock."""
+        if (parent,level,plain) not in lit:
             p,t=parent,parent.rsplit('/',1)[1]
             while 'elements' not in (j:=json.loads(G.read(f'assets/gtceu/models/{p[6:]}.json'))): p=j['parent']
             for e in j['elements']:
                 if 'forge_data' in e: e['forge_data']={'block_light':level,'sky_light':0}
-            if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING): j['elements'].insert(1,lines(level))
-            lit[parent,level]=f'{root}lit/{parent[len(root):]}_{level}'; z.writestr(f'assets/gtceu/models/{lit[parent,level][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
-        return lit[parent,level]
+            if parent==f'{root}casings/voltage/{t}' and t in map(str.lower,SHINING) and not plain: j['elements'].insert(1,lines(level))
+            lit[parent,level,plain]=f'{root}lit/{parent[len(root):]}_{level}{plain}'; z.writestr(f'assets/gtceu/models/{lit[parent,level,plain][6:]}.json',json.dumps({'parent':parent,'elements':j['elements']}))
+        return lit[parent,level,plain]
+    def lined(j):
+        """The lines of a high tier on blocks that are no single machine: hatches, transformers, battery buffers, chargers. A hatch has them only while it is loose, for an assembled multiblock gives it its own casing. Says whether it changed anything."""
+        found=False
+        for k,v in [*j.get('variants',{}).items(),*((json.dumps(p.get('when','')),p.get('apply')) for p in j.get('multipart',[]))]:
+            if 'replaceable_textures' in j and not re.search(r'is_formed\W+false',k): continue
+            for v in v if isinstance(v,list) else [v]:
+                m=v.get('model') if isinstance(v,dict) else None; x=re.fullmatch(root+r'(casings/voltage/(\w+))/side',m.get('textures',{}).get('side','')) if isinstance(m,dict) else None
+                if not x or x[2] not in map(str.lower,SHINING) or '/quantum/' in m['parent']: continue
+                p=parent=m['parent']; read=lambda p:json.loads(next(q for q in (z,G,MONI,*MUTILS) if f'assets/{p.replace(":","/models/",1)}.json' in q.NameToInfo).read(f'assets/{p.replace(":","/models/",1)}.json'))
+                if parent not in lit:
+                    while 'elements' not in (e:=read(p)): p=e['parent']
+                    e=e['elements']; at=[n for n,q in enumerate(e) if any(f['texture']=='#side' for f in q['faces'].values())]; lit[parent]=parent
+                    if at and not any(f['texture']=='#lines_side' for q in e for f in q['faces'].values()): lit[parent]=f'{root}lit/lines/'+parent.split('block/',1)[1]; e.insert(at[-1]+1,lines(IDLE_LIGHT)); z.writestr(f'assets/gtceu/models/{lit[parent][6:]}.json',json.dumps({'parent':parent,'elements':e}))
+                if lit[parent]!=parent: m['parent']=lit[parent]; m['textures'].update({f'lines_{q}':f'{root}{x[1]}/lines_{q}' for q in ('top','side')}); found=True
+        return found
     # hatches that share one picture in GregTech get one each, and all glow alike
     for k in ('input','output'):
         for amp in ('','_4a','_16a','_64a'):
@@ -941,11 +956,16 @@ def pack(name,text):
     def swap(n,glow=False,**new):
         """This block's model again, with other pictures; glow: with its bright layer as bright as other hatches."""
         f=os.path.join(KUBE,M[7:]+n+'.json'); j=json.loads(open(f,encoding='utf8').read() if os.path.exists(f) else G.read(M+n+'.json'))   # Monifactory made ME stocking EV
-        for v in j['variants'].values(): v['model'].setdefault('textures',{}).update({k:f'{root}{x}' for k,x in new.items()}); v['model']['parent']=light(v['model']['parent'],HATCH_LIGHT) if glow else v['model']['parent']
-        z.writestr(M+n+'.json',json.dumps(j))
+        for q,v in j['variants'].items(): v['model'].setdefault('textures',{}).update({k:f'{root}{x}' for k,x in new.items()}); v['model']['parent']=light(v['model']['parent'],HATCH_LIGHT,'_plain' if 'is_formed=true' in q else '') if glow else v['model']['parent']
+        lined(j); z.writestr(M+n+'.json',json.dumps(j))
     for n in ns:
         m=re.fullmatch(M+r'(\w+_(\d+a)_laser_(source|target)_hatch|\w+_parallel_hatch)\.json',n)
         if m: q=H+f'laser_{m[3]}_{m[2]}'; swap(m[1],True,**({f'overlay_laser_{m[3]}':q,f'overlay_laser_{m[3]}_emissive':q+'_emissive'} if m[2] else {}))
+    for n in MONI.namelist():   # MoniLabs' parallel hatches have no glowing picture in their models
+        if re.fullmatch(r'assets/monilabs/models/block/machine/\w+_parallel_hatch\.json',n):
+            j=json.loads(MONI.read(n))
+            for q,v in j['variants'].items(): m=v['model']; m['textures']['overlay_front_emissive']=m['textures']['overlay_front']+'_emissive'; m['parent']=light(m['parent'],HATCH_LIGHT,'_plain' if 'is_formed=true' in q else '')
+            z.writestr(n,json.dumps(j))
     for n in ('bus','hatch'): swap(f'me_stocking_input_{n}',overlay=A+f'stocking_input_{n}')
     for n,q in (('data_receiver','optical_in'),('data_transmitter','optical_out'),('computation_receiver','computation_in'),('computation_transmitter','computation_out')): swap(n+'_hatch',overlay=H+q,overlay_emissive=H+q+'_emissive')
     z.writestr(M+'steam_input_hatch.json',G.read(M+'steam_input_hatch.json').decode().replace('cover/pump"','cover/pump_inverted"'))   # its arrows point in
@@ -970,6 +990,9 @@ def pack(name,text):
                     if f in WINDOWS: x=x.replace('overlay_front','overlay_side'); q['overlay_side']=x; q['overlay_side_emissive']=x+'_emissive'; break
                 if any('_emissive' in s and x.rsplit('/',1)[0][len(root):] in (*FRONTS,*SIDES,'generators/boiler/solar') for s,x in q.items()): v['model']['parent']=light(v['model']['parent'],RUN_LIGHT if '_active' in json.dumps(q) else IDLE_LIGHT)
         if json.dumps(j)!=before: z.writestr(n,json.dumps(j)); models+=1
+    for q in (G,MONI,*MUTILS):
+        for n in q.namelist():
+            if re.fullmatch(r'assets/\w+/models/block/machine/\w+\.json',n) and n not in z.NameToInfo and lined(j:=json.loads(q.read(n))): z.writestr(n,json.dumps(j))
     # running coils, fireboxes and other casings shine as bright as running machines; the lamps that share their model keep their light
     for f,t in [*((n,G.read(n).decode()) for n in ns if n.startswith('assets/gtceu/models/block/') and n.endswith('_active.json')),('assets/kubejs/models/block/omnic_matrix_coil_block_active.json',open(os.path.join(KUBE,'kubejs/models/block/omnic_matrix_coil_block_active.json'),encoding='utf8').read())]:
         j=json.loads(t)
