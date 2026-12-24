@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageChops,ImageDraw,ImageFilter
 from tiers import *
-import goods,insides,suits,materials,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
+import goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -1005,7 +1005,7 @@ def pack(name,text):
         i=materials.material(m[1],m[2])
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
         else: put(n,i)
-    for n,i in (materials.own()|materials.buckets()).items(): put(n,i)
+    for n,i in (materials.own()|buckets.buckets()).items(): put(n,i)
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
     put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
     put(I_+'material_sets/magic/ingot_hot_overlay.png',Image.open(io.BytesIO(G.read(I_+'material_sets/metallic/ingot_hot_overlay.png'))))   # Monifactory's own ingot, made for GregTech's glow
