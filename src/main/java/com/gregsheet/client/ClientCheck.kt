@@ -2,10 +2,11 @@ package com.gregsheet.client
 import com.gregsheet.GregsheetMod
 import com.gregsheet.compat.*
 import com.gregsheet.core.*
-import com.gregsheet.viewer.ViewerEmi
+import com.gregsheet.viewer.*
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.vertex.*
 import dev.emi.emi.api.EmiApi
+import dev.emi.emi.runtime.EmiReloadManager
 import java.nio.file.*
 import java.util.UUID
 import java.util.concurrent.*
@@ -16,7 +17,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.client.gui.screens.inventory.*
 import net.minecraft.nbt.*
 import net.minecraft.network.chat.Component
 import net.minecraft.world.SimpleContainer
@@ -57,7 +58,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -126,6 +127,25 @@ class ClientCheck(val name: String, val out: Path) {
         machine("gtceu:lv_ore_washer", "Purified Iron", 1.0, 0.0, 0.0, "gtceu:crushed_iron_ore", "gtceu:purified_iron_ore")
         machine("gtceu:lv_assembler", "Circuit Board", 1.0, W * 0.45, 24.0, "gtceu:copper_plate", "gtceu:resistor")
         onPage { shot("overlap") }
+    }
+
+    /** The Ore Processing Diagram in EMI: what a raw iron makes on the washed line, then an ore with a Chemical Bath, one with the Separator and one with the Sifter. */
+    fun orePage() {
+        val mc = Minecraft.getInstance()
+        val before = get { mc.screen }
+        fun page(ore: String) = attempt { EmiApi.getRecipeManager().getRecipe(id("gtceu:$ore")) } as? ViewerEmiOres
+        // EMI asks us for the pages when it loads its recipes, so a live push does not bring them yet.
+        if (get { page("iron") } == null) {
+            onGame { EmiReloadManager.reload() }
+            waitFor(60) { page("iron") != null && ViewerEmi.Lifecycle.isEmiRecipeBakingComplete() }
+        }
+        expect("Washed iron", get { page("iron")!!.products.total(2, 8, 14, 15, 16).joinToString { (dust, n) -> trim(n) + " " + dust.name.string } }, "2 Iron Dust, 0.81 Nickel Dust, 0.5 Tin Dust")
+        try {
+            for (ore in listOf("iron", "basaltic_mineral_sand", "ruby")) shot(ore) {
+                mc.setScreen(InventoryScreen(mc.player!!))
+                EmiApi.displayRecipe(page(ore)!!)
+            }
+        } finally { onGame { mc.setScreen(before) } }
     }
 
     /** What a live push does around its swap: the open board makes way for a stand-in screen, and comes back afterwards. */
@@ -859,7 +879,7 @@ class ClientCheck(val name: String, val out: Path) {
                 val search = get { EmiApi.getSearchText() }
                 try {
                     shot("emi", 1500) {
-                        mc.setScreen(net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player!!))
+                        mc.setScreen(InventoryScreen(mc.player!!))
                         EmiApi.setSearchText("@minecraft furnace")
                     }
                 } finally { onGame { EmiApi.setSearchText(search) } }

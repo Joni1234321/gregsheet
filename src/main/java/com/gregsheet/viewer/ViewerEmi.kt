@@ -49,6 +49,7 @@ class ViewerEmi : EmiPlugin {
         if (ViewerEmiMenu.Types.BOARD_MENU.isPresent) { attempt { registry.addRecipeHandler(ViewerEmiMenu.Types.BOARD_MENU.get(), RecipeHandler()) } }
         CoreCatalogAddon.Catalog.markDirty()
         ClientSearch.Cache.clearGlobalCache()
+        if (ModCompat.isGTLoaded()) { ViewerEmiOres.register(registry) }
     }
 
     /** Dropping a Create kinetic source from EMI onto the board adds it as a generator. */

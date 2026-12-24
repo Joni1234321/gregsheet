@@ -85,7 +85,7 @@ What each part of the mod does, and why it is that way, is in `dev/features/`. B
 - `cards.md`: how a machine card looks and is clicked, tiles, tier labels, chemical formulas, power and steam, why a machine is slow, wires, pipes, dragging, sources and drains.
 - `screen.md`: the top bar, the left dock, page tabs, Archive, Settings, font, hotkeys, Arrange, PNG export, backups.
 - `search.md`: rows, machine tabs, hidden recipes, folded materials, Any material, Switch Recipe.
-- `planners.md`: Swap Ore, Ore Routes, Power Options.
+- `planners.md`: Swap Ore, Ore Routes, EMI's ore page, Power Options.
 - `machine-settings.md`: the pop-up with machines, parts, hatches and the multiblock structure.
 - `notes.md`: the notebook, its Markdown, our own pages and the player's.
 - `tasks.md`: the Task board and task pages in the game.
