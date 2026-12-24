@@ -100,6 +100,9 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 CoreCatalogParts.Structures.invalidateTextCaches()
                 CoreMods.ViewerBridges.invalidateAllTextCaches()
                 ClientSearch.Cache.clearGlobalCache()
+                /** The game throws the old pictures away, and reading one of those crashes. */
+                ClientRender.Ingredients.ITEM_RENDER_CACHE.clear()
+                ClientRender.Ingredients.FLUID_RENDER_CACHE.clear()
             })
         }
     }

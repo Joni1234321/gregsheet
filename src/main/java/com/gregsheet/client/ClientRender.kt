@@ -246,8 +246,9 @@ object ClientRender {
             val (sprite, tint) = (if (stack.isFluid) FLUID_RENDER_CACHE.computeIfAbsent(id) { computeFluid(it) }?.let { it.sprite to floatArrayOf(it.r, it.g, it.b) }
                 else ITEM_RENDER_CACHE.computeIfAbsent(id) { computeItem(it) }?.let { it.sprite to floatArrayOf(it.r, it.g, it.b) }) ?: return null
             val size = sprite?.contents() ?: return null
-            // Minecraft keeps a pixel as alpha, blue, green, red.
-            val pixels = (0 until size.width() * size.height()).map { sprite.getPixelRGBA(0, it % size.width(), it / size.width()) }.filter { it ushr 24 > 127 }
+            // Minecraft keeps a pixel as alpha, blue, green, red. The pixels can already be thrown away ("Image is not allocated", which crashed an inventory).
+            val all = attempt { (0 until size.width() * size.height()).map { sprite.getPixelRGBA(0, it % size.width(), it / size.width()) } } ?: return null
+            val pixels = all.filter { it ushr 24 > 127 }
             return if (pixels.isEmpty()) null
                 else (0..2).fold(0) { color, i -> (color shl 8) or (pixels.sumOf { it shr (i * 8) and 0xFF } / pixels.size * tint[i]).toInt() }
         }
