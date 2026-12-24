@@ -603,7 +603,7 @@ At the end of 2026-12 small files were joined into a bigger file of their area, 
 | `ClientDialogDetailsSections` | `ClientDialogDetails.Sections` |
 | `ClientDialogDetails` with its `Module`, `Junction` and `Sections` | `ClientGuiWidgets.DetailsPanel` |
 | `ClientDialogMachinePicker` | `ClientDialogMachine.Picker` |
-| `ClientDialogSettings` | `ClientDialogTools.Settings` |
+| `ClientDialogTools.Settings` | `ClientDialogSettings` |
 | `ClientDialogTotals` | `ClientDialogAllPages` (tab Totals) |
 | `ClientDialogBatchRun` | removed |
 | `ClientDialogAutoConnectFilter` | `ClientDialogTools.AutoConnect` |

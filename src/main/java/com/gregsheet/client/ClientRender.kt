@@ -25,8 +25,8 @@ import org.lwjgl.opengl.GL11
  */
 open class BoardFrame(val graphics: GuiGraphics, val screen: ClientGuiScreen, val mouseX: Int, val mouseY: Int, val zoom: Double = screen.zoom,
     val left: Double = -screen.panX / zoom - 100, val top: Double = -screen.panY / zoom - 100, val right: Double = (screen.width - screen.panX) / zoom + 100,
-    val bottom: Double = (screen.height - screen.panY) / zoom + 100, val cardOf: (CoreModelNode) -> ClientGuiCard? = screen::findWidgetForNode) {
-    val graph = screen.graph
+    val bottom: Double = (screen.height - screen.panY) / zoom + 100, val graph: CoreModelGraph = screen.graph,
+    val cardOf: (CoreModelNode) -> ClientGuiCard? = screen::findWidgetForNode) {
     val cx = screen.toCanvasX(mouseX.toDouble())
     val cy = screen.toCanvasY(mouseY.toDouble())
     fun shows(b: Box) = b.x + b.width >= left && b.x <= right && b.y + b.height >= top && b.y <= bottom
@@ -216,7 +216,7 @@ object ClientRender {
             }
         }
 
-        /** With its chemical formula on it (Formulas Outside the Board in Settings), for pop-ups and lists. An amount under it leaves the top [high] pixels. */
+        /** With its chemical formula on it (Formulas under Inventory in Settings), for pop-ups and lists. An amount under it leaves the top [high] pixels. */
         fun render(graphics: GuiGraphics, stack: Stack, x: Int, y: Int, high: Float = 16f) {
             plain(graphics, stack, x, y)
             ClientFormulas.onScreen(graphics, stack, x, y, if (stack.isFluid || ITEM_RENDER_CACHE[stack.id ?: return]?.sprite != null) 1f else 200f, high)

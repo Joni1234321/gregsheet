@@ -29,7 +29,7 @@ class CompatGregtechGui : CompatGui.Handler {
     val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI")
     override fun getModId() = "gtceu"
 
-    /** Chemical formulas on the tanks and item slots of a machine's window (Formulas Outside the Board in Settings), over the amount. The mixins call it. */
+    /** Chemical formulas on the tanks and item slots of a machine's window (Formulas under Inventory in Settings), over the amount. The mixins call it. */
     object Formulas {
         fun onTank(graphics: GuiGraphics, tank: TankWidget) {
             if (!tank.fluid.isEmpty && inWindow(tank)) {

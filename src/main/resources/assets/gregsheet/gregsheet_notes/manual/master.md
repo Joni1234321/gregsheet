@@ -35,5 +35,6 @@ Click a junction or a module and Details opens on the right.
 
 ## More
 
-- **Settings** on the top bar: a click on a row lists its values, or ticks it. **Pipes** picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.
+- **Settings** on the top bar: every setting has its choices beside it, and the board and inventory on the right show what they do. Point at a row to see where it changes something, or click a thing in the picture for its next look.
+- **Pipes** on the top bar picks GT pipes, Pipez or AE2 buses, and then shows the one picked; with GT pipe, its Fluid pipe and Item pipe rows pick the material; then a wire's tooltip says which pipe its flow needs, and bigger pipes draw thicker.
 - **Backups**, **Parts List** and **All-Page Totals** are in **More** too. Totals and parts are two tabs of one pop-up: tick the pages to count on its left side.

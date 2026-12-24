@@ -765,8 +765,8 @@ object ClientRenderTooltips {
     }
 
     /**
-     * The card in tooltips that are not ours (the inventory, chests, ME terminals, machine windows, EMI): while Alt is held, or always (Chemistry Card Outside the
-     * Board in Settings). Smaller where it would take more than about half of the screen.
+     * The card in tooltips that are not ours (the inventory, chests, ME terminals, machine windows, EMI): while Alt is held, or always (Chemistry Card in
+     * Settings). Smaller where it would take more than about half of the screen.
      */
     class Outside(tip: Tip) : TooltipComponent, ClientTooltipComponent {
         val card = Minecraft.getInstance().let { Card(GuiGraphics(it, it.renderBuffers().bufferSource()), tip, 0) }

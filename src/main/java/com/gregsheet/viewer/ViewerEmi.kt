@@ -214,7 +214,7 @@ class ViewerEmi : EmiPlugin {
             (out.name?.let { lower(it.string) } ?: "").contains(text) || (out.id?.let { lower(it.toString()) } ?: "").contains(text)
     }
 
-    /** Chemical formulas on EMI's own pictures (Formulas Outside the Board in Settings), as On the Picture writes them on the board. The mixins call it. */
+    /** Chemical formulas on EMI's own pictures (Formulas under Inventory in Settings), as On the Picture writes them on the board. The mixins call it. */
     object Formulas {
         class Spot(val graphics: GuiGraphics, val shown: EmiIngredient, val x: Int, val y: Int)
         val waiting = ArrayList<Spot>()

@@ -15,7 +15,8 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvents
 /** Interactive card widget representing a single GregTech recipe machine node on the canvas. */
-class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?) {
+/** A card on the board; one in the sample of Settings has no board, only a [graph]. */
+class ClientGuiCard(val node: CoreModelNode, val parent: ClientGuiScreen?, val graph: CoreModelGraph? = null) {
     val countEditor = ClientGuiEditors.Count(this)
     val parallelEditor = ClientGuiEditors.Parallel(this)
     val nameEditor = ClientGuiEditors.Name(this, node)

@@ -58,7 +58,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -894,7 +894,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Labels on Items and Bright Machine Icons, and in the last row what cells, drums and tanks hold and two multiblocks, on a chest that only this screen knows of. */
+    /** Labels on Items and Bright Machines, and in the last row what cells, drums and tanks hold and two multiblocks, on a chest that only this screen knows of. */
     fun icons() {
         val items = listOf("lv_input_bus", "mv_output_bus", "hv_input_hatch", "ev_output_hatch_4x", "ev_energy_input_hatch", "iv_energy_input_hatch_16a", "lv_macerator",
             "mv_extractor", "electric_blast_furnace", "vacuum_tube", "good_electronic_circuit", "nano_processor", "quantum_processor_mainframe", "hv_electric_motor",
@@ -925,7 +925,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Chemical formulas: Settings with the slider for item counts, its list of designs, then On the Picture and Beside the Name on fluids, items, a long formula and a source. */
+    /** Chemical formulas On the Picture and Beside the Name on fluids, items, a long formula and a source. */
     fun formulas() {
         fun fluid(name: String) = Stack.fluid(id("gtceu:$name"), null, 1000.0)
         val card = machine("gtceu:mv_chemical_reactor", "Formulas", 1.0, 0.0, 0.0, "minecraft:raw_iron", "gtceu:calcium_chloride_dust")
@@ -933,24 +933,38 @@ class ClientCheck(val name: String, val out: Path) {
         for (name in listOf("sulfuric_acid", "benzene")) card.addOutput(fluid(name))
         g.addConnection(supplyTile(fluid("air"), Supply.INFINITE, -200.0, 43.0).id, 0, card.id, 1)
         onPage {
-            step { board.dialogManager.openSettingsDialog() }
-            val settings = board.dialogManager.settingsDialog!!
-            shot("formulas-counts") {
-                val slider = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.TRACK_W + 8 }[1]
-                fun mouse(percent: Int) = Mouse(slider.x + 4 + (percent - 30) * 1.5, slider.y + 5.0)
-                settings.mouseClicked(mouse(40))
-                settings.mouseDragged(mouse(80))
-                settings.mouseReleased(mouse(80))
-            }
-            expect("Item Count Size slid to", CoreStorage.settings.countSize, 80)
-            shot("formulas-list") {
-                // The eighth setting's row, as wide as the page of them.
-                val row = settings.kit.hits.filter { it.w == ClientDialogTools.Settings.WIDTH - 12 }[7]
-                click(row.x + 20.0, row.y + 5.0)
-            }
-            onGame { settings.close() }
             for (look in listOf(FormulaLook.PICTURE, FormulaLook.NAME))
                 shot("formulas-${lower(look.name)}") { CoreStorage.settings.formulas = look }
+        }
+    }
+
+    /** Settings: its samples with the setting under the mouse outlined in them, a choice and a slider set in the list, and a click on the wire in the sample. */
+    fun settings() {
+        onPage({}) {
+            step { dialogs.openSettingsDialog() }
+            val dialog = dialogs.settingsDialog!!
+            val kept = CoreStorage.settings
+            /** Near its left end: the middle of the wire has its rate. */
+            fun place(key: String) = get { dialog.sample!!.marks.last { it.second == key }.first.let { it.x + 4.0 to it.y + it.height / 2.0 } }
+            fun rowY(key: String) = dialog.scroll.y - dialog.scroll.offset + dialog.rows.getValue(key).top
+            onGame { kept.wireStyle = WireStyle.CURVED }
+            place("tier_labels").let { (x, y) -> pointTo(x, y) }
+            shot("settings")
+            expect("Under the mouse", dialog.lit, "tier_labels")
+            place("wire_style").let { (x, y) -> onGame { click(x, y) } }
+            expect("A click on the wire", kept.wireStyle, WireStyle.RIGHT_ANGLES)
+            step { dialog.scroll.show(dialog.rows.getValue("count_size").top, 160) }
+            shot("settings-inventory") {
+                val left = dialog.x() + 12 + ClientDialogSettings.LIST_W - 26 - ClientDialogSettings.TRACK_W - 34
+                fun mouse(percent: Int) = Mouse(left + (percent - 30) * 1.5, rowY("count_size") + 9.0)
+                dialog.mouseClicked(mouse(40))
+                dialog.mouseDragged(mouse(100))
+                dialog.mouseReleased(mouse(100))
+                kept.outsideCard = OutsideCard.ALWAYS
+                pointTo(mouse(100).x, mouse(100).y)
+            }
+            expect("Count Size slid to", kept.countSize, 100)
+            shot("settings-end") { dialog.scroll.offset = 9999 }
         }
     }
 

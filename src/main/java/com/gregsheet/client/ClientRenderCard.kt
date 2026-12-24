@@ -26,7 +26,7 @@ object ClientRenderCard {
         else CoreSolverModules.main(node, Side.OUTPUT)?.let { if (it.isFluid) null else getOrCreateMachineIcon(it.id) } ?: ItemStack.EMPTY
     /** The highest tier among a module's machines of one type, or null when they show none (steam). */
     fun tierOf(inside: CoreSolverModules.Inside) = inside.nodes.filter { ClientGuiLayout.showsTier(it) }.mapNotNull { it.targetTier }.maxOrNull()
-    fun graphOf(widget: ClientGuiCard) = widget.parent?.graph ?: (Minecraft.getInstance().screen as? ClientGuiScreen)?.graph
+    fun graphOf(widget: ClientGuiCard) = widget.graph ?: widget.parent?.graph ?: (Minecraft.getInstance().screen as? ClientGuiScreen)?.graph
     fun isNodeSelected(node: CoreModelNode) =
         !ClientRender.ExportScope.isActive && (Minecraft.getInstance().screen as? ClientGuiScreen)?.selectionModel?.isSelected(node.id) == true
 

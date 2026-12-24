@@ -176,7 +176,7 @@ object ClientFormulas {
         if (type == StackType.ITEM) { ClientItemMarks.draw(graphics, id ?: return, x, y, z, high) }
     }
 
-    /** How many there are of an item, smaller than Minecraft and EMI write it (Item Count Size in Settings), so that it goes with the formula over it. */
+    /** How many there are of an item, smaller than Minecraft and EMI write it (Count Size in Settings), so that it goes with the formula over it. */
     object Counts {
         /** Near a size where each pixel of the letters covers whole pixels of the screen it is that one, as they are sharp there. */
         fun size(graphics: GuiGraphics): Float {
@@ -195,7 +195,7 @@ object ClientFormulas {
         /** For the mixins, which take it back after. Our own pop-ups keep their size. */
         fun shrink(graphics: GuiGraphics, x: Int, y: Int) {
             graphics.pose().pushPose()
-            if (Minecraft.getInstance().screen !is ClientGuiScreen) { toCorner(graphics, x, y) }
+            if (ClientItemMarks.outside) { toCorner(graphics, x, y) }
         }
 
         /** [text] in the place of a count, smaller where it is too long for that. */
@@ -204,20 +204,9 @@ object ClientFormulas {
             val size = Math.min(size(graphics), 17f / font.width(text))
             graphics.at(x + 17 - font.width(text) * size, y + 17 - 8 * size, size, z) { graphics.drawString(font, text, 0, 0, 0xFFFFFF) }
         }
-
-        /** An item with its formula and how many there are, as in a chest. */
-        fun sample(graphics: GuiGraphics, x: Int, y: Int) {
-            val copper = ItemStack(item(id("gtceu:copper_dust"))!!, 64)
-            graphics.renderItem(copper, x, y)
-            onScreen(graphics, StackType.ITEM, id("gtceu:copper_dust"), x, y, 300f, 10.5f)
-            graphics.layer(0f) {
-                toCorner(graphics, x, y)
-                graphics.renderItemDecorations(Minecraft.getInstance().font, copper, x, y)
-            }
-        }
     }
 
-    /** On the items in chests, backpacks, ME terminals and the player's inventory (Formulas Outside the Board in Settings), over the amount. */
+    /** On the items in chests, backpacks, ME terminals and the player's inventory (Formulas under Inventory in Settings), over the amount. */
     object InInventories {
         /** Signs up here, not at mod start, so that a live push can bring it: the first screen that opens makes this object. */
         init { MinecraftForge.EVENT_BUS.register(this) }
@@ -319,7 +308,7 @@ object ClientFormulas {
 
 /**
  * What the pictures of items don't tell, in slots outside the board (Labels on Items in Settings): the player's own tier label on machines, hatches, circuits
- * and parts, and a short name on what has no tier, as in the resource pack GTCEuM Indicators. Machines are also drawn brighter (Bright Machine Icons,
+ * and parts, and a short name on what has no tier, as in the resource pack GTCEuM Indicators. Machines are also drawn brighter (Bright Machines,
  * `MixinMachineIcons`): Minecraft gives a cube's front, which says what it is, 40% of the light and the plain top all of it.
  */
 object ClientItemMarks {
@@ -377,8 +366,10 @@ object ClientItemMarks {
         }
     }
 
+    /** On while Settings draws its sample of an inventory. */
+    var sample = OFF
     /** Not before a world is open, when our settings can't be read yet. The board's own pictures stay: its cards say all this. */
-    val outside get() = Minecraft.getInstance().let { it.level != null && it.screen !is ClientGuiScreen }
+    val outside get() = Minecraft.getInstance().let { it.level != null && (sample == ON || it.screen !is ClientGuiScreen) }
 
     /** The brighter picture of a machine; null for what the game draws. The first time it is painted before the next frame, as this one is half drawn. */
     fun picture(stack: ItemStack): ResourceLocation? {
@@ -435,7 +426,7 @@ object ClientItemMarks {
             ClientFormulas.onItem(graphics, text, x, if (!low && mark.tier != null && high < 16) y + labelH else y, if (low) 10.5f else high)
         graphics.layer(z) { if (!write(mark.text)) { write(mark.text.substringBeforeLast('×')) } }
     }
-    /** Item Label Size in Settings: at 100% the label is half as large as on the board. */
+    /** Label Size in Settings: at 100% the label is half as large as on the board. */
     val scale get() = CoreStorage.settings.itemLabelSize / 200f
     val labelH get() = Math.round(ClientGui.TierLabel.HEIGHT * scale)
     fun drawTier(graphics: GuiGraphics, tier: Voltage, x: Int, y: Int, z: Float) = graphics.at(x, y, scale, z) { ClientGui.TierLabel.draw(graphics, tier, 0, 0) }

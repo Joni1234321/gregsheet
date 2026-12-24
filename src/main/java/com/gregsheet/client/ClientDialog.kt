@@ -28,7 +28,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
     var allPagesDialog: ClientDialogAllPages? = null
     var backupsDialog: ClientDialogTools.Backups? = null
     var tasksDialog: ClientDialogTasks? = null
-    var settingsDialog: ClientDialogTools.Settings? = null
+    var settingsDialog: ClientDialogSettings? = null
     var autoConnectDialog: ClientDialogTools.AutoConnect? = null
     var patternBindingDialog: ClientDialogPages.PatternBinding? = null
     var junctionSupplyDialog: ClientDialogJunction? = null
@@ -55,7 +55,7 @@ class ClientDialog(val screen: ClientGuiScreen) {
         allPagesDialog = allPagesDialog ?: ClientDialogAllPages(screen)
         backupsDialog = backupsDialog ?: ClientDialogTools.Backups(screen)
         tasksDialog = tasksDialog ?: ClientDialogTasks(screen)
-        settingsDialog = settingsDialog ?: ClientDialogTools.Settings(screen)
+        settingsDialog = settingsDialog ?: ClientDialogSettings(screen)
         autoConnectDialog = autoConnectDialog ?: ClientDialogTools.AutoConnect(screen)
         patternBindingDialog = patternBindingDialog ?: ClientDialogPages.PatternBinding(screen)
         junctionSupplyDialog = junctionSupplyDialog ?: ClientDialogJunction(screen)
