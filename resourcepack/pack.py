@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageDraw,ImageFilter
 from tiers import *
-import insides,materials,tools,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
+import goods,insides,materials,tools,zipfile,io,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -657,10 +657,11 @@ def pack(name,text):
         put(p,film(draw(ALL)),{**meta,'ldlib':{'connection':re.sub(r'assets/(\w+)/textures/(.*)\.png',r'\1:\2_ctm',f)}}); put(p[:-4]+'_ctm.png',film(joined),meta)
     led=lambda i,c:(ImageDraw.Draw(i).rectangle((46,17,48,19),fill=c),i)[1]
     bright=lambda i:(lambda o,b:(o.paste(calm(i.crop(b)),b),o)[1])(Image.new('RGBA',i.size),(insides.X0,insides.Y0+3,insides.X1+1,insides.Y1+4))   # of a window: the room is lit, its frame is not
+    dull=lambda q:mix((sum(q)//3,)*3,(40,42,46),.45)
     def fronts(folder,name,face='front'):
         """Idle stands still with a grey lamp, running moves with a green one, and a machine that is stuck shows a sign (stuck()). A window shows the machine's inside (insides.py), single machines have coloured glass on their sides too.
         In the inventory they show it at work but still, for at rest it is too dull to tell apart at that size. What else GregTech has there is left out."""
-        a=f'{folder}/overlay_{face}'; dull=lambda q:mix((sum(q)//3,)*3,(40,42,46),.45)
+        a=f'{folder}/overlay_{face}'
         i=insides.icon(name); q=f'{folder}/icon'+'_top'*(face=='top'); put(q+'.png',i); put(q+'_emissive.png',bright(i))
         rest=insides.still(name); idle,run=led(rest.copy(),OFFC),[led(insides.picture(name,k),LAMP) for k in range(insides.N)]
         put(a+'.png',idle); put(a+'_emissive.png',bright(idle))
@@ -819,6 +820,21 @@ def pack(name,text):
             if k[0]=='k' and m==3: put(item_at(f+'_base'),i); put(item_at(f+'_lights'),clear)
             else: put(item_at(f),i)
     for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuit_board(hull(t),t,LABEL[t],1,WHITE))
+    # Microverse Projectors, a universe for each, and the Micro Miners sent into them
+    U='assets/monilabs/textures/block/machines/projectors/'
+    for n in goods.UNIVERSES:
+        run=[goods.universe(n,k) for k in range(24)]; idle=each(goods.universe(n,0,False),dull); put(f'{U}{n}.png',idle); put(f'{U}{n}_active.png',run[0]); put(f'{U}{n}_active_emissive.png',film([goods.lit_part(i) for i in run]),moves(4)); put(f'{U}{n}_icon.png',goods.lit_part(run[0]))
+        for q,why in signs('').items(): i,g=stuck(idle,why); put(f'{U}{n}{q}.png',i); put(f'{U}{n}{q}_emissive.png',g,moves(4) if g.height>64 else None)
+    U=item_at('kubejs:item/microverse/')[:-4]
+    for n,looks in goods.MINERS.items():
+        if n!='12': put(f'{U}miner/microminer_t{n}.png',goods.miner(*looks))
+        if n in ('2half','3half','4half','6','7','8'): put(f'{U}miner/microminer_t{n}_damaged.png',goods.miner(*looks,broken=True))
+    put(U+'miner/microminer_t12.png',film([goods.miner(*goods.MINERS['12'],k) for k in range(8)]),moves(3))
+    for k,n in enumerate(('basic_mining_laser','reinforced_mining_laser','supercharged_laser_array')): put(f'{U}component/{n}.png',goods.mining_laser(k))
+    for k,n in enumerate(('basic','advanced','elite')): put(f'{U}kit/{n}_drilling_kit.png',goods.drilling_kit(k))
+    for k,n in enumerate(('basic_micro_miner_guidance_system','advanced_micro_miner_guidance_system')): put(f'{U}component/{n}.png',goods.navigator(k))
+    for k,n in enumerate(('universal','extradimensional'),2): put(f'{U}component/{n}_navigator.png',film([goods.navigator(k,f) for f in range(8)]),moves(5))
+    for k,n in enumerate(('','hadal_')): put(f'{U}component/{n}warp_engine.png',film([goods.warp_engine(k,f) for f in range(8)]),moves(3))
     # batteries by their charge, their hulls, and the chips with the wafers they are cut from
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
@@ -939,6 +955,12 @@ def pack(name,text):
             v['model']={'parent':light(root+body,RUN_LIGHT if run else IDLE_LIGHT),'textures':q}
             if run and 'mode=false' in k: z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**v['model'],'textures':{**q,**{f'overlay_{x}_emissive':f+'_icon' for x in ('front','back','side')}}}))
         z.writestr(n,json.dumps(j))
+    for t in goods.UNIVERSES:
+        n=f'assets/monilabs/models/block/machine/{t}_microverse_projector.json'; j=json.loads(MONI.read(n)); f='monilabs:block/machines/projectors/'+t
+        for k,v in j['variants'].items():
+            q='_active' if 'working' in k else '_waiting' if 'waiting' in k else '_paused' if 'suspend' in k else ''; m=v['model']; m['parent']=light(m['parent'],RUN_LIGHT if q in ('_active','_waiting') else IDLE_LIGHT); m['textures'].update(overlay_front=f+q,overlay_front_emissive=f+q+'_emissive' if q else root+'void')
+            if k=='is_formed=false,recipe_logic_status=working': z.writestr(n.replace('/block/machine/','/item/'),json.dumps({**m,'textures':{**m['textures'],'overlay_front_emissive':f+'_icon'}}))
+        z.writestr(n,json.dumps(j))
     for n in METALS:
         f=f'{root}storage/crates/{n}'; two=root+'cube_2_layer/tinted_bot/'
         if n!='gold': z.writestr(f'{M}{n}_crate.json',json.dumps({**json.loads(G.read(f'{M}{n}_crate.json')),'variants':{f'taped={k}':{'model':{'parent':two+'all','textures':{'bot_all':f,'top_all':f+x,'particle':f}}} for k,x in (('false','_parts'),('true','_taped'))}}))
@@ -978,7 +1000,7 @@ def pack(name,text):
                     x=q.get('overlay_'+side,''); f=x[len(root):].rsplit('/',1)[0]
                     if not x.startswith(root) or not (side=='front' and f in FRONTS or f in SIDES or side=='top' and f in TOP): continue
                     if 'suspend' in k and x.endswith('/overlay_'+side): x+='_paused'
-                    elif 'waiting' in k: x=f"{root}{f}/overlay_{side}_waiting{'_steam' if re.search(r'/[lh]p_steam',n) else ''}"
+                    elif 'waiting' in k: x=f"{root}{f}/overlay_{side}_waiting{'_steam' if f.startswith('machines/') and re.search(r'/[lh]p_steam',n) else ''}"
                     elif f in ALIVE and 'is_formed=false' not in k: x=f'{root}{f}/overlay_front_active'
                     if f in SIDES: body=q['side'][len(root):-4]; x=re.sub('overlay_(top|side)','overlay_side',x); y=x.replace('overlay_side','overlay_top') if f in TOP else x; q.update(overlay_side=x,overlay_side_emissive=x+'_emissive',overlay_top=y,overlay_top_emissive=y+'_emissive'); break
                     q['overlay_'+side]=x; q['overlay_'+side+'_emissive']=x+'_emissive'
@@ -1004,7 +1026,7 @@ def pack(name,text):
         j=json.loads(t)
         if j.get('parent') in ('gtceu:block/cube_2_layer/all','gtceu:block/fire_box_active'): j['parent']=light(j['parent'],RUN_LIGHT); z.writestr(f,json.dumps(j))
     icon=bolts(skin(TIER['MV']),TIER['MV']); icon=icon.resize((64,64),0); icon.alpha_composite(insides.picture('chemical_reactor',0)); b=io.BytesIO(); icon.resize((128,128),0).save(b,'PNG'); z.writestr('pack.png',b.getvalue())
-    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); [z.write(os.path.join(os.path.dirname(__file__),n),'source/'+n) for n in ('insides.py','tiers.py','materials.py','tools.py')]
+    z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':15,'description':text}})); z.write(__file__,'source/pack.py'); [z.write(os.path.join(os.path.dirname(__file__),n),'source/'+n) for n in ('insides.py','tiers.py','goods.py','materials.py','tools.py')]
     z.writestr('credits.txt','Drawn for Monifactory by a script (source/pack.py). For personal use, CC BY-NC-SA 4.0.\nThe simple hatches follow GregTech Revival 32x by ILAORE (CC BY-NC-SA 4.0).\nThe model files are GregTech CEu\'s (LGPL-3.0) with glowing layers added.\n')
     print(name,len(done),'pictures',models,'models'); z.close()
 if __name__=='__main__': pack('Greg Pictures','GregTech machines with a window that shows them at work')
