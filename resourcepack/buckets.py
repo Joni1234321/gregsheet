@@ -1,10 +1,10 @@
-"""Buckets: the empty one, which Forge and GregTech fill with every fluid, those of Minecraft and Ad Astra, and the ones with an animal in them, which Quark shows in the animal's own colours.
+"""Buckets: the empty one, which Forge and GregTech fill with every fluid, those of Minecraft, Ad Astra, steam and Ender Tanks, and the ones with an animal in them, which Quark shows in the animal's own colours.
 All are 80 x 80 and drawn with what materials.py has; the animals sit in the water, which hides what is below curve()."""
 from PIL import Image,ImageDraw,ImageFilter
 import math,random
 from insides import mix,lit,WHITE,TAU
 from materials import N,K,ALL,PTS,canvas,small,mask,over,layers,tint,light,poly,line,relief,bar,ball,ring
-def bucket():
+def bucket(c1=(222,226,234),c2=(96,106,130)):
     """A bucket, where its fluid goes (the game puts the fluid's own picture there) and the light on that fluid. A gas has it upside down, as in GregTech."""
     s,f={},{}; bar(s,16,27.4,16,9,lambda l:15.4+l*.36+(1.1 if l>17.2 else .7 if 11.6<l<13 or l<1 else 0),face=lambda m,a:.75-.5*abs(a-.5) if m>.9 else -.62-.5*math.cos(a*TAU)*(m>.6),k=.38,f=lambda q,l:.55*math.exp(-((q+.42)/.17)**2)-.5*max(0,q)**1.6-.18*(q<-.8))
     for j,y in PTS:
@@ -18,7 +18,7 @@ def bucket():
                 if 11.4<b and q*q+r*r<1: f[i,j]=light(q,-r,math.sqrt(1-q*q-r*r))*.9
     hole=small(mask(f)).point(lambda v:255*(v>127)); fluid,shade,c=Image.new('RGBA',(N,N)),canvas(),canvas(); fluid.paste(WHITE,(0,0),hole); p=shade.load()
     for q,l in f.items(): p[q]=(255,255,255,round(255*min(.85,l*.75))) if l>0 else (0,0,20,round(255*min(.6,-l*.7)))
-    shade=small(shade); cover=Image.new('RGBA',(N,N)); cover.paste(shade,(0,0),hole); return tint(layers(s),(222,226,234),(96,106,130)),fluid,cover
+    shade=small(shade); cover=Image.new('RGBA',(N,N)); cover.paste(shade,(0,0),hole); return tint(layers(s),c1,c2),fluid,cover
 BASE,FLUID,COVER=bucket(); GOES=FLUID.getchannel('A')
 def full(a,b,base=BASE,seed=5):
     """With a fluid of two colours."""
@@ -56,7 +56,7 @@ def trunk(s,x,u,mid,half):
 curve=lambda x:10.4+2.1*math.sqrt(max(0,1-((x-16.5)/10)**2))   # where the water meets an animal
 def wet(i):
     o=i.copy(); p=o.load(); [p.__setitem__((x,y),(0,0,0,0)) for x in range(N) for y in range(N) if y*32/N>curve(x*32/N)]; return o
-def swim(x,u,*l,water=WATER): return stack(water,marks(([(q/4,curve(q/4)+.2) for q in range(round(x*4),round(u*4))],.9,(206,228,255,235))),*map(wet,l))
+def swim(x,u,*l,water=WATER,foam=(206,228,255)): return stack(water,marks(([(q/4,curve(q/4)+.2) for q in range(round(x*4),round(u*4))],.9,(*foam,235))),*map(wet,l))
 fade=lambda a,b,y,h:lambda x,q:mix(a,b,max(0,min(1,(q-y)/h)))
 fins=lambda *l:(s:={},[(poly(s,p,lambda x,y:.12+.3*math.sin((x*.5+y)*3)),relief(s,.4)) for p in l])[0]
 def fish(back,belly,fin,H=4.9,top=((9,3.4),(13,.6),(19,1.2),(22.5,4.4)),tail=((24.4,6),(30.6,1.4),(29.2,6.2),(30.4,11),(24.4,8))):
@@ -93,15 +93,50 @@ def cold():
     """Cryo Fuel: ice on the bucket, icicles under its rim."""
     s={}; [poly(s,[(x-1.1,10+d),(x+1.1,10+d),(x+.1,10+d+h)],lambda a,b,x=x:.6 if a<x-.2 else -.22) for x,h,d in ((8.4,5.4,.6),(10.8,3.6,2.2),(13.2,6.4,3),(15.8,3.4,3.3),(24.8,6,.8))]
     a=BASE.getchannel('A'); ice=Image.new('RGBA',(N,N)); ice.paste((96,214,232),(0,0),a.point(lambda v:v*2//5)); return stack(full((58,204,206),(198,255,248),stack(BASE,ice),8),over(s,lambda x,y,v:lit((206,246,255),v)+(245,)))
+def slime(water,body,core,shiny,up=0.0):
+    """Quark's slime in a bucket. In a slime chunk it hops: up goes from -0.4, squashed, to 1."""
+    top,wide=3.7-3.1*up,9.1-.8*up; s={}; mid,b=(top+16)/2,(16-top)/2
+    for j,y in PTS:
+        for i,x in PTS:
+            u,v=(x-16.5)/wide,(y-mid)/b
+            if (m:=u**4+v**4)<1: s[i,j]=light(u**3,-v**3,.35+math.sqrt(1-m))
+    seen=lambda x,y:mix(body,core,.62*(abs(x-16.5)<wide*.62 and top+2.6<y)); d=marks(*((x,top+y+up*2,r,lit(body,.2)) for x,y,r in ((2.6,2.4,.8),(30,1.4,.7),(28.6,4.6,.5)))) if up>.2 else Image.new('RGBA',(N,N))
+    face=[([(x,top+4.2),(x+q,top+5.4)],2.1,(255,176,48)) for x,q in ((11.2,2.6),(21.8,-2.6))]+[([(x,top+4.4),(x+q,top+5.3)],.8,(255,236,150)) for x,q in ((11.5,1.6),(21.5,-1.6))] if shiny else [([(x,top+3.6),(x,top+6.2)],2.8,(18,44,24)) for x in (12,21)]+[(x-.6,top+4.1,.5,WHITE) for x in (12,21)]+[([(17.4,top+8),(19,top+8)],1.3,(18,44,24))]
+    return stack(swim(7.4,25.6,skin(s,seen),marks(([(10.4,top+1.5),(14.6,top+1.2)],.8,lit(body,.6)),*face),water=water,foam=lit(body,.35)),d)
+SLIMES=dict(slime_in_a_bucket=(full((74,156,78),(126,212,116)),(124,212,112),(58,140,66),False),shiny_slime_in_a_bucket=(full((26,18,32),(52,40,60)),(44,34,52),(16,10,20),True))
+def steam(n,c1,c2):
+    """The hotter, the more of it: a bucket of a gas is upside down, and it comes out below."""
+    r=random.Random(n+4); o=canvas()
+    for y,x,R in sorted((25.6-(2+1.9*n)*abs(u)**1.6*r.random()+2.4*math.sqrt(1-u*u)*r.random(),16+10.6*u,r.uniform(2.4,3.9)) for u in (r.uniform(-1,1) for _ in range(20+6*n))):
+        s={}; ball(s,x,y,R,.1,.42); m=mask(s).filter(ImageFilter.GaussianBlur(1.6)); puff=canvas(); p=puff.load(); q=(.5-(y-20)/9)*.5
+        for (i,j),v in s.items(): p[i,j]=lit(c1,v+q) if v+q>0 else mix(c1,c2,min(1,-(v+q)*1.6))
+        o.paste(puff,(0,0),m.point(lambda v:max(0,2*v-255)*15//16))
+    up=canvas(); d=ImageDraw.Draw(up)
+    for x,y,h in ((3.6,21,24),(28.6,21,26),(5.8,17,30),(26.8,17,32))[:n]:   # wisps that rise and thin out
+        for k in range(h*4): t=k/h/4; a,b,R=x+1.5*math.sin(k*.11+x),y-k*.13,1.25*(1-t)+.25; d.ellipse(((a-R)*K,(b-R)*K,(a+R)*K,(b+R)*K),fill=(*lit(c1,.25),round(215*(1-t)**.7)))
+    return stack(small(up.filter(ImageFilter.GaussianBlur(1.2))),BASE.rotate(180),small(o))
+STEAMS=dict(steam=((228,232,240),(150,160,180)),steamier=((240,214,170),(184,142,92)),steamiest=((240,186,150),(182,108,80)),steamiester=((244,150,132),(182,62,54)))
+def ender():
+    """The Ender Bucket: dark, with stars in it. The game paints its three stones in the colours of its code; the ring says whose it is."""
+    stars=marks(*((x,y,r,c) for x,y,r,c in ((10,9.6,.5,(120,240,210)),(13.4,7.8,.35,(190,150,255)),(15.6,10.6,.6,(90,210,190)),(18.4,8.4,.4,(230,255,250)),(21,10.4,.45,(170,120,250)),(23.4,8.8,.4,(120,240,210)),(12.4,11.6,.35,(230,255,250)),(19.4,12,.35,(120,240,210))))); o=dict(base=stack(bucket((92,78,134),(20,12,40))[0],stars))
+    ring={}
+    for j,y in PTS:
+        for i,x in PTS:
+            u=(x-16.5)/10.9
+            if abs(u)<1 and 0<(t:=(y-11.4-4*math.sqrt(1-u*u))/2)<1: ring[i,j]=light(u,1-2*t,math.sqrt(1-u*u))+.1
+    for n,c in dict(normal=(255,190,44),private=(110,232,240),team=(40,206,96)).items(): o[n]=skin(ring,c)
+    for n in (1,2,3): s={}; egg(s,5.6+5.45*n,21.2-.5*(n!=2),2.1,2.4); o[f'band{n}']=skin(s,(244,244,248))
+    return o
 def buckets():
-    """All of them, by the place they go to. "bucket_fluid" are the masks with which Forge fills the empty one."""
+    """All of them, by the place they go to. "bucket_fluid" are the masks with which Forge fills the empty one. A list is a moving one."""
     m,q,a='assets/minecraft/textures/item/','assets/quark/textures/item/','assets/ad_astra/textures/item/'; r=random.Random(5); light=stack(FLUID,COVER)
     s={}; [ball(s,x,y,R,.12,.75) for y,x,R in sorted((10.4-5.4*(1-u*u)*r.random()+2.2*math.sqrt(1-u*u)*r.random(),16.5+9.4*u,r.uniform(1.5,2.9)) for u in (r.uniform(-1,1) for _ in range(90)))]; relief(s,1.2,.5)
     o={m+'bucket.png':BASE,m+'water_bucket.png':WATER,m+'lava_bucket.png':full((222,82,14),(255,188,56)),m+'milk_bucket.png':full((240,242,248),WHITE),m+'powder_snow_bucket.png':stack(BASE,tint(layers(s,'dull'),(244,252,255),(130,180,214))),
         **{f'assets/forge/textures/item/mask/bucket_{n}.png':i for n,i in dict(fluid=FLUID,fluid_drip=FLUID,light=COVER).items()},'assets/kubejs/textures/item/bucket.png':BASE,'assets/kubejs/textures/item/fluid.png':light,   # KubeJS has its own pair, for the pack's fluids
         a+'fuel_bucket.png':full((206,18,36),(255,84,72)),a+'oil_bucket.png':full((30,32,37),(70,76,86)),a+'cryo_fuel_bucket.png':cold(),a+'hydrogen_bucket.png':full((120,200,250),(206,240,255)).rotate(180),a+'oxygen_bucket.png':full((196,204,244),(242,246,255)).rotate(180),
         m+'cod_bucket.png':cod(),m+'salmon_bucket.png':salmon(),m+'pufferfish_bucket.png':puffer(),m+'tadpole_bucket.png':tadpole(),**{f'{q}axolotl_bucket_{n}.png':axolotl(*c) for n,c in AXOLOTLS.items()},**{f'{q}crab_bucket_{n}.png':crab(c) for n,c in CRABS.items()},
-        q+'tropical_fish_bucket_base.png':swim(6,25)}
+        **{f'assets/systeams/textures/item/{n}_bucket.png':steam(k+1,*c) for k,(n,c) in enumerate(STEAMS.items())},**{f'assets/endertanks/textures/item/bucket_{n}.png':i for n,i in ender().items()},
+        **{f'{q}{n}.png':slime(*c) for n,c in SLIMES.items()},**{f'{q}{n}_excited.png':[slime(*c,.3-.7*math.cos(TAU*k/8)) for k in range(8)] for n,c in SLIMES.items()},q+'tropical_fish_bucket_base.png':swim(6,25)}
     o[m+'axolotl_bucket.png'],o[q+'crab_bucket.png']=o[q+'axolotl_bucket_lucy.png'],o[q+'crab_bucket_red.png']
     for k,l in (('a',{}),('b',TALL)):   # white, as the game gives them the colours of the fish
         i=wet(stack(*fish((236,236,240),WHITE,(206,206,214),**l))); o[f'{q}tropical_fish_bucket_{k}.png']=i; o.update({f'{q}tropical_fish_bucket_{k}_{n+1}.png':pattern(k,n,i) for n in range(6)})

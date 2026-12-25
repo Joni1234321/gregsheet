@@ -1005,7 +1005,7 @@ def pack(name,text):
         i=materials.material(m[1],m[2])
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
         else: put(n,i)
-    for n,i in (materials.own()|buckets.buckets()).items(): put(n,i)
+    for n,i in (materials.own()|buckets.buckets()).items(): put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
     put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
     put(I_+'material_sets/magic/ingot_hot_overlay.png',Image.open(io.BytesIO(G.read(I_+'material_sets/metallic/ingot_hot_overlay.png'))))   # Monifactory's own ingot, made for GregTech's glow
