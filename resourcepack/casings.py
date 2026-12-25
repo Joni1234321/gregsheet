@@ -141,11 +141,12 @@ def mouth(c,n,k,kind,inner,on=ALL):
     for j in range(much): a=TAU*(j+.5)/much; x,y=round(31.5+(R-3.4)*math.cos(a)),round(31.5+(R-3.4)*math.sin(a)); d.rectangle((x-1,y-1,x+1,y+1),fill=lit(c,.2)); d.line((x-1,y-1,x,y-1),fill=lit(c,.75)); d.line((x-1,y+2,x+1,y+2),fill=lit(c,-.5)); d.point((x+1,y+1),fill=lit(c,-.3))
     return i
 def clamps(i,c,k,on):
-    """What holds a heating coil: more clamps on the rails above and below with every step, and at some a bar across."""
+    """What holds a heating coil: more clamps on the rails above and below with every step, at some a bar across, and at the corners of the multiblock its edge goes on as a post, behind which the tube runs around the corner (the user wanted the edge on coils too)."""
     st=mix(STEEL2,c,.25); d=ImageDraw.Draw(i); much,w=((0,0),(1,6),(2,4),(2,6),(4,3),(4,4),(4,4),(4,5))[k]
     def piece(a,b,u,v): d.rectangle((a,b,u,v),fill=st); d.line((a,b,u,b),fill=lit(st,.45)); d.line((a,b,a,v),fill=lit(st,.3)); d.line((u,b,u,v),fill=lit(st,-.4)); d.line((a,v,u,v),fill=lit(st,-.4))
     for j in range(much): x=round(32*j/much+16/much-w/2); [piece(x,y,x+w-1,y+4) for y,s in ((0,'T'),(27,'B')) if s in on]
     if k in (3,5,6,7):
         h=2 if k<6 else 3; y=15; d.rectangle((0,y,31,y+h-1),fill=st); d.line((0,y,31,y),fill=lit(st,.45)); d.line((0,y+h-1,31,y+h-1),fill=lit(st,-.4))
         if k==7: [d.point((x,y+1),fill=WHITE) for x in (3,11,19,27)]
+    if 'L' in on: n=min(k+1,6); p,w=frame(skin(st,.24,.05,'LR'),st,n,'LR'),EDGE[n]+1; [i.paste(p.crop((x,0,x+w,32)),(x,0)) for x in (0,32-w)]
     return i
