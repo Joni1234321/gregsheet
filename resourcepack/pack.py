@@ -1058,7 +1058,8 @@ def pack(name,text):
     f='assets/gtceu/models/item/material_sets/magic/ingot_hot.json'; z.writestr(f,open(os.path.join(KUBE,f[7:]),encoding='utf8').read().replace('metallic/ingot_hot_overlay','magic/ingot_hot_overlay'))
     z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))
     for n,i in {**tools.handles(hull),**tools.heads()}.items():
-        if f'{I_}tools/{n}.png' in have: put(f'{I_}tools/{n}.png',i)
+        if f'{I_}tools/{n}.png' in have or n[7:] in tools.POLES: put(f'{I_}tools/{n}.png',i)
+    for n in tools.POLES: f=f'assets/gtceu/models/item/tools/{n}.json'; z.writestr(f,re.sub(r'tools/handle\w*',f'tools/handle_{n}',G.read(f).decode()))
     # ores shine a little in the dark, and every other side is mirrored, so a vein does not repeat itself: turned, its light would come from below
     for k,(s,kind) in enumerate(materials.ORES.items()):
         o=materials.ore(kind,k+3)
