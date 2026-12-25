@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageChops,ImageDraw,ImageFilter
 from tiers import *
-import goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
+import circuits,goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -870,12 +870,12 @@ def pack(name,text):
     item_at=lambda k:'assets/{}/textures/{}.png'.format(*k.split(':'))
     for t in TIERS[1:]:
         for k in PARTS: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}"),part(k,hull(t),t,LABEL[t]))
-    for k,(l,c) in CIRCUITS.items():
+    for k,(l,c) in circuits.CIRCUITS.items():
         for m,t in enumerate(l.split()):
-            f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuit_board(hull(t),t,LABEL[t],(1,2,4,9)[m],c)
+            f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuits.circuit(hull(t),t,LABEL[t],m,c)
             if k[0]=='k' and m==3: put(item_at(f+'_base'),i); put(item_at(f+'_lights'),clear)
             else: put(item_at(f),i)
-    for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuit_board(hull(t),t,LABEL[t],1,WHITE))
+    for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuits.circuit(hull(t),t,LABEL[t],0,WHITE))
     # Microverse Projectors, a universe for each, and the Micro Miners sent into them
     U='assets/monilabs/textures/block/machines/projectors/'
     for n in goods.UNIVERSES:
@@ -1038,7 +1038,7 @@ def pack(name,text):
             if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
     for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))
     put(I_+'solar_panel.png',solar((120,126,138),'',None)); put('cover/solar_panel.png',solar(hull('MV'),'MV',None)); [put(item_at(f'kubejs:item/{t.lower()}_voltage_coil'),voltage_coil(hull(t),t,LABEL[t])) for t in ('UHV','UEV')]
-    for n,(k,c) in enumerate(BOARDS.items()): put(f'{I_}{k}_circuit_board.png',board(c,n,False)); put(f'{I_}{k}_printed_circuit_board.png',board(c,n,True))
+    for n,(k,c) in enumerate(circuits.BOARDS.items()): [put(f'{I_}{k}{q}_circuit_board.png',circuits.board(c,n,q!='')) for q in ('','_printed')]
     for t in TIERS[1:]: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_fluid_regulator"),regulator(hull(t),t,LABEL[t]))
     # the windows of machines
     U='assets/gtceu/textures/gui/'; own=lambda q,n:Image.open(io.BytesIO(q.read(n)))

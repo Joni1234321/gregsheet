@@ -238,20 +238,6 @@ def part(k,c,t,q):
         disc(16,16,R,ring); orb(16,16,r,mix((90,190,220),dark,.3*(n<4)) if n<7 else s)
         if 2<n<7: [bolt(i,x,y,c) for x,y in ((15,2),(15,27),(3,14),(27,14))]
     return edged(i)
-# circuits: the picture, the tiers of the processor, assembly, computer and mainframe, and the colour of the chips
-CIRCUITS={'gtceu:item/nand_chip':('ULV',(120,126,138)),'gtceu:item/microchip_processor':('LV',(170,206,70)),'gtceu:item/%s_electronic_circuit':('LV MV',(150,98,52)),'gtceu:item/%s_integrated_circuit':('LV MV HV',(82,88,98)),
-    **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',(38,150,96)),nano=('HV EV IV LuV',(48,120,220)),quantum=('EV IV LuV ZPM',(150,70,220)),crystal=('IV LuV ZPM UV',(80,226,232)),wetware=('LuV ZPM UV UHV',(236,120,150))).items()},
-    **{f'kubejs:item/circuits/theme/{m}/circuit/{m}_processor':q for m,q in dict(optical=('ZPM UV UHV UEV',(255,196,60)),extradimensional=('UV UHV UEV MAX',(236,70,236))).items()}}
-def circuit_board(c,t,q,much,chip):
-    """A circuit: the board has the colour of its tier, since circuits of one tier can replace each other, and the chips that of their family: one for a processor, two for an assembly, four for a computer and nine for a mainframe."""
-    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); line=lit(c,.32) if n<7 else shine(q)
-    for a in range(5,27,3): d.rectangle((a,1,a+1,30),fill=(232,190,84)); much>2 and d.rectangle((1,a,30,a+1),fill=(232,190,84))
-    d.rectangle((3,3,28,28),fill=lit(c,-.12)); d.line((3,3,28,3),fill=lit(c,.45)); d.line((3,3,3,28),fill=lit(c,.3)); d.line((3,28,28,28),fill=lit(c,-.5)); d.line((28,3,28,28),fill=lit(c,-.4))
-    for l in {1:((6,6,6,25),(25,6,25,25),(6,15,25,15),(15,5,15,26)),2:((5,10,26,10),(5,21,26,21),(15,5,15,26)),4:((5,15,26,15),(5,16,26,16),(15,5,15,26),(16,5,16,26))}.get(much,()): d.line(l,fill=line)
-    w,at={1:(12,((10,10),)),2:(11,((5,5),(16,16))),4:(10,[(x,y) for x in (5,17) for y in (5,17)]),9:(6,[(x,y) for x in (5,13,21) for y in (5,13,21)])}[much]; e=1 if w<8 else 2
-    for x,y in at:
-        u,v=x+w-1,y+w-1; d.rectangle((x,y,u,v),fill=(30,32,38)); d.line((x,y,u,y),fill=(72,76,86)); d.line((x,v,u,v),fill=(16,17,21)); d.rectangle((x+e,y+e,u-e,v-e),fill=chip); d.line((x+e,y+e,x+e,v-e),fill=lit(chip,.3)); d.line((x+e,v-e,u-e,v-e),fill=lit(chip,-.35)); d.line((x+e,y+e,u-e,y+e),fill=lit(chip,.55))
-    return i
 def slots(n):
     """The square of a bus shows as many slots as the bus has: 1 at ULV, 4, 9 and so on up to 100. 64 x 64."""
     i=socket_square(); d=ImageDraw.Draw(i); s=min(10,n+1); w=30//s; a=32-w*s//2
@@ -439,16 +425,6 @@ def voltage_coil(c,t,q):
         for y in range(16-h,16+h):
             for X in range(round(x),max(round(x)+1,round(x+s)-(s>2.4))): i.putpixel((min(31,X),y),lit(w if n<7 or k%2==0 else mix(w,BLACK,.62),.62*math.cos(((y-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.2+(.12 if X==round(x) else -.08))+(255,))
     for x in (l-2,30-l): rbox(d,x,15-h,x+3,16+h,c if n!=7 else (88,92,102))
-    return edged(i)
-# the boards circuits are built on: every step up has more lines, and a layer more every second step
-BOARDS=dict(resin=(150,112,60),phenolic=(150,98,52),plastic=(206,212,218),epoxy=(222,178,110),fiber_reinforced=(62,176,84),multilayer_fiber_reinforced=(120,104,56),wetware=(84,96,206))
-def board(c,n,printed):
-    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); line=(238,190,80) if n<6 else (120,240,230); [d.rectangle((3+k,3+k*2,28,27+k),fill=lit(c,-.45 if k%2 else -.2)) for k in range(min(3,n//2),0,-1)]
-    d.rectangle((3,3,28,26),fill=c); d.line((3,3,28,3),fill=lit(c,.5)); d.line((3,3,3,26),fill=lit(c,.3)); d.line((3,26,28,26),fill=lit(c,-.35)); d.line((28,3,28,26),fill=lit(c,-.3)); [d.rectangle((x,y,x+1,y+1),fill=lit(c,-.6)) for x in (5,25) for y in (5,23)]
-    if printed:
-        r=random.Random(n)
-        for m in range(4+n): y=6+m*17//(3+n); a,b=r.choice((8,9,11)),r.choice((14,17,20)); e=min(24,max(6,y+r.choice((-3,3)))); u=min(23,b+abs(e-y)); d.line((a,y,b,y),fill=line); d.line((b,y,u,e),fill=line); d.point((a,y),fill=WHITE); d.point((u,e),fill=WHITE)
-        d.rectangle((12,11,19,18),fill=lit(c,-.55)); d.rectangle((13,12,18,17),outline=line)
     return edged(i)
 def regulator(c,t,q):
     """A valve on a pipe whose needle climbs with the tier; from ZPM on it glows in the tier's colour."""
