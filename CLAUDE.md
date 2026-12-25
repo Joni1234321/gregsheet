@@ -37,6 +37,7 @@ Like GitHub's "squash and merge, then delete branch", done locally, without pull
 ## Working with the user
 - They play Monifactory on this PC and test changes in the game. Keep answers short and in plain words, and use the button names shown in the game.
 - Never touch the mods folder or push into the running game without telling them. A push saves their world first by itself (`ClientGuiScreen.beforeHotPush`), so there is no need to ask them to save.
+- When you show mockups (ideas or versions of a look to pick from), always put GregTech's own version beside them, at the same size and labelled, so the user can compare. If GregTech has none, say so.
 
 ## Where the code is
 - The start of a file name says its area, and each area has a folder and package of its own under `src/main/java/com/gregsheet/`: `core/` (`Core*`: graph, rate math, undo, saving, catalogs; no screen code and no optional mod), `client/` (`Client*`: screen, drawing, pop-ups, search, tutorial, web board), `compat/` (`Compat*`: one mod each, AE2 included; `...Gui` files are its screen parts), `viewer/` (`Viewer*`: the recipe viewers EMI and JEI). `GregsheetMod` (mod start, events) and `mixin/` (Mixin needs its own package, `gregsheet.mixins.json`) sit at the top. A new file goes in its prefix's folder, and keeps the prefix. Tests are in one folder, in the top package.
