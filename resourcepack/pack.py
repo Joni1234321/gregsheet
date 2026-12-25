@@ -495,13 +495,6 @@ def mold(m,c):
     i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((1,1,30,30),4,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((1,1,29,29),4,fill=mix(c,(255,255,255),.45))
     for y in range(2,30): d.line((2+(y in(2,29)),y,29-(y in(2,29)),y),fill=mix(mix(c,(255,255,255),.14),mix(c,(0,0,0),.12),(y-2)/27))
     s=shape(m); light=Image.new('L',(32,32),0); light.paste(s,(1,1)); stamp(i,light,(0,0),mix(c,(255,255,255),.6)); stamp(i,s,(0,0),mix(c,(0,0,0),.82)); return i
-def circuit(n):
-    """A programmed circuit is its number; the tens have a colour of their own."""
-    c=((22,122,84),(38,88,186),(128,62,176),(184,64,40))[n//10]; i=none(); d=ImageDraw.Draw(i)
-    for x in (5,11,17,23): d.rectangle((x,1,x+3,30),fill=(214,176,74)); d.line((x+3,1,x+3,30),fill=(140,108,40))
-    d.rounded_rectangle((1,4,30,27),3,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((1,4,29,26),3,fill=mix(c,(255,255,255),.35))
-    for y in range(5,27): d.line((2,y,29,y),fill=mix(mix(c,(255,255,255),.08),mix(c,(0,0,0),.22),(y-5)/21))
-    return number(i,str(n),(255,255,255),16,16,mix(c,(0,0,0),.7))
 def parallel(text,on):
     """The parallel hatch: how many at once, between two lines side by side. It lights up while its machine runs."""
     i=plated(); c=(120,236,255) if on else (150,178,190); d=ImageDraw.Draw(i); g=none(); [q.rectangle((7,y,24,y+1),fill=c) for q in (d,ImageDraw.Draw(g)) for y in (6,24)]; number(i,text,c); return i,number(g,text,c,edge=None)
@@ -1072,7 +1065,7 @@ def pack(name,text):
                 for a,q in e['faces'].items(): q.update({'up':{'rotation':90},'west':{'uv':[16,0,0,16]},'east':{'uv':[16,0,0,16]}}.get(a,{}))
             z.writestr(f,json.dumps(j))
     # the number of a programmed circuit, and the shapes of molds
-    for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuit(n))   # GregTech's file 1 is circuit 0
+    for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuits.display(n))   # GregTech's file 1 is circuit 0
     for n in ns:
         m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',n)
         if m and shape(m[1]).getbbox(): put(f'{I_}{m[1]}_{m[2]}_mold.png',mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))

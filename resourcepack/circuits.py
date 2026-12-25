@@ -8,6 +8,9 @@ CIRCUITS={'gtceu:item/nand_chip':('ULV',(120,126,138)),'gtceu:item/microchip_pro
     **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',(38,150,96)),nano=('HV EV IV LuV',(48,120,220)),quantum=('EV IV LuV ZPM',(150,70,220)),crystal=('IV LuV ZPM UV',(80,226,232)),wetware=('LuV ZPM UV UHV',(236,120,150))).items()},
     **{f'kubejs:item/circuits/theme/{m}/circuit/{m}_processor':q for m,q in dict(optical=('ZPM UV UHV UEV',(255,196,60)),extradimensional=('UV UHV UEV MAX',(236,70,236))).items()}}
 BOARDS=dict(resin=(150,112,60),phenolic=(150,98,52),plastic=(206,212,218),epoxy=(222,178,110),fiber_reinforced=(62,176,84),multilayer_fiber_reinforced=(120,104,56),wetware=(84,96,206))
+def picture(i):
+    """With the dark edge that items have."""
+    o=Image.new('RGBA',i.size); o.paste((24,26,32,255),(0,0),i.getchannel('A').filter(ImageFilter.GaussianBlur(9.6)).point(lambda v:255*(v>10))); o.alpha_composite(i); return o.resize((N,N),Image.BOX)
 class Boxes:
     """Boxes seen from a side and a height, in degrees: x goes right, y towards you and z up. They are drawn from the back to the front."""
     def __init__(s,turn,up,y,size): s.see=view(TAU/4+math.radians(turn),math.radians(up)); s.y,s.size=y,size*U; s.i=Image.new('RGBA',(N*S,N*S)); s.d=ImageDraw.Draw(s.i)
@@ -31,9 +34,6 @@ class Boxes:
         """A square chip: dark, with a lid in the colour of its family."""
         r=w/2; s.box(x-r,y-r,z,x+r,y+r,z+h,CASE,.2); r*=.66; q=z+h; s.face([(x-r,y-r,q),(x+r,y-r,q),(x+r,y+r,q),(x-r,y+r,q)],c); r-=.2
         s.edge([(x-r,y+r,q),(x-r,y-r,q),(x+r,y-r,q)],lit(c,.5),.45); s.edge([(x+r,y-r+.2,q),(x+r,y+r,q),(x-r+.2,y+r,q)],lit(c,-.32))
-    def picture(s):
-        """With the dark edge that items have."""
-        o=Image.new('RGBA',s.i.size); o.paste((24,26,32,255),(0,0),s.i.getchannel('A').filter(ImageFilter.GaussianBlur(9.6)).point(lambda v:255*(v>10))); o.alpha_composite(s.i); return o.resize((N,N),Image.BOX)
 def circuit(c,t,q,step,chip):
     """The colour of its tier c, since circuits of one tier can replace each other, and chips in that of their family: a processor, assembly, computer or mainframe. From ZPM on its lines and lamps glow in the colour of the tier's label, q."""
     line=lit(c,.4) if TIERS.index(t)<7 else shine(q)
@@ -53,7 +53,7 @@ def circuit(c,t,q,step,chip):
             else: [front(a,o,a+2,u,chip) for a in (-5.8,-2.8,.2)]; front(4,o,5.6,u,lamp)
         for a in (-3.6,-1.2,1.2) if tall else (-4.8,-2.4,0,2.4): b.face([(x,a,2),(x,a+1.2,2),(x,a+1.2,z-2),(x,a,z-2)],lit(c,-.68))   # slots for air
         b.chip(0,0,z,6 if tall else 8.4,1.1,chip)
-    return b.picture()
+    return picture(b.i)
 def board(c,n,printed):
     """Every step up has more lines, and a layer more every second step. Copper is darker on a light board, where gold is lost."""
     b=Boxes(-24,54,.4,1.17); z=1+n//2; x,y=10,8.5; c_=(130,244,234) if n>5 else (178,98,24) if sum(c)>520 else (255,214,96)
@@ -63,4 +63,16 @@ def board(c,n,printed):
             a=(k-(much-1)/2)*1.35; e=a/1.35*wide; o=3.4; u=min(far,o+abs(e-a))
             for q in (-1,1): p=[(q*2.8,a),(q*o,a),(q*u,e),(q*far,e)]; p=[v[::-1] for v in p] if m else p; b.wire(p,z,c_); b.dot(*p[-1],z,.85,c_)
     if printed: r=2.7; b.edge([(-r,-r,z),(r,-r,z),(r,r,z),(-r,r,z),(-r,-r,z),(r,-r,z)],c_,.8)
-    return b.picture()
+    return picture(b.i)
+LIT='abcdef bc abdeg abcdg bcfg acdfg acdefg abc abcdefg abcdfg'.split()   # the strips of each digit: a on top, then round to f, and g in the middle
+def display(n):
+    """A programmed circuit is GregTech's little display, only sharper and with a bigger number: the user liked that far more than a number on a coloured square. The strips that are off show faintly.
+    One green for all: 9 in 10 recipes with a circuit take 1 to 9, so a colour for the tens told nothing."""
+    i=Image.new('RGBA',(N*S,N*S)); d=ImageDraw.Draw(i); case,frame,dark,on=(101,145,160),(206,220,231),(27,29,30),(166,226,46); face=lambda p,c:d.polygon([(x*U,y*U) for x,y in p],fill=c); box=lambda x,y,u,v,c:d.rectangle((x*U,y*U,u*U-1,v*U-1),fill=c)
+    for x in (6.95,13.15,19.35): box(x,25.2,x+2.7,30.2,(232,180,84)); box(x+1.6,25.2,x+2.7,30.2,lit((232,180,84),-.5)); box(x,25.8,x+2.7,26.7,lit((232,180,84),-.6))
+    face(((2.4,6.6),(5.1,4.1),(29.3,4.1),(26.6,6.6)),lit(case,-.18)); face(((26.6,6.6),(29.3,4.1),(29.3,23.3),(26.6,25.8)),lit(case,-.45))   # its top and side, then the front from the outside in
+    for q in ((2.4,6.6,26.6,25.8,case),(2.4,6.6,26.6,7.1,lit(case,.42)),(2.4,6.6,2.9,25.8,lit(case,.3)),(3.3,7.5,25.7,24.9,frame),(3.3,7.5,25.7,8.05,WHITE),(3.3,7.5,3.85,24.9,WHITE),(3.3,24.35,25.7,24.9,lit(frame,-.22)),(25.15,8,25.7,24.9,lit(frame,-.22)),(4,8.2,25,24.2,dark),(4,8.2,25,8.9,(12,13,14)),(4,8.2,4.7,24.2,(12,13,14))): box(*q)
+    w,h,t,g=8.6,13.2,2.3,.3; r=t/2; across=lambda y:((r+g,y),(t+g,y-r),(w-t-g,y-r),(w-r-g,y),(w-t-g,y+r),(t+g,y+r)); down=lambda x,y,v:((x,y+g),(x+r,y+r+g),(x+r,v-r-g),(x,v-g),(x-r,v-r-g),(x-r,y+r+g))
+    for x,q in zip((5.35,15.55),f'{n:2d}'):
+        for k,p in dict(a=across(r),b=down(w-r,r,h/2),c=down(w-r,h/2,h-r),d=across(h-r),e=down(r,h/2,h-r),f=down(r,r,h/2),g=across(h/2)).items(): face([(x+a,9.85+b) for a,b in p],on if q!=' ' and k in LIT[int(q)] else mix(dark,on,.16))
+    return picture(i)
