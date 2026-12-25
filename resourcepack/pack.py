@@ -924,14 +924,15 @@ def pack(name,text):
         put(item_at(f'{E}{n}_table_top'),film([goods.table_top(n,iron,f) for f in (0,.22)]),moves(30,True)); put(item_at(f'{E}{n}_table_edge'),goods.table_side(n,iron))
         for f in (f'assets/extendedcrafting/models/block/{n}_{k}table.json' for k in ('','auto_')): j=json.loads(X.read(f)); j['textures'].update({'0':E+'table_iron','2':f'{E}{n}_table_edge','3':f'{E}{n}_table_edge','particle':E+'table_iron'}); z.writestr(f,json.dumps(j))
     for n in goods.PARTS: put(item_at(f'extendedcrafting:item/{n}_component'),goods.component(n)); put(item_at(f'extendedcrafting:item/{n}_catalyst'),goods.catalyst(n))
+    for k in ('component','catalyst'): z.writestr(f'assets/extendedcrafting/models/item/the_ultimate_{k}.json',json.dumps({'parent':'item/generated','textures':{'layer0':f'extendedcrafting:item/the_ultimate_{k}'}}))   # without the mod's own lines on top
     # the parts of a high-performance computer, in the world and in its window
-    H='overlay/machine/hpca/'; small='assets/gtceu/textures/gui/widget/hpca/{}_component.png'
+    HPCA='overlay/machine/hpca/'; small='assets/gtceu/textures/gui/widget/hpca/{}_component.png'
     for n in ('computation','advanced_computation','active_cooler','bridge','heat_sink','empty'):
-        run=[goods.rack(n,k) for k in range(8)]; put(f'{H}{n}.png',goods.rack(n)[0]); put(small.format(n),over(*run[0]).crop((5,5,59,59)))
-        if n not in ('heat_sink','empty'): put(f'{H}{n}_active.png',run[0][0]); put(f'{H}{n}_active_emissive.png',film([g for _,g in run]),moves({'active_cooler':1,'bridge':3}.get(n,5)))
+        run=[goods.rack(n,k) for k in range(8)]; put(f'{HPCA}{n}.png',goods.rack(n)[0]); put(small.format(n),over(*run[0]).crop((5,5,59,59)))
+        if n not in ('heat_sink','empty'): put(f'{HPCA}{n}_active.png',run[0][0]); put(f'{HPCA}{n}_active_emissive.png',film([g for _,g in run]),moves({'active_cooler':1,'bridge':3}.get(n,5)))
         if n in goods.BOARDS:
             b,l='damaged'+'_advanced'*(n[0]=='a'),[goods.rack(n,k,True) for k in (0,4)]; put(small.format('damaged_'+n),over(*l[0]).crop((5,5,59,59)))
-            for q in ('','_active'): put(f'{H}{b}{q}.png',l[1][0]); put(f'{H}{b}{q}_emissive.png',film([g for _,g in l]),moves(10))
+            for q in ('','_active'): put(f'{HPCA}{b}{q}.png',l[1][0]); put(f'{HPCA}{b}{q}_emissive.png',film([g for _,g in l]),moves(10))
     # capacitors, heavy plating, energy cores, rocket parts and upgrades
     for k,n in enumerate(('enderio:item/basic_capacitor','enderio:item/double_layer_capacitor','enderio:item/octadic_capacitor','kubejs:item/mod/enderio/compressed_octadic_capacitor','kubejs:item/mod/enderio/double_compressed_octadic_capacitor')): put(item_at(n),goods.capacitor(k))
     for n in goods.PLATING: put(item_at('kubejs:item/heavy_plating/'+n),film([goods.plating(n,k) for k in range(12)]),moves(4 if n=='infinity' else 6))
@@ -998,9 +999,9 @@ def pack(name,text):
     for e in j['elements']:
         q=e['faces'].get('north'); low=e['to'][1]<=7 and q and q['texture']=='#front' and q['uv'][3]<=7
         if low: q['uv']=[q['uv'][0],q['uv'][1]+8,q['uv'][2],q['uv'][3]+8]
-    z.writestr(f,json.dumps(j)); A='packagedauto:block/'; put(item_at(A+'machine_bottom'),goods.plate(iron,goods.IRON))
-    for n in goods.PACKERS: put(item_at(f'{A}{n}_top'),film([goods.table_top('basic',iron,q) for q in (0,.22)]) if n=='crafter' else goods.packer(n,iron,'top'),moves(30,True) if n=='crafter' else None); put(item_at(f'{A}{n}_side'),goods.packer(n,iron))
-    z.writestr('assets/packagedauto/models/block/packager_extension.json',json.dumps({'parent':'block/cube_bottom_top','textures':{'side':A+'packager_extension_side','top':A+'packager_extension_top','bottom':A+'machine_bottom'}}))
+    z.writestr(f,json.dumps(j)); PACKED='packagedauto:block/'; put(item_at(PACKED+'machine_bottom'),goods.plate(iron,goods.IRON))
+    for n in goods.PACKERS: put(item_at(f'{PACKED}{n}_top'),film([goods.table_top('basic',iron,q) for q in (0,.22)]) if n=='crafter' else goods.packer(n,iron,'top'),moves(30,True) if n=='crafter' else None); put(item_at(f'{PACKED}{n}_side'),goods.packer(n,iron))
+    z.writestr('assets/packagedauto/models/block/packager_extension.json',json.dumps({'parent':'block/cube_bottom_top','textures':{'side':PACKED+'packager_extension_side','top':PACKED+'packager_extension_top','bottom':PACKED+'machine_bottom'}}))
     # the sensor hatches of MoniLabs
     f='monilabs:block/overlay/machine/'; [put(item_at(f+n),goods.dial(n[0]=='e')) for n in ('exp_sensor_base','stability_hatch_base','type_hatch_base')]; put(item_at(f+'exp_hatch_draining_base'),goods.drain()); put(item_at(f+'exp_hatch_draining_emissive'),film([goods.drain(k) for k in range(8)]),moves(3))
     for n,q,l in (('exp_sensor_overlay_','xp',range(4)),('stability_hatch_overlay_','stability',range(4)),('type_hatch_overlay_','type',('none','normal','hostile','shattered','corrupted'))): [put(item_at(f'{f}{n}{l_}'),*((goods.reads(q,l_),) if l_=='none' else (film([goods.reads(q,l_,k) for k in range(8)]),moves(4)))) for l_ in l]
