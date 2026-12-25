@@ -195,12 +195,15 @@ SHAPES=dict(ingot=ingot,ingot_double=lambda s:(ingot(s,24.6,.12),ingot(s,14.4)),
 @functools.lru_cache(None)
 def shape(name,look):
     s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<ALL and 0<=q[1]<ALL}
+def flat(s,look='metallic',tones=True):
+    """The layers of a shape with a clean tone for each side, no gradients or glare; without tones, for a shape that is drawn in clean tones already."""
+    k=LOOK.get(look,(1.1,0))[0]**-.6; return layers({q:k*(next(v for low,v in TONES if f>=low) if tones else f) for q,f in s.items()},look,False)
 @functools.lru_cache(None)
 def looks(name,look):
-    """The layers of a shape. What is metal or stone is flat: a clean tone for each side, no gradients or glare. Gems, lenses and wire shine as they did."""
-    s=shape(name,'ruby' if look=='opal' else look); dust=name.startswith('dust'); k=LOOK.get(look,(1.1,0))[0]**-.6
+    """The layers of a shape. What is metal or stone is flat. Gems, lenses and wire shine as they did."""
+    s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
-    return layers({q:k*(f if dust else next(v for low,v in TONES if f>=low)) for q,f in s.items()},look,False)
+    return flat(s,look,not name.startswith('dust'))
 def dirt(s,seed):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
     r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
