@@ -6,7 +6,7 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
-/** GregTech's casings join with their neighbours only inside an assembled multiblock. */
+/** GregTech's casings join with their neighbours only inside an assembled multiblock, and there with all of them. */
 @Pseudo
 @Mixin(value = Connections.class, remap = false)
 public abstract class MixinJoinedCasings {
@@ -15,6 +15,6 @@ public abstract class MixinJoinedCasings {
         + "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z"))
     private static boolean gregsheet$onlyAssembled(ICTMPredicate same, BlockAndTintGetter level, BlockState state, BlockPos pos, BlockState other, BlockPos otherPos,
         Direction side) {
-        return same.isConnected(level, state, pos, other, otherPos, side) && CompatGregtechMultiblocks.Assembled.INSTANCE.together(state, pos, otherPos);
+        return CompatGregtechMultiblocks.Assembled.INSTANCE.join(same, level, state, pos, other, otherPos, side);
     }
 }

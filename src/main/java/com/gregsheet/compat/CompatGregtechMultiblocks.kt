@@ -20,6 +20,7 @@ import com.gregsheet.core.CoreCatalogParts.Category
 import com.gregsheet.core.CoreCatalogParts.StructureDef
 import com.gregsheet.core.CoreCatalogParts.StructurePart
 import com.gregsheet.viewer.ViewerEmi
+import com.lowdragmc.lowdraglib.client.model.custommodel.ICTMPredicate
 import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
@@ -40,6 +41,7 @@ import net.minecraft.network.chat.*
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.FastColor
 import net.minecraft.world.item.*
+import net.minecraft.world.level.BlockAndTintGetter
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.levelgen.structure.BoundingBox
@@ -51,16 +53,30 @@ object CompatGregtechMultiblocks {
      * Casings run together into one machine only once their multiblock is assembled; before that each is a block of its own. GregTech joins equal casings
      * wherever they touch and tells the client nothing about them, so the blocks come from the world's server, which runs in the same game
      * (`MixinMultiblocks`). On someone else's server they join as GregTech does it. Glass and lamps, which people build with, always join.
+     * Inside a multiblock a casing joins with every full block beside it, also of another kind, so the edge runs once around the whole machine and not
+     * around each section (the user asked for it). Only coils and fusion casings keep to their own kind: a coil's tube and the lines of light between
+     * fusion casings end there.
      */
     object Assembled {
         /** By controller. */
         val blocks = ConcurrentHashMap<GlobalPos, Set<BlockPos>>()
 
+        /** Whether GregTech alone decides how a block joins. */
+        fun untouched(state: BlockState) = !Minecraft.getInstance().hasSingleplayerServer() || !state.canOcclude() || state.block is LampBlock
+
         fun together(state: BlockState, a: BlockPos, b: BlockPos): Boolean {
-            val game = Minecraft.getInstance()
-            if (!game.hasSingleplayerServer() || !state.canOcclude() || state.block is LampBlock) { return true }
-            val here = game.level?.dimension()
+            if (untouched(state)) { return true }
+            val here = Minecraft.getInstance().level?.dimension()
             return blocks.any { (controller, all) -> controller.dimension() == here && a in all && b in all }
+        }
+
+        fun join(same: ICTMPredicate, level: BlockAndTintGetter, state: BlockState, pos: BlockPos, other: BlockState, otherPos: BlockPos,
+            side: Direction): Boolean {
+            if (!together(state, pos, otherPos)) { return false }
+            if (same.isConnected(level, state, pos, other, otherPos, side)) { return true }
+            if (untouched(state) || !other.isCollisionShapeFullBlock(level, otherPos)) { return false }
+            val looks = keyOf(state.getAppearance(level, pos, side, other, otherPos).block)?.path ?: return false
+            return !has(looks, "coil") && !looks.startsWith("fusion_casing")
         }
 
         fun assembled(machine: MultiblockState) {

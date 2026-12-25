@@ -289,7 +289,7 @@ const sideLight = (normal) => {
 };
 
 /**
- * One side of a casing in an assembled multiblock, in four quarters. Each takes its part of the joined picture by which neighbours are the same: that
+ * One side of a casing in an assembled multiblock, in four quarters. Each takes its part of the joined picture by which neighbours it goes on into: that
  * picture holds the middle of a wall, its left and right edge, its top and bottom edge, and an inner corner.
  */
 function quarters(q, joined, same) {
@@ -353,7 +353,11 @@ export async function buildWorld(painter, assets, id, running) {
                 return light * (1 - 0.2 * (one + two + ((one && two) || covered(true, true))));
             });
             const joined = block.joined?.get(q.image);
-            const goesOn = ([dx, dy, dz]) => { const other = at(x + dx, y + dy, z + dz); return other?.whole === block.whole && other.quads.some((o) => o.image === q.image); };
+            // As Assembled.join does it in the game: into every full block of the multiblock, but a coil, a fusion casing and glass only into their own kind.
+            const goesOn = ([dx, dy, dz]) => {
+                const other = at(x + dx, y + dy, z + dz);
+                return other?.whole === block.whole && (other.quads.some((o) => o.image === q.image) || (!/coil|fusion_casing|glass/.test(q.image.id) && (other.solid || /glass/.test(other.text))));
+            };
             for (const part of joined ? quarters({ ...q, corners }, joined, goesOn) : [{ ...q, corners }]) { quads.push({ ...part, p: part.p.map((p) => [p[0] + x, p[1] + y, p[2] + z]) }); }
         }
     }
