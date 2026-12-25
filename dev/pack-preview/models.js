@@ -70,12 +70,15 @@ const TOOLS = "axe butchery_knife buzzsaw crowbar file hammer hoe knife mining_h
 /** Minecraft has these itself, so GregTech makes none. */
 const VANILLA = /^(raw_)?(iron|gold|copper|netherite|coal|diamond|emerald|lapis|redstone|nether_quartz|amethyst|flint|glowstone|obsidian|bone|glass)_(ingot|gem|block|ore)$|^deepslate_(iron|gold|copper|coal|diamond|emerald|lapis|redstone)_ore$|^raw_(iron|gold|copper)$|^(iron|gold)_nugget$|^(redstone|glowstone)_dust$/;
 
+/** GregTech makes double plates only of ingots that can be hammered, which plastics cannot. */
+const isDoubled = (name, words) => /\bingot\b/.test(words) && !/rubber|poly|epoxy|kapton/.test(name);
+
 /** By id: { material, icon } for what has a picture in its material's set, { material, tool } for a tool. */
 const MADE = new Map();
 for (const [name, material] of Object.entries(materials)) {
     for (const word of material[3].split(" ")) {
         const soft = /rubber|poly|^wood$/.test(name);
-        for (const [pattern, icon] of Object.entries(word === "tools" && soft ? {} : SHAPES[word] ?? {})) { if (!VANILLA.test(pattern.replace("%", name)) && (icon !== "plate_double" || /\bingot\b/.test(material[3]))) { MADE.set("gtceu:" + pattern.replace("%", name), { name, material, icon }); } }
+        for (const [pattern, icon] of Object.entries(word === "tools" && soft ? {} : SHAPES[word] ?? {})) { if (!VANILLA.test(pattern.replace("%", name)) && (icon !== "plate_double" || isDoubled(name, material[3]))) { MADE.set("gtceu:" + pattern.replace("%", name), { name, material, icon }); } }
         if (word !== "tools") { continue; }
         for (const tool of soft ? ["mallet", "plunger"] : TOOLS) { MADE.set("gtceu:" + (/^[lmhei]v_/.test(tool) ? tool.replace("_", `_${name}_`) : `${name}_${tool}`), { name, material, tool }); }
     }
