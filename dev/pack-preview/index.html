@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack preview</title>
+<link rel="icon" href="data:,">
+<!-- Keeps the page loading, and so the browser of --shot open, until the picture is taken. -->
+<script>if (location.hash.includes("shot=")) { new Image().src = "/api/wait"; }</script>
+<style>
+:root { --canvas: #1c1c1e; --panel: #202023; --bar: #18181a; --line: #2e2e33; --card: #26272b; --hover-line: #5a5c64; --selected: #e0a84a; --text: #e6e6e9; --muted: #9b9ba3; --problem: #e5534b; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--canvas); color: var(--text); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; height: 100vh; display: grid; grid-template: 36px 1fr / 230px 1fr; overflow: hidden; }
+header { grid-column: 1 / 3; background: var(--bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 8px; white-space: nowrap; }
+.group { display: flex; }
+.space { flex: 1; }
+button, select, input[type="text"] { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 3px 9px; }
+.group button + button { border-left: 0; }
+button:hover:not(:disabled), select:hover { border-color: var(--hover-line); background: #303136; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 1px solid var(--selected); outline-offset: 1px; }
+button.on { background: #3a3426; color: var(--selected); }
+button:disabled { color: #6c6c74; }
+label { display: flex; align-items: center; gap: 5px; }
+aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+h2 { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 10px 4px; }
+#packs label { padding: 3px 10px; }
+#packs span, #under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#packs p, #under { color: var(--muted); padding: 3px 10px; font-size: 12px; white-space: normal; }
+#drawing { color: var(--selected); padding: 3px 10px; font-size: 12px; }
+#drawing:empty { display: none; }
+.problem { color: var(--problem) !important; }
+#search { margin: 8px 10px 4px; }
+#onlyChanged { padding: 3px 10px; }
+#onlyChanged[hidden] { display: none; }
+#list { overflow-y: auto; flex: 1; border-top: 1px solid var(--line); margin-top: 6px; padding-bottom: 8px; }
+#list button { display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 0; padding: 3px 10px 3px 18px; }
+#list button:hover { background: #303136; }
+#list button.on { background: #3a3426; }
+main { position: relative; min-width: 0; min-height: 0; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#note { position: absolute; left: 10px; bottom: 10px; background: rgba(24, 24, 26, 0.88); padding: 4px 9px; border-radius: 2px; }
+#note:empty { display: none; }
+body.dropping main { outline: 2px solid var(--selected); outline-offset: -2px; }
+body.shot { display: block; }
+body.shot header, body.shot aside, body.shot #note { display: none; }
+</style>
+</head>
+<body>
+<header>
+    <div class="group" id="tabs"><button data-tab="world">World</button><button data-tab="screen">Screens</button><button data-tab="items">Items</button><button data-tab="recipes">Recipes</button><button data-tab="pictures">Pictures</button></div>
+    <div class="group" id="modes"><button data-mode="before">Without Pack</button><button data-mode="after">With Pack</button><button data-mode="compare">Compare</button></div>
+    <label><input type="checkbox" id="running"> Machines Running</label>
+    <label><input type="checkbox" id="hotbar"> Hotbar</label>
+    <label><input type="checkbox" id="animate"> Animate</label>
+    <div class="space"></div>
+    <label>GUI Scale <select id="scale"><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <button id="save">Save Picture</button>
+</header>
+<aside>
+    <h2>Resource packs</h2>
+    <div id="packs"></div>
+    <p id="drawing" role="status"></p>
+    <div id="under"></div>
+    <input type="text" id="search" placeholder="Search" aria-label="Search">
+    <label id="onlyChanged"><input type="checkbox" id="changed"> Only What the Packs Change</label>
+    <div id="list"></div>
+</aside>
+<main><canvas id="stage"></canvas><div id="note" role="status"></div></main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

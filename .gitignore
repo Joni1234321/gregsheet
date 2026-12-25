@@ -38,6 +38,7 @@ test-deploy.bat
 /logs/
 /saves/
 /screenshots/
+/resourcepacks/
 /replay_recordings/
 usernamecache.json
 usercache.json
