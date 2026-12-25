@@ -979,6 +979,52 @@ def pack(name,text):
     f='kubejs:item/lines/prismac/infinity/core/'
     for k,n in enumerate(('0_blank','1_red','2_yellow','3_green','4_cyan','5_blue','6_prismatic','7_orange','8_lime','9_teal','a_azure','b_indigo','c_supercritical_prismatic')): put(item_at(f'{f}{n}_core'),*((goods.prism(k),) if k<12 else (film([goods.prism(12,m) for m in range(8)]),moves(3))))
     for n in ('empty','red','yellow','green','cyan','blue','magenta'): put(item_at(f'kubejs:item/lines/prismac/capacitor/chromatic_capacitor_{n}'),*((film([goods.chroma(n,k) for k in range(8)]),moves(3)) if n!='empty' else (goods.chroma(n),)))
+    # drawers, and the machines of Packaged Auto
+    jar=lambda f:zipfile.ZipFile(glob.glob(os.path.join(mods,f+'-*.jar'))[0]); F=jar('functionalstorage'); D='functionalstorage:block/'; case=lambda c:skin(c,.12,.05).resize((64,64),Image.NEAREST); metal=case(goods.IRON2); was=lambda q,k:Image.open(io.BytesIO(q.read(item_at(k))))
+    for n in 'acacia birch cherry crimson dark_oak jungle mangrove oak spruce warped'.split():
+        c=goods.lit(was(F,f'{D}{n}_side').convert('RGB').resize((1,1),Image.BOX).getpixel((0,0)),.1); put(item_at(f'{D}{n}_side'),goods.drawer(0,c)); [put(item_at(f'{D}{n}_front_{k}'),goods.drawer(k,c)) for k in (1,2,4)]
+    for n in ('compacting_drawer_side','compacting_drawer_top','compacting_drawer_bottom','fluid_side','fluid_top'): put(item_at(D+n),goods.plate(metal))
+    for n in ('fluid_front','fluid_front_2','fluid_front_4'): put(item_at(D+n),goods.tank_front(metal,was(F,D+n)))
+    for n in (1,2,4):   # outside, too, they had the dark picture of their inside
+        f=f'assets/functionalstorage/models/block/fluid_{n}.json'; j=json.loads(F.read(f)); j['textures']['outside']=D+'fluid_side'
+        for e in j['elements']:
+            for k,(x,edge) in dict(west=(0,0),east=(0,16),down=(1,0),up=(1,16),north=(2,0),south=(2,16)).items():
+                if k in e['faces'] and e['to' if edge else 'from'][x]==edge: j['textures'].get(e['faces'][k]['texture'][1:],'').endswith('inner') and e['faces'][k].update(texture='#outside')
+        z.writestr(f,json.dumps(j))
+    put(item_at(D+'fluid_inner'),case((44,48,58))); put(item_at(D+'compacting_drawer_front'),goods.press(3,metal)); put(item_at(D+'simple_compacting_drawer_front'),goods.press(2,metal)); put(item_at(D+'armory_front'),goods.armory(metal))
+    ender=case(goods.ENDER); put(item_at(D+'ender_side'),goods.plate(ender,goods.ENDER)); put(item_at(D+'ender_front_1'),film([goods.ender_front(ender,k) for k in (0,1)]),moves(30,True))
+    for n in ('controller_front','controller_extension'): put(item_at(D+n),film([goods.controller(metal,n[-5:]=='front',k) for k in range(4)]),moves(12))
+    f='assets/functionalstorage/models/block/simple_compacting_drawer.json'; j=json.loads(F.read(f)); j['textures']['front']=D+'simple_compacting_drawer_front'   # it borrowed the picture of the other one, and its upper half twice
+    for e in j['elements']:
+        q=e['faces'].get('north'); low=e['to'][1]<=7 and q and q['texture']=='#front' and q['uv'][3]<=7
+        if low: q['uv']=[q['uv'][0],q['uv'][1]+8,q['uv'][2],q['uv'][3]+8]
+    z.writestr(f,json.dumps(j)); A='packagedauto:block/'; put(item_at(A+'machine_bottom'),goods.plate(iron,goods.IRON))
+    for n in goods.PACKERS: put(item_at(f'{A}{n}_top'),film([goods.table_top('basic',iron,q) for q in (0,.22)]) if n=='crafter' else goods.packer(n,iron,'top'),moves(30,True) if n=='crafter' else None); put(item_at(f'{A}{n}_side'),goods.packer(n,iron))
+    z.writestr('assets/packagedauto/models/block/packager_extension.json',json.dumps({'parent':'block/cube_bottom_top','textures':{'side':A+'packager_extension_side','top':A+'packager_extension_top','bottom':A+'machine_bottom'}}))
+    # the sensor hatches of MoniLabs
+    f='monilabs:block/overlay/machine/'; [put(item_at(f+n),goods.dial(n[0]=='e')) for n in ('exp_sensor_base','stability_hatch_base','type_hatch_base')]; put(item_at(f+'exp_hatch_draining_base'),goods.drain()); put(item_at(f+'exp_hatch_draining_emissive'),film([goods.drain(k) for k in range(8)]),moves(3))
+    for n,q,l in (('exp_sensor_overlay_','xp',range(4)),('stability_hatch_overlay_','stability',range(4)),('type_hatch_overlay_','type',('none','normal','hostile','shattered','corrupted'))): [put(item_at(f'{f}{n}{l_}'),*((goods.reads(q,l_),) if l_=='none' else (film([goods.reads(q,l_,k) for k in range(8)]),moves(4)))) for l_ in l]
+    for k in range(13): put(item_at(f'{f}overlay_chroma_sensor_{k}'),goods.reads('chroma',k-1))
+    # the upgrades of barrels and backpacks, and backpacks, which get more metal with every step
+    for m in ('sophisticatedstorage','sophisticatedbackpacks'):
+        q=S if m[13]=='s' else jar(m)
+        for f in q.namelist():
+            r=re.fullmatch(rf'assets/{m}/textures/item/(?:chipped/)?(\w+)\.png',f); n=r and (r[1] if r[1]=='upgrade_base' else r[1].removesuffix('_upgrade'))
+            if n and n.removeprefix('advanced_').removeprefix('auto_') in goods.SIGNS: put(f,goods.upgrade(n,q is S))
+    f='assets/sophisticatedbackpacks/models/block/backpack_base.json'; j,at=goods.backpack_model(json.loads(q.read(f))); z.writestr(f,json.dumps(j)); [put(item_at(f'sophisticatedbackpacks:block/{n}_clips'),goods.clips(n,at)) for n in goods.PACKS]; put('assets/sophisticatedbackpacks/textures/entity/backpack.png',goods.worn_clips(was(q,'sophisticatedbackpacks:entity/backpack')))
+    # the first motor, pump and so on, hooks, wands, cards, space suits and stars
+    for n in PARTS[:5]+['fluid_regulator']: put(item_at(f'ulvcovm:item/ulv_{n}'),(regulator(hull('ULV'),'ULV',LABEL['ULV']) if n[0]=='f' else part(n,hull('ULV'),'ULV',LABEL['ULV'])))
+    for n in goods.HOOKS: put(item_at(f'rehooked:item/{n}_hook'),goods.hook(n))
+    for n in goods.WANDS: put(item_at(f'constructionwand:item/{n}_wand'),goods.wand(n))
+    put(item_at('constructionwand:item/overlay_core'),goods.wand_core()); L='laserio:item/card_'; put(item_at(L+'channel'),goods.laser_channel()); put(item_at('laserio:item/logistic_overclocker_card'),goods.overclocker(0)); put(item_at('laserio:item/overclocker_node'),goods.overclocker(1))
+    for n,c in goods.LASERS.items():
+        l=('insert','extract','stock','sensor')[:2 if n=='redstone' else 4]; put(item_at(L+n),goods.laser_card(c))
+        for k,m in enumerate(l): put(item_at(f'{L}{n}_{m}'),goods.laser_sign(c,m)); z.writestr(f"assets/laserio/models/item/card_{n}{'_'+m if k else ''}.json",json.dumps({'parent':'minecraft:item/generated','textures':{'layer0':L+n,'layer1':f'{L}{n}_{m}','layer2':L+'channel'},**({} if k else {'overrides':[{'predicate':{'laserio:mode':x},'model':f'{L}{n}_{l[x]}'} for x in range(1,len(l))]})}))
+    for n in goods.SUITS:
+        for k in ('helmet','suit','pants','boots'):
+            f='ad_astra:item/'+{'space':'space_','netherite':'netherite_space_','jet':'jet_suit_'}[n]+k if (n,k)!=('jet','suit') else 'ad_astra:item/jet_suit'; put(item_at(f),goods.suit(n,k)); k=='helmet' and z.writestr(f.replace('ad_astra:','assets/ad_astra/models/')+'.json',json.dumps({'parent':'minecraft:item/generated','textures':{'layer0':f}}))
+    put(item_at('ad_astra:item/gas_tank'),goods.gas_tank(False)); put(item_at('ad_astra:item/large_gas_tank'),goods.gas_tank(True))
+    for n,f in dict(quantum=I_+'quantum_star.png',gravi=I_+'gravi_star.png',heart=item_at('kubejs:item/heart_of_a_universe'),neutron=item_at('kubejs:item/quasi_stable_neutron_star')).items(): put(f,film([goods.star(n,k) for k in range(8)]),moves(4))
     # batteries by their charge, their hulls, and the chips with the wafers they are cut from
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
