@@ -59,6 +59,7 @@ export class Gui {
         if (!id) { return; }
         const picture = await icon(this.painter, this.assets, id, size * this.scale);
         this.paint(picture, 0, 0, picture.width, picture.height, x, y, size, size);
+        picture.moving.forEach((image) => this.moving.add(image));
         if (count > 1) { await this.text(String(count), x + 17 - await this.width(String(count)), y + 9, "#ffffff", true); }
     }
 
@@ -469,16 +470,15 @@ export async function drawScreen(context, assets, painter, name, width, height, 
     return [...gui.moving];
 }
 
-/** Rows of slots with these items, or with pictures as they are, from a row on. Gives back how many fit across and down. */
-export async function drawItems(context, assets, painter, ids, row, width, height, scale, how = "item") {
-    // At 5, the user's own GUI scale, an item is as large as Greg Pictures draws it.
+/** Rows of slots with these pictures in them, from a row on. Gives back how many fit across and down. */
+export async function drawPictures(context, assets, painter, ids, row, width, height, scale) {
     const s = scale || 5;
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#8b8b8b";
     context.fillRect(0, 0, width, height);
     const [across, down] = [Math.floor(width / s / 18), Math.ceil(height / s / 18)];
     const gui = new Gui(context, assets, painter, s, 0, 0);
-    await Promise.all(ids.slice(row * across, (row + down) * across).map((id, i) => gui[how](id, i % across * 18 + 1, Math.floor(i / across) * 18 + 1)));
+    await Promise.all(ids.slice(row * across, (row + down) * across).map((id, i) => gui.picture(id, i % across * 18 + 1, Math.floor(i / across) * 18 + 1)));
     return { across, down, cell: 18 * s, moving: [...gui.moving] };
 }
 
@@ -493,13 +493,20 @@ export async function drawPicture(context, assets, id, width, height) {
     return image;
 }
 
-/** One item, as big as fits. */
-export async function drawItem(context, assets, painter, id, width, height) {
+/** One item as big as fits, as it is in each of these sets of packs. Gives back the pictures that move. */
+export async function drawItem(context, sides, painter, id, width, height) {
     context.imageSmoothingEnabled = false;
     context.fillStyle = "#8b8b8b";
     context.fillRect(0, 0, width, height);
-    const size = Math.max(1, Math.floor(Math.min(width, height) * 0.7 / 16)) * 16;
-    context.drawImage(await icon(painter, assets, id, size), Math.floor((width - size) / 2), Math.floor((height - size) / 2));
+    const wide = width / sides.length;
+    const size = Math.max(1, Math.floor(Math.min(wide * 0.85, height * 0.7) / 16)) * 16;
+    const pictures = await Promise.all(sides.map((assets) => icon(painter, assets, id, size)));
+    const [x, y] = [Math.floor((wide - size) / 2), Math.floor((height - size) / 2)];
+    for (const [i, picture] of pictures.entries()) { context.drawImage(picture, Math.floor(i * wide) + x, y); }
+    context.font = `${Math.round(height / 45)}px "Segoe UI", system-ui, sans-serif`;
+    context.fillStyle = "#1c1c1e";
+    for (const [i, text] of sides.length > 1 ? ["Without pack", "With pack"].entries() : []) { context.fillText(text, Math.floor(i * wide) + x, y - height / 45); }
+    return pictures.flatMap((picture) => picture.moving);
 }
 
 /** Hearts, food, experience and the hotbar at the foot of the world. */

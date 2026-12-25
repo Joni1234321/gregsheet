@@ -19,7 +19,7 @@ const PIPES = new Map(Object.entries(materials).flatMap(([name, [, colour, , wor
         ...has.has("itempipe") ? ["", "_restrictive"].flatMap((more) => all(ITEM, (size, pixels) => [`${name}_${size}${more}_item_pipe`, { kind: "item" + wood, pixels, light: more ? "restrictive" : "item", mark: "ring", joins: "item", plain: size }])) : [],
         ...has.has("wire") ? all(WIRE, (size, pixels) => [`${name}_${size}_wire`, { kind: "wire", pixels, light: "metal", mark: "none", joins: "power" }]) : [],
         ...has.has("cable") ? all(CABLE, (size, pixels) => [`${name}_${size}_cable`, { kind: "cable", pixels, light: "metal", mark: "line", joins: "power" }]) : []
-    ].map(([id, pipe]) => ["gtceu:" + id, { ...pipe, metal: rgb(colour) }]);
+    ].map(([id, pipe]) => ["gtceu:" + id, { ...pipe, name, metal: rgb(colour) }]);
 }));
 export const pipeItems = () => [...PIPES.keys()];
 export const pipeOf = (id) => PIPES.get(id);

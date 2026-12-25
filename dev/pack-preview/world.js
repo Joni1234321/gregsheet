@@ -391,21 +391,31 @@ function drawModel(painter, quads, place, normalPlace, size, [across, up], shade
     return copy;
 }
 
+/** A canvas that knows which of the pictures on it move, whether they show another frame by now, and whether one is missing. */
+export function stamped(canvas, images) {
+    const moving = images.filter((image) => image.moves);
+    const sum = () => moving.reduce((all, image) => all + image.version, 0);
+    const then = sum();
+    return Object.assign(canvas, { moving, isOld: () => sum() !== then, isWhole: !images.some((image) => image.missing) });
+}
+
 /** An item as in a slot, on a canvas of size x size pixels. */
-export function icon(painter, assets, id, size) {
-    return assets.keep(`icon ${id} ${size}`, async () => {
+export async function icon(painter, assets, id, size) {
+    const key = `icon ${id} ${size}`;
+    if ((await assets.kept.get(key))?.isOld()) { assets.kept.delete(key); }
+    return assets.keep(key, async () => {
         const item = pipeOf(id) ? { quads: await pipeIcon(assets, id), display: (await assets.model("block/block")).display.gui } : await assets.item(id);
         if (item.layers) {
             const canvas = new OffscreenCanvas(size, size);
             const context = canvas.getContext("2d");
             context.imageSmoothingEnabled = false;
             for (const { image, colour } of item.layers) { context.drawImage(colour ? coloured(image.picture, colour) : image.picture, 0, 0, size, size); }
-            return canvas;
+            return stamped(canvas, item.layers.map(({ image }) => image));
         }
         const { rotation = [0, 0, 0], translation = [0, 0, 0], scale = [1, 1, 1] } = item.display ?? {};
         const spin = (p) => turn(turn(turn(p, 2, rotation[2]), 1, rotation[1]), 0, rotation[0]);
         const place = (p) => spin(p.map((x, i) => (x - 0.5) * scale[i])).map((x, i) => x + translation[i] / 16);
-        return drawModel(painter, item.quads, place, spin, [size, size], [1, 1], item.light !== "front");
+        return stamped(drawModel(painter, item.quads, place, spin, [size, size], [1, 1], item.light !== "front"), [...new Set(item.quads.map(({ image }) => image))]);
     });
 }
 

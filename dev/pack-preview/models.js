@@ -2,7 +2,8 @@
 // A model becomes a list of quads: { p: 4 corners, uv, image, tint, normal, cull, shade, glow }, one block being 1 wide.
 
 export const full = (id) => id.includes(":") ? id : "minecraft:" + id;
-export const { parents, materials, pictures } = await (await fetch("materials.json")).json();
+/** kubejs has the items and blocks Monifactory's scripts make: a name, and the layers (picture and colour) or the cube's picture, where they are not what the id says. */
+export const { parents, materials, kubejs } = await (await fetch("materials.json")).json();
 
 export const DIRECTIONS = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
 /** The corners of each face in the game's order: 0 takes the element's "from", 1 its "to". */
@@ -73,23 +74,43 @@ const VANILLA = /^(raw_)?(iron|gold|copper|netherite|coal|diamond|emerald|lapis|
 /** GregTech makes double plates only of ingots that can be hammered, which plastics cannot. */
 const isDoubled = (name, words) => /\bingot\b/.test(words) && !/rubber|poly|epoxy|kapton/.test(name);
 
+/** Every pattern of an id in the order above. */
+const PATTERNS = Object.values(SHAPES).flatMap(Object.keys);
+
+/** What an item is called, without the game's colour codes. */
+export function nameIn(names, id) {
+    const key = full(id).replace(":", ".").replaceAll("/", ".");
+    return (kubejs[id]?.name ?? names["block." + key] ?? names["item." + key] ?? names["material." + key] ?? names["fluid." + key] ?? id.split(":").pop().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")).replace(/§./g, "");
+}
+
 /** By id: { material, icon } for what has a picture in its material's set, { material, tool } for a tool. */
 const MADE = new Map();
 for (const [name, material] of Object.entries(materials)) {
     for (const word of material[3].split(" ")) {
         const soft = /rubber|poly|^wood$/.test(name);
-        for (const [pattern, icon] of Object.entries(word === "tools" && soft ? {} : SHAPES[word] ?? {})) { if (!VANILLA.test(pattern.replace("%", name)) && (icon !== "plate_double" || isDoubled(name, material[3]))) { MADE.set("gtceu:" + pattern.replace("%", name), { name, material, icon }); } }
+        for (const [pattern, icon] of Object.entries(word === "tools" && soft ? {} : SHAPES[word] ?? {})) { if (!VANILLA.test(pattern.replace("%", name)) && (icon !== "plate_double" || isDoubled(name, material[3]))) { MADE.set("gtceu:" + pattern.replace("%", name), { name, material, icon, pattern, order: PATTERNS.indexOf(pattern) }); } }
         if (word !== "tools") { continue; }
         for (const tool of soft ? ["mallet", "plunger"] : TOOLS) { MADE.set("gtceu:" + (/^[lmhei]v_/.test(tool) ? tool.replace("_", `_${name}_`) : `${name}_${tool}`), { name, material, tool }); }
     }
 }
 export const materialItems = () => [...MADE.keys()];
+export const madeOf = (id) => MADE.get(id);
+/** Whether a pack changes what a material's item looks like. looks has every model of GregTech's sets and tools, and whether it is changed. */
+export function isRestyled(id, looks) {
+    const { material: [own], icon, tool } = MADE.get(id);
+    if (tool) { return looks["item/tools/" + tool]; }
+    if (/_bucket$/.test(id)) { return looks["item/bucket/bucket"]; }
+    for (let set = own; set; set = parents[set]) {
+        const look = `${BLOCKS.includes(icon) ? "block" : "item"}/material_sets/${set}/${icon}`;
+        if (look in looks) { return looks[look]; }
+    }
+    return false;
+}
 const materialBlock = (id) => BLOCKS.includes(MADE.get(id)?.icon) ? MADE.get(id) : null;
 
 /** Everything the page reads for one set of ticked packs. */
 export class Assets {
     kept = new Map();
-    animated = new Set();
 
     constructor(layers) { this.layers = layers; }
 
@@ -142,7 +163,7 @@ export class Assets {
                 if (alpha > 25 && alpha < 230) { image.kind = "blend"; break; }
                 if (alpha <= 25) { image.kind = "cutout"; }
             }
-            if (about && frames.length > 1) { this.animated.add(image); }
+            image.moves = frames.length > 1;
             return image;
         });
     }
@@ -167,13 +188,10 @@ export class Assets {
         return { id, picture, width: 16, height: 16, version: 0, data: context.getImageData(0, 0, 16, 16), kind: "solid", missing: true, show() { } };
     }
 
-    names() { return this.keep("names", async () => Object.assign({}, await this.json("en_us", "lang"), await this.json("gtceu:en_us", "lang"), await this.json("monilabs:en_us", "lang"))); }
+    /** Those of all mods in one. */
+    names() { return this.json("all:en_us", "lang"); }
 
-    async nameOf(id) {
-        const names = await this.names();
-        const key = full(id).replace(":", ".").replaceAll("/", ".");
-        return names["block." + key] ?? names["item." + key] ?? id.split(":").pop().split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-    }
+    async nameOf(id) { return nameIn(await this.names(), id); }
 
     // ---- Models ----
 
@@ -340,9 +358,9 @@ export class Assets {
             if (!model && materialBlock(full(id))) { return { quads: await this.block(full(id)), display: (await this.model("block/block")).display.gui, light: "side" }; }
             const block = (await this.model("block/block")).display.gui;
             // KubeJS makes an item's model from its picture alone, and a block's from one for all its sides.
-            const picture = pictures[full(id)];
-            if (!model && picture?.includes(":block/")) { return { quads: await this.quads(await this.withParents({ parent: "block/cube_all", textures: { all: picture } })), display: block, light: "side" }; }
-            if (!model) { return { layers: [{ image: await this.image(picture ?? `${space}:item/${name}`) }] }; }
+            const own = kubejs[full(id)];
+            if (!model && own?.cube) { return { quads: await this.quads(await this.withParents({ parent: "block/cube_all", textures: { all: own.cube } })), display: block, light: "side" }; }
+            if (!model) { return { layers: await Promise.all((own?.layers ?? [`${space}:item/${name}`]).map((layer) => layer.split(" ")).map(async ([picture, colour]) => ({ image: await this.image(picture), colour }))) }; }
             if (model.special?.loader === "forge:fluid_container") { return { layers: await this.bucket(model, model.special.fluid) }; }
             if (model.root === "generated") { return { layers: await this.layersOf(model, /potion$/.test(name) ? ["#385dc6"] : []) }; }
             if (/chest$/.test(name) && model.root === "entity") { return { quads: await this.chest(full(id), {}), display: model.display.gui, light: "side" }; }

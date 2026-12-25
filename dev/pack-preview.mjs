@@ -11,9 +11,10 @@
 // Saving a file in an unzipped pack updates the page. The first start downloads about 190 MB of base textures
 // to .tools/pack-preview (git-ignored: Minecraft's textures may not be passed on).
 //
-// --view: world:<scene>, screen:<name>, item:<id>, items:<search>, picture:<id>, pictures:<search>,
+// --view: world:<scene>, screen:<name>, item:<id>, items:<search>, picture:<id>, pictures:<search>, chests:,
 // recipes:<search> (type:assembler, makes:<id>, uses:<id> or a word). Names are the ones in the page's address.
-// Options for --shot: --size 1280x720, --mode before|after|compare, --running (machines at work), --scale 3 (GUI scale).
+// Options for --shot: --size 1280x720, --mode before|after|compare (items and chests start with compare), --scroll 900 (pixels down,
+// for items and chests), --running (machines at work), --scale 3 (GUI scale).
 // Other: --port 5174, --browser <program> (for --shot; Chrome, Chromium or Edge).
 
 import http from "node:http";
@@ -37,9 +38,11 @@ const toolsDir = path.join(root, ".tools/pack-preview");
 const scripts = path.join(root, "resourcepack");
 const greg = path.join(toolsDir, "Greg Pictures.zip");
 const ownPacks = path.join(root, "resourcepacks");
+/** How the machines changed from version to version, a finished page of its own. It is only on the PC where it was made. */
+const history = path.join(mainRoot, ".tools/pack-preview/history.html");
 const game = process.env.MONIFACTORY_DIR || path.join(os.homedir(), "curseforge/minecraft/Instances/Monifactory");
 
-const options = { port: "5174", view: "", size: "1280x720", mode: "", scale: "", browser: "", shot: "" };
+const options = { port: "5174", view: "", size: "1280x720", mode: "", scale: "", scroll: "", browser: "", shot: "" };
 const flags = new Set();
 const givenPacks = [];
 for (let args = process.argv.slice(2), i = 0; i < args.length; i++) {
@@ -122,7 +125,8 @@ class Pack {
 
     get(name) { return this.source.get(this.prefix + name); }
     /** Its files by their names in the game. */
-    has(name) { return (this.known ??= new Set(this.names.map((n) => n.slice(this.prefix.length)))).has(name); }
+    files() { return this.known ??= new Set(this.names.map((n) => n.slice(this.prefix.length))); }
+    has(name) { return this.files().has(name); }
     stamp() { return fs.statSync(this.file).mtimeMs; }
 }
 
@@ -215,23 +219,23 @@ function findPacks() {
 /** What the page asks for with a list of pack ids: those packs, topmost first, over the base. */
 const layersOf = (ids) => [...ids.split(",").map((id) => packs.find((p) => p.id === id && p.kind === "pack")).filter(Boolean), ...packs.filter((p) => p.kind === "base")];
 
-/** The items KubeJS makes whose picture has another name than they do. */
-const kubePictures = JSON.parse(fs.readFileSync(path.join(webDir, "materials.json"), "utf8")).pictures;
+/** The pictures of each item KubeJS makes. */
+const kubejs = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(webDir, "materials.json"), "utf8")).kubejs)
+    .map(([id, { cube, layers }]) => [id, cube ? [cube] : layers?.map((layer) => layer.split(" ")[0]) ?? [id.replace(":", ":item/")]]));
 
 /** Every item with a model, those that look different with the ticked packs, and all pictures in these packs. */
 function catalog(ids) {
     const layers = layersOf(ids);
     const ticked = layers.filter((layer) => layer.kind === "pack");
-    const [items, pictures] = [new Set(Object.keys(kubePictures)), new Set()];
+    const [items, pictures, looks] = [new Set(Object.keys(kubejs)), new Set(), new Set()];
     for (const layer of layers) {
         for (const name of layer.names) {
             const [, space, folder, file, ending] = /^assets\/([^/]+)\/(models\/item|textures)\/(.+)\.(json|png)$/.exec(name.slice(layer.prefix.length)) ?? [];
+            const [, block] = /^assets\/gtceu\/models\/(block\/material_sets\/.+)\.json$/.exec(name.slice(layer.prefix.length)) ?? [];
+            if (block) { looks.add(block); }
             if (folder === "models/item" && ending === "json" && !file.includes("/") && space !== "forge") { items.add(`${space}:${file}`); }
-            else if (folder === "textures" && ending === "png") {
-                if (layer.kind === "pack") { pictures.add(`${space}:${file}`); }
-                // KubeJS needs no model for an item.
-                if (space === "kubejs" && /^item\/[^/]+$/.test(file)) { items.add(`kubejs:${file.slice(5)}`); }
-            }
+            else if (folder === "models/item" && space === "gtceu") { looks.add("item/" + file); }
+            else if (folder === "textures" && ending === "png" && layer.kind === "pack") { pictures.add(`${space}:${file}`); }
         }
     }
     const known = new Map();
@@ -248,8 +252,8 @@ function catalog(ids) {
         known.set(model, yes);
         return yes;
     };
-    const changed = ticked.length === 0 ? [] : [...items].filter((id) => pictures.has(kubePictures[id] ?? id.replace(":", ":item/")) || differs(id.replace(":", ":item/")));
-    return { items: [...items].sort(), changed: changed.sort(), pictures: [...pictures].sort() };
+    const changed = ticked.length === 0 ? [] : [...items].filter((id) => (kubejs[id] ?? [id.replace(":", ":item/")]).some((picture) => pictures.has(picture)) || differs(id.replace(":", ":item/")));
+    return { items: [...items].sort(), changed: changed.sort(), pictures: [...pictures].sort(), looks: Object.fromEntries([...looks].map((look) => [look, differs("gtceu:" + look)])) };
 }
 
 // ---- Recipes ----
@@ -449,10 +453,11 @@ async function serve(req, res) {
     }
     if (route === "/api/packs") {
         const list = packs.map((p) => ({ id: p.id, name: p.name, about: p.about, kind: p.kind, mod: bases.find((b) => b.name === p.name)?.mod, given: givenPacks.includes(p.file), own: p.file === greg }));
-        return send(res, 200, types[".json"], JSON.stringify({ packs: list, drawing: Boolean(drawing), failed: failed?.text }));
+        return send(res, 200, types[".json"], JSON.stringify({ packs: list, drawing: Boolean(drawing), failed: failed?.text, history: fs.existsSync(history) }));
     }
     if (route === "/api/catalog") { return send(res, 200, types[".json"], JSON.stringify(catalog(url.searchParams.get("packs") ?? ""))); }
     if (route === "/api/recipes") { return send(res, 200, types[".json"], recipes ??= readRecipes()); }
+    if (route === "/history.html" && fs.existsSync(history)) { return send(res, 200, types[".html"], fs.readFileSync(history)); }
     if (route === "/api/wait") { waiting = res; return; }
     if (route === "/api/changes") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
@@ -464,7 +469,9 @@ async function serve(req, res) {
     const asset = /^\/r\/([\w,]*)\/(assets\/.+)$/.exec(route);
     if (asset && /\/lang\/\w+\.json$/.test(asset[2])) {
         // The game adds up the names of all packs, where any other file comes from the topmost pack that has it.
-        const names = layersOf(asset[1]).reverse().map((layer) => layer.get(asset[2])).filter(Boolean).map((data) => JSON.parse(data));
+        // "all" stands for every mod at once.
+        const inAll = new RegExp(`^${asset[2].replace("/all/", "/[^/]+/")}$`);
+        const names = layersOf(asset[1]).reverse().flatMap((layer) => [...layer.files()].filter((name) => inAll.test(name)).map((name) => { try { return JSON.parse(layer.get(name)); } catch { return {}; } }));
         return send(res, 200, types[".json"], JSON.stringify(Object.assign({}, ...names)));
     }
     if (asset) {
@@ -495,6 +502,7 @@ function shoot(port) {
     const wants = new URLSearchParams({ view: options.view || "world:machines", shot: `${width}x${height}` });
     if (options.mode) { wants.set("mode", options.mode); }
     if (options.scale) { wants.set("scale", options.scale); }
+    if (options.scroll) { wants.set("scroll", options.scroll); }
     if (flags.has("running")) { wants.set("running", "1"); }
     // In build, not in .tools: a browser installed as a snap may not write to hidden folders.
     fs.mkdirSync(path.join(root, "build"), { recursive: true });
