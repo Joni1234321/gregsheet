@@ -1,5 +1,5 @@
 """What is made of a material: ingots, plates, dusts, gems, rods and gears, and the ores in the ground. The game tints them, so one drawing does for every material.
-Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge.
+Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge. Dusts are the exception: pixel art, 16 x 16.
 A shape is a dict of fine points, 160 x 160, -> how light each is, from -1 to 1, and is drawn once; places and sizes are in units, 32 to a picture. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
 from PIL import Image,ImageDraw,ImageFilter
 import math,random,colorsys,functools
@@ -125,15 +125,12 @@ def ball(s,x,y,R,f,much=.42):
     for a in range(-n,n+1):
         for b in range(-n,n+1):
             if (m:=(a*a+b*b)/(R*K)**2)<1: s[int(x*K)+a,int(y*K)+b]=f+much*light(a/R/K,-b/R/K,math.sqrt(1-m))
-def heap(s,x,y,w,h,seed,size=2.7):
-    """Dust: a pointed heap with a round foot, of loose grains, lighter up on the left and darker down on the right."""
-    r=random.Random(seed); grains=[]
-    for a in range(-8,9):
-        for b in range(-2,10): u,v=(a+.5*(b%2)+r.uniform(-.3,.3))*size,(b+r.uniform(-.3,.3))*size*.88; grains.append((u,v,max(-.75,min(1,.5*v/h-.5*u/w-.12-(.18 if v/h<.06 else 0)+r.choice((-.34,-.16,0,.14,.3,.6 if u/w<.25 else .1))))))
-    for j,b in PTS:
-        for i,a in PTS:
-            u,v=a-.5-x,y-b+.5
-            if abs(q:=u/w)<1 and -.19*w*math.sqrt(1-q*q)<=v<=h*(1-abs(q)**1.5): s[i,j]=min(grains,key=lambda g:(g[0]-u)**2+(g[1]-v)**2)[2]
+def heap(s,rows,x,y,seed):
+    """Dust, as pixel art on Minecraft's own grid of 16 x 16: rows has where each row of the heap starts and ends, x and y its corner. Lighter up on the left and darker down on the right, with loose light and dark pixels, and an outline of whole ones."""
+    r=random.Random(seed); w=max(b for _,b in rows); h=len(rows); p=ALL//16; noise={(a,b):r.choice((-1.1,-.6,0,0,.6,1.3)) for b in range(h) for a in range(-1,w+1)}
+    inside={(a,b) for b,(u,v) in enumerate(rows) for a in range(u,v)}; dot=lambda a,b,f:s.update({((x+a)*p+i,(y+b)*p+j):f for i in range(p) for j in range(p)})
+    for a,b in inside: [dot(*q,-1.4) for q in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)) if q not in inside]
+    for a,b in inside: dot(a,b,(-.8,-.4,0,.36,.95)[max(0,min(4,round(4-2.1*(a+.5)/w-1.9*(b+.5)/h+noise[a,b])))])
 def spring(s,n,w,x0,y0,step,r=1.05):
     pts=[(k/70*TAU,k/70) for k in range(n*70)]
     for front in (False,True):
@@ -190,11 +187,12 @@ def shards(s,l,seed): rocks(s,l,seed,n=14,edge=.3,gem=.8)
 def spool(s): bar(s,15.5,23.5,15.5,8.5,20,False,lambda q,l:.5*math.sin(l*TAU/1.55)-.12,k=.24)
 def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875+.5)%1-.5)*TAU*m<3.1 else .16)
 STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
-def dust(s): heap(s,16,23.4,12.6,16.2,4)
+def dust(s): heap(s,((5,7),(4,8),(3,9),(2,9),(2,10),(1,11),(0,11),(0,12),(0,12),(1,11)),2,3,5)
+def dust_small(s): heap(s,((1,3),(0,4),(0,4),(1,4)),2,9,105); heap(s,((3,5),(2,6),(1,7),(0,7),(0,8),(1,7)),6,6,205)
 SHAPES=dict(ingot=ingot,ingot_double=ingots,ingot_hot=ingot,nugget=lambda s:prism(s,bar_at(16,18.9),10.5,7.6,5.6,(1.5,1.3)),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
     rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
-    dust=dust,dust_impure=dust,dust_pure=dust,dust_small=lambda s:(heap(s,8.2,24.8,6.2,7.4,3,2.5),heap(s,19.8,23.4,9.2,11.8,2)),dust_tiny=lambda s:heap(s,16,20.6,7,9,6,2.5),
+    dust=dust,dust_impure=dust,dust_pure=dust,dust_small=dust_small,dust_tiny=lambda s:heap(s,((2,4),(1,5),(0,6),(0,6),(1,5)),5,6,305),
     crushed=lambda s:rocks(s,STONES,12,edge=.4),crushed_purified=lambda s:rocks(s,STONES,12,edge=.2),crushed_refined=lambda s:rocks(s,((16,11.4,4.8),(9.8,19.8,5),(22.4,19.8,5),(16.2,23.2,4.4)),9,edge=.2),raw_ore=lambda s:(rock(s,17.4,14.6,11,7,12,.9,.8),rock(s,8.6,23.4,5.4,9,10,.9,.6)),
     lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
     gem_flawed=lambda s:(cut(s,7,11.6),line(s,[(13,5),(16,13),(13,18),(19,26)],-.8,.5),line(s,[(16,13),(22,16)],-.7,.4)),gem_flawless=lambda s:brilliant(s,12,12.4),gem_exquisite=lambda s:brilliant(s,14.8,11.4,.28),wire_fine=spool,
@@ -212,11 +210,12 @@ def looks(name,look):
     """The layers of a shape. What is metal or stone is flat. Gems, lenses and wire shine as they did."""
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
-    return flat(s,look,not name.startswith(('dust','ingot','nugget','plate','gear')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
-def dirt(s,seed):
+    if name.startswith('dust'): return layers(s,look,False,(0,0))
+    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
+def dirt(s,seed,more=0):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
     r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
-    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1)+(238,) if n[round(y*K)*ALL+round(x*K)]>395-9*max(0,y-low+13) else None)
+    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1)+(238,) if n[round(y*K)*ALL+round(x*K)]>395-more-9*max(0,y-low+13) else None)
 def sparkle(o,x,y,r,c=(170,240,255)):
     """A star of light, with four thin points."""
     i=canvas(); p=i.load()
@@ -224,6 +223,9 @@ def sparkle(o,x,y,r,c=(170,240,255)):
         for a,u in PTS:
             if (d:=(math.sqrt(abs(u-x))+math.sqrt(abs(v-y)))/math.sqrt(r))<1: p[a,b]=mix(WHITE,c,d)+(round(255*min(1,(1-d)*2.6)),)
     o.alpha_composite(small(i))
+def glint(o,x,y,size):
+    """A star of light in pixels, for dust."""
+    for k in range(size,-1,-1): [o.paste((WHITE if k<size else (170,240,255))+(255 if k<size else 200,),(a*5,b*5,a*5+5,b*5+5)) for a,b in ((x+k,y),(x-k,y),(x,y+k),(x,y-k))]
 def magnet(o):
     """A horseshoe magnet in the corner under the item, for what is magnetic: the formula stands in the one above it."""
     i=canvas(); d=ImageDraw.Draw(i)
@@ -241,8 +243,10 @@ def material(look,name):
     if name=='lens': a.putalpha(a.getchannel('A').point(lambda v:v*200//255))
     if not upper: return b if part else a
     if look=='opal': c.alpha_composite(over(s,lambda x,y,f:tuple(round(v*255) for v in colorsys.hsv_to_rgb((x*.7+y+4*math.sin(x*.4))/30%1,.75,1))+(150 if f>0 else 110,)))   # goes round the rainbow
-    if name in ('crushed','dust_impure'): c.alpha_composite(dirt(s,4))
-    if name in ('crushed_refined','dust_pure') and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
+    if name=='crushed': c.alpha_composite(dirt(s,4))
+    if name=='dust_impure': c.alpha_composite(dirt(s,4,50).resize((16,16),Image.NEAREST).resize((N,N),Image.NEAREST))
+    if name=='crushed_refined' and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
+    if name=='dust_pure' and look!='magnetic': glint(c,11,4,2); glint(c,4,9,1)
     if name=='wire_fine': reel(c,s)
     if name=='ingot_hot':   # white where it is hottest
         def hot(x,y,f): h=max(0,min(1,.6+(x-16)*.025-(y-15)*.025+.3*f)); return (mix((255,150,40),(255,246,200),(h-.55)/.45) if h>.55 else mix((150,30,16),(255,150,40),h/.55))+(235,)
