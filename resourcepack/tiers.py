@@ -14,6 +14,22 @@ def bolts(i,c,low=28,on=ALL):
             if s in on and v in on: bolt(i,x,y,c)
     if on in ('LR','TB'): [bolt(i,*(q if on=='LR' else q[::-1]),c) for q in ((2,7),(28,7),(2,22),(28,22))]
     return i
+def skin(c,edge=.28,soft=.09,on=ALL):
+    """A casing: one colour, a little lighter at the top than at the bottom, with a light and a dark edge. In an assembled multiblock it has only the edges named in on, and C is where four of them leave a corner open."""
+    i=Image.new('RGBA',(32,32),c+(255,)); d=ImageDraw.Draw(i); L,D=mix(c,(255,255,255),edge),mix(c,(0,0,0),edge+.1); l,k=mix(c,L,.5),mix(c,D,.5); a,b=[2*(s in on) for s in 'LR']; e,f=[2*(s in on) for s in 'TB']
+    for y in range(32):
+        if y<16 and 'T' in on: d.line((0,y,31,y),fill=mix(c,(255,255,255),soft*(1-y/15.5)))
+        if y>15 and 'B' in on: d.line((0,y,31,y),fill=mix(c,(0,0,0),soft*1.3*(y/15.5-1)))
+    if 'T' in on: d.line((0,0,31,0),fill=L)
+    if 'L' in on: d.line((0,0,0,31),fill=L)
+    if 'T' in on: d.line((a//2,1,31-b//2,1),fill=l)
+    if 'L' in on: d.line((1,e//2,1,31-f//2),fill=l)
+    if 'B' in on: d.line((0,31,31,31),fill=D)
+    if 'R' in on: d.line((31,0,31,31),fill=D)
+    if 'B' in on: d.line((a//2,30,31-b//2,30),fill=k)
+    if 'R' in on: d.line((30,e//2,30,31-f//2),fill=k)
+    if 'C' in on: [d.rectangle((x,y,x+1,y+1),fill=q) for x,y,q in ((0,0,l),(30,0,l),(0,30,k),(30,30,k))]
+    return i
 TIERS='ULV LV MV HV EV IV LuV ZPM UV UHV UEV UIV UXV OpV MAX'.split()
 def shine(c): h,s,v=colorsys.rgb_to_hsv(*(v/255 for v in c)); return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h,min(s,.68),1))
 def armour(i,c,t,q):
@@ -126,9 +142,9 @@ def roof(i,g,c,t,q,k=0.0):
             else: f,shines=floor,False
             p[x,y]=(floor if shines and n!=13 and m>r else f)+(255,); o[x,y]=f+(255,) if shines else (0,0,0,0)   # what turns is only in the layer that shines
     return i,g
-def front(i,g,t,q):
+def front(i,g,t,q,at=(7,8,56,55)):
     """The wall around the window in a machine's front: clips hold it, then a steel frame, brackets and bolts, and from ZPM a tube of light runs around it. 64 x 64, with what glows. The window itself (insides.framed) is a picture of its own, on top of this."""
-    n=TIERS.index(t); i,g=i.resize((64,64),0),g.resize((64,64),0); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); s=shine(q); st=STEEL if n<6 else (92,98,110) if n<9 else (58,62,72); l,o,r,b=7,8,56,55
+    n=TIERS.index(t); i,g=i.resize((64,64),0),g.resize((64,64),0); d,e=ImageDraw.Draw(i),ImageDraw.Draw(g); s=shine(q); st=STEEL if n<6 else (92,98,110) if n<9 else (58,62,72); l,o,r,b=at
     def box(x,y,u,v): x,u=sorted((x,u)); y,v=sorted((y,v)); d.rectangle((x,y,u,v),fill=st); d.line((x,y,u,y),fill=lit(st,.5)); d.line((x,y,x,v),fill=lit(st,.3)); d.line((x,v,u,v),fill=lit(st,-.45)); d.line((u,y,u,v),fill=lit(st,-.35))
     if n in (1,2): [box(x,y,x+7-2//n,y+4) for x in (14,43) for y in (o-2,b-2)]
     if n==2: [box(x,28,x+4,35) for x in (l-2,r-2)]
