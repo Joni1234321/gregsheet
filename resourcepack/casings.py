@@ -41,8 +41,8 @@ def cap(i,c,n,x,y,q=None):
     elif n<6: d.rectangle((x+2,y+2,x+w-2,y+w-2),fill=lit(c,.36 if n==4 else .1)); d.line((x+2,y+w-2,x+w-2,y+w-2),fill=lit(c,-.1)); d.line((x+w-2,y+2,x+w-2,y+w-2),fill=lit(c,-.05)); d.line((x+2,y+2,x+w-2,y+2),fill=lit(c,.65)); d.line((x+2,y+2,x+2,y+w-2),fill=lit(c,.55))
     else: d.rectangle((x+2,y+2,x+w-2,y+w-2),fill=lit(c,-.35)); d.rectangle((x+3,y+3,x+w-2,y+w-2),fill=lit(c,.42)); d.rectangle((x+3,y+3,x+w-3,y+w-3),fill=shine(q) if n>6 and q else lit(c,.3))
 def metal(i,n,on):
-    """The metal of the machines of that tier (surface() in tiers.py), so that it runs on from block to block: plates, rivets, polished steel, slats, armour, quilting, carbon fibre and hexagons."""
-    r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(11) for y in range(11)}; hexes=[(4+8*a+b%2*4,4+8*b) for a in range(-1,5) for b in range(-1,5)]; inner=EDGE[n]+1
+    """The metal of the machines of that tier (surface() in tiers.py), so that it runs on from block to block: plates, rivets, polished steel, slats, armour and quilting."""
+    r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(11) for y in range(11)}; inner=EDGE[n]+1
     for x,y in ROOM:
         f=(.6*r.uniform(-1,1)+.5*spot[x//3,y//3])*.045 if n<3 else 0; e=side(x,y,on)[0]
         if e<inner: continue
@@ -54,23 +54,42 @@ def metal(i,n,on):
         elif n==4: v=y%8; f=.45 if v==4 and x%16 in (2,13) else (.36,.16,.08,.04,0,-.06,-.14,-.46)[v]
         elif n==5: u,v=x%8,y%8; f=-.46 if 0 in (u,v) or e<8 else .44 if u+v<4 and 1 in (u,v) else .26 if 1 in (u,v) else -.24 if 7 in (u,v) else .07
         elif n==6: a,b=(x+y+9)%16,(x-y+8)%16; f=-.28 if 0 in (a,b) else .5 if a==1 or b==15 else .12-.012*b
-        elif n==7: f=(.16 if y%2 else .30) if (x//2+y//2)%4<2 else -.34 if x%2 else -.10
-        elif n==8: (a,u,v),(b,*_)=sorted((math.hypot(x-u,(y-v)*1.02),u,v) for u,v in hexes)[:2]; f=-.5 if b-a<1.1 else .1-.07*(x-u+y-v)
         tone(i,x,y,f)
-def lamp(i,c,on):
-    """The light of a fusion casing, in a steel ring."""
+def knob(x,y):
+    """Where a pixel of a fusion casing is, seen from the nearest corner of its block: how far to the right and down (both also without their sign), and how far out on the knob that sits where four casings meet."""
+    u,v=(x+.5 if x<16 else x-31.5),(y+.5 if y<16 else y-31.5); a,b=abs(u),abs(v); return u,v,a,b,max(a,b,(a+b)*.64)
+def fusion(c,n,on=ALL,q=None):
+    """A fusion casing: a pale woven sheet in a wide frame, with a knob of four parts where four casings meet, as GregTech draws it (the user liked that more than a round lamp on every block). From MK II the middle of a knob has a light in the colour of the tier's label q."""
+    i=skin(c,.24,.05,on)
     for x,y in ROOM:
-        r=math.hypot(x-15.5,y-15.5)
-        if r<8: i.putpixel((x,y),(lit(i.getpixel((1,16))[:3],-.5) if r>6.6 else lit(STEEL2,.35 if x+y<31 else -.35) if r>5.3 else mix(c,WHITE,max(0,.6-r*.12)))+(255,))
-    return i
+        e,s=side(x,y,on); u,v,a,b,m=knob(x,y); k,h=(x+y)%8,(x-y)%8; along=x if s in ('T','B') else y
+        if on=='' and m<12:
+            if m>10.8: p=lit(c,-.62)
+            elif max(a,b)<5 and a+b<6.6: p=lit(c,-.6) if a+b>5.6 or max(a,b)>4 else shine(q) if q and a+b<3.1 else lit(c,.3-.05*(u+v))
+            elif min(a,b)<1: p=lit(c,-.72)
+            else: g,j=u-math.copysign(5.8,u),v-math.copysign(5.8,v); o=math.hypot(g,j); p=lit(c,.75 if math.hypot(g+1.4,j+1.4)<1.2 else .26-.05*(g+j) if o<3.6 else .04-.055*(g+j) if o<5 else -.3-.02*(g+j))
+        elif e<11: p=lit(c,-.5 if along%16 in (7,8) and e<10.5 else .3 if e==7 and s in 'LT' or e==10 and s in 'RB' else -.3 if e==10 or e==7 else .02 if along%16 in (6,9) else -.04)
+        elif e==11: p=lit(c,-.62)
+        else: p=lit((206,208,212),(.7,.5,.2,0,-.18,-.28,-.1,.35)[k]-(.16 if h in (0,1) else 0)-(.24 if e==12 and s in 'LT' or on=='' and m<13.2 and u+v>0 else 0))
+        i.putpixel((x,y),p+(255,))
+    return frame(i,c,n,on,q)
+def seams(i,c,dim,on):
+    """What shines on a fusion casing at work: the middle of each knob, and a line from there along the seams between the casings to the next one. The user picked such lines over lights alone and a line around the edge."""
+    g=Image.new('RGBA',(32,32)); c=mix(c,(0,0,0),dim); core=mix(c,WHITE,.6*(1-dim))
+    for x,y in ROOM:
+        u,v,a,b,m=knob(x,y); e=side(x,y,on)[0]; w=min(a if 'L' not in on else 99,b if 'T' not in on else 99); middle=on=='' and max(a,b)<4 and a+b<5.6
+        if e<12 or on==ALL: continue
+        p=mix(core,c,(a+b)/6) if middle else core if w<1 else c if w<2 and m>12 else mix(i.getpixel((x,y))[:3],c,.45 if w<3 or max(a,b)<6 else .2) if w<4 or on=='' and max(a,b)<8 else None
+        if p: g.putpixel((x,y),tuple(p)+(255,))
+    return g
 # the tier of each plain casing and of each metal, and the steps of what does something
 SOLID=dict(bronze_plated_bricks=0,solid_steel=1,heatproof=1,frost_proof=2,clean_stainless_steel=3,inert_ptfe=3,stainless_evaporation=3,stable_titanium=4,robust_tungstensteel=5,sturdy_hsse=6,sturdy_hsse_green=6,palladium_substation=6)
 METALS=dict(bronze=0,steel=1,stainless_steel=3,polytetrafluoroethylene=3,titanium=4,tungstensteel=5)
 STEPS=dict(gear=('gearbox/machine_casing_gearbox','bronze steel stainless_steel titanium tungstensteel'),pipe=('pipe/machine_casing_pipe','bronze steel polytetrafluoroethylene titanium tungstensteel'),
     fire=('firebox/machine_casing_firebox','bronze steel titanium tungstensteel'),turbine=('mechanic/machine_casing_turbine','steel stainless_steel titanium tungstensteel'))
-def solid(c,n,on=ALL,q=None,light=None):
-    """A plain casing of tier n, or with the light of a fusion casing. Bronze ones are bricks."""
-    i=skin(c,.24,.05,on); metal(i,n,on); frame(i,c,n,on,q); return lamp(i,light,on) if light else i
+def solid(c,n,on=ALL):
+    """A plain casing of tier n. Bronze ones are bricks."""
+    i=skin(c,.24,.05,on); metal(i,n,on); return frame(i,c,n,on)
 def view(draw,run):
     """What is inside a casing, 64 x 64, through a hole larger than that of a machine: it uses the same tools, so their edges move for a moment."""
     old=[getattr(insides,k) for k in ('X0','Y0','X1','Y1','x0','y0','x1','y1','REST')]; new=(12,12,51,51,18,18,45,45,False)
