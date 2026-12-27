@@ -67,8 +67,8 @@ def bar(s,x,y,u,v,w,cap=True,f=None,face=None,k=.4):
             if cap and ((l-L)/(R*k))**2+q*q<=1: m=math.hypot((l-L)/(R*k),q); s[i,j]=face(m,math.atan2(q,(l-L)/(R*k))/TAU%1) if face else e+(.35 if m>.8 else 0)
             elif -R*k*z<=l<=L+(0 if cap else R*k*z): d=(W(min(L,l+.2))-W(max(0,l-.2)))/.8; s[i,j]=light(-Y*q-X*d,-X*q+Y*d,z)+(f(q,l) if f else 0)
 def rod(s,x,y,u,v,w):
-    """A round bar with the light of an ingot: a glare near its lower end, and darker towards the other."""
-    L=math.hypot(u-x,v-y); bar(s,x,y,u,v,w,f=lambda q,l:.45*(1-ease(0,.24,abs(l/L-.26)))*(1-q*q)-.35*ease(.3,1,l/L)-.1)
+    """A round bar with the light of an ingot: a clear glare near its lower end, and darker towards the other."""
+    L=math.hypot(u-x,v-y); bar(s,x,y,u,v,w,f=lambda q,l:glare(-.72,-.05,q,.08)*glare(.14,.46,l/L-.05*q)/.6-.35*ease(.3,1,l/L)-.1)
 def disc(s,x,y,r,f,hole=0,flat=1.0):
     """f(distance, angle from 0 to 1, way to the light) gives the light, or None for a gap."""
     for j,b in PTS:
@@ -105,13 +105,14 @@ def solid(s,x,y,sides,see,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0,size=0.0)
             if look: f=look(at,tuple(u*see[0][q]+v*see[1][q]+near*see[2][q] for q in (0,1,2)),f)
             s[i,j]=f
 def ease(a,b,t): t=max(0,min(1,(t-a)/(b-a))); return t*t*(3-2*t)
+def glare(a,b,t,e=.014): return .6*ease(a-e,a+e,t)*(1-ease(b-e,b+e,t))   # one clear band of light, from a to b
 def face(s,p,q,r,f):
     """One side of a body, by a corner and the two beside it: f, one light or f(how far to the second, how far to the third)."""
     a,b,c,d=q[0]-p[0],q[1]-p[1],r[0]-p[0],r[1]-p[1]; k=a*d-b*c; poly(s,[p,q,(q[0]+c,q[1]+d),r],(lambda x,y:f(((x-p[0])*d-(y-p[1])*c)/k,((y-p[1])*a-(x-p[0])*b)/k)) if callable(f) else f)
-#  How light falls on a bar of metal, on its top, its left end and its long side: a glare near the left end that bends over the edge, and away from it every side gets darker, to nearly black under the far end
-SHEEN=(lambda u,v:.4-.55*ease(.2,1.05,u)+.5*(1-ease(0,.4,abs(u+.25*v-.36))),lambda u,v:.42-.85*v,lambda u,v:-.05-.62*ease(0,1,v)-.3*u+.27*(1-ease(0,.3,abs(u-.2*v-.22)))*(1-v))
-#  The same on a sheet that lies on its corner: the glare runs across it, and its two sides are darker than the top
-SHEET=(lambda u,v:.3-.5*ease(.8,2,u+v)+.5*(1-ease(0,.42,abs(u+v-.62))),lambda u,v:.12-.4*v-.1*u,lambda u,v:-.32-.3*v-.25*u)
+#  How light falls on a bar of metal, on its top, its left end and its long side: one clear glare slants over the top, near the left end, and the sides have none, only get darker downwards and away from it
+SHEEN=(lambda u,v:.26-.4*ease(.3,1.05,u)+glare(.11,.41,u-.13*v),lambda u,v:.3-.6*v,lambda u,v:-.2-.42*ease(0,1,v)-.22*u)
+#  The same on a sheet that lies on its corner
+SHEET=(lambda u,v:.24-.42*ease(.7,2,u+v)+glare(.16,.42,u-.13*v),lambda u,v:.12-.4*v-.1*u,lambda u,v:-.32-.3*v-.25*u)
 def prism(s,at,a,b,h,z=0,tones=SHEEN,corner=.65):
     """A bar, a long, b wide and h high: its top, its left end and its long side have a tone each, or light that falls off, and the edge between them is light. at(along, across, up) is where a point of it lies."""
     a/=2; b/=2; T=[at(x*a,y*b,z+h) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]; D=[at(-a,y*b,z) for y in (-1,1)]
@@ -133,7 +134,7 @@ def hot(s,a,b,h):
             if air[i,j]<5: continue
             x,y=(i/K-16)/.9,(j/K-16-h*.45)/.9; l=(.5*x-.62*(y+h))/.6608; front=x-.9*l>.31*b   # how far along the bar: on its top, or on its front
             t=((x-.31*b)/.9/a if front else l/a)+(.06 if front else .18); t/=.62; f=s.get((i,j))
-            if f is not None: p[i,j]=heat((min(t,.74) if front else t)+(.16 if f>.8 and t>.1 else 0))
+            if f is not None: p[i,j]=heat((min(t,.74) if front else t)+(.16 if f>.9 and t>.1 else 0))
             elif near[i,j]>3: p[i,j]=heat(min(t-.16,.7))
             elif t>.1: p[i,j]=(255,150,50,round(min(1,t)*air[i,j]*.75))
     return small(o)
@@ -147,8 +148,8 @@ def plate_dense(s):
     plates(s,20.4,8.2,0); oval=lambda x,y,r:[(x+r*1.44*math.cos(t),y+r*.88*math.sin(t)) for t in ring(16)]
     for a,b in ((-1,-1),(1,-1),(-1,1),(1,1)): x,y=flat_at(20.4)(a*5.7,b*5.7,8.2); poly(s,oval(x+.35,y+.25,1.15),-.6); poly(s,oval(x,y,1),1)
 def gear(s,R,r,hole,x,y):
-    """Eight teeth and a hole: a light edge up on the left, a glare across it and a dark far side. More is too much for a slot."""
-    f={}; poly(f,[(15.2+m*math.cos(t),15+m*math.sin(t)) for k in range(8) for a,m in ((-.32,r),(-.2,R),(.2,R),(.32,r)) for t in (TAU*(k+a)/8-TAU/4,)],lambda x,y:(lambda d:.16-.42*ease(-.1,1.2,d)+.5*(1-ease(0,.42,abs(d+.42))))((x+y-30.2)/R/1.42)); f={q:v for q,v in f.items() if math.hypot((q[0]+.5)/K-15.7,(q[1]+.5)/K-15.5)>=hole}
+    """Eight teeth and a hole: a light edge up on the left, a clear glare across it and a dark far side. More is too much for a slot."""
+    f={}; poly(f,[(15.2+m*math.cos(t),15+m*math.sin(t)) for k in range(8) for a,m in ((-.32,r),(-.2,R),(.2,R),(.32,r)) for t in (TAU*(k+a)/8-TAU/4,)],lambda x,y:(lambda d:.16-.42*ease(-.1,1.2,d)+glare(-.66,-.32,d))((x+y-30.2)/R/1.42)); f={q:v for q,v in f.items() if math.hypot((q[0]+.5)/K-15.7,(q[1]+.5)/K-15.5)>=hole}
     s.update({(i,j):.95 if (i-2,j-2) not in f else -.12 if (i+2,j+2) not in f else v for (i,j),v in f.items()}); thick(s,x,y,-.62)
 def saw(s,n,R,r,hole): disc(s,15.4,15.4,R,lambda m,a,w:.16+.1*w if m<=r else None if (a*n%1)*(R-r)>R-m else .16,hole); relief(s,.55); thick(s,1.3,1.5)
 def ball(s,x,y,R,f,much=.42):
