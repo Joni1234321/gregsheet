@@ -164,10 +164,21 @@ def spring(s,n,w,x0,y0,step,r=1.05):
 def rotor(s,R=14.4):
     disc(s,15.6,15.6,R,lambda m,a,w:None if m<3 or (q:=(a*5+m*.028)%1)>.68 else .5-q*1.3); relief(s,.45); thick(s,.9,1.1); disc(s,15.6,15.6,4.6,lambda m,a,w:light(-.7*w*(m/4.6)**2,.7*w*(m/4.6)**2,1)+.2 if m>1.8 else -.75)
 thread=dict(f=lambda q,l:.55*math.sin(l*TAU/1.9+q*1.1)-.1); worn=lambda w:lambda l:w+.45*math.sin(l*TAU/1.9)
+def sheet(s,p,b,x,y,inside,A=(.84,-.48),B=(.6,.62),up=.8):
+    """A thin sheet, b wide, bent along a path of points (along, up), drawn from its far strips to its near ones, with a tone for each slope and a light rim. From the point inside on, its upper side is the dark inside of a roll."""
+    at=lambda q,c:(x+q[0]*A[0]+c*B[0],y+q[0]*A[1]+c*B[1]-q[1]*up); U,V=-B[0],(A[0]*B[1]-A[1]*B[0])/up; b/=2; l=[]
+    for k,(q,r) in enumerate(zip(p,p[1:])):
+        X,Y=q[1]-r[1],r[0]-q[0]; f=1 if X*U+Y*V>0 else -1; d=f*(Y*.98-X*.2)/math.dist(q,r)   # f: which face we see; d: how much it faces the lamp
+        l.append(((q[0]+r[0])*U+(q[1]+r[1])*V,k,f,q,r,-.9 if f>0 and k>=inside else next(v for low,v in ((.985,.85),(.9,.4),(.76,.1),(.5,-.2),(.1,-.46),(-9,-.75)) if d>=low)))
+    face=[i[2] for i in l]
+    for _,k,f,q,r,v in sorted(l):
+        for n,e in ((k-1,q),(k+1,r)):
+            if 0<=n<len(l) and face[n]!=f: line(s,[at(e,-b),at(e,b)],-1.25,2.2)   # what goes on behind it lies in its shadow
+        X,Y=(r[0]-q[0])*.06,(r[1]-q[1])*.06; q=q[0]-X,q[1]-Y; r=r[0]+X,r[1]+Y; poly(s,[at(q,-b),at(r,-b),at(r,b),at(q,b)],v); line(s,[at(q,b),at(r,b)],.95,.8)
+    line(s,[at(p[0],-b),at(p[0],b)],.95,.8)
 def foil(s):
-    """A roll that lies on its side, with a piece of it rolled out."""
-    poly(s,[(8.5,23),(19.5,29),(30,23.1),(19,16.9)],.3); poly(s,[(22,27.5),(24.1,26.4),(13.1,20.1),(11,21.5)],.66)
-    bar(s,7.2,17.4,19.6,10.4,12.4,face=lambda m,a:-.7 if m<.3 else .4 if m<.56 else -.3 if m<.64 else .4 if m<.9 else -.1,k=.5)
+    """A sheet that bulges and rolls up at its far end, as GregTech's does."""
+    roll=lambda t:(4-2.5*t,TAU*1.45*t); sheet(s,[(-12+15.2*k/36,3.7*math.sin(math.pi*k/36)) for k in range(36)]+[(3.6+r*math.sin(a),4-r*math.cos(a)) for k in range(91) for r,a in (roll(k/90),)],17,17.4,17.4,42)
 def screw(s): bar(s,6,26,19,13,worn(4.4),False,**thread); bar(s,17.5,14.5,20.5,11.5,lambda l:5+l*1.7,face=lambda m,a:-.75 if m<.68 and min(abs((a*4+.5)%1-.5),1)*m<.13 else .5 if m<.85 else .8,k=.62)
 def bolt(s):
     bar(s,8.5,23.5,18,14,worn(4.8),False,**thread); A=(.62,.62,.48); B=(-.707,.707,0); C=(-.34,-.34,.877)
@@ -232,7 +243,7 @@ def looks(name,look):
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
     if name.startswith('dust'): return layers(s,look,False,(0,0))
-    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
+    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
 def dirt(s,seed,more=0):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
     r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
