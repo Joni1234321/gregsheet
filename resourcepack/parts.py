@@ -1,12 +1,12 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
-With every tier a part gets more windings, rods, rollers and rings; from ZPM on what was copper glows in the colour of the tier's label."""
+Motor, piston, pump, conveyor, field generator and regulator are simple: one big plain surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants plain space that makes the tiers easy to spot. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from PIL import Image,ImageDraw,ImageFilter
 import math
 from insides import mix,lit,WHITE,BLACK,TAU
 from tiers import TIERS,shine
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
-COPPER,GOLD,STEEL,IRON,RUBBER,ITEM,FLUID,NIGHT=(232,120,58),(246,200,80),(176,183,196),(84,90,104),(50,53,62),(255,150,50),(56,150,255),(10,11,20)
+COPPER,GOLD,STEEL,IRON,RUBBER,ITEM,FLUID,NIGHT,GREY=(232,120,58),(246,200,80),(176,183,196),(84,90,104),(50,53,62),(255,150,50),(56,150,255),(10,11,20),(150,156,170)
 LAMP,HALF=(-.46,.70,.546),(-.262,.398,.879)
 add=lambda a,b,k=1:(a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k)
 dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -124,6 +124,7 @@ def un(h):
     """The colours of a blurred picture, without the black that was around it."""
     r,g,b,a=h.split(); p=[bytes(min(255,v*255//w) if w else 0 for v,w in zip(q.tobytes(),a.tobytes())) for q in (r,g,b)]; return [Image.frombytes('L',h.size,q) for q in p]
 # ---- the parts. n is the tier, 1 for LV; c its casing's colour, h what is copper and then glows, m its second metal
+pick=lambda n,l:l[min(n,len(l))-1]
 def motor(n,c,h,m):
     """GregTech's own motor from the same side, but with its big empty body in the colour of the tier and nearly all else grey. The user found one with windings, bolts and ribs too busy: plain space makes the tier easy to spot."""
     s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=(6.9,7.05,7.2,7.35,7.5,7.65,7.8,7.9,8,8.1,8.1,8.1,8.1,8.1)[n-1]
@@ -132,41 +133,26 @@ def motor(n,c,h,m):
     else: s.rod((7.4,0,0),(8.8,0,0),R+.06,h)
     return s
 def piston(n,c,h,m):
-    """As it is in an engine: a head with rings, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
-    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.5,y=-.9,size=.97); R=(6.6,6.8,7,7.2,7.4,7.6)[min(n,6)-1]; g=(2,2,3,3,3,3,3,3,4,4,4,4,4,4)[n-1]; groove=lambda q:0<q<g*1.45 and q%1.45<.62
-    s.rod((0,2.6,0),(0,12.6,0),R,c,skin=lambda l,t:(h if n>6 else mix(c,NIGHT,.72)) if groove(8.9-l) else None,end=lambda r,t:lit(c,.3) if r>R-1 else mix(c,NIGHT,.35) if any(math.hypot(r*math.cos(TAU*t)-x,r*math.sin(TAU*t))<1.9 for x in (-3,3)) else None)
-    s.rod((0,5,R-2),(0,5,R+.5),2.3,STEEL,end=lambda r,t:NIGHT if r<1.1 else None); s.box((0,-3.4,0),(1.9,6.4,1.5),STEEL,skin=lambda f,u,v:(h if n>6 else mix(STEEL,NIGHT,.4)) if f==2 and abs(u)<.75 and -4.6<v<4 else None)
-    s.ring((0,-11.4,0),(0,0,1),3.7,1.75,STEEL if n<4 else m,n=40); s.ring((0,-11.4,1.1),(0,0,1),3.1,.7,h,n=40)
-    if n>1: [s.rod((x,-12.6,0),(x,-9.4,0),1.25,m if n<4 else c) for x in (-5,5)]
-    return s
+    """As it is in an engine: a plain head with one ring, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
+    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.97,step=.3); R=pick(n,(7,7.15,7.3,7.45,7.6,7.75,7.9))
+    s.rod((0,1.6,0),(0,12.6,0),R,c,skin=lambda l,t:(h if n>6 else IRON) if 7.4<l<8.9 else None)
+    s.box((0,-4,0),(2.1,6,1.6),GREY); s.ring((0,-11.2,0),(0,0,1),3.6,1.9,GREY,n=40); return s
 def pump(n,c,h,m,dial=False):
-    s=Scene(size=.97); d=unit((-.74,-.54,.36)); e,f=beside(d); at=lambda l,u=0,v=0:add(add((d[0]*l,d[1]*l,d[2]*l),e,u),f,v); R=(5.8,6,6.2,6.5,6.7,6.9)[min(n,6)-1]
-    water=lambda r,t:mix(FLUID,WHITE,.35) if (t*3+r*.12)%1<.22 else mix(FLUID,NIGHT,.12)
-    for g in (-1,1):
-        s.rod(at(13.6*g),at(6.4*g),3.7,STEEL,hole=2.7,inside=water); s.rod(at(15*g),at(12.6*g),5.2,c,hole=2.9,inside=water)
-        for q in range((0,0,1,1,1,1,1,2,2,2,3,3,3,3)[n-1]): s.rod(at((9+q*1.3)*g),at((9.6+q*1.3)*g),4.4,m if n<7 else h)
-    s.rod(at(-6.8),at(6.8),R,c); ribs=(0,1,2,2,2,2,2,3,3,3,4,4,4,4)[n-1]
-    for g in (-1,1): s.rod(at(7.8*g),at(6.2*g),R+.7,m); [s.rod(at((5.2-q*1.5)*g),at((4.6-q*1.5)*g),R+.35,lit(c,.12)) for q in range(ribs)]
-    if n>2: [s.ball(at(7.6,(R-.5)*math.cos(TAU*q/8+.3),(R-.5)*math.sin(TAU*q/8+.3)),.65,STEEL) for q in range(8)]
+    """A plain barrel with a grey pipe at both ends and one small window."""
+    s=Scene(size=.98,step=.3); d=unit((-.74,-.54,.36)); at=lambda l:(d[0]*l,d[1]*l,d[2]*l); R=pick(n,(7.2,7.3,7.4,7.5,7.6,7.7,7.8)); blue=mix(FLUID,WHITE,.12)
+    for g in (-1,1): s.rod(at(14.2*g),at(6*g),4,GREY,hole=2.8,inside=blue)
+    s.rod(at(-8.4),at(8.4),R,c)
     if not dial:
-        z=unit((.10,.16,1)); r=(3.2,3.4,3.6,3.8,4,4.2,4.4)[min(n,7)-1]; u=lambda k:(z[0]*(R+k)+.4,z[1]*(R+k)+.3,z[2]*(R+k)); b=2 if n<4 else 3 if n<7 else 4
-        s.rod(u(-3),u(3.4),r+1.2,m if n<7 else c,hole=r,inside=lambda q,t:STEEL if q<1 else mix(FLUID,WHITE,.62) if (t*b+q*.09)%1<.36 else mix(FLUID,NIGHT,.22))
-        if n>6: s.ring(u(3.4),z,r+.5,.5,h)
-    if n<7: s.cable([at(-7,R*.95,-2),at(-4.4,R*1.4,-1),at(2,R*1.45,0),at(6.6,R*1.12,0)],.8,h)
+        z=unit((.10,.16,1)); u=lambda k:(z[0]*(R+k)+.4,z[1]*(R+k)+.3,z[2]*(R+k))
+        s.rod(u(-3),u(1.6),3.7,IRON if n<7 else h,hole=2.7,inside=lambda q,t:mix(FLUID,WHITE,.75) if abs(q-1.6)<.5 and .06<t<.24 else blue)
     return s
 def conveyor(n,c,h,m):
-    s=Scene(yaw=-24,pitch=27,x=.3,y=-.4,size=.92); W=(5.4,5.6,5.8,6,6.2,6.4)[min(n,6)-1]; r=3.5; L=10.2; k=2 if n<4 else 3 if n<9 else 4
-    tread=lambda x:lit(RUBBER,.16) if x%2.6<1.1 else None
-    s.box((0,0,0),(L,r,W),RUBBER,skin=lambda f,u,v:tread(u+40) if f==1 else None)
-    for g in (-1,1): s.rod((g*L,0,-W),(g*L,0,W),r,RUBBER,skin=lambda l,t:lit(RUBBER,.16) if (t*8)%1<.4 else None)
-    s.box((0,-.2,W+.9),(L,1.5,.9),c,skin=lambda f,u,v:h if n>6 and f==2 and abs(v)<.35 else None); s.box((0,-.2,-W-.9),(L,1.5,.9),c)
-    for q in range(k): x=-L+2*L*q/(k-1); s.rod((x,0,W+.6),(x,0,W+2.3),r+.2 if q in (0,k-1) else r-.4,c,end=lambda a,t:(h if n>3 else m) if a<1.3 else mix(c,NIGHT,.45) if a<1.9 else None)
-    [s.box((x,-r-2.6,z),(1.2,3,1),m) for x in (-6,6) for z in (W+.6,-W-.6)]
-    if n>1: s.box((0,-r-.9,W+.3),(5.2,1,.9),m)
-    if n<7: s.cable([(-L,-1,W+2),(-L*.72,-r-1.6,W+3),(-L*.1,-r-2.6,W+3),(L*.66,-r-1.8,W+3),(L,-1,W+2)],.75,h)
-    l=((0,3.1),) if n<4 else ((-5,2.7),(4,2.7)) if n<9 else ((-7,2.3),(0,2.3),(7,2.3))
-    for x,g in l: s.box((x,r+g,0),(g,g,g),ITEM,skin=lambda f,u,v:lit(ITEM,.45) if f==1 and abs(v)<.5 else mix(ITEM,NIGHT,.35) if f!=1 and abs(v-g*.35)<.35 else None)
-    return s
+    """A belt between two plain sides, with one box on it."""
+    s=Scene(yaw=-24,pitch=25,x=.2,y=-1,size=.95,step=.3); W=pick(n,(5.6,5.7,5.8,5.9,6,6.1)); L=9.6; g=3.3
+    s.box((0,0,0),(L,3.4,W),RUBBER); [s.rod((x,0,-W),(x,0,W),3.4,RUBBER) for x in (-L,L)]
+    for z in (W,-W-1.6): s.box((0,-.3,z+.8),(L,3.7,.8),c); [s.rod((x,-.3,z),(x,-.3,z+1.6),3.7,c) for x in (L,-L)]
+    for x in (-L,L): s.rod((x,-.3,W+1.4),(x,-.3,W+2.4),1.7,GREY if n<7 else h)
+    s.box((0,3.4+g,0),(g,g,g),ITEM); return s
 def arm(n,c,h,m):
     s=Scene(yaw=18,pitch=16,x=.9,y=.6,size=.92); r=(1.7,1.8,1.9,2.1,2.2,2.3,2.4)[min(n,7)-1]; J=(3,3.1,3.2,3.4,3.5,3.6,3.7)[min(n,7)-1]; A,B,C=(1,-9,0),(9,5.6,0),(-4,9,0)
     s.rod((1,-15,0),(1,-12,0),7 if n>3 else 6.2,m); s.rod((1,-12,0),(1,-10,0),4.6,c)
@@ -212,28 +198,19 @@ def sensor(n,c,h,m):
     if 1<n<7: s.cable([(1.6,-13,0),(5.6,-13.4,1),(7.4,-9,1),(4,-6.6,0)],.85,h)
     return s
 def field(n,c,h,m):
-    s=Scene(yaw=-13,pitch=11,x=0,y=-.6 if n<4 else 0); R=8.9 if n<5 else 8.4; ray=h if n>6 else Glow((90,214,240)); r=(2.9,3.1,3.3,3.5,3.7,3.9,4.1,4.3,4.5,4.7,4.9,5.1,5.3,5.5)[n-1]; seams=n>2
-    def skin(d):
-        x,y,z=d
-        if abs(y)<.13: return mix(m,NIGHT,.25) if n<7 or abs(y)>.06 else h
-        if abs(x)<.045 or seams and abs(abs(x)-.62)<.035: return mix(c,NIGHT,.5)
-    s.ball((0,0,0),R,c,skin)
-    s.rod((0,0,R*.6),(0,0,R+1),r+1.9,m,hole=r+.5,end=lambda a,t:mix(m,NIGHT,.4) if n>4 and (t*8)%1<.2 else None,inside=lambda a,t:Glow(mix(ray,WHITE,max(0,.95-a/r*.9))) if a<r else NIGHT)
-    k=((-1,1),(1,1)) if n<4 else ((-1,1),(1,1),(-1,-1),(1,-1))
-    for x,y in k: a=(x*.62,y*.68,.2); s.rod(tuple(v*(R-1) for v in a),tuple(v*(R+3) for v in a),2.5,m,r2=2.1); s.rod(tuple(v*(R+3) for v in a),tuple(v*(R+5.4) for v in a),2.9,h if n<7 else c,skin=(lambda l,t:mix(h,NIGHT,.35) if n<7 and l%1.2<.5 else None),end=lambda q,t:h if n>6 and q<1.6 else None)
-    g=0 if n<5 else 1 if n<8 else 2 if n<11 else 3
-    for q in range(g): s.ring((0,0,0),((.1,1,.42),(1,.1,.5),(-.6,.7,.62))[q],R+3.8,.65,STEEL if n<7 else h,n=40)
+    """A plain ball with one eye and two knobs."""
+    ray=h if n>6 else Glow((90,214,240)); s=Scene(yaw=-10,pitch=8,y=-1.4,size=1.02,step=.3); R=pick(n,(9.6,9.7,9.8,9.9,10,10.1,10.2)); r=pick(n,(3.4,3.5,3.6,3.7,3.8,3.9,4.1,4.3,4.5))
+    s.ball((0,0,0),R,c); s.rod((0,0,R*.6),(0,0,R+.8),r+1.7,IRON,hole=r,inside=lambda a,t:Glow(mix(ray,WHITE,.85)) if a<r*.45 else ray)
+    for x in (-1,1): d=unit((x*.62,.76,.1)); q=lambda l:(d[0]*l,d[1]*l,d[2]*l); s.rod(q(R-1),q(R+1.6),2.7,IRON); s.rod(q(R+1.6),q(R+4.6),3.2,h)
     return s
 def regulator(n,c,h,m):
-    s=pump(n,c,h,m,dial=True); red=(214,58,50) if n<7 else h; z=unit((.05,.1,1)); R=6.4; r=(4.4,4.5,4.6,4.8,5,5.2,5.4)[min(n,7)-1]; u=lambda k:(z[0]*k,z[1]*k,z[2]*k)
+    """The pump with a dial for a window, whose needle climbs with the tier, and the wheel that turns it."""
+    s=pump(n,c,h,m,dial=True); z=unit((.05,.1,1)); r=4.2; u=lambda k:(z[0]*k,z[1]*k,z[2]*k); w=min(.95,.08+n*.068)*.5
     def face_(q,t):
         t=(.25-t)%1   # 0 on the left, .25 on top, .5 on the right
-        if q<.9: return NIGHT if n<7 else WHITE
-        if abs((t-min(.95,.08+n*.068)*.5+.5)%1-.5)*TAU*q<.5 and q<r-.7: return NIGHT if n<7 else Glow(WHITE)
-        if q>r-1.7 and t<.5: return Glow((92,206,110) if t<.25 else (250,184,54) if t<.39 else (240,74,62))
-        return Glow((238,240,234) if n<7 else (30,33,42))
-    s.rod(u(3),u(R+3.4),r+1.2,m if n<7 else c,hole=r,inside=face_); s.rod((-1,5,-1),(-1,10.4,-1),1.1,STEEL); s.ring((-1,11,-1),(0,.9,.45),4.6,1,red); [s.rod((-1-4.6*x,11-2.1*y,-1+3.9*y),(-1+4.6*x,11+2.1*y,-1-3.9*y),.6,red) for x,y in ((1,0),(0,1))]; s.ball((-1,11.2,-1),1.3,STEEL)
-    return s
+        if abs((t-w+.5)%1-.5)*TAU*q<.75 and q<r-.9 or q<1.2: return (24,26,34)
+        return Glow((240,74,62) if q>r-1.5 and .36<t<.5 else (240,241,236))
+    s.rod(u(3),u(9.4),r+1,IRON,hole=r,inside=face_); s.rod((-1,5,-1),(-1,11,-1),1.4,GREY); s.rod((-1,11,-1),(-1,13.2,-.2),4.4,(214,58,50) if n<7 else h); return s
 DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyor_module=conveyor,robot_arm=arm,emitter=emitter,sensor=sensor,field_generator=field,fluid_regulator=regulator)
 def part(k,c,t,q):
     """This part in the colour c of its tier's casing; q is the colour of the tier's label."""
