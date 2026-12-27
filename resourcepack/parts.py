@@ -1,6 +1,6 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
-Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, the motor first: the metal of its tier's machine, and more copper. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
+Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, so far the motor and piston: the metal of its tier's machine, and more copper. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from PIL import Image,ImageDraw,ImageFilter
 import math,random
 from insides import mix,lit,WHITE,BLACK,TAU
@@ -157,10 +157,10 @@ def motor(n,c,h,m):
     s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=pick(n,(6.9,7,7.1,7.2,7.3,7.4,7.5,7.6,7.7)); w=9.8-pick(n,(1.9,2.2,2.5,2.8,3.1,3.5,3.8,4.1,4.4,4.6,4.8,5,5.2,5.4))
     s.box((2.8,-R-.9,0),(9.6,1.2,R*.7),IRON); s.rod((-5.4,0,0),(w,0,0),R,c,skin=metal(n,c,h,R)); s.rod((w,0,0),(9.8,0,0),R-.45,h); s.rod((9.8,0,0),(12.6,0,0),R+.35,IRON); s.rod((-7,0,0),(-5.4,0,0),R+.3,IRON); s.rod((-14.8,0,0),(-7,0,0),3.7,STEEL); return s
 def piston(n,c,h,m):
-    """As it is in an engine: a plain head with one ring, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
-    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.97,step=.3); R=pick(n,(7,7.15,7.3,7.45,7.6,7.75,7.9))
-    s.rod((0,1.6,0),(0,12.6,0),R,c,skin=lambda l,t:(h if n>6 else IRON) if 7.4<l<8.9 else None)
-    s.box((0,-4,0),(2.1,6,1.6),GREY); s.ring((0,-11.2,0),(0,0,1),3.6,1.9,GREY,n=40); return s
+    """As it is in an engine: a head of the metal of its tier's machine, with a steel edge at both ends as on the motor, and copper that runs down its rod and around the eye, wider with every tier. The user picked an engine's over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
+    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.95,step=.3); R=pick(n,(7,7.1,7.2,7.3,7.4,7.5,7.6,7.7,7.8)); w=pick(n,(1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.7,2.8,2.9,3,3.1))/2
+    s.rod((0,2.4,0),(0,12.6,0),R,c,skin=metal(n,c,h,R,0,(4 if n in (10,14) else 1)-.25*TAU*R)); s.rod((0,10.9,0),(0,12.8,0),R+.35,IRON,end=lambda r,t:c if r<R-1.1 else None); s.rod((0,1.4,0),(0,3.1,0),R+.3,IRON)
+    s.box((0,-4,0),(max(2.1,w+1.1),6,1.6),GREY); s.box((0,-3.4,1.5),(w,4.6,.35),h); s.ring((0,-11.2,0),(0,0,1),3.7,1.9,GREY,n=40); s.ring((0,-11.2,.9),(0,0,1),2.35,pick(n,(.8,.85,.9,.95,1,1.05,1.1,1.15,1.2)),h,n=40); return s
 def pump(n,c,h,m,dial=False):
     """A plain barrel with a grey pipe at both ends and one small window."""
     s=Scene(size=.98,step=.3); d=unit((-.74,-.54,.36)); at=lambda l:(d[0]*l,d[1]*l,d[2]*l); R=pick(n,(7.2,7.3,7.4,7.5,7.6,7.7,7.8)); blue=mix(FLUID,WHITE,.12)
