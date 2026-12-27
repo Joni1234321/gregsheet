@@ -227,13 +227,17 @@ const kubejs = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path
 function catalog(ids) {
     const layers = layersOf(ids);
     const ticked = layers.filter((layer) => layer.kind === "pack");
-    const [items, pictures, looks] = [new Set(Object.keys(kubejs)), new Set(), new Set()];
+    const [items, pictures, looks, shapes] = [new Set(Object.keys(kubejs)), new Set(), new Set(), {}];
     for (const layer of layers) {
         for (const name of layer.names) {
             const [, space, folder, file, ending] = /^assets\/([^/]+)\/(models\/item|textures)\/(.+)\.(json|png)$/.exec(name.slice(layer.prefix.length)) ?? [];
             const [, block] = /^assets\/gtceu\/models\/(block\/material_sets\/.+)\.json$/.exec(name.slice(layer.prefix.length)) ?? [];
             if (block) { looks.add(block); }
-            if (folder === "models/item" && ending === "json" && !file.includes("/") && space !== "forge") { items.add(`${space}:${file}`); }
+            if (folder === "models/item" && ending === "json" && !file.includes("/") && space !== "forge") {
+                items.add(`${space}:${file}`);
+                // The shape Greg Pictures gives an ingot is in the name of its picture: ingots/steel_shiny.
+                if (layer.kind === "pack" && space === "gtceu" && file.endsWith("_ingot")) { shapes[`${space}:${file}`] ??= /item\/ingots\/([a-z]+)_/.exec(layer.get(name.slice(layer.prefix.length)))?.[1]; }
+            }
             else if (folder === "models/item" && space === "gtceu") { looks.add("item/" + file); }
             else if (folder === "textures" && ending === "png" && layer.kind === "pack") { pictures.add(`${space}:${file}`); }
         }
@@ -253,7 +257,7 @@ function catalog(ids) {
         return yes;
     };
     const changed = ticked.length === 0 ? [] : [...items].filter((id) => (kubejs[id] ?? [id.replace(":", ":item/")]).some((picture) => pictures.has(picture)) || differs(id.replace(":", ":item/")));
-    return { items: [...items].sort(), changed: changed.sort(), pictures: [...pictures].sort(), looks: Object.fromEntries([...looks].map((look) => [look, differs("gtceu:" + look)])) };
+    return { shapes, items: [...items].sort(), changed: changed.sort(), pictures: [...pictures].sort(), looks: Object.fromEntries([...looks].map((look) => [look, differs("gtceu:" + look)])) };
 }
 
 // ---- Recipes ----

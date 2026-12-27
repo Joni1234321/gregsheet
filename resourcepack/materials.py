@@ -1,7 +1,7 @@
 """What is made of a material: ingots, plates, dusts, gems, rods and gears, and the ores in the ground. The game tints them, so one drawing does for every material.
 Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge. Dusts are the exception: pixel art, 16 x 16.
 A shape is a dict of fine points, 160 x 160, -> how light each is, from -1 to 1, and is drawn once; places and sizes are in units, 32 to a picture. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
-from PIL import Image,ImageDraw,ImageFilter
+from PIL import Image,ImageChops,ImageDraw,ImageEnhance,ImageFilter
 import math,random,colorsys,functools
 from insides import mix,lit,WHITE,BLACK,TAU
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
@@ -108,6 +108,65 @@ def prism(s,at,a,b,h,slope=(0,0),z=0,tones=(.5,.06,-.4)):
 bar_at=lambda x,y,k=1.0:lambda a,b,h:(x+(a*.9+b*.62)*k,y+(b*.5-a*.34-h)*k)   # lies as GregTech's ingots do
 flat_at=lambda y:lambda a,b,h:(16+(a+b)*.8,y+(b-a)*.4-h)
 def ingot(s): prism(s,bar_at(16,20.6),24.6,11.4,8.2,(1.2,1))
+# An ingot shows what kind of metal it is by its shape: alone, a bar as above. KINDS says which is which, by GregTech's names; what is not in it is a pure metal.
+def extrude(s,at,p,a):
+    """A bar a long with any cross-section: p has its corners (across, up), clockwise as seen on its left end."""
+    l,r=-a/2,a/2; sides=[(q,w) for q,w in zip(p,p[1:]+p[:1]) if (w[0]-q[0])*.8+(q[1]-w[1])*.6>1e-6]
+    for (b,h),(c,k) in sorted(sides,key=lambda q:q[0][0]+q[1][0]+q[0][1]+q[1][1]):
+        up=(c-b)/math.hypot(c-b,k-h); t=.5 if up>.9 else .24 if up>.3 else -.4; poly(s,[at(l,b,h),at(r,b,h),at(r,c,k),at(l,c,k)],t)
+        if up>.3: line(s,[at(l,c,k),at(r,c,k)],.95,.8)
+    poly(s,[at(l,*q) for q in p],.06); line(s,[at(l,*q) for q in p+p[:1]],.62,.6)
+def ingot_alloy(s):
+    """Three lumps on one foot, to break apart: what is cast to be melted again."""
+    at=bar_at(16,20.6); prism(s,at,24.6,11.4,3.4,(.4,.4)); [prism(s,lambda a,b,h:at(a+x,b,h),7.3,11,5.6,(1.1,1),3) for x in (8.1,0,-8.1)]
+def ingot_steel(s):
+    """A beam."""
+    w,h,f,t=6,10.4,2.7,1.5; extrude(s,bar_at(15.6,20.8),[(-w,0),(-w,f),(-t,f),(-t,h-f),(-w,h-f),(-w,h),(w,h),(w,h-f),(t,h-f),(t,f),(w,f),(w,0)],22.6)
+def ingot_precious(s):
+    """A flat bar of a bank, with a sunken field for its stamp."""
+    at=bar_at(16,20.4,.96); prism(s,at,25.4,13,5.4,(1.9,1.7)); o=[at(x*7.4,y*3,5.4) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]; poly(s,o,-.12); line(s,[o[3],o[0],o[1]],-.75,.7); line(s,o[1:],.95,.7)
+def round_(s,x,top,low,R,q,tones):
+    """Something round that stands: its lit top and its side in tones from left to right, each up to where it ends."""
+    el=lambda r,y:[(x+r*math.cos(t),y+r*q*math.sin(t)) for t in ring(60)]; side=lambda a,b:next(t for e,t in tones if a<x+e*R)
+    poly(s,el(R,low),side); poly(s,[(x-R,top),(x+R,top),(x+R,low),(x-R,low)],side); poly(s,el(R,top),.95); poly(s,el(R-.9,top+.12),.5); return el
+def ingot_superconductor(s):
+    """A pressed disc, as the ones that float over a magnet."""
+    round_(s,16,13.9,20.1,12.6,.52,((-.45,.06),(.25,-.12),(9,-.42)))
+def ingot_radioactive(s):
+    """A pellet of fuel, a little hollow on top."""
+    el=round_(s,16,9.2,23,9,.42,((-.6,.3),(-.1,.06),(.45,-.18),(9,-.45))); poly(s,el(6,9.2),-.05); poly(s,el(5.4,9.9),.24)
+def ingot_plastic(s):
+    """Soft and round, without a single sharp edge."""
+    at=bar_at(16,20.6); a,b,r,h,c=12.6,6.4,3.8,7.4,3; ts=[(k/8+q)*TAU/4 for q in range(4) for k in range(9)]
+    o=lambda i,z:[at((a-r)*(1 if q in (0,3) else -1)+(r-i)*math.cos(t),(b-r)*(1 if q in (0,1) else -1)+(r-i)*math.sin(t),z) for n,t in enumerate(ts) for q in (n//9,)]
+    low=o(0,0)
+    for z in [k/6 for k in range(1,int(h*6)+1)]:
+        u=max(0,(z-h+c)/c); w=o(c*.8*(1-math.sqrt(max(0,1-u*u))),z)
+        for k in range(len(ts)):
+            j=(k+1)%len(ts); d=math.sin((ts[k]+.09)); f=-.4 if d>.72 and ts[k]<TAU*.4 else -.16 if d>.3 else .06
+            poly(s,[low[k],low[j],w[j],w[k]],min(.5,f+(.55 if u>.8 else .28 if u>.35 else 0)))
+        low=w
+    poly(s,low,.5)
+def ingot_compound(s):
+    """A six-sided tile, as pressed from hard powders."""
+    at=flat_at(18.4); b,t=([at(math.cos(a)*k,math.sin(a)*k,z) for a in ring(6)] for k,z in ((12,0),(11,6)))
+    for i in range(6):
+        j=(i+1)%6; X,Y=(b[i][0]+b[j][0])/2-16,(b[i][1]+b[j][1])/2-18.4
+        if Y>0: poly(s,[b[i],b[j],t[j],t[i]],.06 if X<-3 else -.15 if X<3 else -.42)
+    poly(s,t,.5); line(s,t+t[:1],.95,.8)
+def ingot_special(s):
+    """A cut crystal with a point at both ends, for the few that are like nothing else."""
+    at=bar_at(16,20.8); l,r=([at(x,b,h) for b,h in ((-7,4.2),(0,11.8),(7,4.2),(0,-1.4))] for x in (-7.6,7.6)); L,R=at(-14.6,0,4.8),at(14.6,0,4.8)
+    for p,f in (((l[0],l[1],r[1],r[0]),.8),((l[1],l[2],r[2],r[1]),.0),((l[2],l[3],r[3],r[2]),-.62),((r[1],r[2],R),-.42),((r[2],r[3],R),-.85),((l[0],l[1],L),.4),((l[1],l[2],L),.3),((l[2],l[3],L),-.36)): poly(s,p,f)
+    line(s,[L,l[1],r[1],R],.98,.8); line(s,[L,l[2],r[2],R],.35,.6); [line(s,[q[1],q[2],q[3]],.7,.6) for q in (l,r)]
+KINDS=dict(steel='steel black_steel blue_steel red_steel dark_steel end_steel damascus_steel electrical_steel magnetic_steel stainless_steel vanadium_steel tungsten_steel watertight_steel hsla_steel hsse hssg hsss maraging_steel_300',
+    alloy='advanced_soldering_alloy battery_alloy bismuth_bronze black_bronze blue_alloy brass bronze cobalt_brass conductive_alloy cryolobus cupronickel dark_soularium electrum electrum_flux enderium energetic_alloy hastelloy_c_276 hastelloy_x incoloy_ma_956 invar kanthal living_soldering_alloy lumium magnalium manyullyn naquadah_alloy netherite nichrome niobium_titanium osmiridium potin pulsating_alloy red_alloy rhodium_plated_palladium rose_gold rtm_alloy ruridit signalum sodium_lead_alloy soldering_alloy soularium stellite_100 sterling_silver tin_alloy trinaquadalloy ultimet vanadium_gallium vibrant_alloy zeron_100',
+    precious='gold silver platinum palladium rhodium ruthenium iridium osmium',radioactive='uranium uranium_235 plutonium plutonium_241 thorium americium curium neptunium actinium darmstadtium enriched_naquadah naquadria',
+    superconductor='manganese_phosphide magnesium_diboride mercury_barium_calcium_cuprate uranium_triplatinum samarium_iron_arsenic_oxide indium_tin_barium_titanium_cuprate uranium_rhodium_dinaquadide enriched_naquadah_trinium_europium_duranide ruthenium_trinium_americium_neutronate yttrium_barium_cuprate neptunium_palladium_aluminium lanthanum_gold_cadmium_curium_sulfate',
+    plastic='polyethylene polyvinyl_chloride polytetrafluoroethylene polybenzimidazole polycaprolactam polyphenylene_sulfide polyvinyl_butyral polyether_ether_ketone polyethyl_cyanoacrylate kapton_k epoxy reinforced_epoxy_resin rubber raw_rubber silicone_rubber styrene_butadiene_rubber wax',
+    compound='tungsten_carbide titanium_carbide titanium_tungsten_carbide tantalum_carbide molybdenum_disilicide niobium_nitride silicon gallium_arsenide indium_gallium_phosphide graphene borosilicate_glass beryllium_oxide nickel_zinc_ferrite',
+    special='darconite infinity meta_null monium necrosiderite omnium neutronium microversium cryococcus activated_netherite')
+KINDS={m:k for k,l in KINDS.items() for m in l.split()}
 def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6,(.5,.4)); prism(s,at,23.6,10.6,7.6,(.9,.8),7.6); line(s,[at(-11.9,-5.4,7.6),at(-11.9,5.4,7.6),at(11.9,5.4,7.6)],-1.2,1.1)
 def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z=z,tones=(.36,-.05,-.5)) for z in up]
 def plate_dense(s):
@@ -199,6 +258,7 @@ SHAPES=dict(ingot=ingot,ingot_double=ingots,ingot_hot=ingot,nugget=lambda s:pris
     tool_head_buzz_saw=lambda s:saw(s,16,14.4,11.8,2.6),tool_head_chainsaw=lambda s:(bar(s,8,24,25,7,lambda l:11+1.3*(l%3<1.4),False,lambda q,l:-.5 if abs(q)>.7 else 0),bar(s,10,22,23,9,1.6,False,lambda q,l:-.9)),tool_head_drill=lambda s:(bar(s,6,26,12,20,7,False),bar(s,11,21,29.5,2.5,lambda l:max(.5,15-l*.56),False,lambda q,l:.75*math.sin((l+q*2.4)*TAU/4.6)-.1)),
     tool_head_screwdriver=lambda s:(bar(s,5,27,24,8,3.6,False),poly(s,[(22,7),(27,2),(30,5),(25,10)],.3)),tool_head_wirecutter=lambda s:(poly(s,[(12,18),(19,5),(23,1),(24,6),(18,20)],.35),poly(s,[(14,21),(27,14),(31,10),(26,9),(13,15)],-.05),relief(s,.5),disc(s,14.5,18.5,4.4,lambda m,a,w:-.7 if m<1.4 else .3+.4*w)),
     tool_head_wrench=lambda s:(bar(s,6,26,17,15,5.6,False),(h:={}),crescent(h),relief(h,.7),s.update(h)))
+SHAPES|={n+hot:f for k in dict.fromkeys(KINDS.values()) for n,f in ((f'ingot_{k}',globals()[f'ingot_{k}']),) for hot in ('','_hot')}
 @functools.lru_cache(None)
 def shape(name,look):
     s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<ALL and 0<=q[1]<ALL}
@@ -248,7 +308,7 @@ def material(look,name):
     if name=='crushed_refined' and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
     if name=='dust_pure' and look!='magnetic': glint(c,11,4,2); glint(c,4,9,1)
     if name=='wire_fine': reel(c,s)
-    if name=='ingot_hot':   # white where it is hottest
+    if name.endswith('_hot'):   # white where it is hottest
         def hot(x,y,f): h=max(0,min(1,.6+(x-16)*.025-(y-15)*.025+.3*f)); return (mix((255,150,40),(255,246,200),(h-.55)/.45) if h>.55 else mix((150,30,16),(255,150,40),h/.55))+(235,)
         c=over(s,hot)
     if look=='magnetic': magnet(c)
@@ -276,12 +336,23 @@ ORES=dict(dull='metal',rough='metal',diamond='gem',quartz='shard',lignite='seam'
 SETS={*LOOK,*GEMS,'opal'}
 def has(n): return n.replace('_secondary','').removesuffix('_overlay') in ('gem','magnetic',*SHAPES)
 #  Minecraft's and AE2's own of these, which stand beside GregTech's in every chest: a shape, its look and the two colours GregTech gives the material
-OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
+OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot_precious','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot_alloy','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
         iron_nugget=('nugget','metallic',(232,234,238),(120,126,142)),gold_nugget=('nugget','shiny',(253,228,82),(224,96,34)),raw_iron=('raw_ore','rough',(222,180,150),(140,90,66)),raw_gold=('raw_ore','shiny',(250,206,74),(206,104,30)),raw_copper=('raw_ore','rough',(222,122,88),(74,132,104)),
         redstone=('dust','shiny',(232,22,14),(92,0,4)),glowstone_dust=('dust','shiny',(255,204,96),(206,117,51)),gunpowder=('dust','dull',(126,126,130),(56,56,62)),sugar=('dust','fine',(246,248,252),(170,178,196)),blaze_powder=('dust','shiny',(255,190,40),(226,90,10)),bone_meal=('dust','fine',(240,238,222),(168,160,136)),
         diamond=('gem','diamond',(150,244,236),(30,150,170)),emerald=('gem','emerald',(40,226,106),(0,96,40)),quartz=('gem','quartz',(244,236,228),(196,160,150)),amethyst_shard=('gem','certus',(192,140,244),(104,60,170)),lapis_lazuli=('gem','lapis',(62,104,226),(20,44,140)),coal=('gem','lignite',(76,80,90),(18,18,24)),charcoal=('gem','lignite',(104,92,76),(34,28,20)),flint=('gem','flint',(88,90,96),(30,30,36)),
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
     'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
+def shimmer(frames,name):
+    """A shape in the moving colours of a picture that is no grey to tint, as Monifactory's rarest ingots have: each of its frames, 16 x 16, without its own light and dark edges."""
+    a,b,c=looks(name,'metallic'); o=[]
+    for f in frames:
+        f=f.convert('RGBA'); f.putalpha(Image.eval(f.getchannel('A'),lambda v:255 if v>200 else 0)); x=Image.new('L',(18,18)); x.paste(f.getchannel('A'),(1,1)); f.putalpha(x.filter(ImageFilter.MinFilter(3)).crop((1,1,17,17)))
+        near=Image.new('RGB',(16,16))
+        for r in (16,4,2,.75): i=f.convert('RGBa').filter(ImageFilter.GaussianBlur(r)); near.paste(i.convert('RGBA').convert('RGB'),mask=i.getchannel('a').point(lambda v:255 if v>40 else 0))   # its colours go on past its edge
+        q=near.resize((N,N),Image.BICUBIC).point(lambda v:min(255,round(v*1.2+8))); q=ImageEnhance.Color(q).enhance(1.35); bright=q.convert('L').resize((1,1),Image.BOX).getpixel((0,0))/255; k=ImageChops.multiply(q,a.convert('RGB')).convert('RGBA'); k.putalpha(a.getchannel('A'))
+        for g,h in ((q.point(lambda v:v//5),b.getchannel('A')),(q.point(lambda v:(v+510)//3),c.getchannel('A').point(lambda v:round(v*min(1,.3+bright))))): g=g.convert('RGBA'); g.putalpha(h); k.alpha_composite(g)
+        o.append(k)
+    return o
 def own(): return {f'assets/{m}/textures/item/{n}.png':tint([material(look,k) for k in (shape,shape+'_secondary',shape+'_overlay')],c1,c2) for m,l in OWN.items() for n,(shape,look,c1,c2) in l.items()}
 def charged():
     """AE2's charged certus: a cluster of crystals, as AE2 has it, that glows, and now and then lightning runs up it."""

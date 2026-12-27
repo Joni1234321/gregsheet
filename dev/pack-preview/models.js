@@ -362,7 +362,7 @@ export class Assets {
             if (!model && own?.cube) { return { quads: await this.quads(await this.withParents({ parent: "block/cube_all", textures: { all: own.cube } })), display: block, light: "side" }; }
             if (!model) { return { layers: await Promise.all((own?.layers ?? [`${space}:item/${name}`]).map((layer) => layer.split(" ")).map(async ([picture, colour]) => ({ image: await this.image(picture), colour }))) }; }
             if (model.special?.loader === "forge:fluid_container") { return { layers: await this.bucket(model, model.special.fluid) }; }
-            if (model.root === "generated") { return { layers: await this.layersOf(model, /potion$/.test(name) ? ["#385dc6"] : []) }; }
+            if (model.root === "generated") { return { layers: await this.layersOf(model, colours ?? (/potion$/.test(name) ? ["#385dc6"] : [])) }; }
             if (/chest$/.test(name) && model.root === "entity") { return { quads: await this.chest(full(id), {}), display: model.display.gui, light: "side" }; }
             if (model.root === "entity") {
                 // Drawers are drawn as they stand in the world.

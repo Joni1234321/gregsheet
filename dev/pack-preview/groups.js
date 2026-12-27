@@ -10,11 +10,13 @@ const STEPS = [...TIERS, "basic", "advanced", "elite", "ultimate", "epic", "wood
 const EXAMPLES = ["copper", "steel", "ruby", "rubber", "tungsten_steel", "bronze", "wood", "treated_wood"];
 /** What is shown in every tier. */
 const ALL_TIERS = /^((electric_(motor|piston|pump)|conveyor_module|robot_arm|sensor|emitter|field_generator|fluid_regulator)|(.*battery.*|solar_panel|lapotronic|universal_circuit)|(macerator|transformer_1a|machine_hull|fusion_reactor|hermetic_casing|voltage_coil))$/;
-const [SHAPES, KINDS, ORES, TOOLS, PIPES, REST] = ["Materials: Every Shape", "Materials: Every Kind", "Ores in the Ground", "Tools", "Pipes, Cables and Wires", "Everything Else"];
+/** What an ingot is, by the shape Greg Pictures gives it. */
+const INGOTS = { "": "Ingots", steel: "Ingots: Steels", alloy: "Ingots: Alloys", precious: "Ingots: Precious Metals", radioactive: "Ingots: Radioactive", superconductor: "Ingots: Superconductors", plastic: "Ingots: Plastics and Rubber", compound: "Ingots: Hard Compounds", special: "Ingots: The Rarest" };
+const [SHAPES, KINDS, ORES, TOOLS, PIPES, REST] = ["Materials: Every Shape", "Gems: Every Kind", "Ores in the Ground", "Tools", "Pipes, Cables and Wires", "Everything Else"];
 
 /** In the order they are shown. The first that fits an id takes it. */
 const GROUPS = [
-    [SHAPES], [KINDS], [ORES], [TOOLS],
+    [SHAPES], ...Object.values(INGOTS).map((title) => [title]), [KINDS], [ORES], [TOOLS],
     ["Buckets and Cells", /bucket|fluid_cell$/],
     ["Minecraft's and AE2's Own", /^(minecraft|ae2):/],
     ["Machine Parts", /^(?!laserio).*:(\w+_)?(electric_(motor|piston|pump)|conveyor_module|robot_arm|sensor|emitter|field_generator|fluid_regulator|turbine_rotor|power_unit)$/],
@@ -48,8 +50,8 @@ function place(id) {
         const { icon, name, pattern, material: [set] } = made;
         if (icon === "ore") { return { title: ORES, family: "ore " + set, rank: Number(id.includes("deepslate_")), order: set }; }
         if (/_bucket$/.test(pattern)) { return { title: GROUPS[4][0], family: `${icon} ${set}`, rank: 0, order: set }; }
-        const isKind = icon === "ingot" && name !== "steel" || icon === "gem" && name !== "ruby";
-        return isKind ? { title: KINDS, family: "kind " + set, rank: 0, order: set } : { title: SHAPES, family: pattern, rank: example(name), order: made.order };
+        if (icon === "ingot") { return { title: INGOTS[shapes[id] ?? ""], order: `${set} ${name}` }; }
+        return icon === "gem" && name !== "ruby" ? { title: KINDS, family: "kind " + set, rank: 0, order: set } : { title: SHAPES, family: pattern, rank: example(name), order: made.order };
     }
     if (pipe) { return { title: PIPES, family: `${pipe.kind} ${pipe.pixels} ${pipe.light}`, rank: example(pipe.name), order: `${pipe.kind} ${pipe.light} ${100 + pipe.pixels}` }; }
     const [title] = GROUPS.find(([, fits]) => fits?.test(id)) ?? [REST];
@@ -61,6 +63,9 @@ function place(id) {
 }
 
 const places = new Map();
+let shapes = {};
+/** By id, for the ingots the ticked packs give a shape of their own. */
+export function setShapes(found = {}) { shapes = found; places.clear(); }
 const placeOf = (id) => { if (!places.has(id)) { places.set(id, place(id)); } return places.get(id); };
 
 /** The groups with something in them: { title, ids, more }, more being how many are left out because another one stands for them. Every word of the search has to be in the id or the name. */
