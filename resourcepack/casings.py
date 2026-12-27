@@ -13,7 +13,7 @@ ROOM=[(x,y) for y in range(32) for x in range(32)]
 def tone(i,x,y,f): i.putpixel((x,y),lit(i.getpixel((x,y))[:3],f)+(255,))
 EDGE=(5,5,5,5,6,6,6,6,6)   # how wide the edge is at each tier
 def frame(i,c,n,on=ALL,q=None):
-    """The edge: riveted strips up to MV, a polished one, from EV a raised frame, plates on its corners from LuV, and from ZPM lines that glow in the colour of the tier's label q. Straps hold it where two blocks of an assembled multiblock meet."""
+    """The edge: riveted strips up to MV, a polished one, from EV a raised frame, and from ZPM lines that glow in the colour of the tier's label q. Straps hold it where two blocks of an assembled multiblock meet, and a block sits on each corner."""
     w=EDGE[n]; d=ImageDraw.Draw(i); high=(.10,.10,.10,.15,.17,.17,.17,.17,.17)[n]
     for x,y in ROOM:
         e,s=side(x,y,on)
@@ -23,20 +23,23 @@ def frame(i,c,n,on=ALL,q=None):
     for x,y in ROOM:   # straps
         e,s=side(x,y,on); a=x if s in ('T','B') else y; a=min(a,31-a)
         if on in ('LR','TB') and e<=w and a<3: i.putpixel((x,y),lit(c,-.45 if a==2 and (x if s in ('T','B') else y)<16 else .5 if a==2 else -.35 if e==w and s in 'LT' or e==0 and s in 'RB' else .5 if e==0 else high+.16)+(255,))
-    if n>=6:
-        for a,b,x,y,u,v in (('L','T',2,2,1,1),('R','T',29,2,-1,1),('L','B',2,29,1,-1),('R','B',29,29,-1,-1)):
-            if a in on and b in on:
-                for m in range(8): d.line((x,y+v*m,x+u*(8-m),y+v*m),fill=lit(c,.3)); d.point((x+u*(8-m),y+v*m),fill=lit(c,-.3))
-    p,r=2,28
-    if n<7 or on==ALL: [bolt(i,x,y,c) for x,s in ((p,'L'),(r,'R')) for y,t in ((p,'T'),(r,'B')) if s in on and t in on]
     more=((15,),(15,),(9,21),(9,15,21),(8,22),(8,15,22),(8,15,22))[n] if n<7 else ()   # bolts along the edge
-    for s,at in (('L',lambda v:(p,v)),('R',lambda v:(r,v)),('T',lambda v:(v,p)),('B',lambda v:(v,r))):
-        if s in on: [bolt(i,*at(v),c) for v in more if not (on==ALL and n==6 and v!=15)]
+    for s,at in (('L',lambda v:(2,v)),('R',lambda v:(28,v)),('T',lambda v:(v,2)),('B',lambda v:(v,28))):
+        if s in on: [bolt(i,*at(v),c) for v in more if on!=ALL or v==15]
     if n>6:
         for x,y in ROOM:
             e,s=side(x,y,on); a=x if s in ('T','B') else y
-            if s and (n>7 or s in 'TB') and e in (3,4) and (on in ('LR','TB') and 3<=a<=28 or 9<=a<=22): i.putpixel((x,y),(shine(q) if e==3 else lit(c,-.3))+(255,))
+            if s and (n>7 or s in 'TB') and e in (3,4) and (on in ('LR','TB') and 3<=a<=28 or 11<=a<=20): i.putpixel((x,y),(shine(q) if e==3 else lit(c,-.3))+(255,))
+    [cap(i,c,n,x,y,q) for x,a in ((0,'L'),(29-w,'R')) for y,b in ((0,'T'),(29-w,'B')) if a in on and b in on]
     return i
+def cap(i,c,n,x,y,q=None):
+    """The block on a corner of the edge, a little wider than the bars that end at it, as on GregTech's own casings (the user wanted it instead of one long bar): with a bolt up to MV, polished, raised, and from ZPM with a light in it."""
+    d=ImageDraw.Draw(i); w=EDGE[n]+2; f=lit(c,.2 if n<3 else .26)
+    d.rectangle((x-1,y-1,x+w+1,y+w+1),fill=lit(c,-.55)); d.rectangle((x,y,x+w,y+w),fill=f); d.line((x,y,x+w,y),fill=lit(c,.6)); d.line((x,y,x,y+w),fill=lit(c,.5)); d.line((x+1,y+w,x+w,y+w),fill=lit(c,-.28)); d.line((x+w,y+1,x+w,y+w),fill=lit(c,-.2))
+    if n<3: bolt(i,x+w//2,y+w//2,c)
+    elif n==3: [d.point((x+u,y+w-u+k),fill=lit(c,.5)) for u in range(1,w) for k in (0,1) if 0<w-u+k<w]
+    elif n<6: d.rectangle((x+2,y+2,x+w-2,y+w-2),fill=lit(c,.36 if n==4 else .1)); d.line((x+2,y+w-2,x+w-2,y+w-2),fill=lit(c,-.1)); d.line((x+w-2,y+2,x+w-2,y+w-2),fill=lit(c,-.05)); d.line((x+2,y+2,x+w-2,y+2),fill=lit(c,.65)); d.line((x+2,y+2,x+2,y+w-2),fill=lit(c,.55))
+    else: d.rectangle((x+2,y+2,x+w-2,y+w-2),fill=lit(c,-.35)); d.rectangle((x+3,y+3,x+w-2,y+w-2),fill=lit(c,.42)); d.rectangle((x+3,y+3,x+w-3,y+w-3),fill=shine(q) if n>6 and q else lit(c,.3))
 def metal(i,n,on):
     """The metal of the machines of that tier (surface() in tiers.py), so that it runs on from block to block: plates, rivets, polished steel, slats, armour, quilting, carbon fibre and hexagons."""
     r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(11) for y in range(11)}; hexes=[(4+8*a+b%2*4,4+8*b) for a in range(-1,5) for b in range(-1,5)]; inner=EDGE[n]+1
