@@ -107,15 +107,13 @@ def prism(s,at,a,b,h,slope=(0,0),z=0,tones=(.5,.06,-.4)):
     poly(s,[T[0],T[3],D[2],D[0]],tones[1]); poly(s,[T[3],T[2],D[1],D[2]],tones[2]); poly(s,T,tones[0]); line(s,[T[0],T[3],T[2]],.95,.9); line(s,[T[3],D[2]],tones[1]+.4,.6)
 bar_at=lambda x,y,k=1.0:lambda a,b,h:(x+(a*.9+b*.62)*k,y+(b*.5-a*.34-h)*k)   # lies as GregTech's ingots do
 flat_at=lambda y:lambda a,b,h:(16+(a+b)*.8,y+(b-a)*.4-h)
-def ingot(s): prism(s,bar_at(16,20.6),24.6,11.4,8.2,(1.2,1))
-def ingot_side(s):
-    """The same bar on its long side, with its foot towards us."""
-    at=bar_at(16,20.6); a,b,c,d=(at(x*10.5,4.9,z) for x,z in ((-1,12.5),(1,12.5),(1,0),(-1,0))); e,f,g=(at(x*9.3,-4.9,z) for x,z in ((-1,10.5),(1,10.5),(-1,0)))
-    poly(s,[e,a,d,g],.12); poly(s,[a,b,c,d],-.24); poly(s,[e,f,b,a],.5); line(s,[e,a,b],.95,.9); line(s,[a,d],.52,.6)
+def brick(s,a,b,h,**k): prism(s,bar_at(16,16+h*.45,.9),a,b,h,**k)   # straight sides, and small enough for some air around it
+def ingot(s): brick(s,24.6,10.6,8.4)
+def ingot_side(s): brick(s,19.6,9.4,11.8,tones=(.5,.12,-.24))   # the same bar on its long side
 def lies(look,name):
     """What to draw for a picture of a set: GregTech's ingots of these sets lie on their side."""
     return name.replace('ingot','ingot_side') if look in ('shiny','rough','meta_null') else name
-def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6,(.5,.4)); prism(s,at,23.6,10.6,7.6,(.9,.8),7.6); line(s,[at(-11.9,-5.4,7.6),at(-11.9,5.4,7.6),at(11.9,5.4,7.6)],-1.2,1.1)
+def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6); prism(s,at,24.6,11.4,7.6,z=7.6); line(s,[at(-12.3,-5.7,7.6),at(-12.3,5.7,7.6),at(12.3,5.7,7.6)],-1.2,1.1)
 def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z=z,tones=(.36,-.05,-.5)) for z in up]
 def plate_dense(s):
     """A block with a rivet in each corner."""
@@ -196,7 +194,7 @@ def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875
 STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
 def dust(s): heap(s,((5,7),(4,8),(3,9),(2,9),(2,10),(1,11),(0,11),(0,12),(0,12),(1,11)),2,3,5)
 def dust_small(s): heap(s,((1,3),(0,4),(0,4),(1,4)),2,9,105); heap(s,((3,5),(2,6),(1,7),(0,7),(0,8),(1,7)),6,6,205)
-SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:prism(s,bar_at(16,18.9),10.5,7.6,5.6,(1.5,1.3)),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
+SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
     rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     dust=dust,dust_impure=dust,dust_pure=dust,dust_small=dust_small,dust_tiny=lambda s:heap(s,((2,4),(1,5),(0,6),(0,6),(1,5)),5,6,305),
@@ -294,7 +292,7 @@ def shimmer(frames,name):
     a,b,c=looks(name,'metallic'); o=[]
     for f in frames:
         f=f.convert('RGBA'); f.putalpha(Image.eval(f.getchannel('A'),lambda v:255 if v>200 else 0)); x=Image.new('L',(18,18)); x.paste(f.getchannel('A'),(1,1)); f.putalpha(x.filter(ImageFilter.MinFilter(3)).crop((1,1,17,17)))
-        near=Image.new('RGB',(16,16))
+        near=Image.new('RGB',(16,16),f.convert('RGBa').resize((1,1),Image.BOX).convert('RGBA').getpixel((0,0))[:3])
         for r in (16,4,2,.75): i=f.convert('RGBa').filter(ImageFilter.GaussianBlur(r)); near.paste(i.convert('RGBA').convert('RGB'),mask=i.getchannel('a').point(lambda v:255 if v>40 else 0))   # its colours go on past its edge
         q=near.resize((N,N),Image.BICUBIC).point(lambda v:min(255,round(v*1.2+8))); q=ImageEnhance.Color(q).enhance(1.35); bright=q.convert('L').resize((1,1),Image.BOX).getpixel((0,0))/255; k=ImageChops.multiply(q,a.convert('RGB')).convert('RGBA'); k.putalpha(a.getchannel('A'))
         for g,h in ((q.point(lambda v:v//5),b.getchannel('A')),(q.point(lambda v:(v+510)//3),c.getchannel('A').point(lambda v:round(v*min(1,.3+bright))))): g=g.convert('RGBA'); g.putalpha(h); k.alpha_composite(g)
