@@ -108,8 +108,24 @@ def prism(s,at,a,b,h,slope=(0,0),z=0,tones=(.5,.06,-.4)):
 bar_at=lambda x,y,k=1.0:lambda a,b,h:(x+(a*.9+b*.62)*k,y+(b*.5-a*.34-h)*k)   # lies as GregTech's ingots do
 flat_at=lambda y:lambda a,b,h:(16+(a+b)*.8,y+(b-a)*.4-h)
 def brick(s,a,b,h,**k): prism(s,bar_at(16,16+h*.45,.9),a,b,h,**k)   # straight sides, and small enough for some air around it
-def ingot(s): brick(s,24.6,10.6,8.4)
-def ingot_side(s): brick(s,19.6,9.4,11.8,tones=(.5,.12,-.24))   # the same bar on its long side
+BARS=dict(ingot=(24.6,10.6,8.4),ingot_side=(19.6,9.4,11.8))
+def ingot(s): brick(s,*BARS['ingot'])
+def ingot_side(s): brick(s,*BARS['ingot_side'],tones=(.5,.12,-.24))   # the same bar on its long side
+HEAT=((0,(120,16,16),0),(.12,(150,26,18),150),(.27,(206,66,22),240),(.45,(246,136,40),255),(.63,(255,198,92),255),(.8,(255,238,176),255),(.92,(255,253,240),255))   # how far to the hot end, its colour, how much it covers
+def heat(t):
+    t=max(0,min(.9199,t)); (a,c,p),(b,d,q)=next(z for z in zip(HEAT,HEAT[1:]) if t<z[1][0]); k=(t-a)/(b-a); return mix(c,d,k)+(round(p+(q-p)*k),)
+def hot(s,a,b,h):
+    """What glows on a hot ingot, as GregTech has it: its near end has the colour of its metal, then it is red, orange and white at its far end, where its dark outline is gone too and the air around it glows."""
+    m=mask(s); near,air=(m.filter(ImageFilter.GaussianBlur(r)).load() for r in (3,9)); o=canvas(); p=o.load()
+    for i in range(ALL):
+        for j in range(ALL):
+            if air[i,j]<5: continue
+            x,y=(i/K-16)/.9,(j/K-16-h*.45)/.9; l=(.5*x-.62*(y+h))/.6608; front=x-.9*l>.31*b   # how far along the bar: on its top, or on its front
+            t=((x-.31*b)/.9/a if front else l/a)+(.06 if front else .18); t/=.62; f=s.get((i,j))
+            if f is not None: p[i,j]=heat((min(t,.74) if front else t)+(.16 if f>.8 and t>.1 else 0))
+            elif near[i,j]>3: p[i,j]=heat(min(t-.16,.7))
+            elif t>.1: p[i,j]=(255,150,50,round(min(1,t)*air[i,j]*.75))
+    return small(o)
 def lies(look,name):
     """What to draw for a picture of a set: GregTech's ingots of these sets lie on their side."""
     return name.replace('ingot','ingot_side') if look in ('shiny','rough','meta_null') else name
@@ -253,9 +269,7 @@ def material(look,name):
     if name=='crushed_refined' and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
     if name=='dust_pure' and look!='magnetic': glint(c,11,4,2); glint(c,4,9,1)
     if name=='wire_fine': reel(c,s)
-    if name.endswith('_hot'):   # white where it is hottest
-        def hot(x,y,f): h=max(0,min(1,.6+(x-16)*.025-(y-15)*.025+.3*f)); return (mix((255,150,40),(255,246,200),(h-.55)/.45) if h>.55 else mix((150,30,16),(255,150,40),h/.55))+(235,)
-        c=over(s,hot)
+    if name.endswith('_hot'): c=hot(s,*BARS[name[:-4]])
     if look=='magnetic': magnet(c)
     return c
 def ore(kind,seed):
