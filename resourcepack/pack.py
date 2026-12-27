@@ -1001,11 +1001,12 @@ def pack(name,text):
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
     for k,t in enumerate(TIERS[1:9]): put(f'{I_}{t.lower()}_battery_hull.png',battery(hull(t),t,LABEL[t],'cell',(0,1,2,0,1,2,1,2)[k],None,0))
-    for n,(much,what,c) in CHIPS.items(): s=electronics.stuff(n); put(f"{I_}{n}{'' if n.endswith('soc') else '_chip'}.png",electronics.chip(s,much,what,c)); put(f'{I_}{n}_wafer.png',electronics.wafer(s,c,much))
-    for n,(much,what,c) in CHIPS2.items():   # as they come from the machine they are dull
-        for k,i in ((k+('' if on else '_base'),i) for s in (electronics.stuff(n),) for on in (True,False) for k,i in (('chip',electronics.chip(s,much,what,c,on)),('wafer',electronics.wafer(s,c,much,on)))):
-            f=f'kubejs/textures/item/circuits/component/wafer/{n}/{k}.png'
-            if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
+    for n,(what,c) in CHIPS.items(): s=electronics.stuff(n); put(f"{I_}{n}{'' if n.endswith('soc') else '_chip'}.png",electronics.chip(s,what,c)); put(f'{I_}{n}_wafer.png',electronics.wafer(s,what,c))
+    for n,(what,c) in CHIPS2.items():   # as they come from the machine they are dull
+        for k,draw in dict(chip=electronics.chip,wafer=electronics.wafer).items():
+            for q in ('','_base'):
+                f=f'kubejs/textures/item/circuits/component/wafer/{n}/{k}{q}.png'
+                if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,draw(electronics.stuff(n),what,c,not q))
     for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))
     put(I_+'solar_panel.png',solar((120,126,138),'',None)); put('cover/solar_panel.png',solar(hull('MV'),'MV',None)); [put(item_at(f'kubejs:item/{t.lower()}_voltage_coil'),voltage_coil(hull(t),t,LABEL[t])) for t in ('UHV','UEV')]
     for k,how in circuits.BOARDS.items(): [put(item_at(f'{k}{q}_circuit_board'),circuits.board(*how,q!='')) for q in ('','_printed')]

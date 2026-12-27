@@ -210,10 +210,10 @@ def battery(c,t,q,shape,size,inner,charge):
     for z in range(7):
         y,e=round(v+1-(z+1)*s),round(v-z*s)-(s>2.2); d.rectangle((a,y,u,max(y,e)),fill=glow if z<charge else (36,39,46) if inner else (18,20,24)); z<charge and d.line((a,y,u-1,y),fill=lit(glow,.4))
     return edged(i)
-# chips: how good, what for (power, system, processor, memory, logic), and the colour, which their wafer has too
-CHIPS=dict(ulpic=(1,'p',(104,150,96)),lpic=(2,'p',(120,190,226)),mpic=(3,'p',(255,146,50)),hpic=(4,'p',(255,214,60)),uhpic=(5,'p',(178,92,250)),simple_soc=(1,'s',(120,180,120)),soc=(2,'s',(70,200,190)),advanced_soc=(3,'s',(70,130,240)),highly_advanced_soc=(4,'s',(220,80,220)),
-    cpu=(2,'c',(90,210,110)),nano_cpu=(3,'c',(60,140,240)),qbit_cpu=(4,'c',(160,80,230)),ram=(3,'m',(230,190,80)),nand_memory=(3,'m',(214,120,80)),nor_memory=(3,'m',(200,90,110)),ilc=(1,'l',(150,158,172)))
-CHIPS2=dict(uxpic=(6,'p',(255,92,64)),quantum_soc=(6,'s',(120,110,255)),multidimensional_cpu=(6,'c',(240,70,200)),hyperdynamic_ram=(5,'m',(255,226,110)))   # Monifactory's own
+# chips: what for (power, system, processor, memory, logic), and the colour, which their wafer has too
+CHIPS=dict(ulpic=('p',(104,150,96)),lpic=('p',(120,190,226)),mpic=('p',(255,146,50)),hpic=('p',(255,214,60)),uhpic=('p',(178,92,250)),simple_soc=('s',(120,180,120)),soc=('s',(70,200,190)),advanced_soc=('s',(70,130,240)),highly_advanced_soc=('s',(220,80,220)),
+    cpu=('c',(90,210,110)),nano_cpu=('c',(60,140,240)),qbit_cpu=('c',(160,80,230)),ram=('m',(230,190,80)),nand_memory=('m',(214,120,80)),nor_memory=('m',(200,90,110)),ilc=('l',(150,158,172)))
+CHIPS2=dict(uxpic=('p',(255,92,64)),quantum_soc=('s',(120,110,255)),multidimensional_cpu=('c',(240,70,200)),hyperdynamic_ram=('m',(255,226,110)))   # Monifactory's own
 GOLD=(246,204,90)
 # transformers, battery buffers and chargers: their moving inside is the same for every tier, and this lies still on top of it. Its corner stays free for the amps
 def wire(n,q): return COPPER if n<6 else GOLD if n==6 else shine(q)
