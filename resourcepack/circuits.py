@@ -65,12 +65,12 @@ def outline(k,R):
 # boards with their chip on already, from which circuits are made: the board each is and what lies on its chip. They have no tier yet, so the chip is grey
 UNITS={'gtceu:item/neuro_processing_unit':('gtceu:item/wetware','brain'),'kubejs:item/circuits/theme/optical/board/optical_processing_unit':('kubejs:item/circuits/theme/optical/board/carbon_mesh_reinforced','lens'),'kubejs:item/circuits/theme/extradimensional/board/extradimensional_processing_unit':('kubejs:item/circuits/theme/extradimensional/board/null_infused','portal')}
 THICK=(1.5,1.2,.94,.77,.68)   # of a layer, by how many there are
-def slab(b,p,layers,c,field):
-    """A board with these corners, every other layer darker."""
+def slab(b,p,layers,c,field,rim=None):
+    """A board with these corners, every other layer darker. Its edge is thin and light, or wider in the colour rim."""
     th=THICK[layers-1]; z=layers*th
     for i in range(layers):
         for (x,y),(u,v) in sorted(zip(p,p[1:]+p[:1]),key=lambda e:dot((e[0][0]+e[1][0],e[0][1]+e[1][1],0),b.see[2])): m=math.hypot(u-x,v-y); n=((v-y)/m,(x-u)/m,0); dot(n,b.see[2])>.01 and b.face([(x,y,i*th),(u,v,i*th),(u,v,(i+1)*th),(x,y,(i+1)*th)],lit(c if (layers-1-i)%2==0 else lit(c,-.45),b.tone(n)))
-    b.face([(x,y,z) for x,y in p],lit(c,.38)); h=1-.72/max(abs(y) for _,y in p); b.face([(x*h,y*h,z) for x,y in p],field); return z
+    b.face([(x,y,z) for x,y in p],rim or lit(c,.38)); h=1-(1.35 if rim else .72)/max(abs(y) for _,y in p); b.face([(x*h,y*h,z) for x,y in p],field); return z
 REACH=(.3,.3,.4,.5,.6,.72,.85)   # how far along the wires the colour gets from ULV to LuV; after that all the way
 def run(b,p,z,w,q,part):
     """A gold wire from a contact to the chip, whose end at the chip is in the colour q."""
@@ -93,17 +93,18 @@ def wires(b,k,sides,z,s,pitch,q=None,part=0):
             b.face([(*at(a+u,o+v),z) for u,v in ((-.75,-w),(.45,-w),(.45,w),(-.75,w))],PIN)
 def middle(b): x,y,u,v=b.i.getbbox(); o=Image.new('RGBA',b.i.size); o.paste(b.i.crop((x,y,u,v)),((o.width-u+x)//2,(o.height-v+y)//2)); return picture(o)
 def circuit(c,q,step,shape,k,s,pitch,layers,n):
-    """The colour of its chip, q, is that of the tier's label. From there it runs into the gold wires, further with every tier n, and from ZPM on they are all in it: the user liked how clear those were, and picked this for the others over colour on the whole wires, the edge, the contacts or a patch. The shape says how it is made (the user's idea): what is made by hand has vacuum tubes and what is made of silicon dies, both on a plain board with loose parts; after that every way has a board of its own.
+    """The colour of its chip, q, is that of the tier's label. From there it runs into the gold wires, further with every tier n, and from ZPM on they are all in it: the user liked how clear those were, and picked this for the others, with a darker edge in the colour too (as bright as the chip it made the early ones louder than the late ones), over colour on the whole wires, the contacts or a patch. The shape says how it is made (the user's idea): what is made by hand has vacuum tubes and what is made of silicon dies, both on a plain board with loose parts; after that every way has a board of its own.
     The board, c, was in the colour of the tier's machines, until the user found that so many colours told nothing: brown for the first ones, green for silicon and dark after that, picked over one green or one dark board for all.
     A processor, assembly, computer and mainframe are the same board, bigger each time. As in real life, the later it comes the bigger its chip, the finer its wires and the more layers its board."""
-    b=Boxes(-24,56,.2,1.17); field=lit(c,-.3); part=1 if n>6 else REACH[n]
-    if shape=='square': loose(b,c,q,step,k,s,pitch,layers,field,part); return picture(b.i)
-    p,sides=outline(shape,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field); wires(b,shape,sides,z,s,pitch,q,part)
+    b=Boxes(-24,56,.2,1.17); field=lit(c,-.3); part,rim=(1,None) if n>6 else (REACH[n],mix(q,(24,28,36),.4))
+    if shape=='square': loose(b,c,q,step,k,s,pitch,layers,field,part,rim); return picture(b.i)
+    p,sides=outline(shape,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field,rim); wires(b,shape,sides,z,s,pitch,q,part)
     b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,k,0,z+1.3,r-max(.55,s*.1),q); return middle(b)
-def loose(b,c,q,step,k,s,pitch,layers,field,part):
+def loose(b,c,q,step,k,s,pitch,layers,field,part,rim):
     """A plain board with contacts along its front, few thick wires and loose parts: capacitors, resistors and little chips."""
-    x=(7.4,8.2,9.1,10)[step]; y=x*.9; th=THICK[layers-1]; z=layers*th; m=int((x-1.5)/pitch); pitch=(x-1.6)/m; line=1.35; e=.75
+    x=(7.4,8.2,9.1,10)[step]; y=x*.9; th=THICK[layers-1]; z=layers*th; m=int((x-1.5)/pitch); pitch=(x-1.6)/m; line=1.35; e=1.35 if rim else .75
     for i in range(layers): b.box(-x,-y,i*th,x,y,(i+1)*th,c if (layers-1-i)%2==0 else lit(c,-.45),.38*(i==layers-1),1.3)
+    if rim: b.face([(-x+1.3,-y,z),(x-1.3,-y,z),(x,-y+1.3,z),(x,y-1.3,z),(x-1.3,y,z),(-x+1.3,y,z),(-x,y-1.3,z),(-x,-y+1.3,z)],rim)
     b.face([(-x+1.7,-y+e,z),(x-1.7,-y+e,z),(x-e,-y+1.7,z),(x-e,y-1.7,z),(x-1.7,y-e,z),(-x+1.7,y-e,z),(-x+e,y-1.7,z),(-x+e,-y+1.7,z)],field)
     back=(0,2.7,3,3.2)[step]; cy=(back-2.5)/2+.1*(step>0); top,front=cy-s/2,cy+s/2; far=-y+back/2+.35; B=max(far,-y+2.1); up=-y+back+.2 if step else -y+1.35
     for i in range(-m,m+1): b.box(i*pitch-1,y-2.2,z,i*pitch+1,y-.6,z+.12,PIN,.45)
