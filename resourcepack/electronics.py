@@ -146,47 +146,43 @@ def wafer(base,c=None,much=0,on=True):
     for i in range(-n,n+1):
         for j in range(-n,n+1): x,y=i*w+o,j*w+o; own.flat([(x-h,y-h),(x+h,y-h),(x+h,y+h),(x-h,y+h)],z,c if (i+j)%2 else lit(c,-.17)); own.flat([(x-h,y-h),(x+h,y-h),(x+h,y-h*.55),(x-h,y-h*.55)],z,lit(c,.3))
     b.flat(q,z,base); b.i.paste(own.i,(0,0),ImageChops.multiply(hold(ring(R-1.2,96)),own.i.getchannel('A'))); b.glare([(*i,z) for i in q],((9.5,14),(15.2,16.6)),.3); return picture(b.i)
-def chip(base,much,what,c,on=True):
-    """One square of a wafer: its sign says what it is for, and the better it is, the more gold pads it has around it."""
-    b=Parts(24,50,.4,1.08); X,Y,z=10.4,8.8,2.6; pad=GOLD if max(base)<200 else (150,84,30); c=c if on else dull(c); k=lit(c,-.66)
-    b.box(-X,-Y,0,X,Y,z,base,.5); n=much+2
+def pads(b,X,Y,z,n,c):
+    """Gold around the edge of a chip, n on each side."""
     for g in (-1,1):
-        for i in range(n): x=(i-(n-1)/2)*(2*X-3)/n; y=(i-(n-1)/2)*(2*Y-3)/n; w=min(.8,8/n/2); b.flat([(x-w,g*(Y-1.9)),(x+w,g*(Y-1.9)),(x+w,g*(Y-.7)),(x-w,g*(Y-.7))],z,pad); b.flat([(g*(X-1.9),y-w),(g*(X-1.9),y+w),(g*(X-.7),y+w),(g*(X-.7),y-w)],z,pad)
-    x,y=X-2.5,Y-2.5; box=lambda p,q,u,v,c:b.flat([(p,q),(u,q),(u,v),(p,v)],z,c); box(-x,-y,x,y,lit(c,-.35)); box(-x,-y,x-.5,y-.5,lit(c,.4)); box(-x+.5,-y+.5,x-.5,y-.5,c)
+        for i in range(n): x=(i-(n-1)/2)*(2*X-3)/n; y=(i-(n-1)/2)*(2*Y-3)/n; w=min(.8,8/n/2); b.flat([(x-w,g*(Y-1.9)),(x+w,g*(Y-1.9)),(x+w,g*(Y-.7)),(x-w,g*(Y-.7))],z,c); b.flat([(g*(X-1.9),y-w),(g*(X-1.9),y+w),(g*(X-.7),y+w),(g*(X-.7),y-w)],z,c)
+def sign(b,what,z,k,c):
+    """What a chip is for: power, processor, logic, system or memory, in the colour k on c."""
+    box=lambda p,q,u,v,c:b.flat([(p,q),(u,q),(u,v),(p,v)],z,c)
     if what=='p': b.flat([(-1.2,-5.2),(-5.4,1),(-1.2,1),(-3.2,5.4),(5.2,-1.6),(1,-1.6),(4.2,-5.2)],z,k)
     elif what=='c': box(-4.4,-4.4,4.4,4.4,k); box(-3.2,-3.2,3.2,3.2,c); box(-1.8,-1.8,1.8,1.8,k)
     elif what=='l': b.flat([(-3.6,-4.6),(3.2,0),(-3.6,4.6)],z,k); box(-6.4,-.7,-3,.7,k); box(2.4,-4.4,4,4.4,k); box(4,-.7,6.4,.7,k)
     elif what=='s': [box(*q,k) for q in ((-6,-4.4,-.6,.6),(.6,-4.4,6,-1.6),(.6,-.4,6,4.4),(-6,1.8,-.6,4.4))]
     else: [box(-6,v,6,v+1.5,k) for v in (-4.8,-2.1,.6,3.3)]
-    b.glare([(-X,-Y,z),(X,-Y,z),(X,Y,z),(-X,Y,z)],((9.5,13.5),),.3); return picture(b.i)
+block=lambda x,y:[(-x,-y),(x,-y),(x,y),(-x,y)]
+def chip(base,much,what,c,on=True):
+    """One square of a wafer: its sign says what it is for, and the better it is, the more gold pads it has around it."""
+    b=Parts(24,50,.4,1.08); X,Y,z=10.4,8.8,2.6; c=c if on else dull(c); x,y=X-2.5,Y-2.5
+    b.box(-X,-Y,0,X,Y,z,base,.5); pads(b,X,Y,z,much+2,GOLD if max(base)<200 else (150,84,30)); b.flat(block(x,y),z,lit(c,-.35)); b.flat([(-x,-y),(x-.5,-y),(x-.5,y-.5),(-x,y-.5)],z,lit(c,.4)); b.flat(block(x-.5,y-.5),z,c)
+    sign(b,what,z,lit(c,-.66),c); b.glare([(*q,z) for q in block(X,Y)],((9.5,13.5),),.3); return picture(b.i)
 GREEN,SKY=(96,220,112),(86,150,255)
 CRYSTALS=dict(raw_crystal_chip=(0,GREEN),engraved_crystal_chip=(1,GREEN),engraved_lapotron_crystal_chip=(1,SKY),crystal_cpu=(2,GREEN),crystal_soc=(3,SKY))
-def gem(b,z,r,h,c,cut=.42,lines=False):
-    """Eight sides that slant up to a flat top."""
-    ring=lambda a,h,e=cut:[(x*a*1.12,y*a*.92,z+h) for x,y in ((e-1,1),(-1,1-e),(-1,e-1),(e-1,-1),(1-e,-1),(1,e-1),(1,1-e),(1-e,1))]; o,m,t=ring(r*.86,0),ring(r,h*.4),ring(r*.64,h); f=(-.2,.12,.42,.22,.05,-.18,-.42,-.34)
-    for p,q,d in ((o,m,-.3),(m,t,0)):
-        for i in sorted(range(8),key=lambda i:p[i][1]+p[(i+1)%8][1]): n=(p[i][0]+p[(i+1)%8][0],p[i][1]+p[(i+1)%8][1],0); (d==0 or dot(n,b.see[2])>0) and b.face([p[i],p[(i+1)%8],q[(i+1)%8],q[i]],lit(c,f[i]+d))
-    b.face(t,lit(c,.12)); b.edge([t[0],t[1],t[2],t[3]],lit(c,.75),.5); b.edge([m[7],m[0],m[1]],lit(c,.45),.4); u,v=r*.64*1.12,r*.64*.92
-    if lines:
-        k=lit(c,-.62); [b.wire([(x*g*u,y*g*v) for x,y in p],z+h,k,.8) or b.dot(g*p[-1][0]*u,g*p[-1][1]*v,z+h,.85,k) for g in (-1,1) for p in (((.3,0),(.8,0)),((0,.3),(0,.8)),((.2,-.2),(.56,-.6)),((-.2,-.2),(-.56,-.6)))]; w=2.1; b.flat([(-w,-w),(w,-w),(w,w),(-w,w)],z+h,k); w=1.1; b.flat([(-w,-w),(w,-w),(w,w),(-w,w)],z+h,WHITE)
-    else: b.glare(t,((12,14.6),(15.6,16.6)),.5)
 def crystal(n,c):
-    """In the rock it grew in, cut and carved, then mounted as a processor and as a system."""
-    b=Parts(24,46,(2.6,2.2,1.2,1.2)[n],1.12)
+    """A chip of crystal instead of silicon, and one more step of work every time, as it is made: rough with rock still under it, sawn and engraved, then with gold pads and the sign of a processor, and of a system."""
+    b=Parts(24,50,(.8,.4,.4,.4)[n],1.08); X,Y,z=10.4,8.8,3.4; side=lambda p,h,g,c:[(m:=math.hypot(u-x,v-y),w:=((v-y)/m,(x-u)/m,0),dot(w,b.see[2])>0 and b.face([(x,y,h),(u,v,h),(u,v,g),(x,y,g)],lit(c,b.tone(w)))) for (x,y),(u,v) in zip(p,p[1:]+p[:1])]
     if n==0:
-        r=random.Random(4); b.box(-9,-7,0,9.4,7,2.6,(126,96,72),.3,3.4)
-        for x,y,h,w in sorted(((-4.6,-2.6,6.4,3.4),(1.6,-3.4,9.6,4),(6.2,.6,5.4,2.8),(-2.2,2.4,7.4,3.6),(3.2,3.6,4.4,2.5),(-6.6,2.6,3.6,2.2)),key=lambda q:dot((q[0],q[1],0),b.see[2])):
-            p=[(x+w*math.cos(k*TAU/6+.3),y+w*math.sin(k*TAU/6+.3)) for k in range(6)]; top=(x+.5,y,2.4+h+w*.8)
-            for i in sorted(range(6),key=lambda i:dot((p[i][0]+p[(i+1)%6][0]-2*x,p[i][1]+p[(i+1)%6][1]-2*y,0),b.see[2])):
-                u,v=p[i],p[(i+1)%6]; m=((u[0]+v[0])/2-x,(u[1]+v[1])/2-y,0); X=dot(m,b.see[0])/w; f=.3-.75*(X+.5)
-                if dot(m,b.see[2])>0: b.face([(*u,2.4),(*v,2.4),(*v,h),(*u,h)],lit(c,f-.12))
-                if dot(m,b.see[2])>-w*.5: b.face([(*u,h),(*v,h),top],lit(c,f+.28))
+        p=[(-10.2,-6.4),(-8,-8.7),(3.4,-8.5),(4.6,-7.6),(6,-8.6),(10.3,-8.2),(10,1.6),(8.9,2.6),(10.2,3.8),(9.8,6.2),(7,8.8),(-3,8.5),(-4.2,7.6),(-5.6,8.7),(-10,8.4)]; h=z+.2; wide=[(x*1.02,y*1.03) for x,y in p]
+        side(wide,-.5,1.5,(190,132,84)); b.flat(wide,1.5,(170,124,86)); side(p,1.5,h,lit(c,.1)); b.flat(p,h,lit(c,.12))
+        for q,f in (((p[0],p[1],p[2],(-1,-2.4),(-10.1,1)),.34),((p[2],p[3],p[4],p[5],p[6],(4.4,.4),(-1,-2.4)),-.02),((p[6],p[7],p[8],p[9],(4.4,.4)),-.2),((p[9],p[10],(3.4,4.8),(4.4,.4)),.5),((p[0],p[1],(-7.4,-5.8)),.75),((p[13],p[14],(-10.1,3.6),(-7,5)),-.22)): b.flat(q,h,lit(c,f))
+        for l in (((-10.1,1),(-1,-2.4),(4.4,.4),(9.8,6.2)),((-1,-2.4),(3.4,-8.5)),((4.4,.4),(3.4,4.8),(7,8.8))): b.edge([(*q,h) for q in l],lit(c,.75),.45)
         return picture(b.i)
-    if n==1: gem(b,0,10.6,5.4,c,lines=True); return picture(b.i)
-    X,Y=(9.4,8.4) if n==2 else (10.6,9.4); m=(4,6)[n-2]
-    b.box(-X,-Y,0,X,Y,2,DARK if n==2 else NAVY,.5,1.2)
-    for i in range(m): p=(i-(m-1)/2)*(2*X-4)/m; q=(i-(m-1)/2)*(2*Y-4)/m; w=(.95,.62)[n-2]; [(b.flat([(p-w,g*(Y-1.7)),(p+w,g*(Y-1.7)),(p+w,g*(Y-.5)),(p-w,g*(Y-.5))],2,GOLD),b.flat([(g*(X-1.7),q-w),(g*(X-1.7),q+w),(g*(X-.5),q+w),(g*(X-.5),q-w)],2,GOLD)) for g in (-1,1)]
-    gem(b,2,(6.2,7.4)[n-2],4.4,c,lines=n==3); return picture(b.i)
+    # what is clear is lightest at its edges, where the light in it comes out
+    b.box(-X,-Y,0,X,Y,z,lit(c,.25),0); b.flat(block(X,Y),z,lit(c,.6)); b.flat(block(X-.6,Y-.6),z,lit(c,(-.08,-.2,-.2)[n-1]))
+    if n==1:
+        for g in (-1,1):
+            for l in (((3,0),(8.4,0)),((3,-2),(5,-2),(6.6,-3.8),(8.4,-3.8)),((3,2),(5,2),(6.6,3.8),(8.4,3.8)),((0,3),(0,6.8)),((-2,3),(-2,4.4),(-4.4,6.8)),((2,3),(2,4.4),(4.4,6.8))): p=[(g*x,g*y) for x,y in l]; b.wire(p,z,lit(c,.7),.8); b.dot(*p[-1],z,.85,lit(c,.7))
+        b.flat(block(3.4,3.4),z,lit(c,.7)); b.flat(block(2.6,2.6),z,lit(c,-.5)); b.flat(block(1.2,1.2),z,WHITE)
+    else: pads(b,X,Y,z,(5,7)[n-2],GOLD); x,y=X-2.5,Y-2.5; b.flat(block(x,y),z,lit(c,.6)); b.flat(block(x-.5,y-.5),z,c); sign(b,'cs'[n-2],z,lit(c,-.62),c)
+    b.glare([(*q,z) for q in block(X-.6,Y-.6)],((8.6,12.6),(13.6,14.8)),.36); return picture(b.i)
 def shards():
     """What is left of a crystal that broke."""
     b=Parts(24,46,2,1.12)
