@@ -19,8 +19,8 @@ class Glow(tuple):
     """A colour that is light itself: no shadow falls on it, and it is only a little brighter towards the lamp."""
 class Scene:
     """What has been put in the picture so far: how near each fine point is, its colour, its light and which body it belongs to."""
-    def __init__(self,yaw=0,pitch=0,roll=0,x=0,y=0,size=1):
-        self.at_=[-99.0]*(ALL*ALL); self.what=[None]*(ALL*ALL); self.n=0; self.x,self.y,self.size=x,y,size
+    def __init__(self,yaw=0,pitch=0,roll=0,x=0,y=0,size=1,step=.15):   # step: how far apart its tones are, so the larger, the fewer
+        self.at_=[-99.0]*(ALL*ALL); self.what=[None]*(ALL*ALL); self.n=0; self.x,self.y,self.size,self.step=x,y,size,step
         a,b,c=(math.radians(v) for v in (yaw,pitch,roll)); C,S=math.cos,math.sin
         def turn(p):
             x,y,z=p; x,z=x*C(a)+z*S(a),z*C(a)-x*S(a); y,z=y*C(b)-z*S(b),z*C(b)+y*S(b); return x*C(c)-y*S(c),y*C(c)+x*S(c),z
@@ -108,7 +108,7 @@ class Scene:
             if isinstance(c,Glow): p[i,j]=(mix(c,WHITE,min(.75,f*.62)) if f>0 else mix(c,NIGHT,min(.3,-f*.6)))+(255,); G[i,j]=c+(255,); glow=True; continue
             for a,b,at,h in ways:
                 if i>=a and j>=b and h<Z[q-at]-z<12: f=min(f,.1)-.34; break   # something stands between it and the lamp
-            f=math.floor(f/.15+.5)*.15; dark=light=False
+            f=math.floor(f/self.step+.5)*self.step; dark=light=False
             for a,b,at in near:
                 if 0<=i+a<ALL and 0<=j+b<ALL and (v:=W[q+at]) and v[2]!=me:
                     if Z[q+at]>z+.35: dark=True
@@ -125,19 +125,11 @@ def un(h):
     r,g,b,a=h.split(); p=[bytes(min(255,v*255//w) if w else 0 for v,w in zip(q.tobytes(),a.tobytes())) for q in (r,g,b)]; return [Image.frombytes('L',h.size,q) for q in p]
 # ---- the parts. n is the tier, 1 for LV; c its casing's colour, h what is copper and then glows, m its second metal
 def motor(n,c,h,m):
-    s=Scene(yaw=34,pitch=20,x=.2,y=.2,size=.96); R=(6.6,6.9,7.2,7.5,7.8)[min(n,5)-1]; a,b=-4.6,9.4; k=(1,2,3,3,4,4,4,5,5,5,6,6,6,6)[n-1]; w=(b-a)/k; fins=n>4
-    s.box((3.4,-R-1.1,0),(7.4,1.1,R*.86),m); [s.box((x,-R+.6,0),(1.1,1.4,R*.72),m) for x in (-1.6,8.2)]
-    def coil(l,t):
-        q=(l%w)/w
-        if .2<q<.8 and not .44<t<.56: return h if isinstance(h,Glow) else lit(h,.22 if (l*1.15)%1<.5 else -.28)
-    s.rod((a,0,0),(b,0,0),R,c,skin=coil)
-    if fins: [s.rod((a+w*q-.35,0,0),(a+w*q+.35,0,0),R+.8,c) for q in range(1,k)]
-    s.rod((b,0,0),(b+2.2,0,0),R+.5,m,r2=R-1); s.rod((a-2,0,0),(a,0,0),R+.7,c,end=lambda r,t:mix(m,NIGHT,.25) if r<R-1.2 else None)
-    s.rod((a-3.4,0,0),(a-2,0,0),3.6,STEEL); s.rod((-14.6,0,0),(a-3.4,0,0),(1.9,2,2.1,2.3,2.4,2.5,2.6)[min(n,7)-1],STEEL)
-    for q in range(6): t=TAU*q/6; s.ball((a-2,(R-.6)*math.cos(t),(R-.6)*math.sin(t)),.75,STEEL)
-    if n>3: g=3.5+.12*n; s.rod((-13.4,0,0),(-11.2,0,0),g,m if n<7 else c,skin=lambda l,t:lit(m,-.55) if (t*10)%1<.42 else None,end=lambda r,t:lit(m,-.55) if r>g-1.1 and (t*10)%1<.42 else None)
-    if n>1: s.box((3,R+1.2,0),(3.2,1.5,2.6),m,skin=(lambda f,u,v:h if n>6 and f==2 and abs(v)<.6 and abs(u)<2.2 else None))
-    if n<7: s.cable([(4 if n>1 else 8.6,R+(1.6 if n>1 else -1.4),2 if n>1 else 2.6),(9,R+1.6,4.6),(11.6,R*.4,6.6),(11,-R*.5,7.6),(8,-R-.4,8)],.85,h)
+    """GregTech's own motor from the same side, but with its big empty body in the colour of the tier and nearly all else grey. The user found one with windings, bolts and ribs too busy: plain space makes the tier easy to spot."""
+    s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=(6.9,7.05,7.2,7.35,7.5,7.65,7.8,7.9,8,8.1,8.1,8.1,8.1,8.1)[n-1]
+    s.box((2.8,-R-.9,0),(9.6,1.2,R*.7),IRON); s.rod((-5.4,0,0),(10.4,0,0),R,c); s.rod((10.4,0,0),(12.6,0,0),R+.4,IRON); s.rod((-7,0,0),(-5.4,0,0),R+.3,IRON); s.rod((-14.8,0,0),(-7,0,0),3.7,STEEL)
+    if n<7: s.cable([(8.6,R*.66,R*.8),(10.4,R*.42,R+.8),(10.9,-R*.1,R+1.2),(9.4,-R*.5,R+1.1),(8.8,-R*.9,R*.8),(9.2,-R-1.6,R*.72)],1.05,h)
+    else: s.rod((7.4,0,0),(8.8,0,0),R+.06,h)
     return s
 def piston(n,c,h,m):
     """As it is in an engine: a head with rings, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
