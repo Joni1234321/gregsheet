@@ -148,7 +148,7 @@ WALL=dict(atomic='f11 E5',blank='E5',corrosion_proof='r9 r15 r21 E5',high_temper
     secure_maceration='v15 i9 E5',shock_proof_cutting='x E5',sifter='d E5',stress_proof='+ E5',vibration_safe='8 E5',watertight='h11 h20 E5')
 # the casings that do something: what is on them, their colour (a number, or the casing it is taken from) and the colour inside
 IRON,DARK,CORE=(150,153,160),(24,26,31),(120,224,236)
-METAL=dict(bronze='steam/bronze/side',steel='solid/machine_casing_solid_steel',stainless_steel='solid/machine_casing_clean_stainless_steel',titanium='solid/machine_casing_stable_titanium',tungstensteel='solid/machine_casing_robust_tungstensteel',polytetrafluoroethylene=(66,71,80))
+METAL={m:casings.INSIDE[p] for m,(n,p) in casings.METALS.items()}
 WORKS={'pipe/machine_casing_grate':('E1 l',METAL['steel'],DARK),'mechanic/machine_casing_assembly_control':('h11 h20 E1',METAL['steel'],DARK),'mechanic/machine_casing_assembly_line':('E1 G',METAL['steel'],(112,126,178)),
     'pipe/machine_casing_engine_intake':('E4 F',METAL['titanium'],(196,164,210)),'pipe/machine_casing_extreme_engine_intake':('E5 F',METAL['tungstensteel'],(150,168,196)),'unique/crushing_wheels':('E5 T',(40,74,120),IRON),'unique/slicing_blades':('E5 S',(158,38,38),(196,200,208)),
     'unique/heat_vent':('E5 u',(70,70,72),DARK),'unique/electrolytic_cell':('h15 E5 q8',(74,77,84),(44,47,53)),'cleanroom/plascrete':('',(222,227,229),DARK),'cleanroom/filter_casing':('s',(214,220,222),DARK),'cleanroom/sterilizing_filter_casing':('s',(214,220,222),(176,72,232)),
@@ -250,7 +250,7 @@ def cog(i,n,r,R,hole,c,k=0,slant=0,twist=0):
             u,v=x-15.5,y-15.5; q=math.hypot(u,v); a=(math.atan2(v,u)/(2*math.pi)*n+k+q*twist)%1
             if hole<q<(r+(R-r)*a if slant else R if a<.5 else r): f=-(u+v)/(q+1)*.2; i.putpixel((x,y),(mix(c,(255,255,255),f) if f>0 else mix(c,(0,0,0),-f*1.5))+(255,))
 def wall(c,parts,inner,turn=0,on=ALL):
-    """A multiblock's casing: E the edge of a casing of that tier (casings.frame), after what runs on under it and before a window; h v a seam across or down, r a rib, f a sunken square, w a square in the metal inside, o a round and 8 an eight-sided dent, x a cross brace, + a slot, d holes, n bricks,
+    """A multiblock's casing: E the edge of a casing of that tier (casings.frame) in its own metal (casings.rim), after what runs on under it and before a window; h v a seam across or down, r a rib, f a sunken square, w a square in the metal inside, o a round and 8 an eight-sided dent, x a cross brace, + a slot, d holes, n bricks,
     b bolts in the corners, B bolts beside the seam, i bolts further in, q a round light, s l slots across or down, u bars, C a chip, z a wire, c battery cells, dark ones empty;
     and behind a window G a gear, S a saw blade, T two rollers, F a fan, which turn.
     In an assembled multiblock the casing has only the edges named in on: seams, ribs, bricks and sunken squares go on into the next one, and the edge and bolts stay at the outside."""
@@ -282,7 +282,7 @@ def wall(c,parts,inner,turn=0,on=ALL):
             for y,xs in ((1,(-1,15,31)),(9,(7,23)),(17,(-1,15,31)),(25,(7,23))):
                 for x in xs:
                     if not (x<0 and l or x>30 and r): d.line((x,y+(y<2 and t),x,min(y+5,29 if b else 31)),fill=D); d.line((x+1,y+(y<2 and t),x+1,min(y+5,29 if b else 31)),fill=L)
-        elif k=='E': casings.frame(i,c,n,on)
+        elif k=='E': casings.frame(i,casings.rim(c),n,on)
         elif k=='b': bolts(i,c,on=on)
         elif k=='q': ring(n,inner); d.ellipse((n+2,n+2,29-n,29-n),fill=mix(inner,(255,255,255),.12)); d.ellipse((n+3,n+3,n+5,n+5),fill=mix(inner,(255,255,255),.55))
         elif k=='s':
@@ -517,7 +517,7 @@ def made():
 WINDOWS=[f for f in FRONTS if not f.startswith('multiblock/')]   # single machines, steam machines and boilers: with coloured glass on their sides
 ALIVE=['multiblock/multiblock_tank','multiblock/tank_valve','multiblock/primitive_pump']   # GregTech never says that these run, so they move once they are assembled
 SIDES={'generators/lapotronic':'lapotronic','generators/combustion':'combustion','generators/steam_turbine':'steam_turbine_side','generators/gas_turbine':'gas_turbine_side'}; TOP={'generators/lapotronic':'lapotronic_top','generators/boiler/solar':'solar','generators/combustion':'combustion_top','generators/steam_turbine':'steam_turbine','generators/gas_turbine':'gas_turbine'}   # generators stand upright, so their top shows something else than their sides: the wheel of a turbine and its shaft, an engine's cylinder from above (the user found the same picture all round unreal)
-WALLS=dict(heatproof=(104,150,120),inert_ptfe=(66,71,80),frost_proof=(120,178,202)); OFFC=(92,99,109); clear=none()
+OFFC=(92,99,109); clear=none()
 LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def each(i,f):
     o=i.copy(); p=o.load()
@@ -705,7 +705,7 @@ def pack(name,text):
         q=n[len(P):-4]
         m=re.fullmatch(r'casings/(solid/machine_casing_|gcym/|steam/)([\w/]+?)(_casing)?',q)
         if m and not m[2].startswith('bricked'):
-            c=WALLS.get(m[2]) or rich(mean(G.read(n))); inner=rich(mean(G.read(n),.35))
+            c=casings.INSIDE[m[2]] if m[2] in casings.INSIDE else rich(mean(G.read(n))); inner=rich(mean(G.read(n),.35))
             if m[1]=='steam/': put(q+'.png',wall(c,'b',inner))
             else: casing(q+'.png',lambda on:[casings.solid(c,casings.SOLID[m[2]],on) if m[2] in casings.SOLID else wall(c,WALL[m[2]],inner,on=on)])
         m=re.fullmatch(r'(casings/coils/machine_coil_(\w+?))(_bloom)?',q)
@@ -714,7 +714,7 @@ def pack(name,text):
     own=lambda c,n: rich(mean(G.read(P+'casings/'+(c or n)+'.png'))) if c is None or isinstance(c,str) else c
     for kind,(f,l) in casings.STEPS.items():
         for k,m in enumerate(l.split()):
-            f_=f'casings/{f}_{m}'; b=G.read(P+f_+'.png'); n=casings.METALS[m]; c=rich(mean(b)) if kind=='turbine' else own(METAL[m],'')
+            f_=f'casings/{f}_{m}'; b=G.read(P+f_+'.png'); n,c=casings.METALS[m][0],METAL[m]
             if kind in ('pipe','turbine'): casing(f_+'.png',lambda on:[casings.mouth(c,n,k,kind,rich(mean(b,.35),1.3,1.15) if k else (128,134,146),on)]); continue
             casing(f_+'.png',lambda on:[casings.windowed(c,n,k,kind,on)])
             if kind=='fire': put(f_+'_bloom.png',film([casings.burning(c,n,k,j/8) for j in range(8)]),moves(3))
@@ -731,7 +731,7 @@ def pack(name,text):
         f='fusion/fusion_casing'+m; draw=lambda on:casings.fusion(c,TIERS.index(t),on,LABEL[t] if m else None); casing(f'casings/{f}.png',lambda on:[draw(on)]); casing(f'casings/{f}_bloom.png',lambda on:[casings.seams(draw(on),BATTERY[t.lower()+'_lapotronic'][2],d,on) for d in (0,.25)],moves(24,True))
     for n,q in (('fusion_coil',(214,196,255)),('superconducting_coil',(150,214,255))): casing(f'casings/fusion/{n}_bloom.png',lambda on:[coil(c,q,on=on,shape=transformer),coil(c,q,.2,on,transformer)],moves(24,True))
     for m in ('bronze','steel'):
-        b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(METAL[m] if m=='bronze' else 'steam/steel/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
+        b=wall(rich(mean(G.read(P+'casings/solid/machine_coke_bricks.png'))),'n',DARK); put(f'casings/steam/bricked_{m}/bottom.png',b); c=own(f'steam/{m}/side',''); put(f'casings/steam/bricked_{m}/top.png',wall(c,'b',DARK))
         i=wall(c,'b B',DARK); i.paste(b.crop((0,16,32,32)),(0,16)); d=ImageDraw.Draw(i); d.line((0,14,31,14),fill=mix(c,(0,0,0),.27)); d.line((0,15,31,15),fill=mix(c,(0,0,0),.5)); put(f'casings/steam/bricked_{m}/side.png',i); put(f'casings/steam/bricked_{m}/side_machine.png',panels(i,11,13))
     i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((9,5,22,24),2,fill=(92,97,107)); d.line((11,5,20,5),fill=(140,146,156)); d.line((11,24,20,24),fill=(52,56,64)); d.rounded_rectangle((11,7,20,22),1,fill=(20,23,29)); d.line((13,12,16,9),fill=(96,108,124)); d.line((13,14,18,9),fill=(62,70,82)); put('casings/hermetic_casing/hermetic_casing_overlay.png',i)
     for n,parts in OWN.items():
@@ -747,7 +747,7 @@ def pack(name,text):
     for n,strong in (('prism_frame',.25),('prism_frame_active',.6)):   # MoniLabs' prism glass goes round the rainbow
         l=[glass(tuple(round(v*255) for v in colorsys.hsv_to_rgb(k/8,strong,.76)),(0,0,0,0),'') for k in range(8)]; f='assets/monilabs/textures/block/prismac/'+n
         put(f+'.png',film([i for i,o in l]),{**moves(10,True),'ldlib':{'connection':f'monilabs:block/prismac/{n}_ctm'}}); put(f+'_ctm.png',film([o for i,o in l]),moves(10,True))
-    for m in WARN: put(f'casings/signs/machine_casing_{m}.png',warn(m,own(METAL['steel'],'')))
+    for m in WARN: put(f'casings/signs/machine_casing_{m}.png',warn(m,METAL['steel']))
     for k,q in dict(a=(True,8),b=(False,8),c=(True,24),d=(False,24)).items(): put(f'casings/signs/machine_casing_stripes_{k}.png',stripes(*q))
     for n,(cells,t,q) in BATTERY.items():
         c=hull(t) if t else IRON; l=[bolts(wall(c,f'c{cells}',e),c) for e in ((q,mix(q,(0,0,0),.22)) if t else (q,))]

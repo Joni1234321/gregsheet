@@ -5,6 +5,17 @@ from tiers import *
 from insides import wheel,flame,glow,box,vcyl,lump
 import insides
 STEEL2,DARK2=(150,156,168),(74,80,92)
+# the two colours of each casing. The user found one colour for all of it a downgrade from GregTech, whose bronze has gold around brown bricks. PAIRS: the metal of the edge, and the inside.
+PAIRS=dict(bronze_plated_bricks=((190,138,68),(126,82,60)),solid_steel=((138,130,120),(74,75,80)),frost_proof=((214,228,236),(112,172,204)),clean_stainless_steel=((118,126,146),(196,197,212)),inert_ptfe=((138,130,120),(52,54,60)),stainless_evaporation=((204,112,70),(196,197,211)),
+    stable_titanium=((104,88,130),(186,148,198)),robust_tungstensteel=((168,180,200),(92,108,146)),blank=((128,132,140),(190,194,196)),high_temperature_smelting=((158,98,70),(56,56,58)),industrial_steam=((140,84,54),(214,166,90)),large_scale_assembling=((84,84,112),(146,146,172)),
+    laser_safe_engraving=((132,78,114),(92,2,32)),nonconducting=((188,180,162),(72,72,76)),stress_proof=((118,118,120),(48,58,80)))
+# and those with one strong colour: only the blocks on the corners and the straps are of the second metal, or a loose casing and a controller, of which the edge is almost all one sees, would lose their colour
+STRONG=dict(heatproof=((196,188,132),(96,140,108)),sturdy_hsse=((196,164,98),(98,84,124)),sturdy_hsse_green=((196,164,98),(64,112,70)),palladium_substation=((122,118,136),(214,164,204)),atomic=((128,132,150),(66,42,84)),corrosion_proof=((190,162,96),(94,92,70)),
+    reaction_safe_mixing=((150,160,172),(52,80,116)),secure_maceration=((150,160,172),(32,68,112)),shock_proof_cutting=((128,128,134),(158,42,42)),sifter=((178,192,180),(30,124,80)),vibration_safe=((74,80,80),(44,122,82)),watertight=((190,146,84),(40,74,82)))
+INSIDE={n:i for n,(e,i) in (PAIRS|STRONG).items()}
+def rim(c):
+    """The two metals of the edge around a casing that is c inside: its bars, and its corners and straps. A casing without a pair of its own gets steel with a hint of its colour."""
+    return next(((e,e) for e,i in PAIRS.values() if i==c),None) or (lit(c,-.2),next((e for e,i in STRONG.values() if i==c),None) or mix(STEEL2,c,.25))
 def side(x,y,on):
     """How far a pixel is from the outside of the wall, and on which side."""
     h,v=(x,'L') if x<16 else (31-x,'R'),(y,'T') if y<16 else (31-y,'B')
@@ -12,17 +23,18 @@ def side(x,y,on):
 ROOM=[(x,y) for y in range(32) for x in range(32)]
 def tone(i,x,y,f): i.putpixel((x,y),lit(i.getpixel((x,y))[:3],f)+(255,))
 EDGE=(5,5,5,5,6,6,6,6,6)   # how wide the edge is at each tier
-def frame(i,c,n,on=ALL,q=None):
-    """The edge: riveted strips up to MV, a polished one, from EV a raised frame, and from ZPM lines that glow in the colour of the tier's label q. Straps hold it where two blocks of an assembled multiblock meet, and a block sits on each corner."""
-    w=EDGE[n]; d=ImageDraw.Draw(i); high=(.10,.10,.10,.15,.17,.17,.17,.17,.17)[n]
+def frame(i,m,n,on=ALL,q=None):
+    """The edge, in the two metals of rim(): riveted strips up to MV, a polished one, from EV a raised frame, and from ZPM lines that glow in the colour of the tier's label q. Straps hold it where two blocks of an assembled multiblock meet, and a block sits on each corner."""
+    c,k=m; w=EDGE[n]; o=skin(c,.24,.05,on); high=(.10,.10,.10,.15,.17,.17,.17,.17,.17)[n]
     for x,y in ROOM:
         e,s=side(x,y,on)
-        if 2<=e<w: i.putpixel((x,y),lit(c,high-(.03*(e-2) if n>2 else 0)+(.05 if s in 'LT' else -.03))+(255,))
+        if e<2: i.putpixel((x,y),o.getpixel((x,y)))
+        elif e<w: i.putpixel((x,y),lit(c,high-(.03*(e-2) if n>2 else 0)+(.05 if s in 'LT' else -.03))+(255,))
         elif e==w: i.putpixel((x,y),lit(c,-.42 if s in 'LT' or n<3 else .3)+(255,))
         elif e==w+1: tone(i,x,y,(.16 if s in 'LT' else 0) if n<3 else -.22 if s in 'LT' else 0)
     for x,y in ROOM:   # straps
         e,s=side(x,y,on); a=x if s in ('T','B') else y; a=min(a,31-a)
-        if on in ('LR','TB') and e<=w and a<3: i.putpixel((x,y),lit(c,-.45 if a==2 and (x if s in ('T','B') else y)<16 else .5 if a==2 else -.35 if e==w and s in 'LT' or e==0 and s in 'RB' else .5 if e==0 else high+.16)+(255,))
+        if on in ('LR','TB') and e<=w and a<3: i.putpixel((x,y),lit(k,-.45 if a==2 and (x if s in ('T','B') else y)<16 else .5 if a==2 else -.35 if e==w and s in 'LT' or e==0 and s in 'RB' else .5 if e==0 else high+.16)+(255,))
     more=((15,),(15,),(9,21),(9,15,21),(8,22),(8,15,22),(8,15,22))[n] if n<7 else ()   # bolts along the edge
     for s,at in (('L',lambda v:(2,v)),('R',lambda v:(28,v)),('T',lambda v:(v,2)),('B',lambda v:(v,28))):
         if s in on: [bolt(i,*at(v),c) for v in more if on!=ALL or v==15]
@@ -30,7 +42,7 @@ def frame(i,c,n,on=ALL,q=None):
         for x,y in ROOM:
             e,s=side(x,y,on); a=x if s in ('T','B') else y
             if s and (n>7 or s in 'TB') and e in (3,4) and (on in ('LR','TB') and 3<=a<=28 or 11<=a<=20): i.putpixel((x,y),(shine(q) if e==3 else lit(c,-.3))+(255,))
-    [cap(i,c,n,x,y,q) for x,a in ((0,'L'),(29-w,'R')) for y,b in ((0,'T'),(29-w,'B')) if a in on and b in on]
+    [cap(i,k,n,x,y,q) for x,a in ((0,'L'),(29-w,'R')) for y,b in ((0,'T'),(29-w,'B')) if a in on and b in on]
     return i
 def cap(i,c,n,x,y,q=None):
     """The block on a corner of the edge, a little wider than the bars that end at it, as on GregTech's own casings (the user wanted it instead of one long bar): with a bolt up to MV, polished, raised, and from ZPM with a light in it."""
@@ -72,7 +84,7 @@ def fusion(c,n,on=ALL,q=None):
         elif e==11: p=lit(c,-.62)
         else: p=lit((206,208,212),(.7,.5,.2,0,-.18,-.28,-.1,.35)[k]-(.16 if h in (0,1) else 0)-(.24 if e==12 and s in 'LT' or on=='' and m<13.2 and u+v>0 else 0))
         i.putpixel((x,y),p+(255,))
-    return frame(i,c,n,on,q)
+    return frame(i,(c,c),n,on,q)
 def seams(i,c,dim,on):
     """What shines on a fusion casing at work: the middle of each knob, and a line from there along the seams between the casings to the next one. The user picked such lines over lights alone and a line around the edge."""
     g=Image.new('RGBA',(32,32)); c=mix(c,(0,0,0),dim); core=mix(c,WHITE,.6*(1-dim))
@@ -82,14 +94,14 @@ def seams(i,c,dim,on):
         p=mix(core,c,(a+b)/6) if middle else core if w<1 else c if w<2 and m>12 else mix(i.getpixel((x,y))[:3],c,.45 if w<3 or max(a,b)<6 else .2) if w<4 or on=='' and max(a,b)<8 else None
         if p: g.putpixel((x,y),tuple(p)+(255,))
     return g
-# the tier of each plain casing and of each metal, and the steps of what does something
+# the tier of each plain casing, the tier of each metal and the casing made of it, and the steps of what does something
 SOLID=dict(bronze_plated_bricks=0,solid_steel=1,heatproof=1,frost_proof=2,clean_stainless_steel=3,inert_ptfe=3,stainless_evaporation=3,stable_titanium=4,robust_tungstensteel=5,sturdy_hsse=6,sturdy_hsse_green=6,palladium_substation=6)
-METALS=dict(bronze=0,steel=1,stainless_steel=3,polytetrafluoroethylene=3,titanium=4,tungstensteel=5)
+METALS=dict(bronze=(0,'bronze_plated_bricks'),steel=(1,'solid_steel'),stainless_steel=(3,'clean_stainless_steel'),polytetrafluoroethylene=(3,'inert_ptfe'),titanium=(4,'stable_titanium'),tungstensteel=(5,'robust_tungstensteel'))
 STEPS=dict(gear=('gearbox/machine_casing_gearbox','bronze steel stainless_steel titanium tungstensteel'),pipe=('pipe/machine_casing_pipe','bronze steel polytetrafluoroethylene titanium tungstensteel'),
     fire=('firebox/machine_casing_firebox','bronze steel titanium tungstensteel'),turbine=('mechanic/machine_casing_turbine','steel stainless_steel titanium tungstensteel'))
 def solid(c,n,on=ALL):
     """A plain casing of tier n. Bronze ones are bricks."""
-    i=skin(c,.24,.05,on); metal(i,n,on); return frame(i,c,n,on)
+    i=skin(c,.24,.05,on); metal(i,n,on); return frame(i,rim(c),n,on)
 def view(draw,run):
     """What is inside a casing, 64 x 64, through a hole larger than that of a machine: it uses the same tools, so their edges move for a moment."""
     old=[getattr(insides,k) for k in ('X0','Y0','X1','Y1','x0','y0','x1','y1','REST')]; new=(12,12,51,51,18,18,45,45,False)
@@ -127,9 +139,9 @@ def fire(i,k,run,t):
         [insides.put(i,round(31.5+17*math.cos(a))+u,round(31.5+17*math.sin(a))+v,lit(insides.COPPER,.2-.2*(u+v))) for j in range(8) for a in (TAU*(j+.5)/8,) for u in (-1,0,1) for v in (-1,0,1)]
 def windowed(c,n,k,kind,on=ALL,run=False,t=0):
     """A gearbox or a firebox: its inside in the frame that a machine of that tier has around its window."""
-    i=frame(skin(c,.24,.05,on),c,n,on); d=ImageDraw.Draw(i); d.rectangle((5,5,26,26),fill=lit(c,-.45)); metal_=c if min(c)>90 else (132,136,146)
+    m=rim(c); e=m[0]; i=frame(skin(c,.24,.05,on),m,n,on); d=ImageDraw.Draw(i); d.rectangle((5,5,26,26),fill=lit(c,-.45)); metal_=c if min(c)>90 else (132,136,146)
     i,_=front(i,i,TIERS[n],WHITE,(9,9,54,54)); i.alpha_composite(view((lambda v:gears(v,k,metal_)) if kind=='gear' else lambda v:fire(v,k,run,t),run)); d=ImageDraw.Draw(i)
-    for x in ((24,38),(21,31,41))[k] if kind=='fire' and k<2 else (): d.rectangle((x,12,x+1,51),fill=lit(c,-.05)); d.line((x+2,12,x+2,51),fill=lit(c,-.6)); d.line((x,12,x,51),fill=lit(c,.35))
+    for x in ((24,38),(21,31,41))[k] if kind=='fire' and k<2 else (): d.rectangle((x,12,x+1,51),fill=lit(e,-.05)); d.line((x+2,12,x+2,51),fill=lit(e,-.6)); d.line((x,12,x,51),fill=lit(e,.35))
     if n>3: i.alpha_composite(corners(TIERS[n]))
     return i
 def burning(c,n,k,t):
@@ -140,7 +152,7 @@ def corners(t):
     g=Image.new('RGBA',(64,64)); front(g,g.copy(),t,WHITE,(9,9,54,54)); return g
 def mouth(c,n,k,kind,inner,on=ALL):
     """The mouth of a pipe or a turbine casing, in a ring with more bolts at every step. A pipe is plain, lined, with a flap, with water around it, and hot; a turbine has more blades, and then a second ring of them."""
-    i=frame(skin(c,.24,.05,on),c,n,on).resize((64,64),0); d=ImageDraw.Draw(i); R=(21,21,21.5,21.5,22)[k+(kind=='turbine')]; hole=R-7.4; dark=(18,20,25)
+    m=rim(c); e=m[0]; i=frame(skin(c,.24,.05,on),m,n,on).resize((64,64),0); d=ImageDraw.Draw(i); R=(21,21,21.5,21.5,22)[k+(kind=='turbine')]; hole=R-7.4; dark=(18,20,25)
     if kind=='pipe':
         much=(0,4,6,8,12)[k]
         def inside(u,v,m,s):
@@ -159,8 +171,8 @@ def mouth(c,n,k,kind,inner,on=ALL):
     for y in range(64):
         for x in range(64):
             u,v=x-31.5,y-31.5; m=math.hypot(u,v); s=-(u+v)/(m+.1)*.7
-            if m<=R+.8: i.putpixel((x,y),(lit(c,.4*s) if m>R-1 else lit(c,.2+.16*s*(1 if m>R-3 else .6)) if m>R-6 else lit(c,-.45*s-.1) if m>hole else inside(u,v,m,s))+(255,))
-    for j in range(much): a=TAU*(j+.5)/much; x,y=round(31.5+(R-3.4)*math.cos(a)),round(31.5+(R-3.4)*math.sin(a)); d.rectangle((x-1,y-1,x+1,y+1),fill=lit(c,.2)); d.line((x-1,y-1,x,y-1),fill=lit(c,.75)); d.line((x-1,y+2,x+1,y+2),fill=lit(c,-.5)); d.point((x+1,y+1),fill=lit(c,-.3))
+            if m<=R+.8: i.putpixel((x,y),(lit(e,.4*s) if m>R-1 else lit(e,.2+.16*s*(1 if m>R-3 else .6)) if m>R-6 else lit(e,-.45*s-.1) if m>hole else inside(u,v,m,s))+(255,))
+    for j in range(much): a=TAU*(j+.5)/much; x,y=round(31.5+(R-3.4)*math.cos(a)),round(31.5+(R-3.4)*math.sin(a)); d.rectangle((x-1,y-1,x+1,y+1),fill=lit(e,.2)); d.line((x-1,y-1,x,y-1),fill=lit(e,.75)); d.line((x-1,y+2,x+1,y+2),fill=lit(e,-.5)); d.point((x+1,y+1),fill=lit(e,-.3))
     return i
 def clamps(i,c,k,on):
     """What holds a heating coil: more clamps on the rails above and below with every step, at some a bar across, and at the corners of the multiblock its edge goes on as a post, behind which the tube runs around the corner (the user wanted the edge on coils too)."""
@@ -170,5 +182,5 @@ def clamps(i,c,k,on):
     if k in (3,5,6,7):
         h=2 if k<6 else 3; y=15; d.rectangle((0,y,31,y+h-1),fill=st); d.line((0,y,31,y),fill=lit(st,.45)); d.line((0,y+h-1,31,y+h-1),fill=lit(st,-.4))
         if k==7: [d.point((x,y+1),fill=WHITE) for x in (3,11,19,27)]
-    if 'L' in on: n=min(k+1,6); p,w=frame(skin(st,.24,.05,'LR'),st,n,'LR'),EDGE[n]+1; [i.paste(p.crop((x,0,x+w,32)),(x,0)) for x in (0,32-w)]
+    if 'L' in on: n=min(k+1,6); p,w=frame(skin(st,.24,.05,'LR'),(st,st),n,'LR'),EDGE[n]+1; [i.paste(p.crop((x,0,x+w,32)),(x,0)) for x in (0,32-w)]
     return i
