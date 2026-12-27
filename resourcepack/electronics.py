@@ -34,15 +34,18 @@ def symbol(b,kind,at,c,w=.95):
         transistor=[[(-1,0),(-.3,0)],[(-.3,-.75),(-.3,.75)],[(-.3,-.25),(.45,-.8),(1,-.8)],[(-.3,.25),(.45,.8),(1,.8)]],inductor=[[(-.99,.55)]+hump+[(.99,.55)]])[kind]: b.edge([at(*q) for q in l],c,w)
     for t in dict(diode=[((-.42,-.62),(-.42,.62),(.4,0))],transistor=[((.5,.98),(.02,.86),(.34,.36))]).get(kind,()): b.face([at(*q) for q in t],c)
 on=lambda x,y,u,v,z:lambda p,q:(x+p*u,y+q*v,z)   # flat on a part: its middle, and how far it reaches
+def around(b,x,u,r,v):
+    """The same on a part that is round, on the side of it that is to you: its middle, how far it reaches along, how thick the part is and how far it reaches around."""
+    a=math.atan2(b.see[2][2],b.see[2][1]); return lambda p,q:(x+p*u,r*1.01*math.cos(a-q*v),r*1.01*math.sin(a-q*v))
 def wires(b,l,z,c=STEEL):
     """A straight wire out of each end, as new ones have."""
     b.tube((-l,0,z),(l,0,z),[(0,.6,.6,c)],False)
 def resistor(n):
-    """With wires: a small bone of tan paint with four coloured rings. On a board: a flat black tile on white ceramic, with metal around both ends."""
+    """With wires: a small bone of tan paint with four coloured rings, two on each end to leave room for its symbol. On a board: a flat black tile on white ceramic, with metal around both ends."""
     c=ENDS[n]
     if n==0:
-        b=Parts(34,36,0,1.12); wires(b,15.4,0); r,R=3.5,4.5; T=TAN; brown=(134,70,34)
-        b.tube((-8.6,0,0),(8.6,0,0),[(0,2.2,R-.4,T),(.9,R-.4,R,T),(1.7,R,R,brown),(3.5,R,R,T),(4.1,R,r,T),(5.1,r,r,T),(5.7,r,r,(38,36,40)),(7.4,r,r,T),(8.5,r,r,(206,48,40)),(10.2,r,r,T),(12.1,r,R,T),(13.1,R,R,T),(13.5,R,R,(226,178,60)),(15.3,R,R,T),(16.3,R,2.2,T)]); return b.i
+        b=Parts(34,36,0,1.12); wires(b,15.4,0); r,R=4.2,4.8; T=TAN; brown=(134,70,34)
+        b.tube((-9.4,0,0),(9.4,0,0),[(0,2.4,R-.3,T),(.7,R-.3,R,T),(1.1,R,R,brown),(2.6,R,R,T),(3.2,R,R,(38,36,40)),(4.7,R,R,T),(5,R,r,T),(5.8,r,r,T),(13,r,R,T),(13.8,R,R,T),(14.1,R,R,(206,48,40)),(15.6,R,R,T),(16.2,R,R,(214,160,40)),(17.7,R,R-.3,T),(18.1,R-.3,2.4,T)]); symbol(b,'resistor',around(b,0,4.3,r,1.05),(40,30,32),1.15); return b.i
     b=Parts(30,46,0,1.3); X,Y,h=10,5.8,3.2; white=(238,236,228) if n<3 else (150,176,236); face=(BLACK_,(30,92,72),NAVY)[n-1]
     b.box(X-3.2,-Y-.15,0,X,Y+.15,h+.35,c,.5); b.box(3.2-X,-Y,.1,X-3.2,Y,h-.5,white,0); b.box(3.2-X,-Y+.7,h-.5,X-3.2,Y-.7,h,face,.3); b.box(-X,-Y-.15,0,3.2-X,Y+.15,h+.35,c,.5)
     symbol(b,'resistor',on(-.1,0,6.2,4.6,h),WHITE_ if n<3 else (150,226,255),1.05); return b.i
@@ -64,7 +67,7 @@ def capacitor(n):
 def diode(n):
     """Black, with one pale ring at the end where the current comes out. On a board a flat box with that ring, on tongues of metal."""
     c=ENDS[n]
-    if n==0: b=Parts(34,36,0,1.12); wires(b,15.4,0); b.tube((-7.6,0,0),(7.6,0,0),[(0,4,4.5,BLACK_),(.6,4.5,4.5,BLACK_),(10.6,4.5,4.5,(214,220,230)),(13.2,4.5,4.5,BLACK_),(14.6,4.5,4,BLACK_)]); return b.i
+    if n==0: b=Parts(34,36,0,1.12); wires(b,15.4,0); b.tube((-7.6,0,0),(7.6,0,0),[(0,4,4.5,BLACK_),(.6,4.5,4.5,BLACK_),(10.6,4.5,4.5,(214,220,230)),(13.2,4.5,4.5,BLACK_),(14.6,4.5,4,BLACK_)]); symbol(b,'diode',around(b,-2.1,4.4,4.5,.85),WHITE_,1); return b.i
     b=Parts(30,42,0,1.26); X,Y,h=8,5.4,5.4; f=(BLACK_,BLACK_,NAVY)[n-1]; tongue=lambda g:b.box(min(g*6,g*11),-2.6,0,max(g*6,g*11),2.6,1.2,c,.45)
     tongue(1); b.box(-X,-Y,.5,X,Y,h,f,.45); tongue(-1); x,w=3.6,2.7; k=(214,220,230) if n==1 else c
     b.flat([(x,-Y+.2),(x+w,-Y+.2),(x+w,Y),(x,Y)],h,k); b.face([(x,Y,h),(x+w,Y,h),(x+w,Y,.5),(x,Y,.5)],lit(k,-.25))
