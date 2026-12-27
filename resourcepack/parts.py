@@ -140,16 +140,12 @@ def motor(n,c,h,m):
     if n<7: s.cable([(4 if n>1 else 8.6,R+(1.6 if n>1 else -1.4),2 if n>1 else 2.6),(9,R+1.6,4.6),(11.6,R*.4,6.6),(11,-R*.5,7.6),(8,-R-.4,8)],.85,h)
     return s
 def piston(n,c,h,m):
-    s=Scene(x=.7,y=.5,size=.9); d=unit((.62,.60,.50)); at=lambda l,u=0,v=0:add(add((d[0]*l,d[1]*l,d[2]*l),e,u),f,v); e,f=beside(d); R=(5.6,5.8,6,6.2,6.4,6.6)[min(n,6)-1]; bands=(1,1,2,2,2,3,2,3,3,4,4,4,4,4)[n-1]
-    s.rod(at(-15.5),at(-1),R,c,skin=lambda l,t:(h if isinstance(h,Glow) else None) if any(abs(l-3-q*2.6)<.5 for q in range(bands)) else None)
-    s.rod(at(-16),at(-13.6),R+.8,m); s.rod(at(-2.4),at(-.2),R+.8,m,end=lambda r,t:None)
-    if n>2: [s.ball(at(-.1,(R-.7)*math.cos(TAU*q/6),(R-.7)*math.sin(TAU*q/6)),.7,STEEL) for q in range(6)]
-    k=0 if n<4 else 2 if n<7 else 3 if n<10 else 4
-    if n<4: s.rod(at(-1),at(11),2.2,STEEL)
-    else: s.rod(at(-1),at(11),2.2 if n<7 else 2.6,STEEL if n<7 else h); [s.rod(at(-1,(R-2.2)*math.cos(TAU*(q/k+.12)),(R-2.2)*math.sin(TAU*(q/k+.12))),at(11,(R-2.2)*math.cos(TAU*(q/k+.12)),(R-2.2)*math.sin(TAU*(q/k+.12))),1.1,STEEL) for q in range(k)]
-    H=R+.4; s.rod(at(10.4),at(13.4),H,lit(c,.12),end=lambda r,t:mix(c,NIGHT,.4) if H-2.1<r<H-1.5 else (h if n>6 and r<1.8 else lit(STEEL,-.2) if r<1.8 else None))
-    if n<7: s.cable([at(-14,-R*.3,R*.9),at(-12,-R*1.15,R*.6),at(-7,-R*1.25,R*.2),at(-3,-R*.9,R*.8)],.85,h); 
-    if 1<n<7: s.cable([at(-14,R*.6,R*.9),at(-10,R*.4,R*1.3),at(-5,R*.5,R*1.15),at(-2.6,R*.4,R*.95)],.85,h)
+    """As it is in an engine: a head with rings, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
+    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.5,y=-.9,size=.97); R=(6.6,6.8,7,7.2,7.4,7.6)[min(n,6)-1]; g=(2,2,3,3,3,3,3,3,4,4,4,4,4,4)[n-1]; groove=lambda q:0<q<g*1.45 and q%1.45<.62
+    s.rod((0,2.6,0),(0,12.6,0),R,c,skin=lambda l,t:(h if n>6 else mix(c,NIGHT,.72)) if groove(8.9-l) else None,end=lambda r,t:lit(c,.3) if r>R-1 else mix(c,NIGHT,.35) if any(math.hypot(r*math.cos(TAU*t)-x,r*math.sin(TAU*t))<1.9 for x in (-3,3)) else None)
+    s.rod((0,5,R-2),(0,5,R+.5),2.3,STEEL,end=lambda r,t:NIGHT if r<1.1 else None); s.box((0,-3.4,0),(1.9,6.4,1.5),STEEL,skin=lambda f,u,v:(h if n>6 else mix(STEEL,NIGHT,.4)) if f==2 and abs(u)<.75 and -4.6<v<4 else None)
+    s.ring((0,-11.4,0),(0,0,1),3.7,1.75,STEEL if n<4 else m,n=40); s.ring((0,-11.4,1.1),(0,0,1),3.1,.7,h,n=40)
+    if n>1: [s.rod((x,-12.6,0),(x,-9.4,0),1.25,m if n<4 else c) for x in (-5,5)]
     return s
 def pump(n,c,h,m,dial=False):
     s=Scene(size=.97); d=unit((-.74,-.54,.36)); e,f=beside(d); at=lambda l,u=0,v=0:add(add((d[0]*l,d[1]*l,d[2]*l),e,u),f,v); R=(5.8,6,6.2,6.5,6.7,6.9)[min(n,6)-1]
