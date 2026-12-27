@@ -23,52 +23,54 @@ class Parts(Boxes):
         s.i.paste((255,255,255,255),(0,0),ImageChops.multiply(m,g))
     def flat(s,p,z,c): s.face([(*q,z) for q in p],c)
 KINDS=('resistor','capacitor','diode','transistor','inductor')
-# drawn after photos of real ones: the user asked whether we knew what we were drawing, since a chip resistor had coloured rings, which only those with wires have. How good a part is: with wires, then for the surface of a board with ends of silver, of gold, and dark blue with ends that shine
+# drawn after photos of real ones: the user asked whether we knew what we were drawing, since a chip resistor had coloured rings, which only those with wires have. On them is their symbol from a circuit drawing, which the user thought of. How good a part is: with wires, then for the surface of a board with ends of silver, of gold, and dark blue with ends that shine
 ENDS=(STEEL,STEEL,GOLD,(110,206,255)); NAVY=(44,58,124); BLACK_,WHITE_,TAN,SLEEVE,ALU=(40,43,52),(236,240,246),(226,190,136),(44,62,122),(198,206,218)
 arc=lambda r,u,v,x=0,y=0:[(x+r*math.cos(k*TAU/64),y+r*math.sin(k*TAU/64)) for k in range(u,v+1)]
-DIGITS={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','7':'abc'}
-def printed(b,text,x,y,z,w,h,c,t=.95):
-    """A number as it is printed on a part, in strips."""
-    for k,q in enumerate(text):
-        u=x+k*(w+1.5); box=lambda p,r,e,f:b.flat([(p,r),(e,r),(e,f),(p,f)],z,c); m=y+h/2
-        for i in DIGITS[q]: box(*dict(a=(u,y,u+w,y+t),g=(u,m-t/2,u+w,m+t/2),d=(u,y+h-t,u+w,y+h),f=(u,y,u+t,m),b=(u+w-t,y,u+w,m),e=(u,m,u+t,y+h),c=(u+w-t,m,u+w,y+h))[i])
+def symbol(b,kind,at,c,w=.95):
+    """What a part is in a drawing of a circuit. at(along, across) is where a point of it lies, both from -1 to 1."""
+    hump=[(-.99+.66*k+.33-.33*math.cos(i*math.pi/10),-math.sin(i*math.pi/10)) for k in range(3) for i in range(11)]
+    for l in dict(resistor=[[(-1,0),(-.66,0),(-.5,-.62),(-.17,.62),(.17,-.62),(.5,.62),(.66,0),(1,0)]],
+        capacitor=[[(-1,0),(-.22,0)],[(-.22,-.72),(-.22,.72)],[(.22,-.72),(.22,.72)],[(.22,0),(1,0)]],diode=[[(-1,0),(1,0)],[(.4,-.62),(.4,.62)]],
+        transistor=[[(-1,0),(-.3,0)],[(-.3,-.75),(-.3,.75)],[(-.3,-.25),(.45,-.8),(1,-.8)],[(-.3,.25),(.45,.8),(1,.8)]],inductor=[[(-.99,.55)]+hump+[(.99,.55)]])[kind]: b.edge([at(*q) for q in l],c,w)
+    for t in dict(diode=[((-.42,-.62),(-.42,.62),(.4,0))],transistor=[((.5,.98),(.02,.86),(.34,.36))]).get(kind,()): b.face([at(*q) for q in t],c)
+on=lambda x,y,u,v,z:lambda p,q:(x+p*u,y+q*v,z)   # flat on a part: its middle, and how far it reaches
 def wires(b,l,z,c=STEEL):
     """A straight wire out of each end, as new ones have."""
     b.tube((-l,0,z),(l,0,z),[(0,.6,.6,c)],False)
 def resistor(n):
-    """With wires: a small bone of tan paint with four coloured rings. On a board: a flat black tile on white ceramic, with its number printed on it and metal around both ends."""
+    """With wires: a small bone of tan paint with four coloured rings. On a board: a flat black tile on white ceramic, with metal around both ends."""
     c=ENDS[n]
     if n==0:
         b=Parts(34,36,0,1.12); wires(b,15.4,0); r,R=3.5,4.5; T=TAN; brown=(134,70,34)
         b.tube((-8.6,0,0),(8.6,0,0),[(0,2.2,R-.4,T),(.9,R-.4,R,T),(1.7,R,R,brown),(3.5,R,R,T),(4.1,R,r,T),(5.1,r,r,T),(5.7,r,r,(38,36,40)),(7.4,r,r,T),(8.5,r,r,(206,48,40)),(10.2,r,r,T),(12.1,r,R,T),(13.1,R,R,T),(13.5,R,R,(226,178,60)),(15.3,R,R,T),(16.3,R,2.2,T)]); return b.i
     b=Parts(30,46,0,1.3); X,Y,h=10,5.8,3.2; white=(238,236,228) if n<3 else (150,176,236); face=(BLACK_,(30,92,72),NAVY)[n-1]
     b.box(X-3.2,-Y-.15,0,X,Y+.15,h+.35,c,.5); b.box(3.2-X,-Y,.1,X-3.2,Y,h-.5,white,0); b.box(3.2-X,-Y+.7,h-.5,X-3.2,Y-.7,h,face,.3); b.box(-X,-Y-.15,0,3.2-X,Y+.15,h+.35,c,.5)
-    printed(b,('103','4702','2201')[n-1],*((-5.6,-3.1) if n==1 else (-6,-2.6)),h,*((2.7,6.2) if n==1 else (1.9,5.2)),WHITE_ if n<3 else (150,226,255),.95 if n==1 else .8); return b.i
+    symbol(b,'resistor',on(-.1,0,6.2,4.6,h),WHITE_ if n<3 else (150,226,255),1.05); return b.i
 def capacitor(n):
-    """A can: its foil side, a pale stripe down its minus side, and a cross in its top so that it opens there when it bursts. On a board it is bare metal on a black foot with two corners off, and black on top where its minus is."""
+    """A can: its foil side, a pale stripe down its minus side, and a cross in its top so that it opens there when it bursts. On a board it is bare metal on a black foot, and black on top where its minus is."""
     c=ENDS[n]
     if n==0:
         b=Parts(24,26,0,1.12); [b.box(x-.55,-.55,z,x+.55,.55,1,STEEL) for x,z in ((-2.6,-5.4),(2.6,-7.4))]; r=5.7
         b.tube((0,0,0),(0,0,14.4),[(0,r-.4,r,SLEEVE),(.8,r,r,SLEEVE),(11.8,r,r-.55,SLEEVE),(12.4,r-.55,r,SLEEVE),(13.2,r,r,SLEEVE),(13.8,r,r-.6,SLEEVE)])
         for k in range(7,13): b.face([(r*math.cos(q*TAU/64)*1.01,r*math.sin(q*TAU/64)*1.01,z) for q,z in ((k,.6),(k+1,.6),(k+1,13.2),(k,13.2))],lit((206,216,236),-.02 if k<10 else -.12))
         for z in (2.8,6.2,9.6): b.face([(r*math.cos(q*TAU/64)*1.02,r*math.sin(q*TAU/64)*1.02,z+e) for q,e in ((8.4,0),(11.6,0),(11.6,1),(8.4,1))],SLEEVE)
+        symbol(b,'capacitor',lambda p,q:(r*1.01*math.cos((22.2-p*6.4)*TAU/64),r*1.01*math.sin((22.2-p*6.4)*TAU/64),6.6-q*4.4),(214,224,244),1)
         b.flat(arc(r-.6,0,64),14.4,SLEEVE); b.flat(arc(r-1.2,0,64),14.4,(222,228,236)); [b.edge([(-x*3.2,-y*3.2,14.4),(x*3.2,y*3.2,14.4)],(128,136,152),.5) for x,y in ((1,0),(0,1))]; return b.i
     b=Parts(30,38,0,1.24); foot=(BLACK_,BLACK_,NAVY)[n-1]; can=(ALU,(222,196,128),(120,140,200))[n-1]; mark=(BLACK_,(96,58,30),(24,30,70))[n-1]; q=6.9
-    b.box(5,-1.7,0,9,1.7,1,c); p=[(-q,-q),(q-2.4,-q),(q,-q+2.4),(q,q-2.4),(q-2.4,q),(-q,q)]
+    b.box(5,-1.7,0,9,1.7,1,c)
     b.box(-q,-q,.3,q,q,2.4,foot,.45); b.box(-9,-1.7,0,-q+.1,1.7,1,c)
-    b.tube((0,0,2.4),(0,0,11.6),[(0,6,6,can),(1.2,5.5,5.5,can),(2,6,6,can),(8.6,6,5.4,can)]); b.flat(arc(5.3,0,64),11.6,lit(can,.4)); b.flat(arc(5.3,20,44),11.6,mark)
-    printed(b,('47','10','22')[n-1],-.9,-2.2,11.6,1.8,4.4,(70,76,90) if n<3 else NAVY,.75); return b.i
+    b.tube((0,0,2.4),(0,0,11.6),[(0,6,6,can),(1.2,5.5,5.5,can),(2,6,6,can),(8.6,6,5.4,can)]); b.flat(arc(5.3,0,64),11.6,lit(can,.4)); b.flat(arc(5.3,25,39),11.6,mark)
+    symbol(b,'capacitor',on(.7,0,3.9,4.4,11.6),(62,68,82) if n<3 else NAVY,1); return b.i
 def diode(n):
     """Black, with one pale ring at the end where the current comes out. On a board a flat box with that ring, on tongues of metal."""
     c=ENDS[n]
     if n==0: b=Parts(34,36,0,1.12); wires(b,15.4,0); b.tube((-7.6,0,0),(7.6,0,0),[(0,4,4.5,BLACK_),(.6,4.5,4.5,BLACK_),(10.6,4.5,4.5,(214,220,230)),(13.2,4.5,4.5,BLACK_),(14.6,4.5,4,BLACK_)]); return b.i
     b=Parts(30,42,0,1.26); X,Y,h=8,5.4,5.4; f=(BLACK_,BLACK_,NAVY)[n-1]; tongue=lambda g:b.box(min(g*6,g*11),-2.6,0,max(g*6,g*11),2.6,1.2,c,.45)
-    tongue(1); b.box(-X,-Y,.5,X,Y,h,f,.45); tongue(-1); s=2.7
-    for x in ((3.6,) if n==1 else (1.6,5) if n==2 else (3.6,)): w=s if n!=2 else 1.7; k=(214,220,230) if n==1 else c; b.flat([(x,-Y+.2),(x+w,-Y+.2),(x+w,Y),(x,Y)],h,k); b.face([(x,Y,h),(x+w,Y,h),(x+w,Y,.5),(x,Y,.5)],lit(k,-.25))
-    if n>1: k=c; b.flat([(-5.6,-2.6),(-1.4,0),(-5.6,2.6)],h,k); b.flat([(-1.4,-2.6),(-.5,-2.6),(-.5,2.6),(-1.4,2.6)],h,k)
-    return b.i
+    tongue(1); b.box(-X,-Y,.5,X,Y,h,f,.45); tongue(-1); x,w=3.6,2.7; k=(214,220,230) if n==1 else c
+    b.flat([(x,-Y+.2),(x+w,-Y+.2),(x+w,Y),(x,Y)],h,k); b.face([(x,Y,h),(x+w,Y,h),(x+w,Y,.5),(x,Y,.5)],lit(k,-.25))
+    symbol(b,'diode',on(-2.1,0,5,4.6,h),WHITE_ if n<3 else c,1.05); return b.i
 def transistor(n):
-    """Three legs. With wires a black half round with a flat front where its name is printed; on a board a small black tile with one leg on one side and two on the other, and later a big one with a plate of metal for its heat."""
+    """Three legs. With wires a black half round with a flat front; on a board a small black tile with one leg on one side and two on the other, and later a big one with a plate of metal for its heat."""
     c=ENDS[n]
     if n==0:
         b=Parts(22,28,0,1.16)
@@ -77,15 +79,14 @@ def transistor(n):
         for (x,y),(u,v) in sorted(zip(p,p[1:]+p[:1]),key=lambda e:dot((e[0][0]+e[1][0],e[0][1]+e[1][1],0),b.see[2])):
             m=math.hypot(u-x,v-y); w=((y-v)/m,(u-x)/m,0); w=w if w[0]*(x+u)+w[1]*(y+v+2)>0 else (-w[0],-w[1],0); dot(w,b.see[2])>0 and b.face([(x,y,0),(u,v,0),(u,v,H),(x,y,H)],lit(BLACK_,b.tone(w)+(.2 if y==v else 0)))
         b.face([(x,y,H) for x,y in p],lit(BLACK_,.3)); b.edge([(-5.6,2.4,H),(5.6,2.4,H),(5.6,2.4,0)],lit(BLACK_,.5),.4)
-        for x,u,z in ((-3.8,3.8,8.2),(-3.8,2,5.8),(-3.8,.6,3.4)): b.face([(x,2.4,z),(u,2.4,z),(u,2.4,z-1),(x,2.4,z-1)],(206,212,222))
-        return b.i
+        symbol(b,'transistor',lambda p,q:(p*4,2.4,5.9+q*3.6),(206,212,222),1); return b.i
     if n==1:
         b=Parts(28,50,0,1.24); X,Y,h=8.6,4.4,3.6; leg=lambda x,g:(b.box(x-1.5,min(g*6,g*9.4),0,x+1.5,max(g*6,g*9.4),.9,c,.45),b.box(x-1.5,min(g*3,g*6.6),.6,x+1.5,max(g*3,g*6.6),2.2,c,.45))
-        leg(0,-1); b.box(-X,-Y,.8,X,Y,h,BLACK_,.5); [leg(x,1) for x in (-5.4,5.4)]; printed(b,'1',-6.4,-2.5,h,.9,5,WHITE_,.9); b.flat([(-3.6,-2.5),(3.4,-2.5),(3.4,-1.5),(-3.6,-1.5)],h,WHITE_); b.flat([(-3.6,1.4),(5.6,1.4),(5.6,2.4),(-3.6,2.4)],h,WHITE_); return b.i
+        leg(0,-1); b.box(-X,-Y,.8,X,Y,h,BLACK_,.5); [leg(x,1) for x in (-5.4,5.4)]; symbol(b,'transistor',on(-1.2,0,5.4,3.4,h),WHITE_,1); return b.i
     b=Parts(28,50,0,1.16); X,h=8.6,3.6; f=(BLACK_,NAVY)[n-2]
     b.box(-4.6,-11.6,0,4.6,-8.2,1.2,c,.45); b.box(-4.6,-8.8,.4,4.6,-4,2.4,c,.45); b.box(-X,-5.6,.3,X,5.4,h,f,.5); w=1.4
     for x in (-5.6,0,5.6): b.box(x-w,5.2,.8,x+w,7.4,2.3,c,.4); b.box(x-w,7,0,x+w,10.4,1,c,.45)
-    b.flat([(-5.8,-3.6),(3.2,-3.6),(3.2,-2.4),(-5.8,-2.4)],h,WHITE_ if n==2 else c); b.flat([(-5.8,-1),(5.8,-1),(5.8,.2),(-5.8,.2)],h,WHITE_ if n==2 else c); b.dot(-5,3,h,.9,WHITE_ if n==2 else c); return b.i
+    symbol(b,'transistor',on(-.6,-.1,6,4,h),WHITE_ if n==2 else (150,226,255),1.05); return b.i
 def inductor(n):
     """Copper wire around iron: a ring of it with wires, and on a board a coil in a grey block."""
     c=ENDS[n]; W=COPPER_
@@ -103,7 +104,7 @@ def inductor(n):
     b.box(q-1,-3,0,q+1.4,3,2.2,c,.4); b.box(-q,-q,.3,q,q,4.6,f,.45,1.6); b.box(-q-1.4,-3,0,1-q,3,2.2,c,.4); z=4.6
     b.flat(arc(6.9,0,64),z,lit(f,-.6)); k=(3,4,5)[n-1]
     for i in range(k): r=6.5-i*(3/k); b.flat(arc(r,0,64),z,lit(W,(.1,.32)[i%2])); b.flat(arc(r-3/k*.72,0,64),z,lit(W,-.55))
-    b.tube((0,0,z-.2),(0,0,z+1.2),[(0,3.5,3.5,f)],False); b.flat(arc(3.2,0,64),z+1,lit(f,.2)); n>1 and b.dot(0,0,z+1,1.3,c); return b.i
+    b.tube((0,0,z-.2),(0,0,z+.9),[(0,5.1,5.1,f)],False); b.flat(arc(4.9,0,64),z+.9,lit(f,.12)); symbol(b,'inductor',on(0,.9,3.7,2.9,z+.9),WHITE_ if n<3 else c,1); return b.i
 def electronic(kind,n): return picture(middle(globals()[kind](n)))
 # what wafers are cut from: silicon with phosphorus, naquadah or neutronium in it, and Monifactory's null
 STUFF=dict(silicon=(112,122,144),phosphorus=(236,176,122),naquadah=(74,66,80),neutronium=(230,236,238),null=(58,34,92))
