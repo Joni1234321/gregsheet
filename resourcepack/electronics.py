@@ -67,24 +67,40 @@ def electronic(kind,grade):
 # what wafers are cut from: silicon with phosphorus, naquadah or neutronium in it, and Monifactory's null
 STUFF=dict(silicon=(112,122,144),phosphorus=(236,176,122),naquadah=(74,66,80),neutronium=(230,236,238),null=(58,34,92))
 MADE=dict(phosphorus='mpic hpic soc nand_memory nor_memory',naquadah='uhpic advanced_soc',neutronium='highly_advanced_soc uxpic quantum_soc',null='multidimensional_cpu hyperdynamic_ram'); stuff=lambda n:STUFF[next((k for k,l in MADE.items() if n in l.split()),'silicon')]
+SKYLIGHT=(150,196,255)
+def middle(i): x,y,u,v=i.getbbox(); o=Image.new('RGBA',i.size); o.paste(i.crop((x,y,u,v)),((i.width-u+x)//2,(i.height-v+y)//2)); return o
+def mirror(c,t):
+    """What a polished crystal shows: a dark room with a few bright windows in it. t is where around it, from its upper edge at 0 to its lower one at 1."""
+    for a,k in ((.05,-.35),(.13,.35),(.2,-.45),(.34,.86),(.4,.3),(.5,-.3),(.64,-.62),(.7,-.05),(.76,.2),(.82,-.5)):
+        if t<a: return lit(c,k)
+    return lit(c,-.72)
 def boule(c):
-    """One crystal, as it is drawn out of the melt: round, with a shoulder that ends in the thin seed it began with. It lies with the end to you that wafers are sawn from."""
-    b=Parts(46,34,0,1.06); r=7.4; b.tube((-12.4,0,-.4),(14.4,0,-.4),[(0,r,r,c),(1.5,r,r,lit(c,-.45)),(2.1,r,r,c),(3.6,r,r,lit(c,-.45)),(4.2,r,r,c),(17.6,r,r*.8,c),(20.4,r*.8,r*.34,c),(23.6,r*.34,1.3,c),(24.6,1.3,1.2,c)])
-    e=lambda k:[(-12.4,k*r*math.cos(i*TAU/48),k*r*math.sin(i*TAU/48)-.4) for i in range(48)]; b.face(e(1),lit(c,.5)); b.face(e(.91),lit(c,.08)); b.glare(e(.91),((8.6,11.4),(12.4,13.4)),.45); return picture(b.i)
+    """One crystal, as it is drawn out of the melt: a dark mirror with a ring for every turn, and a cone that ends in a sharp tip towards you."""
+    b=Parts(-34,24,0,1.02); L,R,n,m=-13,7.7,5,120; X,Y,Z=b.see; body=17; w=body/n; blue=mix(c,SKYLIGHT,.6)
+    P=[(L+w*(i+f),R+d) for i in range(n) for f,d in ((0,-.45),(.12,0),(.3,.1),(.7,.1),(.88,0))]+[(L+body,R-.45),(L+body+1.2,R*.96),(L+body+3.2,R*.82),(L+body+5.6,R*.58),(L+body+8.2,R*.3),(L+body+11,.12)]
+    for (x,r),(u,v) in zip(P,P[1:]):
+        slope=(r-v)/(u-x); cone=x>=L+body
+        for k in range(m):
+            t,h=k*TAU/m,(k+1)*TAU/m; g=(t+h)/2; N=(slope,math.cos(g),math.sin(g)); q=math.hypot(*N)
+            if dot(N,Z)/q<-.01: continue
+            a=(1-dot(N,Y)/math.hypot(dot(N,X),dot(N,Y),dot(N,Z)))/2+max(-.06,min(.06,slope*.12))*(not cone)+(.03*math.sin(k*2.4)*(x-L-body+2)/6 if cone else 0); col=mirror(c,a)
+            if .66<a<.76: col=mix(col,blue,.75)
+            b.face([(x,r*math.cos(t),r*math.sin(t)),(x,r*math.cos(h),r*math.sin(h)),(u,v*math.cos(h),v*math.sin(h)),(u,v*math.cos(t),v*math.sin(t))],col)
+    return picture(middle(b.i))
 dull=lambda c:mix(c,(70,74,84),.7)   # Monifactory's own, as they come from the machine
-def round_(r,n=72): return [(r*math.cos(k*TAU/n),r*math.sin(k*TAU/n)) for k in range(n) if abs(k-n*.25)>2.5]   # flat on one side, as wafers are
 def wafer(base,c=None,much=0,on=True):
-    """A mirror of what it was cut from, with a chip in every square, in the colour of the chips."""
-    b=Parts(24,48,0,1.06); R=13.8; z=1.2; c=c if on else dull(c)
-    p=round_(R)
-    for k in range(6): b.flat(p,z*k/6,lit(base,-.5))
-    b.flat(p,z,lit(base,.5)); b.flat(round_(R-.6),z,base)
-    if much:
-        w=(0,7.2,6,5,4.2,3.5,2.9)[much]; g=w*.07+.12; own=Parts(24,48,0,1.06); n=int(R/w)+1; o=0 if much%2 else w/2; h=w/2-g
-        for i in range(-n,n+1):
-            for j in range(-n,n+1): x,y=i*w+o,j*w+o; own.flat([(x-h,y-h),(x+h,y-h),(x+h,y+h),(x-h,y+h)],z,c if (i+j)%2 else lit(c,-.17)); own.flat([(x-h,y-h),(x+h,y-h),(x+h,y-h*.55),(x-h,y-h*.55)],z,lit(c,.3))
-        m=Image.new('L',b.i.size); ImageDraw.Draw(m).polygon([b.at((*q,z)) for q in round_(R-1.3)],fill=255); b.i.paste(own.i,(0,0),ImageChops.multiply(m,own.i.getchannel('A')))
-    b.glare([(*q,z) for q in round_(R-.6)],((9.5,14),(15.2,16.6)),.3 if much else .4 if sum(base)<560 else .75); return picture(b.i)
+    """A thin round mirror of what it was cut from, with a chip in every square, in the colour of the chips."""
+    V=(24,46,0,1.08); b=Parts(*V); R=13.6; z=.7; c=c if on else dull(c); p=ring(R,96); q=ring(R-.55,96); hold=lambda p:(m:=Image.new('L',b.i.size),ImageDraw.Draw(m).polygon([b.at((*i,z)) for i in p],fill=255))[0]
+    for k in range(5): b.flat(p,z*k/5,lit(base,-.6))
+    b.flat(p,z,lit(base,.6)); b.flat(q,z,lit(base,-.38))
+    def shine(shape,colour): m=Image.new('L',b.i.size); w=N*S/32; ImageDraw.Draw(m).polygon([(x*w,y*w) for x,y in shape],fill=255); b.i.paste(colour+(255,),(0,0),ImageChops.multiply(m,hold(q)))
+    if not much:
+        for x,u,k in ((-9,8.6,.02),(8.6,10,None),(10,14.6,.74),(14.6,16.4,.3),(19.6,20.8,.5)): shine(((x+8,0),(u+8,0),(u-8,32),(x-8,32)),lit(base,k) if k is not None else mix(base,SKYLIGHT,.55))
+        return picture(b.i)
+    w=(0,7.2,6,5,4.2,3.5,2.9)[much]; g=w*.07+.12; own=Parts(*V); n=int(R/w)+1; o=0 if much%2 else w/2; h=w/2-g
+    for i in range(-n,n+1):
+        for j in range(-n,n+1): x,y=i*w+o,j*w+o; own.flat([(x-h,y-h),(x+h,y-h),(x+h,y+h),(x-h,y+h)],z,c if (i+j)%2 else lit(c,-.17)); own.flat([(x-h,y-h),(x+h,y-h),(x+h,y-h*.55),(x-h,y-h*.55)],z,lit(c,.3))
+    b.flat(q,z,base); b.i.paste(own.i,(0,0),ImageChops.multiply(hold(ring(R-1.2,96)),own.i.getchannel('A'))); b.glare([(*i,z) for i in q],((9.5,14),(15.2,16.6)),.3); return picture(b.i)
 def chip(base,much,what,c,on=True):
     """One square of a wafer: its sign says what it is for, and the better it is, the more gold pads it has around it."""
     b=Parts(24,50,.4,1.08); X,Y,z=10.4,8.8,2.6; pad=GOLD if max(base)<200 else (150,84,30); c=c if on else dull(c); k=lit(c,-.66)
