@@ -107,23 +107,14 @@ def prism(s,at,a,b,h,slope=(0,0),z=0,tones=(.5,.06,-.4)):
     poly(s,[T[0],T[3],D[2],D[0]],tones[1]); poly(s,[T[3],T[2],D[1],D[2]],tones[2]); poly(s,T,tones[0]); line(s,[T[0],T[3],T[2]],.95,.9); line(s,[T[3],D[2]],tones[1]+.4,.6)
 bar_at=lambda x,y,k=1.0:lambda a,b,h:(x+(a*.9+b*.62)*k,y+(b*.5-a*.34-h)*k)   # lies as GregTech's ingots do
 flat_at=lambda y:lambda a,b,h:(16+(a+b)*.8,y+(b-a)*.4-h)
-# Every ingot is the same bar, stretched as GregTech does it, and the stretch says what is in it: long for one element, wide and flat for metals mixed, short and thick for what is no metal.
-stretch=lambda y,a,b,h:lambda s:prism(s,bar_at(16,y),a,b,h,(1.2,1))
-INGOTS=dict(ingot=stretch(20.6,24.6,11.4,8.2),ingot_wide=stretch(19.4,20.6,17.2,5.6),ingot_short=stretch(21,15,12,10.2))
-KINDS=dict(wide='activated_netherite advanced_soldering_alloy battery_alloy bismuth_bronze black_bronze black_steel blue_alloy blue_steel brass bronze cobalt_brass '
-        'conductive_alloy cupronickel damascus_steel darconite dark_soularium dark_steel electrical_steel electrum electrum_flux end_steel enderium '
-        'energetic_alloy enriched_naquadah_trinium_europium_duranide hastelloy_c_276 hastelloy_x hsla_steel hsse hssg hsss incoloy_ma_956 '
-        'indium_tin_barium_titanium_cuprate invar kanthal lanthanum_gold_cadmium_curium_sulfate living_soldering_alloy lumium magnalium magnesium_diboride '
-        'magnetic_steel manganese_phosphide manyullyn maraging_steel_300 mercury_barium_calcium_cuprate microversium mythril naquadah_alloy '
-        'neptunium_palladium_aluminium nichrome niobium_titanium osmiridium potin pulsating_alloy red_alloy red_steel rhodium_plated_palladium '
-        'rose_gold rtm_alloy ruridit ruthenium_trinium_americium_neutronate samarium_iron_arsenic_oxide signalum sodium_lead_alloy soldering_alloy soularium '
-        'stainless_steel steel stellite_100 sterling_silver tin_alloy trinaquadalloy tungsten_steel ultimet uranium_rhodium_dinaquadide uranium_triplatinum '
-        'vanadium_gallium vanadium_steel vibrant_alloy watertight_steel yttrium_barium_cuprate zeron_100',
-    short='beryllium_oxide borosilicate_glass epoxy gallium_arsenide graphene indium_gallium_phosphide kapton_k molybdenum_disilicide nickel_zinc_ferrite '
-        'niobium_nitride polybenzimidazole polycaprolactam polyether_ether_ketone polyethyl_cyanoacrylate polyethylene polyphenylene_sulfide '
-        'polytetrafluoroethylene polyvinyl_butyral polyvinyl_chloride raw_rubber reinforced_epoxy_resin rubber silicon silicone_rubber styrene_butadiene_rubber '
-        'tantalum_carbide titanium_carbide titanium_tungsten_carbide tungsten_carbide wax')   # by GregTech's names; what is not in it is long
-KINDS={m:k for k,l in KINDS.items() for m in l.split()}
+def ingot(s): prism(s,bar_at(16,20.6),24.6,11.4,8.2,(1.2,1))
+def ingot_side(s):
+    """The same bar on its long side, with its foot towards us."""
+    at=bar_at(16,20.6); a,b,c,d=(at(x*10.5,4.9,z) for x,z in ((-1,12.5),(1,12.5),(1,0),(-1,0))); e,f,g=(at(x*9.3,-4.9,z) for x,z in ((-1,10.5),(1,10.5),(-1,0)))
+    poly(s,[e,a,d,g],.12); poly(s,[a,b,c,d],-.24); poly(s,[e,f,b,a],.5); line(s,[e,a,b],.95,.9); line(s,[a,d],.52,.6)
+def lies(look,name):
+    """What to draw for a picture of a set: GregTech's ingots of these sets lie on their side."""
+    return name.replace('ingot','ingot_side') if look in ('shiny','rough','meta_null') else name
 def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6,(.5,.4)); prism(s,at,23.6,10.6,7.6,(.9,.8),7.6); line(s,[at(-11.9,-5.4,7.6),at(-11.9,5.4,7.6),at(11.9,5.4,7.6)],-1.2,1.1)
 def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z=z,tones=(.36,-.05,-.5)) for z in up]
 def plate_dense(s):
@@ -205,7 +196,7 @@ def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875
 STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
 def dust(s): heap(s,((5,7),(4,8),(3,9),(2,9),(2,10),(1,11),(0,11),(0,12),(0,12),(1,11)),2,3,5)
 def dust_small(s): heap(s,((1,3),(0,4),(0,4),(1,4)),2,9,105); heap(s,((3,5),(2,6),(1,7),(0,7),(0,8),(1,7)),6,6,205)
-SHAPES=dict(ingot_double=ingots,nugget=lambda s:prism(s,bar_at(16,18.9),10.5,7.6,5.6,(1.5,1.3)),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
+SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:prism(s,bar_at(16,18.9),10.5,7.6,5.6,(1.5,1.3)),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
     rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     dust=dust,dust_impure=dust,dust_pure=dust,dust_small=dust_small,dust_tiny=lambda s:heap(s,((2,4),(1,5),(0,6),(0,6),(1,5)),5,6,305),
@@ -215,7 +206,6 @@ SHAPES=dict(ingot_double=ingots,nugget=lambda s:prism(s,bar_at(16,18.9),10.5,7.6
     tool_head_buzz_saw=lambda s:saw(s,16,14.4,11.8,2.6),tool_head_chainsaw=lambda s:(bar(s,8,24,25,7,lambda l:11+1.3*(l%3<1.4),False,lambda q,l:-.5 if abs(q)>.7 else 0),bar(s,10,22,23,9,1.6,False,lambda q,l:-.9)),tool_head_drill=lambda s:(bar(s,6,26,12,20,7,False),bar(s,11,21,29.5,2.5,lambda l:max(.5,15-l*.56),False,lambda q,l:.75*math.sin((l+q*2.4)*TAU/4.6)-.1)),
     tool_head_screwdriver=lambda s:(bar(s,5,27,24,8,3.6,False),poly(s,[(22,7),(27,2),(30,5),(25,10)],.3)),tool_head_wirecutter=lambda s:(poly(s,[(12,18),(19,5),(23,1),(24,6),(18,20)],.35),poly(s,[(14,21),(27,14),(31,10),(26,9),(13,15)],-.05),relief(s,.5),disc(s,14.5,18.5,4.4,lambda m,a,w:-.7 if m<1.4 else .3+.4*w)),
     tool_head_wrench=lambda s:(bar(s,6,26,17,15,5.6,False),(h:={}),crescent(h),relief(h,.7),s.update(h)))
-SHAPES|={n+hot:f for n,f in INGOTS.items() for hot in ('','_hot')}
 @functools.lru_cache(None)
 def shape(name,look):
     s={}; (GEMS.get(look,GEMS['dull']) if name=='gem' else SHAPES[name])(s); return {q:f for q,f in s.items() if 0<=q[0]<ALL and 0<=q[1]<ALL}
@@ -293,7 +283,7 @@ ORES=dict(dull='metal',rough='metal',diamond='gem',quartz='shard',lignite='seam'
 SETS={*LOOK,*GEMS,'opal'}
 def has(n): return n.replace('_secondary','').removesuffix('_overlay') in ('gem','magnetic',*SHAPES)
 #  Minecraft's and AE2's own of these, which stand beside GregTech's in every chest: a shape, its look and the two colours GregTech gives the material
-OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot_wide','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
+OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
         iron_nugget=('nugget','metallic',(232,234,238),(120,126,142)),gold_nugget=('nugget','shiny',(253,228,82),(224,96,34)),raw_iron=('raw_ore','rough',(222,180,150),(140,90,66)),raw_gold=('raw_ore','shiny',(250,206,74),(206,104,30)),raw_copper=('raw_ore','rough',(222,122,88),(74,132,104)),
         redstone=('dust','shiny',(232,22,14),(92,0,4)),glowstone_dust=('dust','shiny',(255,204,96),(206,117,51)),gunpowder=('dust','dull',(126,126,130),(56,56,62)),sugar=('dust','fine',(246,248,252),(170,178,196)),blaze_powder=('dust','shiny',(255,190,40),(226,90,10)),bone_meal=('dust','fine',(240,238,222),(168,160,136)),
         diamond=('gem','diamond',(150,244,236),(30,150,170)),emerald=('gem','emerald',(40,226,106),(0,96,40)),quartz=('gem','quartz',(244,236,228),(196,160,150)),amethyst_shard=('gem','certus',(192,140,244),(104,60,170)),lapis_lazuli=('gem','lapis',(62,104,226),(20,44,140)),coal=('gem','lignite',(76,80,90),(18,18,24)),charcoal=('gem','lignite',(104,92,76),(34,28,20)),flint=('gem','flint',(88,90,96),(30,30,36)),

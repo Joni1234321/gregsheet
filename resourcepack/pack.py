@@ -1018,21 +1018,12 @@ def pack(name,text):
     for n in ns:
         m=re.fullmatch(r'assets/gtceu/textures/item/material_sets/(\w+)/(\w+)\.png',n)
         if not m or m[1] not in materials.SETS or not materials.has(m[2]): continue
-        i=materials.material(m[1],m[2])
+        i=materials.material(m[1],materials.lies(m[1],m[2]))
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
         else: put(n,i)
     for n,i in (materials.own()|buckets.buckets()).items(): put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
     put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
-    # alloys are wide and what is no metal is short: GregTech has one picture for a whole set, so these ingots get a model each
-    swelling=lambda i:film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)])
-    known=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../dev/pack-preview/materials.json'),encoding='utf8'))['materials']; drawn=set()
-    for m,kind in materials.KINDS.items():
-        look=known[m][0]; look={'magic':'metallic','crystal':'shiny'}.get(look,look)
-        f=f'ingots/{kind}_{look}'; parts=['','_secondary','_overlay']+['_hot_overlay']*('hot' in known[m][3].split())
-        for q in parts:
-            if f+q not in drawn: drawn.add(f+q); i=materials.material(look,f'ingot_{kind}{q}'); put(f'{I_}{f}{q}.png',*(swelling(i),moves(5,True)) if look=='radioactive' and q=='_secondary' else (i,))
-        for name,l in ((m,parts[:3]),('hot_'+m,parts))[:len(parts)-2]: z.writestr(f'assets/gtceu/models/item/{name}_ingot.json',json.dumps({'parent':'item/generated','textures':{f'layer{k}':f'gtceu:item/{f}{q}' for k,q in enumerate(l)}}))
     # Monifactory's own sets: two are greys to tint like GregTech's, the others move in colours of their own
     own_sets='gtceu/textures/item/material_sets/'
     for s,look in (('magic','metallic'),('crystal','shiny')):
@@ -1040,7 +1031,7 @@ def pack(name,text):
             if n.endswith('.png') and materials.has(n[:-4]): put(f'assets/{own_sets}{s}/{n}',materials.material(look,n[:-4]))
     for s in ('infinity','meta_null','monium','necrosiderite','omnium'):
         for n in ('ingot','ingot_hot','nugget'):
-            if os.path.exists(f:=os.path.join(KUBE,own_sets,s,n+'.png')): i=Image.open(f).convert('RGBA'); put(f'assets/{own_sets}{s}/{n}.png',film(materials.shimmer([i.crop((0,y,16,y+16)) for y in range(0,i.height,16)],n)),json.load(open(f+'.mcmeta',encoding='utf8')))
+            if os.path.exists(f:=os.path.join(KUBE,own_sets,s,n+'.png')): i=Image.open(f).convert('RGBA'); put(f'assets/{own_sets}{s}/{n}.png',film(materials.shimmer([i.crop((0,y,16,y+16)) for y in range(0,i.height,16)],materials.lies(s,n))),json.load(open(f+'.mcmeta',encoding='utf8')))
     z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))
     for n,i in {**tools.handles(hull),**tools.heads()}.items():
         if f'{I_}tools/{n}.png' in have or n[7:] in tools.POLES: put(f'{I_}tools/{n}.png',i)

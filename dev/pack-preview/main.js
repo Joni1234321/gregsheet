@@ -5,7 +5,7 @@ import { Painter, buildWorld, drawWorld, sceneList, startCamera } from "./world.
 import { drawScreen, drawHotbar, drawPictures, drawItem, drawPicture, screenList } from "./screens.js";
 import { pipeItems } from "./pipes.js";
 import { readRecipes, findRecipes, kindList, drawRecipes } from "./recipes.js";
-import { groupItems, setShapes } from "./groups.js";
+import { groupItems } from "./groups.js";
 import { Sheet, itemSheet, chestSheet, chestList } from "./sheets.js";
 
 const $ = (id) => document.getElementById(id);
@@ -264,7 +264,6 @@ async function usePacks() {
     assets = { before: new Assets(""), after: new Assets(ticked) };
     if (!shot) { localStorage.setItem("packs", ticked); }
     catalog = await (await fetch("/api/catalog?packs=" + ticked)).json();
-    setShapes(catalog.shapes);
     const own = new Set(catalog.items);
     // What is made of a material has no model of its own, but one many materials share. Pipes are drawn by Gregsheet, from the pack's own pictures.
     const made = materialItems().filter((id) => !own.has(id));
