@@ -1025,6 +1025,8 @@ def pack(name,text):
         i=materials.material(m[1],materials.lies(m[1],m[2]))
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,swell(i),moves(5,True))
         else: put(n,i)
+    for s,n in itertools.product(('dull','metallic','fine','rough','quartz'),('dust','dust_small','dust_tiny')):   # GregTech gives the dust of these no third layer, for the lightest grains
+        at=f'gtceu:item/material_sets/{s}/{n}'; put(f'assets/gtceu/textures/item/material_sets/{s}/{n}_overlay.png',materials.material(s,n+'_overlay')); z.writestr(f'assets/gtceu/models/item/material_sets/{s}/{n}.json',json.dumps({'parent':'item/generated','textures':{'layer0':at,'layer1':at+'_secondary','layer2':at+'_overlay'}}))
     for n,i in (materials.own()|buckets.buckets()).items(): put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
     put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
