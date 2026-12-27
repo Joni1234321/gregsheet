@@ -235,7 +235,7 @@ function catalog(ids) {
             if (block) { looks.add(block); }
             if (folder === "models/item" && ending === "json" && !file.includes("/") && space !== "forge") {
                 items.add(`${space}:${file}`);
-                // The shape Greg Pictures gives an ingot is in the name of its picture: ingots/steel_shiny.
+                // The shape Greg Pictures gives an ingot is in the name of its picture: ingots/wide_shiny.
                 if (layer.kind === "pack" && space === "gtceu" && file.endsWith("_ingot")) { shapes[`${space}:${file}`] ??= /item\/ingots\/([a-z]+)_/.exec(layer.get(name.slice(layer.prefix.length)))?.[1]; }
             }
             else if (folder === "models/item" && space === "gtceu") { looks.add("item/" + file); }

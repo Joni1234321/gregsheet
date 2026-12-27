@@ -10,8 +10,8 @@ const STEPS = [...TIERS, "basic", "advanced", "elite", "ultimate", "epic", "wood
 const EXAMPLES = ["copper", "steel", "ruby", "rubber", "tungsten_steel", "bronze", "wood", "treated_wood"];
 /** What is shown in every tier. */
 const ALL_TIERS = /^((electric_(motor|piston|pump)|conveyor_module|robot_arm|sensor|emitter|field_generator|fluid_regulator)|(.*battery.*|solar_panel|lapotronic|universal_circuit)|(macerator|transformer_1a|machine_hull|fusion_reactor|hermetic_casing|voltage_coil))$/;
-/** What an ingot is, by the shape Greg Pictures gives it. */
-const INGOTS = { "": "Ingots", steel: "Ingots: Steels", alloy: "Ingots: Alloys", precious: "Ingots: Precious Metals", radioactive: "Ingots: Radioactive", superconductor: "Ingots: Superconductors", plastic: "Ingots: Plastics and Rubber", compound: "Ingots: Hard Compounds", special: "Ingots: The Rarest" };
+/** What an ingot is, by how Greg Pictures stretches it. */
+const INGOTS = { "": "Ingots: Pure Metals", wide: "Ingots: Alloys", short: "Ingots: Plastics and Compounds" };
 const [SHAPES, KINDS, ORES, TOOLS, PIPES, REST] = ["Materials: Every Shape", "Gems: Every Kind", "Ores in the Ground", "Tools", "Pipes, Cables and Wires", "Everything Else"];
 
 /** In the order they are shown. The first that fits an id takes it. */
