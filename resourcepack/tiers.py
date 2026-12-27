@@ -305,25 +305,6 @@ def battery(c,t,q,shape,size,inner,charge):
 CHIPS=dict(ulpic=(1,'p',(104,150,96)),lpic=(2,'p',(120,190,226)),mpic=(3,'p',(255,146,50)),hpic=(4,'p',(255,214,60)),uhpic=(5,'p',(178,92,250)),simple_soc=(1,'s',(120,180,120)),soc=(2,'s',(70,200,190)),advanced_soc=(3,'s',(70,130,240)),highly_advanced_soc=(4,'s',(220,80,220)),
     cpu=(2,'c',(90,210,110)),nano_cpu=(3,'c',(60,140,240)),qbit_cpu=(4,'c',(160,80,230)),ram=(3,'m',(230,190,80)),nand_memory=(3,'m',(214,120,80)),nor_memory=(3,'m',(200,90,110)),ilc=(1,'l',(150,158,172)))
 CHIPS2=dict(uxpic=(6,'p',(255,92,64)),quantum_soc=(6,'s',(120,110,255)),multidimensional_cpu=(6,'c',(240,70,200)),hyperdynamic_ram=(5,'m',(255,226,110)))   # Monifactory's own
-def chip(much,what,c,on=True):
-    """A chip: the sign says what it is for, and the better it is, the more legs it has."""
-    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); legs=much+1; w=4 if legs<6 else 3; k=lit(c,-.62)
-    for z in range(legs): p=16-(legs*w-w+2)//2+z*w; d.rectangle((p,2,p+1,29),fill=(246,204,90)); what!='m' and d.rectangle((2,p,29,p+1),fill=(246,204,90))
-    d.rectangle((5,5,26,26),fill=(40,43,51)); d.line((5,5,26,5),fill=(84,89,101)); d.line((5,5,5,26),fill=(64,68,78)); d.line((5,26,26,26),fill=(22,24,29)); d.line((26,5,26,26),fill=(27,29,35)); d.point((7,7),fill=WHITE)
-    c=c if on else mix(c,(70,74,84),.7); d.rectangle((9,9,22,22),fill=c); d.line((9,9,22,9),fill=lit(c,.45)); d.line((9,9,9,22),fill=lit(c,.25)); d.line((9,22,22,22),fill=lit(c,-.35)); d.line((22,9,22,22),fill=lit(c,-.25))
-    if what=='p': d.polygon(((17,10),(12,16),(15,16),(13,21),(19,14),(16,14),(18,10)),fill=k)
-    elif what=='c': d.rectangle((12,12,19,19),outline=k); d.rectangle((14,14,17,17),fill=k)
-    elif what=='l': d.polygon(((13,12),(18,15),(18,16),(13,19)),fill=k); d.line((11,15,19,15),fill=k); d.line((11,16,20,16),fill=k)
-    else: [d.rectangle(z,fill=k) for z in (((11,11,15,15),(17,11,20,13),(17,15,20,20),(11,17,15,20)) if what=='s' else [(11,y,20,y+1) for y in (11,14,17,20)])]
-    return edged(i)
-def wafer(c,much=0,on=True):
-    """A wafer in the colour of its chips, cut into smaller squares the better they are; a bare one has none yet."""
-    i=Image.new('RGBA',(32,32)); s=(0,8,6,5,4,4,3)[much]; c=c if on else mix(c,(70,74,84),.7)
-    for y in range(29):
-        for x in range(32):
-            m=math.hypot(x-15.5,y-15.5)
-            if m<14.6: i.putpixel((x,y),(lit(c if not s else (120,126,140),.45 if x+y<31 else -.25) if m>13 else lit(c,-.55) if s and 0 in ((x-1)%s,(y-1)%s) else lit(c,.25-.02*(x+y-16)+(.3 if (x-y)%19<3 else 0)))+(255,))
-    return edged(i)
 GOLD=(246,204,90)
 # transformers, battery buffers and chargers: their moving inside is the same for every tier, and this lies still on top of it. Its corner stays free for the amps
 def wire(n,q): return COPPER if n<6 else GOLD if n==6 else shine(q)

@@ -2,7 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageChops,ImageDraw,ImageFilter
 from tiers import *
-import casings,circuits,goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
+import casings,circuits,electronics,goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
 HEAT,CHEM,FLUID,SPLIT,BUILD,METAL,CRUSH=(255,138,40),(72,214,110),(64,196,255),(232,110,255),(110,150,255),(255,208,64),(255,92,80)
@@ -861,17 +861,17 @@ def pack(name,text):
     for k,n in enumerate(('universal','extradimensional'),2): put(f'{U}component/{n}_navigator.png',film([goods.navigator(k,f) for f in range(8)]),moves(5))
     for k,n in enumerate(('','hadal_')): put(f'{U}component/{n}warp_engine.png',film([goods.warp_engine(k,f) for f in range(8)]),moves(3))
     # electronic parts, Fluid Cells, crystals, data, gear, Monifactory's money and the upgrades of its drawers
-    for n in goods.KINDS:
-        for k,f in enumerate((I_,I_+'smd_',I_+'advanced_smd_',item_at('kubejs:item/circuits/component/smd/complex/')[:-4])): put(f'{f}{n}.png',goods.electronic(n,k))
+    for n in electronics.KINDS:
+        for k,f in enumerate((I_,I_+'smd_',I_+'advanced_smd_',item_at('kubejs:item/circuits/component/smd/complex/')[:-4])): put(f'{f}{n}.png',electronics.electronic(n,k))
     held='assets/gtceu/models/item/'
     for n in goods.CELLS:
         for k,i in zip(('base','overlay','cover'),goods.fluid_cell(n)): put(f'{I_}{n}/{k}.png',i)
         j=json.loads(G.read(f'{held}{n}.json')); j['textures']['cover']=f'gtceu:item/{n}/cover'; z.writestr(f'{held}{n}.json',json.dumps({**j,'cover_is_mask':False}))
-    for k,n in enumerate(('silicon','phosphorus','naquadah','neutronium')): put(f'{I_}{n}_boule.png',goods.boule(rich(mean(G.read(f'{I_}{n}_wafer.png'),.3)),k))
-    f=item_at('kubejs:item/circuits/component/wafer/null_boule/')[:-4]; put(f+'boule.png',goods.boule((62,34,92),4)); put(f+'wafer.png',wafer((62,34,92)))
-    for n,looks in goods.CRYSTALS.items(): put(f'{I_}{n}.png',goods.crystal(*looks))
-    put(I_+'raw_crystal_chip_parts.png',goods.shards(goods.CRYSTALS['raw_crystal_chip'][1]))
-    for k,n in enumerate(('stick','orb','module')): put(f'{I_}data_{n}.png',goods.memory(k))
+    for n,c in electronics.STUFF.items():
+        a,b=(f'{I_}{n}_boule.png',f'{I_}{n}_wafer.png') if n!='null' else (item_at(f'kubejs:item/circuits/component/wafer/null_boule/{k}') for k in ('boule','wafer')); put(a,electronics.boule(c)); put(b,electronics.wafer(c))
+    for n,looks in electronics.CRYSTALS.items(): put(f'{I_}{n}.png',electronics.crystal(*looks))
+    put(I_+'raw_crystal_chip_parts.png',electronics.shards())
+    for k,n in enumerate(('stick','orb','module')): put(f'{I_}data_{n}.png',electronics.memory(k))
     for k,i in zip(('base','overlay'),goods.jetpack(0)): put(f'{I_}liquid_fuel_jetpack/{k}.png',i)
     n=held+'liquid_fuel_jetpack.json'; j=json.loads(G.read(n)); del j['textures']['cover']; z.writestr(n,json.dumps(j))
     for k in range(8): put(f'{I_}electric_jetpack/{k+1}.png',goods.jetpack(1,k)[0])
@@ -999,10 +999,9 @@ def pack(name,text):
     for n,(t,*looks) in BATTERIES.items():
         for k in range(8): put(f'{I_}{n}/{k+1}.png',battery(hull(t),t,LABEL[t],*looks,k))
     for k,t in enumerate(TIERS[1:9]): put(f'{I_}{t.lower()}_battery_hull.png',battery(hull(t),t,LABEL[t],'cell',(0,1,2,0,1,2,1,2)[k],None,0))
-    for n,(much,what,c) in CHIPS.items(): put(f"{I_}{n}{'' if n.endswith('soc') else '_chip'}.png",chip(much,what,c)); put(f'{I_}{n}_wafer.png',wafer(c,much))
-    for n in ('silicon','phosphorus','naquadah','neutronium'): put(f'{I_}{n}_wafer.png',wafer(rich(mean(G.read(f'{I_}{n}_wafer.png'),.3))))
+    for n,(much,what,c) in CHIPS.items(): s=electronics.stuff(n); put(f"{I_}{n}{'' if n.endswith('soc') else '_chip'}.png",electronics.chip(s,much,what,c)); put(f'{I_}{n}_wafer.png',electronics.wafer(s,c,much))
     for n,(much,what,c) in CHIPS2.items():   # as they come from the machine they are dull
-        for k,i in (('chip',chip(much,what,c)),('wafer',wafer(c,much)),('chip_base',chip(much,what,c,False)),('wafer_base',wafer(c,much,False))):
+        for k,i in ((k+('' if on else '_base'),i) for s in (electronics.stuff(n),) for on in (True,False) for k,i in (('chip',electronics.chip(s,much,what,c,on)),('wafer',electronics.wafer(s,c,much,on)))):
             f=f'kubejs/textures/item/circuits/component/wafer/{n}/{k}.png'
             if os.path.exists(os.path.join(KUBE,f)): put('assets/'+f,i)
     for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))

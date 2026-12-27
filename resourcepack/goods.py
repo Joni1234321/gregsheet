@@ -117,29 +117,6 @@ def warp_engine(n,k=0):
     i=new(); d=ImageDraw.Draw(i); c=((168,174,188),(70,76,90))[n]; q=((110,232,255),(40,190,190))[n]
     for s,(x,y) in enumerate(((5,4),(3,12),(6,20))): rbox(d,x,y,31-x,y+6,lit(c,-.1*s),.45); d.rectangle((x+3,y+2,28-x,y+4),fill=(24,28,36)); [d.rectangle((z,y+2,z+1,y+4),fill=lit(q,.45*math.cos(TAU*((z-x)/12-k/8+s/3)))) for z in range(x+3,28-x,3)]
     d.polygon(((9,27),(22,27),(20,30),(11,30)),fill=q); d.line((12,27,19,27),fill=WHITE); d.rectangle((13,1,18,3),fill=lit(c,.2)); return edged(i)
-KINDS=dict(resistor=(222,190,140),capacitor=(80,150,230),diode=(214,70,62),inductor=(216,122,60),transistor=(64,68,80))
-def electronic(kind,grade):
-    """The kind keeps its colour and shape; the grade shows in its ends: wire, silver, gold, and light on a board of its own."""
-    i=new(); d=ImageDraw.Draw(i); q=KINDS[kind]; end=((186,192,202),(214,220,230),GOLD,(110,190,255))[grade]; bands=((190,60,50),(70,170,80),(60,60,70))
-    if grade==0:
-        [d.rectangle((x,21,x+1,30),fill=end) for x in ((9,15,21) if kind=='transistor' else (9,21))]
-        if kind=='resistor': d.rounded_rectangle((4,11,27,21),4,fill=q); d.line((7,12,24,12),fill=lit(q,.5)); d.line((7,20,24,20),fill=lit(q,-.35)); [d.rectangle((x,11,x+2,21),fill=c) for x,c in zip((8,13,18,23),(*bands,GOLD))]
-        elif kind=='capacitor': [d.line((x,4,x,22),fill=lit(q,.55*math.cos((x-8)/5-.7)-.12)) for x in range(8,24)]; d.ellipse((8,2,23,7),fill=(206,214,226)); d.line((12,4,19,5),fill=(130,138,152)); d.rectangle((20,8,22,21),fill=(230,236,244))
-        elif kind=='diode': d.rounded_rectangle((5,11,26,21),3,fill=q); d.line((7,12,24,12),fill=lit(q,.5)); d.line((7,20,24,20),fill=lit(q,-.4)); d.rectangle((20,11,22,21),fill=(232,236,242))
-        elif kind=='inductor': d.rectangle((4,14,27,18),fill=(90,94,106)); [d.line((x+z,9,x+z,22),fill=lit(q,(.4,.1,-.25)[z])) for x in range(6,25,4) for z in range(3)]
-        else: d.rounded_rectangle((7,6,24,22),5,fill=q); d.rectangle((7,14,24,22),fill=q); d.line((10,6,21,6),fill=lit(q,.4)); d.rectangle((10,12,21,17),fill=lit(q,.14)); d.line((12,14,19,14),fill=(220,226,234))
-        return edged(i)
-    a,b=(9,23) if grade<3 else (8,24); legs=kind=='transistor'; body=((48,52,62) if grade<3 else (34,44,92)) if kind in ('diode','transistor') else q
-    if grade==3: d.rounded_rectangle((2,4,29,27),3,fill=(28,34,74)); [d.point((x,y),fill=end) for x in (4,27) for y in (6,25)]
-    for x,u in ((3,8),(23,28)): [rbox(d,x,y,u,y+4 if legs else b,end,.45) for y in ((a,b-4) if legs else (a,))]
-    if legs and grade>1: rbox(d,3,14,8,18,end,.45)
-    rbox(d,8,a,23,b,body)
-    if kind=='resistor': [d.rectangle((x,a+1,x+1,b-1),fill=c) for x,c in list(zip((10,14,18,21),(*bands,end)))[:grade+1]]
-    elif kind=='capacitor': d.ellipse((10,10,21,21),fill=lit(q,-.4)); d.ellipse((11,11,20,20),fill=(206,214,226)); grade>1 and d.ellipse((13,13,18,18),fill=end); d.line((13,13,15,12),fill=WHITE)
-    elif kind=='diode': [d.polygon(((x,11),(x+5,15.5),(x,20)),fill=q) for x in ((12,) if grade<3 else (10,15))]; d.rectangle((18 if grade<3 else 21,11,19 if grade<3 else 21,20),fill=end if grade>1 else (232,236,242))
-    elif kind=='inductor': d.rectangle((9,a+1,22,b-1),fill=(48,52,62)); s=(4,3,2)[grade-1]; [(d.line((x,a+2,x,b-2),fill=lit(q,.3)),d.line((x+1,a+2,x+1,b-2),fill=lit(q,-.25))) for x in range(10,22,s+(s==2))]
-    else: rbox(d,12,12,19,19,((110,116,130),GOLD,(110,190,255))[grade-1]); grade>1 and d.rectangle((14,14,17,17),fill=(30,33,40))
-    return edged(i)
 # Fluid Cells: metal, how good it is
 CELLS=dict(fluid_cell=((170,176,188),0),universal_fluid_cell=((206,212,222),0),steel_fluid_cell=((134,140,152),1),aluminium_fluid_cell=((120,178,214),2),stainless_steel_fluid_cell=((214,218,232),3),titanium_fluid_cell=((214,150,214),4),tungsten_steel_fluid_cell=((96,112,170),5))
 def fluid_cell(name):
@@ -154,36 +131,6 @@ def fluid_cell(name):
     rim,hole=new(),new(); shape(ImageDraw.Draw(rim),1); shape(ImageDraw.Draw(hole),0); shape(f,0); i.paste((26,28,34,255),(0,0),rim); i.paste((18,22,30,255),(0,0),hole)
     x=11 if name[0]=='u' else 16-g; s.line((x,a+2,x,b-2),fill=(255,255,255,120)); s.line((x+1,a+1,x+1,a+3),fill=(255,255,255,90)); [s.point((14+g if name[0]!='u' else 19,y),fill=(255,255,255,170)) for y in range(b-2,a+1,-3)]
     return edged(i),fluid,cover
-def boule(c,n):
-    i=new(); p=i.load(); h=5+n
-    for x in range(16-h,16+h):
-        f=.55*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.18
-        for y in range(3+round(abs((x-15.5)/h)**1.6*(6-n*.4)),30): p[x,y]=lit(c,f+(.12 if (y-x//3)%6==0 else 0)-(.2 if y>27 else 0))+(255,)
-    ImageDraw.Draw(i).line((18-h,10,18-h,24),fill=lit(c,.75)); return edged(i)
-CRYSTALS=dict(raw_crystal_chip=(0,(110,226,120)),engraved_crystal_chip=(1,(110,226,120)),engraved_lapotron_crystal_chip=(1,(90,150,255)),crystal_cpu=(2,(110,226,120)),crystal_soc=(3,(110,150,255)))
-def crystal(n,c):
-    """Raw, carved, then mounted as a processor and as a system."""
-    i=new(); d=ImageDraw.Draw(i); k=lit(c,-.6); s=9 if n<2 else 7; r=s*.55
-    if n>1: [(d.rectangle((x,2,x+1,29),fill=GOLD),d.rectangle((2,x,29,x+1),fill=GOLD)) for x in ((8,13,18,23) if n==2 else (6,10,14,18,22,25))]; rbox(d,5,5,26,26,(40,43,51))
-    ring=[(15.5+x*s,15.5+y*s) for x,y in ((-1,-.45),(-.45,-1),(.45,-1),(1,-.45),(1,.45),(.45,1),(-.45,1),(-1,.45))]; [d.polygon((ring[z],ring[(z+1)%8],(15.5,15.5)),fill=lit(c,(.35,.55,.2,-.05,-.3,-.45,-.25,.1)[z])) for z in range(8)]
-    d.rectangle((15.5-r,15.5-r,15.5+r,15.5+r),fill=c); d.line((15.5-r,15.5-r,15.5+r,15.5-r),fill=lit(c,.5))
-    if n: d.rectangle((13,13,18,18),outline=k); [d.line(z,fill=k) for z in ((10,15,12,15),(19,16,21,16),(15,10,15,12),(16,19,16,21))]
-    if n>1: d.rectangle((15,15,16,16),fill=WHITE)
-    return edged(i)
-def shards(c):
-    """What is left of a crystal that broke."""
-    i=new(); d=ImageDraw.Draw(i)
-    for x,y,s in ((9,12,6),(21,10,5),(15,22,7),(25,22,4),(5,24,3)): d.polygon(((x,y-s),(x+s*.6,y),(x+s*.1,y+s*.8),(x-s*.6,y+s*.2)),fill=c); d.polygon(((x,y-s),(x-s*.6,y+s*.2),(x,y)),fill=lit(c,.5)); d.polygon(((x+s*.6,y),(x+s*.1,y+s*.8),(x,y)),fill=lit(c,-.35))
-    return edged(i)
-def memory(n):
-    """Data Stick, Data Orb and Data Module: 2, 6 and 12 blocks of memory."""
-    i=new(); d=ImageDraw.Draw(i); q=(90,232,140)
-    if n==0: rbox(d,10,8,21,29,(52,110,74)); rbox(d,12,2,19,8,(206,212,222),.4); [d.rectangle((x,4,x,5),fill=(60,64,74)) for x in (14,17)]; [(rbox(d,12,y,19,y+5,(40,43,51)),d.point((13,y+1),fill=q)) for y in (11,19)]
-    elif n==1:
-        [i.putpixel((x,y),lit(GOLD if math.hypot(x-15.5,y-15.5)>12 else (52,110,74),-(x+y-31)/34)+(255,)) for x in range(32) for y in range(32) if math.hypot(x-15.5,y-15.5)<14]
-        [rbox(d,x,y,x+4,y+4,(40,43,51)) for x,y in ((8,8),(14,6),(20,8),(8,19),(14,21),(20,19))]; d.ellipse((12.5,12.5,18.5,18.5),fill=q); d.ellipse((13.5,13.5,15.5,15.5),fill=WHITE)
-    else: rbox(d,2,3,29,28,(92,70,160)); d.rectangle((5,6,26,25),fill=(28,26,46)); [(rbox(d,6+x*5,7+y*6,9+x*5,11+y*6,(120,96,214),.4),d.point((8+x*5,9+y*6),fill=(150,250,255))) for x in range(4) for y in range(3)]; [d.rectangle((x,28,x+1,30),fill=GOLD) for x in range(4,28,4)]
-    return edged(i)
 def jetpack(n,charge=None):
     """Liquid fuel in glass, electric with its charge of 7 between the tanks, and advanced. The first also as where its fuel goes."""
     i,fuel=new(),new(); d=ImageDraw.Draw(i); c=((150,96,60),(140,146,160),(226,232,242))[n]; q=((255,150,50),(255,206,60),(110,220,255))[n]; h=(4,5,6)[n]
