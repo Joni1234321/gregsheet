@@ -66,6 +66,9 @@ def bar(s,x,y,u,v,w,cap=True,f=None,face=None,k=.4):
             q=t/R; z=math.sqrt(1-q*q)
             if cap and ((l-L)/(R*k))**2+q*q<=1: m=math.hypot((l-L)/(R*k),q); s[i,j]=face(m,math.atan2(q,(l-L)/(R*k))/TAU%1) if face else e+(.35 if m>.8 else 0)
             elif -R*k*z<=l<=L+(0 if cap else R*k*z): d=(W(min(L,l+.2))-W(max(0,l-.2)))/.8; s[i,j]=light(-Y*q-X*d,-X*q+Y*d,z)+(f(q,l) if f else 0)
+def rod(s,x,y,u,v,w):
+    """A round bar with the light of an ingot: a glare near its lower end, and darker towards the other."""
+    L=math.hypot(u-x,v-y); bar(s,x,y,u,v,w,f=lambda q,l:.45*(1-ease(0,.24,abs(l/L-.26)))*(1-q*q)-.35*ease(.3,1,l/L)-.1)
 def disc(s,x,y,r,f,hole=0,flat=1.0):
     """f(distance, angle from 0 to 1, way to the light) gives the light, or None for a gap."""
     for j,b in PTS:
@@ -107,6 +110,8 @@ def face(s,p,q,r,f):
     a,b,c,d=q[0]-p[0],q[1]-p[1],r[0]-p[0],r[1]-p[1]; k=a*d-b*c; poly(s,[p,q,(q[0]+c,q[1]+d),r],(lambda x,y:f(((x-p[0])*d-(y-p[1])*c)/k,((y-p[1])*a-(x-p[0])*b)/k)) if callable(f) else f)
 #  How light falls on a bar of metal, on its top, its left end and its long side: a glare near the left end that bends over the edge, and away from it every side gets darker, to nearly black under the far end
 SHEEN=(lambda u,v:.4-.55*ease(.2,1.05,u)+.5*(1-ease(0,.4,abs(u+.25*v-.36))),lambda u,v:.42-.85*v,lambda u,v:-.05-.62*ease(0,1,v)-.3*u+.27*(1-ease(0,.3,abs(u-.2*v-.22)))*(1-v))
+#  The same on a sheet that lies on its corner: the glare runs across it, and its two sides are darker than the top
+SHEET=(lambda u,v:.3-.5*ease(.8,2,u+v)+.5*(1-ease(0,.42,abs(u+v-.62))),lambda u,v:.12-.4*v-.1*u,lambda u,v:-.32-.3*v-.25*u)
 def prism(s,at,a,b,h,z=0,tones=SHEEN,corner=.65):
     """A bar, a long, b wide and h high: its top, its left end and its long side have a tone each, or light that falls off, and the edge between them is light. at(along, across, up) is where a point of it lies."""
     a/=2; b/=2; T=[at(x*a,y*b,z+h) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]; D=[at(-a,y*b,z) for y in (-1,1)]
@@ -136,14 +141,14 @@ def lies(look,name):
     """What to draw for a picture of a set: GregTech's ingots of these sets lie on their side."""
     return name.replace('ingot','ingot_side') if look in ('shiny','rough','meta_null') else name
 def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6); prism(s,at,24.6,11.4,7.6,7.6); line(s,[at(-12.3,-5.7,7.6),at(-12.3,5.7,7.6),at(12.3,5.7,7.6)],-1.2,1.1)
-def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z,(.36,-.05,-.5),.35) for z in up]
+def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z,SHEET,.35) for z in up]
 def plate_dense(s):
     """A block with a rivet in each corner."""
     plates(s,20.4,8.2,0); oval=lambda x,y,r:[(x+r*1.44*math.cos(t),y+r*.88*math.sin(t)) for t in ring(16)]
     for a,b in ((-1,-1),(1,-1),(-1,1),(1,1)): x,y=flat_at(20.4)(a*5.7,b*5.7,8.2); poly(s,oval(x+.35,y+.25,1.15),-.6); poly(s,oval(x,y,1),1)
 def gear(s,R,r,hole,x,y):
-    """Eight teeth and a hole: one tone, with a light edge up on the left. More is too much for a slot."""
-    f={}; poly(f,[(15.2+m*math.cos(t),15+m*math.sin(t)) for k in range(8) for a,m in ((-.32,r),(-.2,R),(.2,R),(.32,r)) for t in (TAU*(k+a)/8-TAU/4,)],.2); f={q:v for q,v in f.items() if math.hypot((q[0]+.5)/K-15.7,(q[1]+.5)/K-15.5)>=hole}
+    """Eight teeth and a hole: a light edge up on the left, a glare across it and a dark far side. More is too much for a slot."""
+    f={}; poly(f,[(15.2+m*math.cos(t),15+m*math.sin(t)) for k in range(8) for a,m in ((-.32,r),(-.2,R),(.2,R),(.32,r)) for t in (TAU*(k+a)/8-TAU/4,)],lambda x,y:(lambda d:.16-.42*ease(-.1,1.2,d)+.5*(1-ease(0,.42,abs(d+.42))))((x+y-30.2)/R/1.42)); f={q:v for q,v in f.items() if math.hypot((q[0]+.5)/K-15.7,(q[1]+.5)/K-15.5)>=hole}
     s.update({(i,j):.95 if (i-2,j-2) not in f else -.12 if (i+2,j+2) not in f else v for (i,j),v in f.items()}); thick(s,x,y,-.62)
 def saw(s,n,R,r,hole): disc(s,15.4,15.4,R,lambda m,a,w:.16+.1*w if m<=r else None if (a*n%1)*(R-r)>R-m else .16,hole); relief(s,.55); thick(s,1.3,1.5)
 def ball(s,x,y,R,f,much=.42):
@@ -228,7 +233,7 @@ STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
 def dust(s): heap(s,((5,7),(4,8),(3,9),(2,9),(2,10),(1,11),(0,11),(0,12),(0,12),(1,11)),2,3,5)
 def dust_small(s): heap(s,((1,3),(0,4),(0,4),(1,4)),2,9,105); heap(s,((3,5),(2,6),(1,7),(0,7),(0,8),(1,7)),6,6,205)
 SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
-    rod=lambda s:bar(s,6.5,24.5,24,7,4.8),rod_long=lambda s:bar(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
+    rod=lambda s:rod(s,6.5,24.5,24,7,4.8),rod_long=lambda s:rod(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     dust=dust,dust_impure=dust,dust_pure=dust,dust_small=dust_small,dust_tiny=lambda s:heap(s,((2,4),(1,5),(0,6),(0,6),(1,5)),5,6,305),
     crushed=lambda s:rocks(s,STONES,12,edge=.4),crushed_purified=lambda s:rocks(s,STONES,12,edge=.2),crushed_refined=lambda s:rocks(s,((16,11.4,4.8),(9.8,19.8,5),(22.4,19.8,5),(16.2,23.2,4.4)),9,edge=.2),raw_ore=lambda s:(rock(s,17.4,14.6,11,7,12,.9,.8),rock(s,8.6,23.4,5.4,9,10,.9,.6)),
@@ -245,11 +250,11 @@ def flat(s,look='metallic',tones=True,**k):
     c=LOOK.get(look,(1.1,0))[0]**-.6; return layers({q:c*(next(v for low,v in TONES if f>=low) if tones else f) for q,f in s.items()},look,False,**k)
 @functools.lru_cache(None)
 def looks(name,look):
-    """The layers of a shape. What is metal or stone is flat, but for the light on ingots and nuggets (SHEEN). Gems, lenses and wire shine as they did."""
+    """The layers of a shape. What is metal or stone is flat, but for the light on ingots, nuggets, plates, gears and rods. Gems, lenses and wire shine as they did."""
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
     if name.startswith('dust'): return layers(s,look,False,(0,0))
-    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
+    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil','rod')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
 def dirt(s,seed,more=0):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
     r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
