@@ -71,41 +71,47 @@ def slab(b,p,layers,c,field):
     for i in range(layers):
         for (x,y),(u,v) in sorted(zip(p,p[1:]+p[:1]),key=lambda e:dot((e[0][0]+e[1][0],e[0][1]+e[1][1],0),b.see[2])): m=math.hypot(u-x,v-y); n=((v-y)/m,(x-u)/m,0); dot(n,b.see[2])>.01 and b.face([(x,y,i*th),(u,v,i*th),(u,v,(i+1)*th),(x,y,(i+1)*th)],lit(c if (layers-1-i)%2==0 else lit(c,-.45),b.tone(n)))
     b.face([(x,y,z) for x,y in p],lit(c,.38)); h=1-.72/max(abs(y) for _,y in p); b.face([(x*h,y*h,z) for x,y in p],field); return z
-def wires(b,k,sides,z,s,pitch,trace):
+REACH=(.3,.3,.4,.5,.6,.72,.85)   # how far along the wires the colour gets from ULV to LuV; after that all the way
+def run(b,p,z,w,q,part):
+    """A gold wire from a contact to the chip, whose end at the chip is in the colour q."""
+    b.wire(p,z,GOLD,w); p=p[::-1]; left=part*sum(math.dist(u,v) for u,v in zip(p,p[1:])); o=p[:1]
+    for u,v in zip(p,p[1:]): l=math.dist(u,v); f=min(1,left/(l or 1)); left-=l; f>0 and o.append((u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f))
+    part and b.wire(o,z,q,w)
+def wires(b,k,sides,z,s,pitch,q=None,part=0):
     """From the contacts on its sides to a chip as wide as s: those in the middle of a side run into it, those beside it end in dots, before they meet those of the next side."""
     line=pitch*.42; w=min(.9,pitch*.33)
     for m,n,far,wide,off in sides:
         many=max(1,int(wide/pitch)); at=lambda a,o:(m*a-n*o,n*a+m*o); a=far-1; free=lambda e,o:far-e<min(l-u*at(e,o)[0]-v*at(e,o)[1] for u,v,l,*_ in sides if (u,v)!=(m,n))+pitch*.35
         for i in range(many):
             o=(i-(many-1)/2)*pitch+off; g=abs(o)-s*.4
-            if g<=s*.02 or many==1: b.wire([at(a,o),at(max(abs(o)*.2,s*.3),min(max(o,-s*.4),s*.4))],z,trace,line)
+            if g<=s*.02 or many==1: run(b,[at(a,o),at(max(abs(o)*.2,s*.3),min(max(o,-s*.4),s*.4))],z,line,q,part)
             else:
                 beside=g>s*.2; e=max(0 if beside else s*.56,a-1.6-g*.9)
                 while k in ('square','hexagon','gem','triangle') and beside and e<a and not free(e,o): e+=.1
                 if beside and e>a-.7: continue   # no room for it in this corner
-                if e<a: b.wire([at(a,o),at(e,o)],z,trace,line); beside and b.dot(*at(e,o),z,line*.85,trace)
+                if e<a: run(b,[at(a,o),at(e,o)],z,line,q,part); beside and b.dot(*at(e,o),z,line*.85,q or GOLD)
             b.face([(*at(a+u,o+v),z) for u,v in ((-.75,-w),(.45,-w),(.45,w),(-.75,w))],PIN)
 def middle(b): x,y,u,v=b.i.getbbox(); o=Image.new('RGBA',b.i.size); o.paste(b.i.crop((x,y,u,v)),((o.width-u+x)//2,(o.height-v+y)//2)); return picture(o)
-def circuit(c,q,step,shape,k,s,pitch,layers,glow):
-    """The colour of its chip, q, is that of the tier's label, and from ZPM on the wires glow in it too. The shape says how it is made (the user's idea): what is made by hand has vacuum tubes and what is made of silicon dies, both on a plain board with loose parts; after that every way has a board of its own.
+def circuit(c,q,step,shape,k,s,pitch,layers,n):
+    """The colour of its chip, q, is that of the tier's label. From there it runs into the gold wires, further with every tier n, and from ZPM on they are all in it: the user liked how clear those were, and picked this for the others over colour on the whole wires, the edge, the contacts or a patch. The shape says how it is made (the user's idea): what is made by hand has vacuum tubes and what is made of silicon dies, both on a plain board with loose parts; after that every way has a board of its own.
     The board, c, was in the colour of the tier's machines, until the user found that so many colours told nothing: brown for the first ones, green for silicon and dark after that, picked over one green or one dark board for all.
     A processor, assembly, computer and mainframe are the same board, bigger each time. As in real life, the later it comes the bigger its chip, the finer its wires and the more layers its board."""
-    b=Boxes(-24,56,.2,1.17); field=lit(c,-.3); trace=q if glow else GOLD
-    if shape=='square': loose(b,c,q,step,k,s,pitch,layers,field,trace); return picture(b.i)
-    p,sides=outline(shape,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field); wires(b,shape,sides,z,s,pitch,trace)
+    b=Boxes(-24,56,.2,1.17); field=lit(c,-.3); part=1 if n>6 else REACH[n]
+    if shape=='square': loose(b,c,q,step,k,s,pitch,layers,field,part); return picture(b.i)
+    p,sides=outline(shape,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field); wires(b,shape,sides,z,s,pitch,q,part)
     b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,k,0,z+1.3,r-max(.55,s*.1),q); return middle(b)
-def loose(b,c,q,step,k,s,pitch,layers,field,trace):
+def loose(b,c,q,step,k,s,pitch,layers,field,part):
     """A plain board with contacts along its front, few thick wires and loose parts: capacitors, resistors and little chips."""
     x=(7.4,8.2,9.1,10)[step]; y=x*.9; th=THICK[layers-1]; z=layers*th; m=int((x-1.5)/pitch); pitch=(x-1.6)/m; line=1.35; e=.75
     for i in range(layers): b.box(-x,-y,i*th,x,y,(i+1)*th,c if (layers-1-i)%2==0 else lit(c,-.45),.38*(i==layers-1),1.3)
     b.face([(-x+1.7,-y+e,z),(x-1.7,-y+e,z),(x-e,-y+1.7,z),(x-e,y-1.7,z),(x-1.7,y-e,z),(-x+1.7,y-e,z),(-x+e,y-1.7,z),(-x+e,-y+1.7,z)],field)
     back=(0,2.7,3,3.2)[step]; cy=(back-2.5)/2+.1*(step>0); top,front=cy-s/2,cy+s/2; far=-y+back/2+.35; B=max(far,-y+2.1); up=-y+back+.2 if step else -y+1.35
     for i in range(-m,m+1): b.box(i*pitch-1,y-2.2,z,i*pitch+1,y-.6,z+.12,PIN,.45)
-    b.wire([(0,y-2.2),(0,front-.5)],z,trace,line); up<top-.4 and b.wire([(0,top+.4),(0,up)],z,trace,line); step or b.dot(0,up,z,line*.95,trace)
-    for g in (-1,1): v=front-.45-pitch*.35; e=min(.9,pitch-s/2); b.wire([(g*pitch,y-2.2),(g*pitch,v+e),(g*(pitch-e),v),(g*(s/2-.5),v)],z,trace,line)   # around the corner into its sides
+    run(b,[(0,y-2.2),(0,front-.5)],z,line,q,part); up<top-.4 and run(b,[(0,up),(0,top+.4)],z,line,q,part); step or b.dot(0,up,z,line*.95,GOLD)
+    for g in (-1,1): v=front-.45-pitch*.35; e=min(.9,pitch-s/2); run(b,[(g*pitch,y-2.2),(g*pitch,v+e),(g*(pitch-e),v),(g*(s/2-.5),v)],z,line,q,part)   # around the corner into its sides
     things=[(0,cy,'chip')]+[(0,far,'dip')]*(step>0)
     if m>1:
-        for a in (-2*pitch,2*pitch): dip=step>1 and a>0; v=B+.3 if dip else B+.5+1.1*(step>1); b.wire([(a,y-2.2),(a,v)],z,trace,line); things.append((min(a,x-3),B,'dip') if dip else (a,v,'cap')); (a>0 or step==3) and things.append((a,(v+y-2.2)/2+.3,'res'))
+        for a in (-2*pitch,2*pitch): dip=step>1 and a>0; v=B+.3 if dip else B+.5+1.1*(step>1); run(b,[(a,y-2.2),(a,v)],z,line,q,part); things.append((min(a,x-3),B,'dip') if dip else (a,v,'cap')); (a>0 or step==3) and things.append((a,(v+y-2.2)/2+.3,'res'))
         if step==3: things.append((-x+5.6,B+.1,'cap'))
     elif step or k=='dies': things.append((x-2.3,B+.2,'cap'))
     for u,v,n in sorted(things,key=lambda p:dot((p[0],p[1],0),b.see[2])):
@@ -126,7 +132,7 @@ def universal(c,q):
 def board(c,k,pitch,layers,holes,printed,unit=None):
     """A board has the shape and the colour of the circuits made on it, so a blank one already tells what it is for. Printed, it has its wires and the place of the chip; a unit has the chip too."""
     b=Boxes(-24,56,.2,1.17); p,sides=outline(k,9); z=slab(b,p,layers,c,c); r=2.5; at=[(-r,-r,z),(r,-r,z),(r,r,z),(-r,r,z)]
-    if printed: wires(b,k,sides,z,2*r,pitch,GOLD); b.face(at,lit(c,-.4)); b.edge(at+at[:2],GOLD,.75)
+    if printed: wires(b,k,sides,z,2*r,pitch); b.face(at,lit(c,-.4)); b.edge(at+at[:2],GOLD,.75)
     if unit: r=3.2; b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,unit,0,z+1.3,r-.55,(128,136,150))
     for x,y in ((-6.6,-6.6),(6.6,6.6),(6.6,-6.6),(-6.6,6.6))[:holes]: b.dot(x,y,z,1.25,PIN); b.dot(x,y,z,.7,(24,26,32))
     return middle(b)
