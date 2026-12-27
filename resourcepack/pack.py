@@ -1010,7 +1010,7 @@ def pack(name,text):
     for t in TIERS[:9]: put(f'{I_}{t.lower()}_solar_panel.png',solar(hull(t),t,LABEL[t])); put(f'{I_}{t.lower()}_voltage_coil.png',voltage_coil(hull(t),t,LABEL[t]))
     put(I_+'solar_panel.png',solar((120,126,138),'',None)); put('cover/solar_panel.png',solar(hull('MV'),'MV',None)); [put(item_at(f'kubejs:item/{t.lower()}_voltage_coil'),voltage_coil(hull(t),t,LABEL[t])) for t in ('UHV','UEV')]
     for k,how in circuits.BOARDS.items(): [put(item_at(f'{k}{q}_circuit_board'),circuits.board(*how,q!='')) for q in ('','_printed')]
-    for k,n in circuits.UNITS.items(): put(item_at(k),circuits.board(*circuits.BOARDS[n],True,True))
+    for k,(n,on) in circuits.UNITS.items(): put(item_at(k),circuits.board(*circuits.BOARDS[n],True,on))
     put(item_at('kubejs:item/circuits/theme/optical/board/optical_processing_unit_overlay'),clear)
     # the windows of machines
     U='assets/gtceu/textures/gui/'; own=lambda q,n:Image.open(io.BytesIO(q.read(n)))

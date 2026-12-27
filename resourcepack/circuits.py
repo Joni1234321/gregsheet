@@ -5,13 +5,13 @@ from tiers import TIERS,shine
 S=8; U=N*S/32; PIN,CASE=(240,194,84),(38,41,50)
 GOLD,SILVER=(255,220,104),(206,212,220)
 BROWN,GREEN,DARK=(140,92,56),(44,128,82),(56,62,76)   # the three boards there are
-# the picture, the tiers of the processor, assembly, computer and mainframe, the colour of its board, and how it is made: its shape, how big its chip is, how far apart its wires are and how many layers its board has. In the order you can make them
-CIRCUITS={'gtceu:item/%s_electronic_circuit':('LV MV',BROWN,'tubes',3.9,3.9,1),'gtceu:item/%s_integrated_circuit':('LV MV HV',BROWN,'dies',4.5,3.6,2),'gtceu:item/nand_chip':('ULV',GREEN,'dies',4.4,3.1,2),'gtceu:item/microchip_processor':('LV',GREEN,'dies',4.75,3.1,2),
-    **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',GREEN,'dies',5.1,3.1,2),nano=('HV EV IV LuV',DARK,'hexagon',5.1,2.1,3),quantum=('EV IV LuV ZPM',DARK,'cross',5.45,1.7,3),crystal=('IV LuV ZPM UV',DARK,'gem',6.15,1.4,4),wetware=('LuV ZPM UV UHV',DARK,'dish',7.3,1.2,4)).items()},
-    **{f'kubejs:item/circuits/theme/{m}/circuit/{m}_processor':q for m,q in dict(optical=('ZPM UV UHV UEV',DARK,'prism',6.6,1.05,5),extradimensional=('UV UHV UEV MAX',DARK,'star',8.5,.95,5)).items()}}
+# the picture, the tiers of the processor, assembly, computer and mainframe, the colour of its board, its shape, what lies on its chip, how big its chip is, how far apart its wires are and how many layers its board has. In the order you can make them
+CIRCUITS={'gtceu:item/%s_electronic_circuit':('LV MV',BROWN,'square','tubes',3.9,3.9,1),'gtceu:item/%s_integrated_circuit':('LV MV HV',BROWN,'square','dies',4.5,3.6,2),'gtceu:item/nand_chip':('ULV',GREEN,'square','dies',4.4,3.1,2),'gtceu:item/microchip_processor':('LV',GREEN,'square','dies',4.75,3.1,2),
+    **{f'gtceu:item/{m}_processor':q for m,q in dict(micro=('MV HV EV IV',GREEN,'square','dies',5.1,3.1,2),nano=('HV EV IV LuV',DARK,'cross','ring',5.1,2.1,3),quantum=('EV IV LuV ZPM',DARK,'triangle','atom',5.45,1.7,3),crystal=('IV LuV ZPM UV',DARK,'hexagon','crystal',6.15,1.4,4),wetware=('LuV ZPM UV UHV',DARK,'star','brain',7.3,1.2,4)).items()},
+    **{f'kubejs:item/circuits/theme/{m}/circuit/{m}_processor':q for m,q in dict(optical=('ZPM UV UHV UEV',DARK,'gem','lens',6.6,1.05,5),extradimensional=('UV UHV UEV MAX',DARK,'circle','portal',8.5,.95,5)).items()}}
 # the boards they are made on: colour, the shape of the circuit, how far apart the wires are, how many layers and how many holes in the corners, which tell the square ones apart
-BOARDS={**{f'gtceu:item/{n}':q for n,q in dict(resin=(BROWN,'square',2.5,1,0),phenolic=(BROWN,'square',2.5,1,2),plastic=(GREEN,'square',2.5,2,4),epoxy=(DARK,'hexagon',2.3,3,0),fiber_reinforced=(DARK,'cross',2,3,0),multilayer_fiber_reinforced=(DARK,'gem',1.7,4,0),wetware=(DARK,'dish',1.5,4,0)).items()},
-    'kubejs:item/circuits/theme/optical/board/carbon_mesh_reinforced':(DARK,'prism',1.3,5,0),'kubejs:item/circuits/theme/extradimensional/board/null_infused':(DARK,'star',1.15,5,0)}
+BOARDS={**{f'gtceu:item/{n}':q for n,q in dict(resin=(BROWN,'square',2.5,1,0),phenolic=(BROWN,'square',2.5,1,2),plastic=(GREEN,'square',2.5,2,4),epoxy=(DARK,'cross',2.3,3,0),fiber_reinforced=(DARK,'triangle',2,3,0),multilayer_fiber_reinforced=(DARK,'hexagon',1.7,4,0),wetware=(DARK,'star',1.5,4,0)).items()},
+    'kubejs:item/circuits/theme/optical/board/carbon_mesh_reinforced':(DARK,'gem',1.3,5,0),'kubejs:item/circuits/theme/extradimensional/board/null_infused':(DARK,'circle',1.15,5,0)}
 def picture(i):
     """With the dark edge that items have."""
     o=Image.new('RGBA',i.size); o.paste((24,26,32,255),(0,0),i.getchannel('A').filter(ImageFilter.GaussianBlur(9.6)).point(lambda v:255*(v>10))); o.alpha_composite(i); return o.resize((N,N),Image.BOX)
@@ -39,31 +39,31 @@ def lid(b,k,y,z,R,c):
     flat=lambda p,c:b.face([(u*R,y+v*R,z) for u,v in p],c); ring=lambda r,c,n=20:flat([(r*math.cos(i*TAU/n),r*math.sin(i*TAU/n)) for i in range(n)],c); line=lambda p,c,w:b.edge([(u*R,y+v*R,z) for u,v in p],c,w); dark=lit(c,-.78)
     flat(((-1,-1),(1,-1),(1,1),(-1,1)),dark)
     if k=='dies': [flat(((u,v),(u+.8,v),(u+.8,v+.8),(u,v+.8)),lit(c,.3) if u==v else c) for u in (-.9,.1) for v in (-.9,.1)]
-    if k=='hexagon': ring(.98,c,6); ring(.62,dark,6); ring(.34,lit(c,.5),6)
-    if k=='cross':
+    if k=='ring': ring(.98,c,6); ring(.62,dark,6); ring(.34,lit(c,.5),6)
+    if k=='atom':
         for g in (1,-1): line([(.7*math.cos(i*TAU/28)-g*.3*math.sin(i*TAU/28),g*.7*math.cos(i*TAU/28)+.3*math.sin(i*TAU/28)) for i in range(29)],c,.62)
         ring(.3,lit(c,.65))
-    if k=='gem':
+    if k=='crystal':
         cut=lambda a,e,h:[(x*a*R,y+v*a*R,z+h*R) for x,v in ((e-1,-1),(1-e,-1),(1,e-1),(1,1-e),(1-e,1),(e-1,1),(-1,1-e),(-1,e-1))]; o,m=cut(.96,.42,0),cut(.5,.34,.2)
         for i,d in enumerate((.35,-.1,-.3,-.42,-.55,-.3,.1,.6)): b.face([o[i],o[(i+1)%8],m[(i+1)%8],m[i]],lit(c,d))
         b.face(m,lit(c,.3)); b.edge([m[6],m[7],m[0],m[1]],WHITE,.35)
-    if k=='dish':
+    if k=='brain':
         for g in (-1,1): flat([(g*(.06+.86*abs(math.sin(i*TAU/36))**.75),-.92*math.cos(i*TAU/36)) for i in range(19)],lit(c,.22 if g<0 else .08)); [line(((g*.2,v),(g*.42,v+.13),(g*.66,v-.06)),lit(c,-.42),.5) for v in (-.42,.02,.46)]
-    if k=='prism': [line(((-g*.95,-.95),(g*.95,.95)),lit(c,-.15),.5) for g in (-1,1)]; ring(.74,lit(c,-.15)); ring(.6,lit(c,.45)); ring(.3,WHITE)
-    if k=='star':
+    if k=='lens': [line(((-g*.95,-.95),(g*.95,.95)),lit(c,-.15),.5) for g in (-1,1)]; ring(.74,lit(c,-.15)); ring(.6,lit(c,.45)); ring(.3,WHITE)
+    if k=='portal':
         for i in range(24): p,q=i*TAU/24,(i+1.15)*TAU/24; flat([(r*math.cos(e+t),r*math.sin(e+t)) for e,r,t in ((p,.98,0),(q,.98,0),(q,.5,.8),(p,.5,.8))],lit(c,.5) if i//2%2 else lit(c,-.15))
         ring(.4,dark); ring(.18,WHITE)
 def outline(k,R):
     """The corners of a board, and its sides with contacts: which way each looks, how far out it is, how wide its row of contacts is and how far that is off the middle."""
     turn=lambda n,r,a=0:[(r*math.cos(a+i*TAU/n),r*math.sin(a+i*TAU/n)) for i in range(n)]
     if k=='cross': a=R*.52; return [((x,y),(-y,x),(-x,-y),(y,-x))[i] for i in range(4) for x,y in ((-a,-R),(a,-R),(a,-a))],[(x,y,R,a*1.8,0) for x,y in ((0,1),(0,-1),(1,0),(-1,0))]
-    if k=='dish': return turn(28,R*.92),[(x,y,R*.91,R*.48,0) for x,y in turn(8,1,TAU/16)]
+    if k=='circle': return turn(28,R*.92),[(x,y,R*.91,R*.48,0) for x,y in turn(8,1,TAU/16)]
     if k=='star': return [(x*r,y*r) for i,(x,y) in enumerate(turn(16,R,TAU/16)) for r in (1.08 if i%2 else .8,)],[(x,y,R,R*.36,0) for x,y in turn(8,1)]
-    p,wide={'square':([(x*R*.9,y*R*.9) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))],.56),'hexagon':(turn(6,R*1.04),.86),'gem':([(x*R,y*R) for x,y in ((-.65,-.82),(.65,-.82),(1.12,-.16),(0,1.1),(-1.12,-.16))],.74),'prism':([(x*R,y*R) for x,y in ((0,-1.21),(1.047,.605),(-1.047,.605))],.66)}[k]; sides=[]
+    p,wide={'square':([(x*R*.9,y*R*.9) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))],.56),'hexagon':(turn(6,R*1.04),.86),'gem':([(x*R,y*R) for x,y in ((-.65,-.82),(.65,-.82),(1.12,-.16),(0,1.1),(-1.12,-.16))],.74),'triangle':([(x*R,y*R) for x,y in ((0,-1.21),(1.047,.605),(-1.047,.605))],.66)}[k]; sides=[]
     for (x,y),(u,v) in zip(p,p[1:]+p[:1]): l=math.hypot(u-x,v-y); m,n=(v-y)/l,(x-u)/l; sides.append((m,n,m*x+n*y,l*wide,(y+v)/2*m-(x+u)/2*n))
     return p,sides
-# boards with their chip on already, from which circuits are made, and the board each is. They have no tier yet, so the chip is grey
-UNITS={'gtceu:item/neuro_processing_unit':'gtceu:item/wetware','kubejs:item/circuits/theme/optical/board/optical_processing_unit':'kubejs:item/circuits/theme/optical/board/carbon_mesh_reinforced','kubejs:item/circuits/theme/extradimensional/board/extradimensional_processing_unit':'kubejs:item/circuits/theme/extradimensional/board/null_infused'}
+# boards with their chip on already, from which circuits are made: the board each is and what lies on its chip. They have no tier yet, so the chip is grey
+UNITS={'gtceu:item/neuro_processing_unit':('gtceu:item/wetware','brain'),'kubejs:item/circuits/theme/optical/board/optical_processing_unit':('kubejs:item/circuits/theme/optical/board/carbon_mesh_reinforced','lens'),'kubejs:item/circuits/theme/extradimensional/board/extradimensional_processing_unit':('kubejs:item/circuits/theme/extradimensional/board/null_infused','portal')}
 THICK=(1.5,1.2,.94,.77,.68)   # of a layer, by how many there are
 def slab(b,p,layers,c,field):
     """A board with these corners, every other layer darker."""
@@ -81,18 +81,18 @@ def wires(b,k,sides,z,s,pitch,trace):
             if g<=s*.02 or many==1: b.wire([at(a,o),at(max(abs(o)*.2,s*.3),min(max(o,-s*.4),s*.4))],z,trace,line)
             else:
                 beside=g>s*.2; e=max(0 if beside else s*.56,a-1.6-g*.9)
-                while k in ('square','hexagon','gem','prism') and beside and e<a and not free(e,o): e+=.1
+                while k in ('square','hexagon','gem','triangle') and beside and e<a and not free(e,o): e+=.1
                 if beside and e>a-.7: continue   # no room for it in this corner
                 if e<a: b.wire([at(a,o),at(e,o)],z,trace,line); beside and b.dot(*at(e,o),z,line*.85,trace)
             b.face([(*at(a+u,o+v),z) for u,v in ((-.75,-w),(.45,-w),(.45,w),(-.75,w))],PIN)
 def middle(b): x,y,u,v=b.i.getbbox(); o=Image.new('RGBA',b.i.size); o.paste(b.i.crop((x,y,u,v)),((o.width-u+x)//2,(o.height-v+y)//2)); return picture(o)
-def circuit(c,q,step,k,s,pitch,layers,glow):
+def circuit(c,q,step,shape,k,s,pitch,layers,glow):
     """The colour of its chip, q, is that of the tier's label, and from ZPM on the wires glow in it too. The shape says how it is made (the user's idea): what is made by hand has vacuum tubes and what is made of silicon dies, both on a plain board with loose parts; after that every way has a board of its own.
     The board, c, was in the colour of the tier's machines, until the user found that so many colours told nothing: brown for the first ones, green for silicon and dark after that, picked over one green or one dark board for all.
     A processor, assembly, computer and mainframe are the same board, bigger each time. As in real life, the later it comes the bigger its chip, the finer its wires and the more layers its board."""
     b=Boxes(-24,56,.2,1.17); field=lit(c,-.3); trace=q if glow else GOLD
-    if k in ('tubes','dies'): loose(b,c,q,step,k,s,pitch,layers,field,trace); return picture(b.i)
-    p,sides=outline(k,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field); wires(b,k,sides,z,s,pitch,trace)
+    if shape=='square': loose(b,c,q,step,k,s,pitch,layers,field,trace); return picture(b.i)
+    p,sides=outline(shape,(7.6,8.5,9.5,10.5)[step]); r=s/2; z=slab(b,p,layers,c,field); wires(b,shape,sides,z,s,pitch,trace)
     b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,k,0,z+1.3,r-max(.55,s*.1),q); return middle(b)
 def loose(b,c,q,step,k,s,pitch,layers,field,trace):
     """A plain board with contacts along its front, few thick wires and loose parts: capacitors, resistors and little chips."""
@@ -123,11 +123,11 @@ def universal(c,q):
     for a in (-4.6,-2.3,0,2.3,4.6): [b.box(*p,PIN,.3) for p in ((-r-2,a-.6,0,-r,a+.6,.6),(a-.6,-r-2,0,a+.6,-r,.6),(r,a-.6,0,r+2,a+.6,.6),(a-.6,r,0,a+.6,r+2,.6))]
     b.box(-r,-r,0,r,r,1.6,c); b.box(-4,-4,1.6,4,4,3.4,CASE,.2); r=2.64; b.face([(-r,-r,3.4),(r,-r,3.4),(r,r,3.4),(-r,r,3.4)],q); r-=.2
     b.edge([(-r,r,3.4),(-r,-r,3.4),(r,-r,3.4)],lit(q,.5),.45); b.edge([(r,.2-r,3.4),(r,r,3.4),(.2-r,r,3.4)],lit(q,-.32)); return picture(b.i)
-def board(c,k,pitch,layers,holes,printed,unit=False):
+def board(c,k,pitch,layers,holes,printed,unit=None):
     """A board has the shape and the colour of the circuits made on it, so a blank one already tells what it is for. Printed, it has its wires and the place of the chip; a unit has the chip too."""
     b=Boxes(-24,56,.2,1.17); p,sides=outline(k,9); z=slab(b,p,layers,c,c); r=2.5; at=[(-r,-r,z),(r,-r,z),(r,r,z),(-r,r,z)]
     if printed: wires(b,k,sides,z,2*r,pitch,GOLD); b.face(at,lit(c,-.4)); b.edge(at+at[:2],GOLD,.75)
-    if unit: r=3.2; b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,k,0,z+1.3,r-.55,(128,136,150))
+    if unit: r=3.2; b.box(-r,-r,z,r,r,z+1.3,CASE,.25); lid(b,unit,0,z+1.3,r-.55,(128,136,150))
     for x,y in ((-6.6,-6.6),(6.6,6.6),(6.6,-6.6),(-6.6,6.6))[:holes]: b.dot(x,y,z,1.25,PIN); b.dot(x,y,z,.7,(24,26,32))
     return middle(b)
 LIT='abcdef bc abdeg abcdg bcfg acdfg acdefg abc abcdefg abcdfg'.split()   # the strips of each digit: a on top, then round to f, and g in the middle
