@@ -1,8 +1,8 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
-Motor, piston, pump, conveyor, field generator and regulator are simple: one big plain surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants plain space that makes the tiers easy to spot. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
+Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, the motor first: the metal of its tier's machine, and more copper. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from PIL import Image,ImageDraw,ImageFilter
-import math
+import math,random
 from insides import mix,lit,WHITE,BLACK,TAU
 from tiers import TIERS,shine
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
@@ -123,15 +123,39 @@ class Scene:
 def un(h):
     """The colours of a blurred picture, without the black that was around it."""
     r,g,b,a=h.split(); p=[bytes(min(255,v*255//w) if w else 0 for v,w in zip(q.tobytes(),a.tobytes())) for q in (r,g,b)]; return [Image.frombytes('L',h.size,q) for q in p]
-# ---- the parts. n is the tier, 1 for LV; c its casing's colour, h what is copper and then glows, m its second metal
-pick=lambda n,l:l[min(n,len(l))-1]
+# ---- the parts. n is the tier, 0 for ULV and 1 for LV; c its casing's colour, h what is copper and then glows, m its second metal
+pick=lambda n,l:l[min(max(n,1),len(l))-1]
+RUST=[(3,5,3.1),(11.5,16,3.4),(8,7.5,1.9),(3.6,18,2.6),(13,6,2)]
+_r=random.Random(19); CELLS=[(x+_r.uniform(-1.5,1.5),y+_r.uniform(-1.5,1.5)) for x in range(-2,22,5) for y in range(-2,30,5)]; STARS=[(3,6,.9),(8.6,12,1),(5,17.5,.8),(11.6,7.4,.8),(2.2,12.4,.5),(7,4,.5),(10.4,17,.55),(13.4,12.6,.5)]
+def metal(n,c,h,R,l0=0,a0=0):
+    """What the machine of this tier is made of (surface() in tiers.py), on a round body: rust, plates, polished steel, slats, studs, porcelain, carbon fibre, hexagons, scales, circuits, crystal, lava, a night sky and a force field. l runs along the body and a around it, moved on by l0 and a0. h is what glows in it."""
+    d=lambda f:lit(c,f); hexes=[(i*4.35,(j+(i%2)/2)*5.02) for i in range(-1,6) for j in range(-1,12)]
+    line=lambda l,a,q,w:any(min(x,u)-w<=l<=max(x,u)+w and min(y,v)-w<=a<=max(y,v)+w for x,y,u,v in q)
+    def skin(l,t):
+        a=t*TAU*R+a0; l+=l0
+        if n==0: e=min(math.hypot(l-x,(a-y)*.85)/q for x,y,q in RUST); return mix(c,(158,82,40),.8) if e<.62 else mix(c,(126,78,52),.55) if e<1 else None
+        if n==2: return d(-.3) if abs(l%7.6-3.8)<.32 else d(.5) if abs(l%7.6-2.5)<.5 and abs(a%3.6-1.8)<.5 else None
+        if n==3: k=(l+a*.8)%11; return d(.42) if k<2.4 else d(.26) if 3.4<k<4.4 else None
+        if n==4: k=a%3.9; return d(-.36) if k<.7 else d(.26) if k<1.5 else None
+        if n==5: k,j=l%4.4,a%4.4; return d(-.42) if k<.6 or j<.6 else d(.36) if k<1.4 or j>3.7 else None
+        if n==6: k,j=(l+a)%5.4,(l-a)%5.4; return d(-.22) if k<.6 or j<.6 else d(.5) if k<1.2 or j<1.2 else None
+        if n==7: return d(.2) if (int(l//1.9)+int(a//1.9))%2 else d(-.25)
+        if n==8: e=sorted(math.hypot(l-x,a-y) for x,y in hexes)[:2]; return d(-.42) if e[1]-e[0]<.75 else None
+        if n==9: i=int(l//2.6); u=(a+(i%2)*2)%4-2; e=math.hypot(u,(l-i*2.6)*.9); return d(-.4) if abs(e-2)<.38 else d(.3) if 1.2<e<1.65 else None
+        if n==10: return h if line(l,a,((3,4,3,9.6),(3,9.6,8,9.6),(8,9.6,8,14),(4,14.4,4,18.6),(4,18.6,10,18.6)),.32) or line(l,a,((3,4,3,4),(8,14,8,14),(4,14.4,4,14.4),(10,18.6,10,18.6)),.85) else d(-.3)
+        if n==11:
+            i=int(a//4.6); v=(a%4.6)/4.6; u=(l+(i%2)*2.7)%5.4/2.7-1; up=abs(u)<v; k=int((l+(i%2)*2.7)//5.4); return d((.5,-.2,.16,-.36,.3,-.08,.62,-.26,.04,.38)[(k*3+i*5+(0 if up else 1 if u>0 else 2))%10])
+        if n==12: e=sorted(math.hypot(l-x,a-y) for x,y in CELLS)[:2]; e=e[1]-e[0]; return h if e<.7 else mix(c,h,.3) if e<1.5 else d(-.25)
+        if n==13:
+            for x,y,q in STARS:
+                if abs(l-x)+abs(a-y)<q*1.3: return Glow(mix(h,WHITE,.75))
+            return mix((26,10,46),(168,44,160),max(0,.75-abs(l*.7+a-17+1.6*math.sin(l*.6))/9))
+        if n==14: k=(math.hypot(l-6,a-12)-1)%4.2; return h if k<.8 else mix(c,h,.28) if k<1.7 else d(-.3)
+    return skin
 def motor(n,c,h,m):
-    """GregTech's own motor from the same side, but with its big empty body in the colour of the tier and nearly all else grey. The user found one with windings, bolts and ribs too busy: plain space makes the tier easy to spot."""
-    s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=(6.9,7.05,7.2,7.35,7.5,7.65,7.8,7.9,8,8.1,8.1,8.1,8.1,8.1)[n-1]
-    s.box((2.8,-R-.9,0),(9.6,1.2,R*.7),IRON); s.rod((-5.4,0,0),(10.4,0,0),R,c); s.rod((10.4,0,0),(12.6,0,0),R+.4,IRON); s.rod((-7,0,0),(-5.4,0,0),R+.3,IRON); s.rod((-14.8,0,0),(-7,0,0),3.7,STEEL)
-    if n<7: s.cable([(8.6,R*.66,R*.8),(10.4,R*.42,R+.8),(10.9,-R*.1,R+1.2),(9.4,-R*.5,R+1.1),(8.8,-R*.9,R*.8),(9.2,-R-1.6,R*.72)],1.05,h)
-    else: s.rod((7.4,0,0),(8.8,0,0),R+.06,h)
-    return s
+    """GregTech's own motor from the same side, with a body of the metal of its tier's machine and a band of copper that gets wider with every tier, and nearly all else grey. The user found windings, bolts and ribs too busy, a motor that grows worse and another build for every tier too weird."""
+    s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=pick(n,(6.9,7,7.1,7.2,7.3,7.4,7.5,7.6,7.7)); w=9.8-pick(n,(1.9,2.2,2.5,2.8,3.1,3.5,3.8,4.1,4.4,4.6,4.8,5,5.2,5.4))
+    s.box((2.8,-R-.9,0),(9.6,1.2,R*.7),IRON); s.rod((-5.4,0,0),(w,0,0),R,c,skin=metal(n,c,h,R)); s.rod((w,0,0),(9.8,0,0),R-.45,h); s.rod((9.8,0,0),(12.6,0,0),R+.35,IRON); s.rod((-7,0,0),(-5.4,0,0),R+.3,IRON); s.rod((-14.8,0,0),(-7,0,0),3.7,STEEL); return s
 def piston(n,c,h,m):
     """As it is in an engine: a plain head with one ring, on the rod that drives it. The user picked this over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
     s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.97,step=.3); R=pick(n,(7,7.15,7.3,7.45,7.6,7.75,7.9))
@@ -154,6 +178,7 @@ def conveyor(n,c,h,m):
     for x in (-L,L): s.rod((x,-.3,W+1.4),(x,-.3,W+2.4),1.7,GREY if n<7 else h)
     s.box((0,3.4+g,0),(g,g,g),ITEM); return s
 def arm(n,c,h,m):
+    n=n or 1
     s=Scene(yaw=18,pitch=16,x=.9,y=.6,size=.92); r=(1.7,1.8,1.9,2.1,2.2,2.3,2.4)[min(n,7)-1]; J=(3,3.1,3.2,3.4,3.5,3.6,3.7)[min(n,7)-1]; A,B,C=(1,-9,0),(9,5.6,0),(-4,9,0)
     s.rod((1,-15,0),(1,-12,0),7 if n>3 else 6.2,m); s.rod((1,-12,0),(1,-10,0),4.6,c)
     l=lambda a,b,r,k:s.rod(a,b,r,k)
@@ -214,4 +239,4 @@ def regulator(n,c,h,m):
 DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyor_module=conveyor,robot_arm=arm,emitter=emitter,sensor=sensor,field_generator=field,fluid_regulator=regulator)
 def part(k,c,t,q):
     """This part in the colour c of its tier's casing; q is the colour of the tier's label."""
-    n=max(1,TIERS.index(t)); return DRAW[k](n,c,Glow(shine(q)) if n>6 else GOLD if n==6 else COPPER,IRON if sum(c)>230 else (132,138,152)).picture()
+    n=TIERS.index(t); return DRAW[k](n,c,Glow(shine(q)) if n>6 else GOLD if n==6 else COPPER,IRON if sum(c)>230 else (132,138,152)).picture()
