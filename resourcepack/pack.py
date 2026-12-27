@@ -839,12 +839,12 @@ def pack(name,text):
     item_at=lambda k:'assets/{}/textures/{}.png'.format(*k.split(':'))
     for t in TIERS[1:]:
         for k in PARTS: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}"),part(k,hull(t),t,LABEL[t]))
-    for k,(l,c) in circuits.CIRCUITS.items():
+    for k,(l,*how) in circuits.CIRCUITS.items():
         for m,t in enumerate(l.split()):
-            f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuits.circuit(hull(t),t,LABEL[t],m,c)
+            f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuits.circuit(hull(t),shine(LABEL[t]),m,*how,TIERS.index(t)>6)
             if k[0]=='k' and m==3: put(item_at(f+'_base'),i); put(item_at(f+'_lights'),clear)
             else: put(item_at(f),i)
-    for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuits.circuit(hull(t),t,LABEL[t],0,WHITE))
+    for t in TIERS[:11]: put(item_at(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit'),circuits.universal(hull(t),shine(LABEL[t])))
     # Microverse Projectors, a universe for each, and the Micro Miners sent into them
     U='assets/monilabs/textures/block/machines/projectors/'
     for n in goods.UNIVERSES:
