@@ -147,6 +147,17 @@ def plate_dense(s):
     """A block with a rivet in each corner."""
     plates(s,20.4,8.2,0); oval=lambda x,y,r:[(x+r*1.44*math.cos(t),y+r*.88*math.sin(t)) for t in ring(16)]
     for a,b in ((-1,-1),(1,-1),(-1,1),(1,1)): x,y=flat_at(20.4)(a*5.7,b*5.7,8.2); poly(s,oval(x+.35,y+.25,1.15),-.6); poly(s,oval(x,y,1),1)
+def side(s,f,high,low):
+    """A whole side of a block: a dark joint around it, and an edge that is light above and on the left and dark below and on the right. f(across, down) is the light on the rest."""
+    for i,x in PTS:
+        for j,y in PTS: a,b=min(x,y),32-max(x,y); s[i,j]=-1.25 if min(a,b)<.9 else high if a<1.8 and a<=b else low if b<1.8 else f(x/32,y/32)
+def frame(s,top):
+    """A side of a frame: four beams and a cross, with holes between them; the glare is only on its top."""
+    for i,x in PTS:
+        for j,y in PTS:
+            e,a,b=min(x,y,32-x,32-y),abs(x-y),abs(x+y-32); f=(-.3 if e<4.6 else -.2)*y/32+(.2 if e<4.6 else .1)+(glare(.52,.86,(x+y)/32,.01) if top else 0); q=((x-y if a<b else y-32+x)*(1 if a<b else -1))/1.42   # q: how far from the middle of its bar, towards the light
+            if e<4.6: s[i,j]=-1.25 if e<.9 else (.95 if min(x,y)<=32-max(x,y) else -.3) if e<1.7 else -.6 if e>3.8 else f
+            elif abs(q)<1.9: s[i,j]=-1.1 if abs(q)>1.3 else .95 if q>.55 else f
 def gear(s,R,r,hole,x,y):
     """Eight teeth and a hole: a light edge up on the left, a clear glare across it and a dark far side. More is too much for a slot."""
     f={}; poly(f,[(15.2+m*math.cos(t),15+m*math.sin(t)) for k in range(8) for a,m in ((-.32,r),(-.2,R),(.2,R),(.32,r)) for t in (TAU*(k+a)/8-TAU/4,)],lambda x,y:(lambda d:.16-.42*ease(-.1,1.2,d)+glare(-.66,-.32,d))((x+y-30.2)/R/1.42)); f={q:v for q,v in f.items() if math.hypot((q[0]+.5)/K-15.7,(q[1]+.5)/K-15.5)>=hole}
@@ -233,7 +244,7 @@ def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875
 STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
 def dust(s): heap(s,((5,7),(4,8),(3,9),(2,9),(2,10),(1,11),(0,11),(0,12),(0,12),(1,11)),2,3,5)
 def dust_small(s): heap(s,((1,3),(0,4),(0,4),(1,4)),2,9,105); heap(s,((3,5),(2,6),(1,7),(0,7),(0,8),(1,7)),6,6,205)
-SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,
+SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top=lambda s:side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+glare(.14,.38,u-.13*v,.008),.95,-.2),frame_gt=lambda s:frame(s,False),frame_gt_top=lambda s:frame(s,True),
     rod=lambda s:rod(s,6.5,24.5,24,7,4.8),rod_long=lambda s:rod(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     dust=dust,dust_impure=dust,dust_pure=dust,dust_small=dust_small,dust_tiny=lambda s:heap(s,((2,4),(1,5),(0,6),(0,6),(1,5)),5,6,305),
@@ -255,7 +266,7 @@ def looks(name,look):
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
     if name.startswith('dust'): return layers(s,look,False,(0,0))
-    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil','rod')),edge=(3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
+    return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil','rod','block','frame')),edge=(1.6,215) if name.startswith('frame') else (3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
 def dirt(s,seed,more=0):
     """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
     r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
@@ -285,6 +296,7 @@ def material(look,name):
     if name=='magnetic': o=Image.new('RGBA',(N,N)); magnet(o); return o
     s=shape(name,'ruby' if look=='opal' else look); a,b,c=(i.copy() for i in looks(name,look))
     if name=='lens': a.putalpha(a.getchannel('A').point(lambda v:v*200//255))
+    if look=='radioactive' and name.startswith('block'): e=canvas(); p=e.load(); [p.__setitem__((i,j),(255,255,255,round(235*(1-d/4)**1.5))) for i,x in PTS for j,y in PTS if (d:=min(x,y,32-x,32-y))<4]; b.alpha_composite(small(e))   # a block has nothing around it, so its joint glows
     if not upper: return b if part else a
     if look=='opal': c.alpha_composite(over(s,lambda x,y,f:tuple(round(v*255) for v in colorsys.hsv_to_rgb((x*.7+y+4*math.sin(x*.4))/30%1,.75,1))+(150 if f>0 else 110,)))   # goes round the rainbow
     if name=='crushed': c.alpha_composite(dirt(s,4))
@@ -324,6 +336,9 @@ OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)
         diamond=('gem','diamond',(150,244,236),(30,150,170)),emerald=('gem','emerald',(40,226,106),(0,96,40)),quartz=('gem','quartz',(244,236,228),(196,160,150)),amethyst_shard=('gem','certus',(192,140,244),(104,60,170)),lapis_lazuli=('gem','lapis',(62,104,226),(20,44,140)),coal=('gem','lignite',(76,80,90),(18,18,24)),charcoal=('gem','lignite',(104,92,76),(34,28,20)),flint=('gem','flint',(88,90,96),(30,30,36)),
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
     'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
+#  Minecraft's own blocks of these metals: a look and two colours; copper gets greener with age
+BLOCKS=dict(iron_block=OWN['minecraft']['iron_ingot'][1:],gold_block=OWN['minecraft']['gold_ingot'][1:],netherite_block=OWN['minecraft']['netherite_ingot'][1:],
+    copper_block=OWN['minecraft']['copper_ingot'][1:],exposed_copper=('shiny',(184,142,120),(124,92,80)),weathered_copper=('metallic',(112,166,120),(58,106,88)),oxidized_copper=('dull',(88,176,146),(34,102,94)))
 def shimmer(frames,name):
     """A shape in the moving colours of a picture that is no grey to tint, as Monifactory's rarest ingots have: each of its frames, 16 x 16, without its own light and dark edges."""
     a,b,c=looks(name,'metallic'); o=[]

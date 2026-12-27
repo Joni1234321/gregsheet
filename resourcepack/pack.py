@@ -1015,12 +1015,13 @@ def pack(name,text):
     for n,i in screens.pictures(lambda n:own(G,f'{U}{n}.png')).items(): put(f'{U}{n}.png',i)
     for t in TIERS: put(f'{U}base/tier_{t.lower()}.png',screens.tier(hull(t),shine(LABEL[t])))
     with zipfile.ZipFile(io.BytesIO(G.read(next(n for n in ns if '/ldlib-forge' in n)))) as l: n='assets/ldlib/textures/gui/button_common.png'; put(n,screens.regrey(own(l,n),screens.KEY,True))
+    swell=lambda i:film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)])   # the glow of what is radioactive
     # what is made of a material, in every set GregTech has; the sets of Monifactory itself have their own pictures
     for n in ns:
         m=re.fullmatch(r'assets/gtceu/textures/item/material_sets/(\w+)/(\w+)\.png',n)
         if not m or m[1] not in materials.SETS or not materials.has(m[2]): continue
         i=materials.material(m[1],materials.lies(m[1],m[2]))
-        if m[1]=='radioactive' and '_secondary' in m[2]: put(n,film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(math.tau*k/6))))]) for k in range(6)]),moves(5,True))   # its glow swells
+        if m[1]=='radioactive' and '_secondary' in m[2]: put(n,swell(i),moves(5,True))
         else: put(n,i)
     for n,i in (materials.own()|buckets.buckets()).items(): put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
@@ -1033,6 +1034,21 @@ def pack(name,text):
     for s in ('infinity','meta_null','monium','necrosiderite','omnium'):
         for n in ('ingot','ingot_hot','nugget'):
             if os.path.exists(f:=os.path.join(KUBE,own_sets,s,n+'.png')): i=Image.open(f).convert('RGBA'); put(f'assets/{own_sets}{s}/{n}.png',film(materials.shimmer([i.crop((0,y,16,y+16)) for y in range(0,i.height,16)],materials.lies(s,n))),json.load(open(f+'.mcmeta',encoding='utf8')))
+    # blocks and frames of metal, with a side of their own for the glare on top; gems and stones keep GregTech's
+    faces=lambda i:{'elements':[{'from':[0,0,0],'to':[16,16,16],'faces':{d:{'texture':{'up':'#top','down':'#bottom'}.get(d,'#side'),'cullface':d,'tintindex':i} for d in ('down','up','north','south','west','east')}}]}
+    z.writestr('assets/gtceu/models/block/cube/tinted/bottom_top_0.json',json.dumps({'parent':'block/cube_bottom_top',**faces(0)}))
+    for s,look in (('dull','metallic'),('shiny','shiny'),('radioactive','radioactive'),('magic','metallic'),('crystal','shiny'),('wood','wood')):
+        for n in ('block','frame_gt'):
+            if s=='wood' and n=='block': continue
+            glows=s=='radioactive' and n=='block'
+            at=f'gtceu:block/material_sets/{s}/{n}'; tops='' if s=='wood' else '_top'
+            for top in {'',tops}:
+                for l in ('','_secondary','_overlay'): i=materials.material(look if n=='block' or s!='radioactive' else 'metallic',n+top+l); put(f'material_sets/{s}/{n}{top}{l}.png',*(swell(i),moves(5,True)) if glows and l=='_secondary' else (i,))
+            z.writestr(f'assets/gtceu/models/block/material_sets/{s}/{n}.json',json.dumps({'parent':'block/block','loader':'forge:composite','textures':{'particle':at},'item_render_order':['base','secondary','overlay'],
+                'children':{k:{'parent':p,'render_type':r,'textures':{'top':at+tops+l,'bottom':at+l,'side':at+l}} for k,p,r,l in (('base','gtceu:block/cube/tinted/bottom_top_0','solid' if n=='block' else 'cutout',''),('secondary','gtceu:block/cube/tinted/bottom_top','translucent','_secondary'),('overlay','minecraft:block/cube_bottom_top','translucent','_overlay'))}}))
+    for n,(look,c1,c2) in materials.BLOCKS.items():
+        at='minecraft:block/'+n; [put(f'assets/minecraft/textures/block/{n}{t}.png',materials.tint([materials.material(look,'block'+t+l) for l in ('','_secondary','_overlay')],c1,c2)) for t in ('','_top')]
+        z.writestr(f'assets/minecraft/models/block/{n}.json',json.dumps({'parent':'minecraft:block/cube_bottom_top','textures':{'top':at+'_top','bottom':at,'side':at}}))
     z.writestr('assets/gtceu/models/item/material_sets/opal/gem.json',json.dumps({'parent':'gtceu:item/material_sets/ruby/gem','textures':{'layer2':'gtceu:item/material_sets/opal/gem_overlay'}}))
     for n,i in {**tools.handles(hull),**tools.heads()}.items():
         if f'{I_}tools/{n}.png' in have or n[7:] in tools.POLES: put(f'{I_}tools/{n}.png',i)
