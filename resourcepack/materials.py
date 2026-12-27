@@ -101,16 +101,22 @@ def solid(s,x,y,sides,see,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0,size=0.0)
             if gem: f=f*(1-gem*.3)+gem*(back[behind]*.55+.2*(at*7%5-2)/2+.2)   # every facet has its own glint
             if look: f=look(at,tuple(u*see[0][q]+v*see[1][q]+near*see[2][q] for q in (0,1,2)),f)
             s[i,j]=f
-def prism(s,at,a,b,h,slope=(0,0),z=0,tones=(.5,.06,-.4)):
-    """A bar, a long, b wide and h high, that gets slope narrower towards its top: its top, its left end and its long side have a clean tone each, and the edge between them is light. at(along, across, up) is where a point of it lies."""
-    a/=2; b/=2; T=[at(x*(a-slope[0]),y*(b-slope[1]),z+h) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]; D=[at(x*a,y*b,z) for x,y in ((-1,-1),(1,1),(-1,1))]
-    poly(s,[T[0],T[3],D[2],D[0]],tones[1]); poly(s,[T[3],T[2],D[1],D[2]],tones[2]); poly(s,T,tones[0]); line(s,[T[0],T[3],T[2]],.95,.9); line(s,[T[3],D[2]],tones[1]+.4,.6)
+def ease(a,b,t): t=max(0,min(1,(t-a)/(b-a))); return t*t*(3-2*t)
+def face(s,p,q,r,f):
+    """One side of a body, by a corner and the two beside it: f, one light or f(how far to the second, how far to the third)."""
+    a,b,c,d=q[0]-p[0],q[1]-p[1],r[0]-p[0],r[1]-p[1]; k=a*d-b*c; poly(s,[p,q,(q[0]+c,q[1]+d),r],(lambda x,y:f(((x-p[0])*d-(y-p[1])*c)/k,((y-p[1])*a-(x-p[0])*b)/k)) if callable(f) else f)
+#  How light falls on a bar of metal, on its top, its left end and its long side: a glare near the left end that bends over the edge, and away from it every side gets darker, to nearly black under the far end
+SHEEN=(lambda u,v:.4-.55*ease(.2,1.05,u)+.5*(1-ease(0,.4,abs(u+.25*v-.36))),lambda u,v:.42-.85*v,lambda u,v:-.05-.62*ease(0,1,v)-.3*u+.27*(1-ease(0,.3,abs(u-.2*v-.22)))*(1-v))
+def prism(s,at,a,b,h,z=0,tones=SHEEN,corner=.65):
+    """A bar, a long, b wide and h high: its top, its left end and its long side have a tone each, or light that falls off, and the edge between them is light. at(along, across, up) is where a point of it lies."""
+    a/=2; b/=2; T=[at(x*a,y*b,z+h) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]; D=[at(-a,y*b,z) for y in (-1,1)]
+    face(s,T[0],T[3],D[0],tones[1]); face(s,T[3],T[2],D[1],tones[2]); face(s,T[0],T[1],T[3],tones[0]); line(s,[T[0],T[3],T[2]],.95,.9); line(s,[T[3],D[1]],corner,.6)
 bar_at=lambda x,y,k=1.0:lambda a,b,h:(x+(a*.9+b*.62)*k,y+(b*.5-a*.34-h)*k)   # lies as GregTech's ingots do
 flat_at=lambda y:lambda a,b,h:(16+(a+b)*.8,y+(b-a)*.4-h)
-def brick(s,a,b,h,**k): prism(s,bar_at(16,16+h*.45,.9),a,b,h,**k)   # straight sides, and small enough for some air around it
+def brick(s,a,b,h): prism(s,bar_at(16,16+h*.45,.9),a,b,h)   # straight sides, and small enough for some air around it
 BARS=dict(ingot=(24.6,10.6,8.4),ingot_side=(19.6,9.4,11.8))
 def ingot(s): brick(s,*BARS['ingot'])
-def ingot_side(s): brick(s,*BARS['ingot_side'],tones=(.5,.12,-.24))   # the same bar on its long side
+def ingot_side(s): brick(s,*BARS['ingot_side'])   # the same bar on its long side
 HEAT=((0,(120,16,16),0),(.12,(150,26,18),150),(.27,(206,66,22),240),(.45,(246,136,40),255),(.63,(255,198,92),255),(.8,(255,238,176),255),(.92,(255,253,240),255))   # how far to the hot end, its colour, how much it covers
 def heat(t):
     t=max(0,min(.9199,t)); (a,c,p),(b,d,q)=next(z for z in zip(HEAT,HEAT[1:]) if t<z[1][0]); k=(t-a)/(b-a); return mix(c,d,k)+(round(p+(q-p)*k),)
@@ -129,8 +135,8 @@ def hot(s,a,b,h):
 def lies(look,name):
     """What to draw for a picture of a set: GregTech's ingots of these sets lie on their side."""
     return name.replace('ingot','ingot_side') if look in ('shiny','rough','meta_null') else name
-def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6); prism(s,at,24.6,11.4,7.6,z=7.6); line(s,[at(-12.3,-5.7,7.6),at(-12.3,5.7,7.6),at(12.3,5.7,7.6)],-1.2,1.1)
-def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z=z,tones=(.36,-.05,-.5)) for z in up]
+def ingots(s): at=bar_at(16,23.1); prism(s,at,24.6,11.4,7.6); prism(s,at,24.6,11.4,7.6,7.6); line(s,[at(-12.3,-5.7,7.6),at(-12.3,5.7,7.6),at(12.3,5.7,7.6)],-1.2,1.1)
+def plates(s,y,h,*up): [prism(s,flat_at(y),17,17,h,z,(.36,-.05,-.5),.35) for z in up]
 def plate_dense(s):
     """A block with a rivet in each corner."""
     plates(s,20.4,8.2,0); oval=lambda x,y,r:[(x+r*1.44*math.cos(t),y+r*.88*math.sin(t)) for t in ring(16)]
@@ -239,7 +245,7 @@ def flat(s,look='metallic',tones=True,**k):
     c=LOOK.get(look,(1.1,0))[0]**-.6; return layers({q:c*(next(v for low,v in TONES if f>=low) if tones else f) for q,f in s.items()},look,False,**k)
 @functools.lru_cache(None)
 def looks(name,look):
-    """The layers of a shape. What is metal or stone is flat. Gems, lenses and wire shine as they did."""
+    """The layers of a shape. What is metal or stone is flat, but for the light on ingots and nuggets (SHEEN). Gems, lenses and wire shine as they did."""
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
     if name.startswith('dust'): return layers(s,look,False,(0,0))
@@ -280,7 +286,7 @@ def material(look,name):
     if name=='crushed_refined' and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
     if name=='dust_pure' and look!='magnetic': glint(c,11,4,2); glint(c,4,9,1)
     if name=='wire_fine': reel(c,s)
-    if name.endswith('_hot'): c=hot(s,*BARS[name[:-4]])
+    if name.endswith('_hot'): c.alpha_composite(hot(s,*BARS[name[:-4]]))
     if look=='magnetic': magnet(c)
     return c
 def ore(kind,seed):
