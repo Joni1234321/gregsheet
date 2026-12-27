@@ -2,6 +2,7 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 from PIL import Image,ImageChops,ImageDraw,ImageFilter
 from tiers import *
+from parts import DRAW,part
 import casings,circuits,electronics,goods,insides,suits,materials,buckets,tools,screens,zipfile,io,itertools,re,json,math,os,colorsys,random,glob,warnings
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4]); MUTILS=[zipfile.ZipFile(f) for f in glob.glob(os.path.join(os.path.dirname(sys.argv[2]),'gtmutils-*.jar'))]; P='assets/gtceu/textures/block/'
@@ -838,7 +839,7 @@ def pack(name,text):
     # the parts of machines and the circuits, in the colour of their tier. MoniLabs makes the MAX parts, Monifactory itself the last two families and the universal circuits; the vacuum tube is no board and keeps its picture
     item_at=lambda k:'assets/{}/textures/{}.png'.format(*k.split(':'))
     for t in TIERS[1:]:
-        for k in PARTS: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}"),part(k,hull(t),t,LABEL[t]))
+        for k in DRAW: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}"),part(k,hull(t),t,LABEL[t]))
     for k,(l,c,*how) in circuits.CIRCUITS.items():
         for m,t in enumerate(l.split()):
             f=k%('basic','good','advanced')[m] if '%' in k else k+('','_assembly','_computer','_mainframe')[m]; i=circuits.circuit(c,shine(LABEL[t]),m,*how,TIERS.index(t)>6)
@@ -983,7 +984,8 @@ def pack(name,text):
             if n and n.removeprefix('advanced_').removeprefix('auto_') in goods.SIGNS: put(f,goods.upgrade(n,q is S))
     f='assets/sophisticatedbackpacks/models/block/backpack_base.json'; j,at=goods.backpack_model(json.loads(q.read(f))); z.writestr(f,json.dumps(j)); [put(item_at(f'sophisticatedbackpacks:block/{n}_clips'),goods.clips(n,at)) for n in goods.PACKS]; put('assets/sophisticatedbackpacks/textures/entity/backpack.png',goods.worn_clips(was(q,'sophisticatedbackpacks:entity/backpack')))
     # the first motor, pump and so on, hooks, wands, cards, space suits and stars
-    for n in PARTS[:5]+['fluid_regulator']: put(item_at(f'ulvcovm:item/ulv_{n}'),(regulator(hull('ULV'),'ULV',LABEL['ULV']) if n[0]=='f' else part(n,hull('ULV'),'ULV',LABEL['ULV'])))
+    for n in DRAW:
+        if n not in ('emitter','sensor','field_generator'): put(item_at(f'ulvcovm:item/ulv_{n}'),part(n,hull('ULV'),'ULV',LABEL['ULV']))
     for n in goods.HOOKS: put(item_at(f'rehooked:item/{n}_hook'),goods.hook(n))
     for n in goods.WANDS: put(item_at(f'constructionwand:item/{n}_wand'),goods.wand(n))
     put(item_at('constructionwand:item/overlay_core'),goods.wand_core()); L='laserio:item/card_'; put(item_at(L+'channel'),goods.laser_channel()); put(item_at('laserio:item/logistic_overclocker_card'),goods.overclocker(0)); put(item_at('laserio:item/overclocker_node'),goods.overclocker(1))
@@ -1009,7 +1011,6 @@ def pack(name,text):
     for k,how in circuits.BOARDS.items(): [put(item_at(f'{k}{q}_circuit_board'),circuits.board(*how,q!='')) for q in ('','_printed')]
     for k,n in circuits.UNITS.items(): put(item_at(k),circuits.board(*circuits.BOARDS[n],True,True))
     put(item_at('kubejs:item/circuits/theme/optical/board/optical_processing_unit_overlay'),clear)
-    for t in TIERS[1:]: put(item_at(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_fluid_regulator"),regulator(hull(t),t,LABEL[t]))
     # the windows of machines
     U='assets/gtceu/textures/gui/'; own=lambda q,n:Image.open(io.BytesIO(q.read(n)))
     for n,i in screens.pictures(lambda n:own(G,f'{U}{n}.png')).items(): put(f'{U}{n}.png',i)
