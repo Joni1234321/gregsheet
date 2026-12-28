@@ -26,7 +26,7 @@
     "allyl_chloride": ["fluid", "#87deaa", "#ffffff", "liquid"],
     "almandine": ["gem_vertical", "#a21717", "#4b1e0c", "gem dust ore"],
     "almandine_slurry": ["fluid", "#823232", "#ffffff", "liquid"],
-    "aluminium": ["dull", "#7db9d8", "#756ac9c", "ingot dust ore smallgear plate rod ring finewire foil gear bolt spring long smallspring frame tools blade wire cable fluidpipe molten"],
+    "aluminium": ["dull", "#7db9d8", "#56ac9c", "ingot dust ore smallgear plate rod ring finewire foil gear bolt spring long smallspring frame tools blade wire cable fluidpipe molten"],
     "aluminium_sulfite": ["dull", "#d4ecf9", "#a6b9b6", "dust"],
     "aluminosilicate_residue": ["rough", "#d1cac0", "#ffffff", "dust"],
     "alunite": ["metallic", "#fbd677", "#e11e0a", "dust ore"],
