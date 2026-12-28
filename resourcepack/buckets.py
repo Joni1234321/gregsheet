@@ -1,8 +1,6 @@
 """Buckets: the empty one, which Forge and GregTech fill with every fluid, those of Minecraft, Ad Astra, steam and Ender Tanks, and the ones with an animal in them, which Quark shows in the animal's own colours.
 All are 80 x 80 and drawn with what materials.py has; the animals sit in the water, which hides what is below curve()."""
-from PIL import Image,ImageDraw,ImageFilter
-import math,random
-from insides import mix,lit,WHITE,TAU
+from basics import *
 from materials import N,K,ALL,PTS,canvas,small,mask,over,layers,tint,light,poly,line,relief,bar,ball,ring
 def bucket(c1=(222,226,234),c2=(96,106,130)):
     """A bucket, where its fluid goes (the game puts the fluid's own picture there) and the light on that fluid. A gas has it upside down, as in GregTech."""
@@ -141,3 +139,6 @@ def buckets():
     for k,l in (('a',{}),('b',TALL)):   # white, as the game gives them the colours of the fish
         i=wet(stack(*fish((236,236,240),WHITE,(206,206,214),**l))); o[f'{q}tropical_fish_bucket_{k}.png']=i; o.update({f'{q}tropical_fish_bucket_{k}_{n+1}.png':pattern(k,n,i) for n in range(6)})
     b=fish((240,104,20),(255,146,44),(236,98,18)); i=stack(*b); o[m+'tropical_fish_bucket.png']=stack(o[q+'tropical_fish_bucket_base.png'],wet(i),pattern('b',0,wet(stack(*fish((236,236,240),WHITE,(206,206,214)))))); return o
+def place(p):
+    for n,i in buckets().items(): p.put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
+    f='gtceu:item/bucket/bucket'; p.model(f,{**p.read(f),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False})

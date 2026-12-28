@@ -1,8 +1,6 @@
 """NanoMuscle and QuarkTech suits and jetpacks: as they are worn, and as items. Dark plates, and lines of light that run from a core in the chest (the user picked them over heavy steel plates and strands of muscle).
 A worn picture is Minecraft's armor, twice as large (128 x 64). Its light is a picture of its own with 16 moments below each other, which Gregsheet adds on top, the brighter the more charge there is (CompatGregtechArmor)."""
-from PIL import Image,ImageChops,ImageDraw,ImageFilter
-import math
-from insides import mix,lit,WHITE,BLACK,TAU
+from basics import *
 from tiers import edged
 RED,CYAN,GREEN=(255,58,48),(70,214,255),(150,255,50)
 PLATE,RAISED,LIGHT=(46,50,60),(56,61,73),(66,71,84)
@@ -170,3 +168,10 @@ def item(name):
         both(lambda m,f:[s.poly([(m(5),5),(m(13),5),(m(13),20),(m(14),28),(m(1),28),(m(2),22.6),(m(5),19.4)],lit(p,f),f=.22),s.box(m(4.2),2.8,m(13.8),8,lit(l,f),.9,f=.28),s.box(m(.8),25.4,m(14.2),29.4,lit(r,f),1,f=.3),s.line([(m(9.4),9.4),(m(9.4),20),(m(4.6),23.4)],hi),n>1 and s.line([(m(2.2),27.2),(m(12.8),27.2)],hi,.9)])
     return s.done()
 PIECES=[a+b for a in ('nanomuscle_','quarktech_') for b in ('helmet','chestplate','leggings','boots')]+['advanced_nanomuscle_chestplate','advanced_quarktech_chestplate']
+def place(p):
+    """As items, and as they are worn, where Gregsheet adds the light."""
+    W='gregsheet:worn/'
+    for n in PIECES: p.put('gtceu:item/'+n,item(n))
+    for n,s in [(f'{n}_{k+1}',suit(n,k==1)) for n in SUITS for k in (0,1)]+[(n,jetpack(n)) for n in list(PACKS)[:3]]:
+        p.put('gtceu:armor/'+n,s.base); p.put(W+n,s.shine())
+    for n in PACKS: s=pack(n); p.put(f'{W}{n}_pack',s.base); p.put(f'{W}{n}_pack_light',s.shine())

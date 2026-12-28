@@ -1,9 +1,11 @@
 """Things that get better with their tier and are no single machines: Micro Miners and their parts, electronic parts, Fluid Cells, crystals, data, gear, money, crafting tables and their parts, a computer's parts, rocket parts, drawers, packaging machines, sensors, backpacks, hooks, wands, cards, suits, stars, upgrades, and what is on projectors, Super and Quantum Chests and Item Collectors.
 Like tiers.py every drawing is a function; pack.py puts them where the game looks for them. Items are 32 x 32, windows 64 x 64."""
-from PIL import Image,ImageDraw
-import math,random
-from insides import mix,lit,WHITE,STEEL,TAU
-from tiers import edged,rbox,shine,charge_colour,GOLD,TIERS
+import itertools,re
+import machines
+from basics import *
+from files import at,flat
+from insides import STEEL
+from tiers import edged,rbox,shine,skin,charge_colour,GOLD,LABEL,TIERS
 new=lambda n=32:Image.new('RGBA',(n,n))
 rainbow=lambda x:tuple(round(127+127*math.cos(TAU*(x+z))) for z in (0,-.333,-.667))
 PIT=(74,78,90)
@@ -806,3 +808,193 @@ def upgrade(name,wood):
     best=name.startswith(('advanced_','auto_')) or 'infinity' in name; q=(96,72,42) if wood else (112,48,30); i=new(); d=ImageDraw.Draw(i); rbox(d,3,3,28,28,GOLD if best else (150,156,168),.45); d.rectangle((5,5,26,26),fill=lit(q,-.35)); d.rectangle((6,6,25,25),fill=q); [d.line((6,y,25,y),fill=lit(q,-.2)) for y in ((12,19) if wood else ())]
     if not wood: [d.point((x,y),fill=lit(q,.4)) for z in range(7,26,3) for x,y in ((z,6),(z,25),(6,z),(25,z))]
     best and [d.rectangle((x,y,x+1,y+1),fill=(120,240,255)) for x in (4,26) for y in (4,26)]; SIGNS[name.removeprefix('advanced_').removeprefix('auto_')](d); return edged(i)
+# ---- where all of this goes, one function for each mod or kind
+block=lambda c,edge=0,soft=.05:skin(c,edge,soft).resize((64,64),Image.NEAREST)
+def microverse(p):
+    """Microverse Projectors, a universe for each, and the Micro Miners sent into them."""
+    for n in UNIVERSES:
+        f='monilabs:block/machines/projectors/'+n; run=[universe(n,k) for k in range(24)]; idle=each(universe(n,0,False),machines.dull)
+        p.put(f,idle); p.glow(f+'_active',run[0],film([lit_part(i) for i in run]),moves(4)); p.put(f+'_icon',lit_part(run[0])); machines.halted(p,f,idle)
+    U='kubejs:item/microverse/'
+    for n,looks in MINERS.items():
+        p.put(f'{U}miner/microminer_t{n}',*(film([miner(*looks,k) for k in range(8)]),moves(3)) if n=='12' else (miner(*looks),))
+        if n in ('2half','3half','4half','6','7','8'): p.put(f'{U}miner/microminer_t{n}_damaged',miner(*looks,broken=True))
+    for k,n in enumerate(('basic_mining_laser','reinforced_mining_laser','supercharged_laser_array')): p.put(f'{U}component/{n}',mining_laser(k))
+    for k,n in enumerate(('basic','advanced','elite')): p.put(f'{U}kit/{n}_drilling_kit',drilling_kit(k))
+    for k,n in enumerate(('basic_micro_miner_guidance_system','advanced_micro_miner_guidance_system')): p.put(f'{U}component/{n}',navigator(k))
+    for k,n in enumerate(('universal','extradimensional'),2): p.put(f'{U}component/{n}_navigator',film([navigator(k,f) for f in range(8)]),moves(5))
+    for k,n in enumerate(('','hadal_')): p.put(f'{U}component/{n}warp_engine',film([warp_engine(k,f) for f in range(8)]),moves(3))
+    for k,n in enumerate(('warp','universal_warp')):
+        i=block((52,55,63) if k else (206,212,222))
+        for q in ('core','controller'): p.put(f'kubejs:block/microverse/component/{n}_{q}',film([warp(k,q!='core',i,m) for m in range(8)]),moves(3,True))
+def gear(p):
+    """Fluid Cells, jetpacks, prospectors, magnets, chests and tanks for one thing, Monifactory's money and its fuel."""
+    I='gtceu:item/'
+    for n in CELLS:
+        for k,i in zip(('base','overlay','cover'),fluid_cell(n)): p.put(f'{I}{n}/{k}',i)
+        j=p.read(I+n); j['textures']['cover']=f'{I}{n}/cover'; p.model(I+n,{**j,'cover_is_mask':False})
+    n=I+'liquid_fuel_jetpack'; j=p.read(n); del j['textures']['cover']; p.model(n,j)
+    for k,i in zip(('base','overlay'),jetpack(0)): p.put(f'{n}/{k}',i)
+    for k in range(8): p.put(f'{I}electric_jetpack/{k+1}',jetpack(1,k)[0])
+    p.put(I+'advanced_electric_jetpack',jetpack(2)[0])
+    for k,t in enumerate(('LV','HV','LuV')): p.put(f'{I}prospector.{t.lower()}',film([prospector(k,p.hull(t),f) for f in range(8)]),moves(4))
+    for k,t in enumerate(('lv','hv')): p.put(f'{I}{t}_item_magnet',magnet(k))
+    for n in COINS: p.put('kubejs:item/coins/monimoney/'+n,coin(n))
+    for k,t in enumerate(TIERS[1:14],1):   # the sides of Super and Quantum Chests and Tanks, and the top of Item Collectors
+        for n in ('chest','tank'):
+            f=f'machines/vault/{n}_{t}'.lower(); i,g=vault(t,LABEL[t],n=='tank'); p.put(f,i)
+            if k>4: p.put(f+'_emissive',g)
+        if k<5: f=f'machines/item_collector/{t}'.lower(); l=[radar(t,k) for k in range(16)]; p.glow(f,radar(t),film(l),moves(2)); p.put(f+'_icon',l[3])
+    for n in CREDITS: p.put(f'gtmutils:item/{n}_credit',credit(n))
+    for t in TIERS[1:6]: p.put(f'gtexolegs:item/{t.lower()}_exoskeleton_legs',legs(t,p.hull(t),LABEL[t]))
+    for n,f in dict(quantum=I+'quantum_star',gravi=I+'gravi_star',heart='kubejs:item/heart_of_a_universe',neutron='kubejs:item/quasi_stable_neutron_star').items():
+        p.put(f,film([star(n,k) for k in range(8)]),moves(4))
+def colours(p):
+    """Naquadah fuel, the thrusters of jetpacks (KubeJS colours their first four layers, so ours is the fifth) and what is made of colours."""
+    f='kubejs:item/lines/naquadah_fuel/'
+    for n in RODS:
+        l=[rod(n,k) for k in range(8 if 'hot' in n else 1)]; p.put(f+n,film(l),moves(4) if l[1:] else None)
+        if n[0]!='e': p.model('kubejs:item/'+n,flat(f+n))
+    for n,c,g in (('unsintered_naquadah_fuel_pellet',(92,84,96),None),('naquadah_fuel_pellet',(58,64,62),(90,210,110)),('depleted_naquadah_fuel_pellet',(104,88,64),None)):
+        p.put(f+n,pellet(c,g)); p.model('kubejs:item/'+n,flat(f+n))
+    for n in THRUSTERS:
+        f='kubejs:item/microverse/component/thruster/'+n; p.put(f,thruster(n)); p.model(f'kubejs:item/{n}_thruster',flat(*['gtceu:block/void']*4,f))
+    f='kubejs:item/lines/prismac/'
+    for k,n in enumerate(('0_blank','1_red','2_yellow','3_green','4_cyan','5_blue','6_prismatic','7_orange','8_lime','9_teal','a_azure','b_indigo')):
+        p.put(f'{f}infinity/core/{n}_core',prism(k))
+    p.put(f+'infinity/core/c_supercritical_prismatic_core',film([prism(12,m) for m in range(8)]),moves(3))
+    p.put(f+'capacitor/chromatic_capacitor_empty',chroma('empty'))
+    for n in ('red','yellow','green','cyan','blue','magenta'): p.put(f'{f}capacitor/chromatic_capacitor_{n}',film([chroma(n,k) for k in range(8)]),moves(3))
+def tables(p):
+    """The tables of Extended Crafting, each with its own edge, and their parts; and Package Crafters like those tables."""
+    X=p.jar('ExtendedCrafting'); E='extendedcrafting:block/'; iron=block(IRON); p.put(E+'table_iron',iron)
+    for n in TABLES:
+        edge=f'{E}{n}_table_edge'; p.put(edge,table_side(n,iron)); p.put(f'{E}{n}_table_top',film([table_top(n,iron,f) for f in (0,.22)]),moves(30,True))
+        for k in ('','auto_'):
+            f=f'{E}{n}_{k}table'; j=p.read(f,X); j['textures'].update({'0':E+'table_iron','2':edge,'3':edge,'particle':E+'table_iron'}); p.model(f,j)
+    for n in PARTS: p.put(f'extendedcrafting:item/{n}_component',component(n)); p.put(f'extendedcrafting:item/{n}_catalyst',catalyst(n))
+    # without the mod's own lines on top
+    for k in ('component','catalyst'): n='extendedcrafting:item/the_ultimate_'+k; p.model(n,{'parent':'item/generated','textures':{'layer0':n}})
+    for n,k in (('advanced',''),('elite',''),('ultimate',''),('epic','ex')):
+        f=f'packagedex{k}crafting:block/{n}_crafter_'; p.put(f+'top',film([table_top(n,iron,q) for q in (0,.22)]),moves(30,True))
+        p.put(f+'side',crafter_side(n,iron)); p.put(f+'bottom',crafter_bottom(n,iron))
+    f='packagedauto:block/'; p.put(f+'machine_bottom',plate(iron,IRON))
+    p.model(f+'packager_extension',
+        {'parent':'block/cube_bottom_top','textures':{'side':f+'packager_extension_side','top':f+'packager_extension_top','bottom':f+'machine_bottom'}})
+    for n in PACKERS:
+        p.put(f'{f}{n}_side',packer(n,iron))
+        p.put(f'{f}{n}_top',*(film([table_top('basic',iron,q) for q in (0,.22)]),moves(30,True)) if n=='crafter' else (packer(n,iron,'top'),))
+def computer(p):
+    """The parts of a high-performance computer, in the world and in its window."""
+    H='overlay/machine/hpca/'; small='gtceu:gui/widget/hpca/{}_component'; cut=lambda q:over(*q).crop((5,5,59,59))
+    for n in ('computation','advanced_computation','active_cooler','bridge','heat_sink','empty'):
+        run=[rack(n,k) for k in range(8)]; p.put(H+n,rack(n)[0]); p.put(small.format(n),cut(run[0]))
+        if n not in ('heat_sink','empty'): p.glow(f'{H}{n}_active',run[0][0],film([g for _,g in run]),moves({'active_cooler':1,'bridge':3}.get(n,5)))
+        if n in BOARDS:
+            l=[rack(n,k,True) for k in (0,4)]; p.put(small.format('damaged_'+n),cut(l[0]))
+            for q in ('','_active'): p.glow(f"{H}damaged{'_advanced'*(n[0]=='a')}{q}",l[1][0],film([g for _,g in l]),moves(10))
+def steps(p):
+    """What comes in steps: capacitors, heavy plating, energy cores, rocket parts and upgrades."""
+    for k,n in enumerate(('enderio:item/basic_capacitor','enderio:item/double_layer_capacitor','enderio:item/octadic_capacitor','kubejs:item/mod/enderio/compressed_octadic_capacitor','kubejs:item/mod/enderio/double_compressed_octadic_capacitor')):
+        p.put(n,capacitor(k))
+    for n in PLATING: p.put('kubejs:item/heavy_plating/'+n,film([plating(n,k) for k in range(12)]),moves(4 if n=='infinity' else 6))
+    # GregTech's lightning is one for all; ours has the arms of its core
+    for n in CORES:
+        f=f'kubejs:item/sculk/core/{n}_energy_core'; p.put(f,core(n)); p.put(f+'_lit',film([core(n,k) for k in range(8)]),moves(3))
+        p.model(f'kubejs:item/{n}_energy_core',flat(f,f+'_lit'))
+    for n in ROCKET: p.put(f'ad_astra:item/{n}_engine',engine(n)); p.put(f'ad_astra:item/{n}_tank',rocket_tank(n))
+    for k,n in enumerate(('basic','improved','advanced','ultimate')):
+        p.put(f'pipez:item/{n}_upgrade',pipe_upgrade(k)); p.put(f'pipez:item/{n}_upgrade_overlay',clear)
+    for n in STACKS:
+        if n not in ('tier_1_plus','tier_5'): p.put('sophisticatedbackpacks:item/stack_upgrade_'+n,stack_upgrade(n,False))
+        if n!='starter_tier': p.put('sophisticatedstorage:item/stack_upgrade_'+n,stack_upgrade(n,True))
+    T='thermal:item/augments/upgrade_augment_'; p.put(T+'anim',clear)
+    for k in range(4): p.put(f'{T}{k+1}',augment(k)); p.put(f'{T}{k+1}_lights',film([augment(k,m) for m in range(max(2,k+1))]),moves(8))
+    for n,(c,_) in FURNACES.items():   # each with a top of its own
+        f=f'ironfurnaces:block/{n}_furnace'; i=block(c,0,.06); p.put(f+'_front',furnace(n,i))
+        p.put(f+'_front_on',film([furnace(n,i,k=k) for k in range(12)]),moves(2))
+        for k in ('side','top'): p.put(f'{f}_{k}',furnace(n,i,k))
+        for k in ('','_on'): p.model(f+k,{'parent':'minecraft:block/orientable','textures':{'top':f+'_top','front':f+'_front'+k,'side':f+'_side'}})
+def storage(p):
+    """The barrels, chests and shulker boxes of Sophisticated Storage: finer wood, and metal that lies over any wood or dye. And backpacks, which get more metal with every step."""
+    S,B=p.jar('sophisticatedstorage'),p.jar('sophisticatedbackpacks'); N='sophisticatedstorage:'; was=lambda n:p.picture(S,N+n)
+    sides=('side','top','top_open','bottom'); halves=('','left_','right_')
+    for n in 'acacia bamboo birch cherry crimson dark_oak jungle mangrove oak spruce warped'.split():
+        c=lit(mean(S.read(at(f'{N}block/{n}_barrel_bottom'))),.1)
+        for k in sides: p.put(f'{N}block/{n}_barrel_{k}',barrel(k,c))
+        for h in halves: f=f'entity/chest/{h}{n}'; p.put(N+f,chest_wood(was(f),h))
+    for q in ('main','accent'):   # what the dye colours: the boards and their rim
+        for k in sides:
+            f=f"block/barrel_{k.removesuffix('_open')}_tintable_{q}"+'_open'*(k=='top_open')
+            if (k,q)!=('top_open','accent'): p.put(N+f,under(barrel(k,(222,226,234)),was(f)))
+        for h in halves: f=f'entity/chest/{h}tintable_{q}'; p.put(N+f,under(chest_wood(was(f),h,(222,226,234)),was(f)))
+    i=new(64); hoops(ImageDraw.Draw(i),(70,68,72)); p.put(N+'block/barrel_metal_bands',i); i=new(64); handle(ImageDraw.Draw(i))
+    p.put(N+'block/barrel_handle',i)
+    box=was('entity/shulker_box/no_tint').convert('RGBA')
+    [box.alpha_composite(was('entity/shulker_box/tintable_'+q).convert('RGBA')) for q in ('main','accent')]
+    full=box.getchannel('A').point(lambda v:255*(v>0)).resize((256,256),0)
+    for n in list(METALS)[1:]:
+        for k in ('side','top','bottom'): p.put(f'{N}block/{n}_barrel_{k}',barrel_metal(n,k=='side'))
+        for h in halves: f=f'entity/chest/{h}{n}_tier'; p.put(N+f,unfolded_metal(n,chest_sides(h),was(f)))
+        m=unfolded_metal(n,SHULKER,box); m.putalpha(ImageChops.multiply(m.getchannel('A'),full)); p.put(f'{N}entity/shulker_box/{n}_tier',m)
+    for a,b in itertools.combinations(METALS,2): p.put(f'{N}item/{a}_to_{b}_tier_upgrade',step_up(a,b))
+    p.put(N+'item/basic_tier_upgrade',first_step())
+    for q,mod in ((S,'sophisticatedstorage'),(B,'sophisticatedbackpacks')):   # their upgrades
+        for f in q.namelist():
+            m=re.fullmatch(rf'assets/{mod}/textures/item/(?:chipped/)?(\w+)\.png',f); n=m and (m[1] if m[1]=='upgrade_base' else m[1].removesuffix('_upgrade'))
+            if n and n.removeprefix('advanced_').removeprefix('auto_') in SIGNS: p.put(f,upgrade(n,q is S))
+    N='sophisticatedbackpacks:'; f=N+'block/backpack_base'; j,places=backpack_model(p.read(f,B)); p.model(f,j)
+    p.put(N+'entity/backpack',worn_clips(p.picture(B,N+'entity/backpack')))
+    for n in PACKS: p.put(f'{N}block/{n}_clips',clips(n,places))
+def drawers(p):
+    """Of Functional Storage, and their upgrades."""
+    F=p.jar('functionalstorage'); D='functionalstorage:block/'; case=lambda c:block(c,.12,.05); metal,ender=case(IRON2),case(ENDER)
+    for n in DRAWERS: p.put(f'functionalstorage:item/{n}_upgrade',drawer_upgrade(n))
+    for n in 'acacia birch cherry crimson dark_oak jungle mangrove oak spruce warped'.split():
+        c=lit(mean(F.read(at(f'{D}{n}_side'))),.1); p.put(f'{D}{n}_side',drawer(0,c)); [p.put(f'{D}{n}_front_{k}',drawer(k,c)) for k in (1,2,4)]
+    for n in ('compacting_drawer_side','compacting_drawer_top','compacting_drawer_bottom','fluid_side','fluid_top'): p.put(D+n,plate(metal))
+    for n in ('fluid_front','fluid_front_2','fluid_front_4'): p.put(D+n,tank_front(metal,p.picture(F,D+n)))
+    for n in (1,2,4):   # outside, too, they had the dark picture of their inside
+        f=f'{D}fluid_{n}'; j=p.read(f,F); j['textures']['outside']=D+'fluid_side'
+        for e in j['elements']:
+            for k,(x,edge) in dict(west=(0,0),east=(0,16),down=(1,0),up=(1,16),north=(2,0),south=(2,16)).items():
+                if k in e['faces'] and e['to' if edge else 'from'][x]==edge and j['textures'].get(e['faces'][k]['texture'][1:],'').endswith('inner'):
+                    e['faces'][k].update(texture='#outside')
+        p.model(f,j)
+    p.put(D+'fluid_inner',case((44,48,58))); p.put(D+'compacting_drawer_front',press(3,metal)); p.put(D+'simple_compacting_drawer_front',press(2,metal))
+    p.put(D+'armory_front',armory(metal))
+    p.put(D+'ender_side',plate(ender,ENDER)); p.put(D+'ender_front_1',film([ender_front(ender,k) for k in (0,1)]),moves(30,True))
+    for n in ('controller_front','controller_extension'): p.put(D+n,film([controller(metal,n[-5:]=='front',k) for k in range(4)]),moves(12))
+    f=D+'simple_compacting_drawer'; j=p.read(f,F); j['textures']['front']=f+'_front'   # it borrowed the picture of the other one, and its upper half twice
+    for e in j['elements']:
+        q=e['faces'].get('north')
+        if e['to'][1]<=7 and q and q['texture']=='#front' and q['uv'][3]<=7: a,b,c,d=q['uv']; q['uv']=[a,b+8,c,d+8]
+    p.model(f,j)
+def sensors(p):
+    """The sensor hatches of MoniLabs."""
+    f='monilabs:block/overlay/machine/'; p.put(f+'exp_hatch_draining_base',drain())
+    p.put(f+'exp_hatch_draining_emissive',film([drain(k) for k in range(8)]),moves(3))
+    for n in ('exp_sensor','stability_hatch','type_hatch'): p.put(f'{f}{n}_base',dial(n[0]=='e'))
+    for n,q,l in (('exp_sensor','xp',range(4)),('stability_hatch','stability',range(4)),('type_hatch','type',('normal','hostile','shattered','corrupted'))):
+        for m in l: p.put(f'{f}{n}_overlay_{m}',film([reads(q,m,k) for k in range(8)]),moves(4))
+    p.put(f+'type_hatch_overlay_none',reads('type','none'))
+    for k in range(13): p.put(f'{f}overlay_chroma_sensor_{k}',reads('chroma',k-1))
+def carried(p):
+    """Hooks, wands, cards of LaserIO and space suits."""
+    for n in HOOKS: p.put(f'rehooked:item/{n}_hook',hook(n))
+    for n in WANDS: p.put(f'constructionwand:item/{n}_wand',wand(n))
+    p.put('constructionwand:item/overlay_core',wand_core()); L='laserio:item/card_'; p.put(L+'channel',laser_channel())
+    p.put('laserio:item/logistic_overclocker_card',overclocker(0)); p.put('laserio:item/overclocker_node',overclocker(1))
+    for n,c in LASERS.items():
+        l=('insert','extract','stock','sensor')[:2 if n=='redstone' else 4]; p.put(L+n,laser_card(c))
+        for k,m in enumerate(l):
+            j=flat(L+n,f'{L}{n}_{m}',L+'channel'); p.put(f'{L}{n}_{m}',laser_sign(c,m))
+            if k==0: j['overrides']=[{'predicate':{'laserio:mode':x},'model':f'{L}{n}_{l[x]}'} for x in range(1,len(l))]
+            p.model(L+n+f'_{m}'*(k>0),j)
+    for n in SUITS:
+        for k in ('helmet','suit','pants','boots'):
+            f='ad_astra:item/'+('jet_suit' if (n,k)==('jet','suit') else {'space':'space_','netherite':'netherite_space_','jet':'jet_suit_'}[n]+k)
+            p.put(f,suit(n,k))
+            if k=='helmet': p.model(f,flat(f))
+    p.put('ad_astra:item/gas_tank',gas_tank(False)); p.put('ad_astra:item/large_gas_tank',gas_tank(True))
+def place(p): [f(p) for f in (microverse,gear,colours,tables,computer,steps,storage,drawers,sensors,carried)]

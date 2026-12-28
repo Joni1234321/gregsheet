@@ -1,7 +1,7 @@
 """The circuits and the boards they are built on, 80 x 80 like the materials: boxes with a clean tone for each side.
 The user found the flat squares there were, which filled the whole slot, too big, and picked these beside GregTech's own. They lean like GregTech's, so that they are not taken for plates."""
 from materials import *
-from tiers import TIERS,shine
+from tiers import LABEL,TIERS,shine
 S=8; U=N*S/32; PIN,CASE=(240,194,84),(38,41,50)
 GOLD,SILVER=(255,220,104),(206,212,220)
 BROWN,GREEN,DARK=(140,92,56),(44,128,82),(56,62,76)   # the three boards there are
@@ -149,3 +149,17 @@ def display(n):
     for x,q in zip((5.35,15.55),f'{n:2d}'):
         for k,p in dict(a=across(r),b=down(w-r,r,h/2),c=down(w-r,h/2,h-r),d=across(h-r),e=down(r,h/2,h-r),f=down(r,r,h/2),g=across(h/2)).items(): face([(x+a,9.85+b) for a,b in p],on if q!=' ' and k in LIT[int(q)] else mix(dark,on,.16))
     return picture(i)
+def place(p):
+    """Monifactory itself makes the last two families and the universal circuits; the vacuum tube is no board and keeps its picture."""
+    for n,(l,c,*how) in CIRCUITS.items():
+        for m,t in enumerate(l.split()):
+            f=n%('basic','good','advanced')[m] if '%' in n else n+('','_assembly','_computer','_mainframe')[m]
+            i=circuit(c,shine(LABEL[t]),m,*how,TIERS.index(t))
+            if n[0]=='k' and m==3: p.put(f+'_base',i); p.put(f+'_lights',clear)
+            else: p.put(f,i)
+    for t in TIERS[:11]: p.put(f'kubejs:item/circuits/universal/{t.lower()}_universal_circuit',universal(p.hull(t),shine(LABEL[t])))
+    for n,how in BOARDS.items():
+        for q in ('','_printed'): p.put(f'{n}{q}_circuit_board',board(*how,q!=''))
+    for n,(b,on) in UNITS.items(): p.put(n,board(*BOARDS[b],True,on))
+    p.put('kubejs:item/circuits/theme/optical/board/optical_processing_unit_overlay',clear)
+    for n in range(33): p.put(f'gtceu:item/programmed_circuit/{n+1}',display(n))   # GregTech's file 1 is circuit 0

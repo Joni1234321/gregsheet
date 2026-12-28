@@ -1,15 +1,12 @@
 """What is inside a machine or multiblock: a painted room behind the window in its front, 64 x 64, with the machine's parts at work in it. pack.py puts it on the casing.
 picture(name,k) is one of the N pictures of a round, still(name) the machine at rest: no fire, sparks, bubbles or beams, and what is hot has gone dull.
 A drawing is a function named as the machine, which gets k from 0 to N-1; whatever moves must be back where it was at N, or the picture jumps once a round."""
-from PIL import Image,ImageChops,ImageDraw
-import colorsys,math,random,functools
+from basics import *
 N=24
 X0,Y0,X1,Y1=14,12,49,45   # the opening; put() draws nothing outside it
 x0,y0,x1,y1=20,17,43,39   # the back wall, further away
-WHITE,BLACK,STEEL,IRON,DARK,HOT,COPPER=(255,255,255),(0,0,0),(150,156,168),(142,148,160),(70,74,84),(255,150,50),(226,128,72); TAU=2*math.pi
+STEEL,IRON,DARK,HOT,COPPER=(150,156,168),(142,148,160),(70,74,84),(255,150,50),(226,128,72)
 REST=False   # the machine stands still
-mix=lambda a,b,t:tuple(round(x+(y-x)*t) for x,y in zip(a,b))
-lit=lambda c,f:mix(c,WHITE,min(1,f)) if f>0 else mix(c,BLACK,min(1,-f))
 hot=lambda c:mix(c,(98,90,92),.62) if REST else c
 wave=lambda t,a=0:.5-.5*math.cos(TAU*(t+a))
 new=lambda:Image.new('RGBA',(64,64),(0,0,0,0))

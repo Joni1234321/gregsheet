@@ -1,7 +1,9 @@
 """The windows of GregTech's machines, twice as sharp as GregTech's: in the metal of the machine's tier, with a line in the tier's colour around it, and dark where there is no tier. GregTech stretches its pictures from their middle, so the dark one can only be plain; those of the tiers are laid out by Gregsheet.
 What it writes on them is white, but the title and the signs on its buttons are black: the plate of the title and the buttons are steel, so both can be read. The progress bars, too, are drawn by Gregsheet, from the insides of the machines (CompatGregtechGui.Windows)."""
-from PIL import Image,ImageDraw
-from insides import mix,lit,still,icon
+import zipfile
+from basics import *
+from insides import still,icon
+from tiers import LABEL,TIERS,shine
 PANEL,PIT,STEEL,BLUE=(40,43,50),(22,24,29),(128,134,147),(56,150,255)
 #  how light a grey of GregTech's is, and what it becomes: on dark parts, and on buttons
 DARK=((0,(13,14,17)),(55,(20,22,27)),(85,(27,29,35)),(139,(33,36,43)),(198,(56,60,71)),(255,(98,105,120)))
@@ -55,3 +57,9 @@ def pictures(read):
     for n in ('assembly_line','assembly_line_arrow','distillation_tower','distillation_tower_coil','distillation_tower_bubbles','research_station_1','research_station_2','research_station_base'):   # black lines that wait for their turn
         i=read(P+n).convert('RGBA'); p=i.load(); [p.__setitem__((x,y),(86,92,106,p[x,y][3])) for x in range(i.width) for y in range(i.height) if p[x,y][3] and max(p[x,y][:3])<60]; r[P+n]=i
     return r
+def place(p):
+    U='gtceu:gui/'
+    for n,i in pictures(lambda n:p.picture(p.gregtech,U+n)).items(): p.put(U+n,i)
+    for t in TIERS: p.put(f'{U}base/tier_{t.lower()}',tier(p.hull(t),shine(LABEL[t])))
+    with zipfile.ZipFile(io.BytesIO(p.gregtech.read(next(n for n in p.names if '/ldlib-forge' in n)))) as l:
+        n='ldlib:gui/button_common'; p.put(n,regrey(p.picture(l,n),KEY,True))

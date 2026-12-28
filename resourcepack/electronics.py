@@ -7,7 +7,7 @@ class Parts(Boxes):
     """Boxes, and what a lathe makes."""
     def tube(s,a,b,rings,shine=True):
         """From one point to another: rings are how far along each piece begins, how thick it is there and at its end, and its colour."""
-        L=math.dist(a,b); d=tuple((q-p)/L for p,q in zip(a,b)); o=(0,0,1) if abs(d[2])<.9 else (1,0,0); cross=lambda p,q:(p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0])
+        L=math.dist(a,b); d=tuple((q-p)/L for p,q in zip(a,b)); o=(0,0,1) if abs(d[2])<.9 else (1,0,0)
         e=cross(d,o); m=math.hypot(*e); e=tuple(q/m for q in e); f=cross(d,e); at=lambda l,r,k:tuple(a[i]+d[i]*l+r*(e[i]*math.cos(k)+f[i]*math.sin(k)) for i in (0,1,2)); near=dot(d,s.see[2]); n=48; ends=[q[0] for q in rings[1:]]+[L]
         for (l,r,R,c),v in sorted(zip(rings,ends),key=lambda q:q[0][0]*(1 if near>0 else -1)):
             sides=[]
@@ -197,3 +197,21 @@ def memory(n):
     b.tube((0,0,-2),(0,0,12),[(0,9.6,10.6,c),(1,10.6,10.6,c),(4,10,10,lit(L,-.1)),(4.7,10,10,lit(L,.45)),(5.7,10,10,lit(L,-.1)),(6.4,10.6,10.6,c),(9.2,10,10,lit(L,-.1)),(9.9,10.6,10.6,c),(13,10.6,9.8,c)],False)
     b.flat(ring(7.6),12,lit(c,-.5)); b.flat(ring(6.4),12,lit(c,-.1)); b.flat(ring(3.4),12,lit(L,-.1)); b.flat(ring(2),12,(255,220,255)); return picture(b.i)
 def ring(r,n=40): return [(r*math.cos(k*TAU/n),r*math.sin(k*TAU/n)) for k in range(n)]
+# chips: what for (power, system, processor, memory, logic), and the colour, which their wafer has too
+CHIPS=dict(ulpic=('p',(104,150,96)),lpic=('p',(120,190,226)),mpic=('p',(255,146,50)),hpic=('p',(255,214,60)),uhpic=('p',(178,92,250)),simple_soc=('s',(120,180,120)),soc=('s',(70,200,190)),advanced_soc=('s',(70,130,240)),highly_advanced_soc=('s',(220,80,220)),
+    cpu=('c',(90,210,110)),nano_cpu=('c',(60,140,240)),qbit_cpu=('c',(160,80,230)),ram=('m',(230,190,80)),nand_memory=('m',(214,120,80)),nor_memory=('m',(200,90,110)),ilc=('l',(150,158,172)))
+CHIPS2=dict(uxpic=('p',(255,92,64)),quantum_soc=('s',(120,110,255)),multidimensional_cpu=('c',(240,70,200)),hyperdynamic_ram=('m',(255,226,110)))   # Monifactory's own
+def place(p):
+    I='gtceu:item/'; W='kubejs:item/circuits/component/wafer/'
+    for n in KINDS:
+        for k,f in enumerate((I,I+'smd_',I+'advanced_smd_','kubejs:item/circuits/component/smd/complex/')): p.put(f+n,electronic(n,k))
+    for n,c in STUFF.items():
+        a,b=(f'{I}{n}_boule',f'{I}{n}_wafer') if n!='null' else (W+'null_boule/boule',W+'null_boule/wafer'); p.put(a,boule(c)); p.put(b,wafer(c))
+    for n,looks in CRYSTALS.items(): p.put(I+n,crystal(*looks))
+    p.put(I+'raw_crystal_chip_parts',shards())
+    for k,n in enumerate(('stick','orb','module')): p.put(f'{I}data_{n}',memory(k))
+    for n,(what,c) in CHIPS.items(): s=stuff(n); p.put(I+n+'_chip'*(not n.endswith('soc')),chip(s,what,c)); p.put(f'{I}{n}_wafer',wafer(s,what,c))
+    for n,(what,c) in CHIPS2.items():   # as they come from the machine they are dull
+        for k,draw in dict(chip=chip,wafer=wafer).items():
+            for q in ('','_base'):
+                if p.monifactory(f'{W}{n}/{k}{q}'): p.put(f'{W}{n}/{k}{q}',draw(stuff(n),what,c,not q))

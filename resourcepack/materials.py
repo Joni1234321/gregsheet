@@ -1,9 +1,9 @@
 """What is made of a material: ingots, plates, dusts, gems, rods, gears and crushed ores. The game tints them, so one drawing does for every material.
 Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge. Dusts and crushed ores are the exception: pixel art, 16 x 16.
 A shape is a dict of fine points, 160 x 160, -> how light each is, from -1 to 1, and is drawn once; places and sizes are in units, 32 to a picture. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
-from PIL import Image,ImageChops,ImageDraw,ImageEnhance,ImageFilter
-import math,random,colorsys,functools
-from insides import mix,lit,WHITE,BLACK,TAU
+import json,os,re
+from PIL import ImageEnhance
+from basics import *
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
 PTS=[(i,(i+.5)/K) for i in range(ALL)]
 #       how strong light and shadow are, how uneven the surface is
@@ -78,7 +78,6 @@ def disc(s,x,y,r,f,hole=0,flat=1.0):
 def view(turn,up):
     """Where right, up and towards you are, for something seen from this side and this high."""
     c,n,C,S=math.cos(turn),math.sin(turn),math.cos(up),math.sin(up); return (n,-c,0),(-c*S,-n*S,C),(c*C,n*C,S)
-dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 LEVEL=((1,0,0),(0,1,0),(0,0,1))
 def solid(s,x,y,sides,see,edge=.5,look=None,gem=0.0,dark=0.0,shine=0.0,size=0.0):
     """A body with flat sides, each a direction and how far it is from the middle. Its edges are rounded by edge; look(side, place, light) changes the light; its edges shine; a gem shows its far sides through the near ones. Nothing of it is further than size from its middle."""
@@ -430,3 +429,52 @@ def charged():
         if k: q=(k-1)/9; x,y=13+4*q,27-22*q; [bolt(i,[(x+d*(u-2)*2.6+r.uniform(-1,1),y+(u-2)*1.7*d+r.uniform(-1.6,1.6)) for u in range(5)]) for d in (1,-1)[:1+k%2]]
         l.append(i)
     return l
+LAYERS=('','_secondary','_overlay')
+swell=lambda i:film([Image.merge('RGBA',[*i.split()[:3],i.getchannel('A').point(lambda v:round(v*(.72+.28*math.cos(TAU*k/6))))]) for k in range(6)])   # the glow of what is radioactive
+def items(p):
+    """In every set GregTech has; the sets of Monifactory itself have their own pictures."""
+    I='gtceu:item/material_sets/'
+    for n in p.names:
+        m=re.fullmatch(r'assets/gtceu/textures/item/material_sets/(\w+)/(\w+)\.png',n)
+        if not m or m[1] not in SETS or not has(m[2]): continue
+        i=material(m[1],lies(m[1],m[2])); p.put(n,*(swell(i),moves(5,True)) if m[1]=='radioactive' and '_secondary' in m[2] else (i,))
+    # GregTech gives these no third layer, for the lightest grains and the drop of water, and one crushed ore for all sets, which is dull on gold
+    dusts=[(s,n) for s in ('dull','metallic','fine','rough','quartz') for n in ('dust','dust_small','dust_tiny')]
+    for s,n in (*dusts,('dull','crushed_purified'),('sand','crushed_purified'),('shiny','crushed'),('shiny','crushed_purified'),('shiny','crushed_refined')):
+        f=f'{I}{s}/{n}'; p.model(f,{'parent':'item/generated','textures':{f'layer{k}':f+l for k,l in enumerate(LAYERS)}})
+        for l in LAYERS:
+            if not p.has(f+l): p.put(f+l,material(s,n+l))
+    for n,i in own().items(): p.put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
+    p.put('ae2:item/certus_quartz_crystal_charged',film(charged()),
+        {'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
+    # Monifactory's own sets: two are greys to tint like GregTech's, the others move in colours of their own
+    for s,look in (('magic','metallic'),('crystal','shiny')):
+        for n in os.listdir(os.path.join(p.kubejs,'gtceu/textures/item/material_sets',s)):
+            if n.endswith('.png') and has(n[:-4]): p.put(f'{I}{s}/{n}',material(look,n[:-4]))
+    for s in ('infinity','meta_null','monium','necrosiderite','omnium'):
+        for n in ('ingot','ingot_hot','nugget'):
+            if b:=p.monifactory(f:=f'{I}{s}/{n}'):
+                i=Image.open(io.BytesIO(b)).convert('RGBA'); l=[i.crop((0,y,16,y+16)) for y in range(0,i.height,16)]
+                p.put(f,film(shimmer(l,lies(s,n))),json.loads(p.monifactory(f,end='.png.mcmeta')))
+    p.model(I+'opal/gem',{'parent':I+'ruby/gem','textures':{'layer2':I+'opal/gem_overlay'}})
+def blocks(p):
+    """Blocks and frames of metal, with a side of their own for the glare on top; gems and stones keep GregTech's."""
+    faces={d:{'texture':{'up':'#top','down':'#bottom'}.get(d,'#side'),'cullface':d,'tintindex':0} for d in ('down','up','north','south','west','east')}
+    plain='minecraft:block/cube_bottom_top'
+    p.model('gtceu:block/cube/tinted/bottom_top_0',{'parent':'block/cube_bottom_top','elements':[{'from':[0,0,0],'to':[16,16,16],'faces':faces}]})
+    for s,look in (('dull','metallic'),('shiny','shiny'),('radioactive','radioactive'),('magic','metallic'),('crystal','shiny'),('wood','wood')):
+        for n in ('block','frame_gt'):
+            if s=='wood' and n=='block': continue
+            f=f'gtceu:block/material_sets/{s}/{n}'; tops='' if s=='wood' else '_top'
+            for top in {'',tops}:
+                for l in LAYERS:
+                    i=material('metallic' if (s,n)==('radioactive','frame_gt') else look,n+top+l)
+                    p.put(f+top+l,*(swell(i),moves(5,True)) if (s,n,l)==('radioactive','block','_secondary') else (i,))
+            below=('base','gtceu:block/cube/tinted/bottom_top_0','solid' if n=='block' else 'cutout',''), \
+                ('secondary','gtceu:block/cube/tinted/bottom_top','translucent','_secondary'),('overlay',plain,'translucent','_overlay')
+            p.model(f,{'parent':'block/block','loader':'forge:composite','textures':{'particle':f},'item_render_order':['base','secondary','overlay'],
+                'children':{k:{'parent':q,'render_type':r,'textures':{'top':f+tops+l,'bottom':f+l,'side':f+l}} for k,q,r,l in below}})
+    for n,(look,c1,c2) in BLOCKS.items():
+        f='minecraft:block/'+n; p.model(f,{'parent':plain,'textures':{'top':f+'_top','bottom':f,'side':f}})
+        for t in ('','_top'): p.put(f+t,tint([material(look,'block'+t+l) for l in LAYERS],c1,c2))
+def place(p): items(p); blocks(p)

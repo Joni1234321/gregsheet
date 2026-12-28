@@ -1,8 +1,7 @@
-"""What grows with the tier, so that a machine's or part's looks say how far up it is. The casing's colour comes from pack.py; here it gets its bolts, frame and lines (armour), its metal (surface), the cooling on top (roof) and the frame of its window (front).
+"""What grows with the tier, so that a machine's or part's looks say how far up it is. A casing gets its bolts, frame and lines (armour), its metal (surface), the cooling on top (roof) and the frame of its window (front).
 The user picked all of these from pictures of every tier side by side, and wants more of this kind: a new step up should show, not only a new colour."""
-from PIL import Image,ImageDraw,ImageFilter
-import math,random,colorsys
-from insides import mix,lit,WHITE,BLACK,STEEL,COPPER,TAU
+from basics import *
+from insides import STEEL,COPPER
 ALL='LRTB'
 def bolt(i,x,y,c):
     """A bolt of two by two pixels, lit from the top left, with its shadow."""
@@ -31,6 +30,10 @@ def skin(c,edge=.28,soft=.09,on=ALL):
     if 'C' in on: [d.rectangle((x,y,x+1,y+1),fill=q) for x,y,q in ((0,0,l),(30,0,l),(0,30,k),(30,30,k))]
     return i
 TIERS='ULV LV MV HV EV IV LuV ZPM UV UHV UEV UIV UXV OpV MAX'.split()
+# the casing of each tier. ULV is brown and LV a light grey, for the user found two middle greys too alike; higher tiers keep the game's colour
+TIER=dict(ULV=(110,80,62),LV=(150,157,167),MV=(92,142,170),HV=(168,160,196),EV=(150,96,168),IV=(66,82,168),LuV=(206,209,217),ZPM=(52,55,61),UV=(58,120,80))
+SHINING=TIERS[7:]
+LABEL=dict(ULV=(255,85,85),LV=(119,136,153),MV=(255,140,0),HV=(255,215,0),EV=(105,105,105),IV=(65,105,225),LuV=(255,0,255),ZPM=(72,209,204),UV=(0,128,0),UHV=(139,0,0),UEV=(139,0,139),UIV=(0,0,205),UXV=(255,69,0),OpV=(220,20,60),MAX=(189,183,107))   # the colours of our tier labels
 def shine(c): h,s,v=colorsys.rgb_to_hsv(*(v/255 for v in c)); return tuple(round(v*255) for v in colorsys.hsv_to_rgb(h,min(s,.68),1))
 def armour(i,c,t,q):
     """The higher its tier, the heavier a machine's casing: bolts, more bolts from HV, a raised frame from EV, plates on the corners from LuV, and from ZPM lines that glow in the colour of the tier's label, more of them with every tier.
@@ -210,10 +213,6 @@ def battery(c,t,q,shape,size,inner,charge):
     for z in range(7):
         y,e=round(v+1-(z+1)*s),round(v-z*s)-(s>2.2); d.rectangle((a,y,u,max(y,e)),fill=glow if z<charge else (36,39,46) if inner else (18,20,24)); z<charge and d.line((a,y,u-1,y),fill=lit(glow,.4))
     return edged(i)
-# chips: what for (power, system, processor, memory, logic), and the colour, which their wafer has too
-CHIPS=dict(ulpic=('p',(104,150,96)),lpic=('p',(120,190,226)),mpic=('p',(255,146,50)),hpic=('p',(255,214,60)),uhpic=('p',(178,92,250)),simple_soc=('s',(120,180,120)),soc=('s',(70,200,190)),advanced_soc=('s',(70,130,240)),highly_advanced_soc=('s',(220,80,220)),
-    cpu=('c',(90,210,110)),nano_cpu=('c',(60,140,240)),qbit_cpu=('c',(160,80,230)),ram=('m',(230,190,80)),nand_memory=('m',(214,120,80)),nor_memory=('m',(200,90,110)),ilc=('l',(150,158,172)))
-CHIPS2=dict(uxpic=('p',(255,92,64)),quantum_soc=('s',(120,110,255)),multidimensional_cpu=('c',(240,70,200)),hyperdynamic_ram=('m',(255,226,110)))   # Monifactory's own
 GOLD=(246,204,90)
 # transformers, battery buffers and chargers: their moving inside is the same for every tier, and this lies still on top of it. Its corner stays free for the amps
 def wire(n,q): return COPPER if n<6 else GOLD if n==6 else shine(q)
@@ -332,3 +331,51 @@ def voltage_coil(c,t,q):
             for X in range(round(x),max(round(x)+1,round(x+s)-(s>2.4))): i.putpixel((min(31,X),y),lit(w if n<7 or k%2==0 else mix(w,BLACK,.62),.62*math.cos(((y-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.2+(.12 if X==round(x) else -.08))+(255,))
     for x in (l-2,30-l): rbox(d,x,15-h,x+3,16+h,c if n!=7 else (88,92,102))
     return edged(i)
+def panels(i,low=28,end=29):
+    """The sides of a single machine around its window: three plates with seams, rivets and two scratches, all slightly speckled. The user picked this over speckles alone, brushed metal, wear, vents and a tread plate.
+    low: where its lower bolts are, end: the last row of metal. Below it a steam machine has bricks, which are only speckled."""
+    r=random.Random(5); spot={(x,y):r.uniform(-1,1) for x in range(12) for y in range(12)}
+    def tone(x,y,f):
+        if not (2<=x<=29 and 2<=y<=29) or any(a<=x<=a+2 and b<=y<=b+2 for a in (2,28) for b in (2,low)): return
+        i.putpixel((x,y),mix(i.getpixel((x,y))[:3],(255,255,255) if f>0 else (0,0,0),abs(f))+(255,))
+    for y in range(32):
+        for x in range(32): tone(x,y,round((.6*r.uniform(-1,1)+.5*spot[x//3,y//3])*3)*.017)
+    for x in (8,23):
+        for y in range(2,end+1): tone(x,y,-.225); tone(x+1,y,.12)
+    for x in (*range(2,8),*range(24,30)):
+        if end>15: tone(x,15,-.225); tone(x,16,.12)
+    for y in (5,12,18,25):
+        for x in (6,25):
+            if y<=low: tone(x,y,.285); tone(x+1,y+1,-.1875)
+    for x,y in ((3,22),(25,9)):
+        for k in range(4):
+            if y<=end: tone(x+k,y-k//2,.27 if 0<k<3 else .144)
+    return i
+def place(p):
+    """The casing of each tier (its colour alone says which it is: the user wants no strip in the label's colour and no plate with the name), and what else comes in tiers."""
+    for t,c in LABEL.items():
+        f=f'casings/voltage/{t.lower()}/'
+        if not p.has(f+'side') and not p.monifactory(f+'top'): continue
+        w=p.hull(t); n=TIERS.index(t); i,l=armour(skin(w),w,t,c); m=panels(skin(w)) if n<4 else skin(w); g=surface(m,w,t,c); m,h=armour(m,w,t,c); g=over(g,h)
+        tops=[roof(*((m,g) if n<4 else (i,l)),w,t,c,k/8) for k in range(8)] if n>2 else [roof(m,g,w,t,c)]
+        x=front(m,g,t,c); shown=dict(side=i,top=i,bottom=i,side_machine=m,bottom_machine=m,front_machine=x[0],top_machine=tops[0][0])
+        if t in SHINING: shown.update(lines=l,lines_side=g,lines_front=x[1],lines_top=tops[0][1])
+        for k,q in shown.items(): p.put(f+k,q)
+        if t in SHINING: p.put(f+'lines_top_active',film([l for _,l in tops]),moves(3,True))
+        elif n>2: p.put(f+'top_machine_active',film([i for i,_ in tops]),moves(1))
+    for n,t in enumerate(TIERS[1:9],1):   # World Accelerators: the hand goes round faster with every tier
+        f=f'machines/world_accelerator/{t}'.lower(); l=[clock(t,LABEL[t],k) for k in range(12)]
+        p.glow(f,clock(t,LABEL[t]),film(l),moves(max(1,9-n))); p.put(f+'_leaf',clock(t,LABEL[t],leaf=True)); p.put(f+'_icon',l[2])
+    C,D='storage/crates/','storage/drums/'; p.put('overlay/machine/overlay_crate_taped',taped()); p.put(C+'wooden_crate',crate(0)[0])
+    i,o,l,m,g=drum(0); W=D+'wooden_drum/'; p.put(W+'side',over(i,o)); p.put(W+'side_glass',over(i,g)); p.put(W+'top',over(l,m)); p.put(W+'bottom',l)
+    for n,k in METALS.items():
+        i,o=crate(k); p.put(C+n,i); p.put(C+n+'_parts',o); p.put(C+n+'_taped',over(o,taped()))
+        for q,i in zip(('side','side_parts','top','top_parts','side_glass'),drum(k)): p.put(f'{D}{n}/{q}',i)
+    # batteries by their charge, and their hulls
+    I='gtceu:item/'
+    for n,(t,*looks) in BATTERIES.items():
+        for k in range(8): p.put(f'{I}{n}/{k+1}',battery(p.hull(t),t,LABEL[t],*looks,k))
+    for k,t in enumerate(TIERS[1:9]): p.put(f'{I}{t.lower()}_battery_hull',battery(p.hull(t),t,LABEL[t],'cell',(0,1,2,0,1,2,1,2)[k],None,0))
+    for t in TIERS[:9]: p.put(f'{I}{t.lower()}_solar_panel',solar(p.hull(t),t,LABEL[t]))
+    p.put(I+'solar_panel',solar((120,126,138),'',None)); p.put('cover/solar_panel',solar(p.hull('MV'),'MV',None))
+    for n,t in enumerate(TIERS[:11]): p.put(f"{I if n<9 else 'kubejs:item/'}{t.lower()}_voltage_coil",voltage_coil(p.hull(t),t,LABEL[t]))

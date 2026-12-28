@@ -1,16 +1,12 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
 Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, so far all but the pump: the metal of its tier's machine, and more copper. The last three have less of the metal's pattern (calm), as a strong one hides its colour. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
-from PIL import Image,ImageDraw,ImageFilter
-import math,random
-from insides import mix,lit,WHITE,BLACK,TAU
-from tiers import TIERS,shine
+from basics import *
+from tiers import LABEL,TIERS,shine
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
 COPPER,GOLD,STEEL,IRON,RUBBER,ITEM,FLUID,NIGHT,GREY=(232,120,58),(246,200,80),(176,183,196),(84,90,104),(50,53,62),(255,150,50),(56,150,255),(10,11,20),(150,156,170)
 LAMP,HALF=(-.46,.70,.546),(-.262,.398,.879)
 add=lambda a,b,k=1:(a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k)
-dot=lambda a,b:a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
-cross=lambda a,b:(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 def unit(a): m=math.sqrt(dot(a,a)) or 1; return a[0]/m,a[1]/m,a[2]/m
 def beside(d):
     """Two directions across this one, the first as far up as it can be."""
@@ -251,3 +247,8 @@ DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyo
 def part(k,c,t,q):
     """This part in the colour c of its tier's casing; q is the colour of the tier's label."""
     n=TIERS.index(t); return DRAW[k](n,c,Glow(shine(q)) if n>6 else GOLD if n==6 else COPPER,IRON if sum(c)>230 else (132,138,152)).picture()
+def place(p):
+    for t in TIERS[1:]:   # MoniLabs makes the MAX parts
+        for k in DRAW: p.put(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}",part(k,p.hull(t),t,LABEL[t]))
+    for k in DRAW:
+        if k not in ('emitter','sensor','field_generator'): p.put(f'ulvcovm:item/ulv_{k}',part(k,p.hull('ULV'),'ULV',LABEL['ULV']))

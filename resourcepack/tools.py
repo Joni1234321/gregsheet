@@ -1,5 +1,7 @@
 """The tools, drawn like the materials: a handle that keeps its colours, a head in the colour of its metal, and that head's shadows in the metal's second colour. Each has a handle in a clear colour of its own, so it is easy to find in a full tool belt.
 A tool is drawn upright, its handle below and its head on top, u across and v along, from the middle: about 20 up and down, and less to the sides the further out. Then it leans the way GregTech's does, since the game turns it in the hand from there. The light comes from above, so the left of a tool is lit and its right is in the shade; A to E are the tones, from light to dark."""
+import re
+import files
 from materials import *
 A,B,C,D,E=.7,.34,.06,-.22,-.6; H=math.sqrt(.5)
 RED,BLUE,YEL,GRN,DARK,GREY,GOLD,ORANGE=(206,58,50),(58,116,210),(238,180,44),(66,158,80),(62,67,79),(150,156,168),(226,184,80),(234,122,40); PURPLE,TEAL,PINK,STONE=(140,84,196),(40,164,160),(222,96,150),(168,172,180)
@@ -145,3 +147,51 @@ def heads():
         s={}; f(s); a,b=((mirror if n in ('saw','drill','wrench_electric','screwdriver_short','electric_wirecutter_head') else lambda i:i)(i) for i in flat(inside(s))[:2])
         r[n]=a; r[{'mining_hammer_head':'mining_hammer','screwdriver_short':'screwdriver'}.get(n,n)+'_overlay']=b
     return r
+def wheel(n,r,r2,hole):
+    """A gear, drawn eight times as large and then made small, so that its teeth are all alike."""
+    m=Image.new('L',(256,256),0); d=ImageDraw.Draw(m); at=lambda q,b:(128+8*q*math.cos(b),128+8*q*math.sin(b)); w=math.pi/n*.62
+    for a in range(n): b=2*math.pi*a/n; d.polygon([at(r-1,b-w*1.25),at(r2,b-w*.8),at(r2,b+w*.8),at(r-1,b+w*1.25)],fill=255)
+    for q,c in ((r,255),(hole,0)): d.ellipse((128-8*q,128-8*q,128+8*q,128+8*q),fill=c)
+    return m.resize((32,32),Image.BOX).point(lambda v:255*(v>127))
+def hollow(m):
+    """The hollow in a mold."""
+    i=Image.new('L',(32,32),0); d=ImageDraw.Draw(i); r=lambda *a,f=255:d.rectangle(a,fill=f); e=lambda *a,f=255:d.ellipse(a,fill=f); p=lambda *a,f=255:d.polygon(a,fill=f)
+    if m.endswith('_pipe'):
+        a,b=dict(tiny=(3,1),small=(5,2),normal=(7,4),large=(9,6),huge=(11,8))[m[:-5]]; r(16-a,16-a,15+a,15+a); r(16-b,16-b,15+b,15+b,f=0)
+    elif m=='anvil': r(6,8,25,13); p((3,8),(8,8),(8,13)); r(12,14,19,19); r(8,20,23,24)
+    elif m=='ball': e(6,6,25,25)
+    elif m=='block': r(7,7,24,24)
+    elif m=='bottle': r(13,4,18,8); p((13,9),(18,9),(23,15),(8,15)); r(8,15,23,26)
+    elif m=='cylinder': e(8,4,23,11); r(8,8,23,23); e(8,20,23,27); d.arc((8,4,23,11),0,180,fill=0)
+    elif m=='gear': return wheel(8,8.5,13,4)
+    elif m=='small_gear': return wheel(6,5.5,9,2)
+    elif m=='rotor':
+        for a in range(4): b=math.pi/2*a; p(*[(15.5+q*math.cos(b+s),15.5+q*math.sin(b+s)) for q,s in ((3,-.5),(12.5,-.12),(12.5,.62),(4,.9))])
+        e(11,11,20,20); e(14,14,17,17,f=0)
+    elif m=='ingot': p((9,10),(22,10),(27,22),(4,22))
+    elif m=='nugget': p((13,11),(18,11),(21,15),(20,20),(12,21),(10,16))
+    elif m=='plate': r(4,12,27,19)
+    elif m=='foil': r(4,15,27,16)
+    elif m=='name': [r(6,y,x,y+2) for y,x in ((8,25),(14,21),(20,24))]
+    elif m=='pill': d.line((11,20,20,11),fill=255,width=8); e(6,16,14,25); e(17,6,25,15); d.line((13,12,19,18),fill=0)
+    elif m=='bolt': r(10,8,21,12); r(14,13,17,24)
+    elif m=='cell': d.rounded_rectangle((9,5,22,26),3,fill=255); d.rounded_rectangle((12,8,19,23),2,fill=0)
+    elif m=='ring': e(5,5,26,26); e(9,9,22,22,f=0)
+    elif m=='rod': d.line((8,23,23,8),fill=255,width=5)
+    elif m=='wire': [e(x,y,x+5,y+5) for x,y in ((7,7),(19,7),(7,19),(19,19),(13,13))]
+    return i
+def mold(m,c):
+    """A mold: casting is blue, since a fluid runs in, and extruding orange, since items go in. The hollow is dark, with light on its lower edge."""
+    i=none(); d=ImageDraw.Draw(i); d.rounded_rectangle((1,1,30,30),4,fill=mix(c,(0,0,0),.5)); d.rounded_rectangle((1,1,29,29),4,fill=mix(c,(255,255,255),.45))
+    for y in range(2,30): d.line((2+(y in(2,29)),y,29-(y in(2,29)),y),fill=mix(mix(c,(255,255,255),.14),mix(c,(0,0,0),.12),(y-2)/27))
+    s=hollow(m); light=Image.new('L',(32,32),0); light.paste(s,(1,1)); stamp(i,light,(0,0),mix(c,(255,255,255),.6)); stamp(i,s,(0,0),mix(c,(0,0,0),.82)); return i
+def place(p):
+    for n,i in {**handles(p.hull),**heads()}.items():
+        f='gtceu:item/tools/'+n
+        if p.has(f) or n[7:] in POLES: p.put(f,i)
+    for n in POLES:
+        f=files.at('gtceu:item/tools/'+n,'models','.json'); p.zip.writestr(f,re.sub(r'tools/handle\w*','tools/handle_'+n,p.gregtech.read(f).decode()))
+    for f in p.names:
+        m=re.fullmatch(r'assets/gtceu/textures/item/(\w+)_(casting|extruder)_mold\.png',f)
+        if m and hollow(m[1]).getbbox(): p.put(f,mold(m[1],(92,148,214) if m[2]=='casting' else (232,138,58)))
+    p.put('gtceu:item/empty_mold',mold('',(140,146,156)))
