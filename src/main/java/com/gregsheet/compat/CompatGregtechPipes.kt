@@ -218,7 +218,7 @@ object CompatGregtechPipes {
         val light = picture("light_$light")
         /** The light on a joint and the line on a cable have the metal's colour, the rings of pipes their own. */
         val lightTint = when (mark) { Mark.RING -> -1; Mark.LINE -> 1; Mark.NONE -> 0 }
-        /** The line lies on the first of a cable's cords, which pack.py draws. */
+        /** The line lies on the first of a cable's cords, which pipes.py draws. */
         val line = (low + if (pixels == 12 || pixels == 20) 1f else 1.5f).let { it..it + if (pixels < 20) 1f else 1.5f }
         val ring = if (pixels < 14) .5f else 1f
         val middles = ConcurrentHashMap<Pair<Int, Shine?>, List<BakedQuad>>()
@@ -283,7 +283,7 @@ object CompatGregtechPipes {
                 tile(face, a, 8 - x..8 + x, b, 8 - y..8 + y, edge(face, low + depth), picture!!, tint, 7f..9f, 7f..9f)
             val hole = pixels * .13f
             if (mark != Mark.RING || shine == null) return listOf(plate, lamp(hole, hole, .2f, light, lightTint).let { shine?.on(it) ?: it })
-            // One pixel smaller than the hole, which pack.py cuts, and without its corners.
+            // One pixel smaller than the hole, which pipes.py cuts, and without its corners.
             val wide = (Math.round(15 + pixels * .2f) - 16) * PIXEL
             val less = if (wide > PIXEL) wide - PIXEL else wide
             val white = picture("light_metal")
@@ -476,7 +476,7 @@ object CompatGregtechBatteries {
     }
 }
 
-/** A machine without room for what it makes shows boxes in its window (`stuck()` in pack.py of Greg Pictures). To GregTech it is only idle. */
+/** A machine without room for what it makes shows boxes in its window (`stuck()` in machines.py of Greg Pictures). To GregTech it is only idle. */
 object CompatGregtechFull {
     val IDLE = Regex("(block/.*/(?:overlay_(?:front|side|top)|projectors/[a-z]+))(_emissive)?")
     /** As bright as a running machine. */

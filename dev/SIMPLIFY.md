@@ -49,6 +49,8 @@ We are going our own way from the author's version, so later author updates are 
 
 | Fewer layers, shorter names (2026-12-22) | About 1,280 lines. Hooks nobody listened to (our own Forge events, adapter extensions, page and folder listeners); one base class for machines and modules; saved fields named once (`fields`); one way to finish an edit (`screen.edit`, `ModifyProperty` for any setting); in-game checks as one small class; and `dev/short-names.mjs` (`ON`, `Stack`, `Page`, `attempt { }`, `notice(...)`, wrapped lines joined at 160 characters). Left alone on purpose: undo by saving the whole board (a module card would come back with old slots after its page changed), and automatic layout for pop-ups (their positions are tuned by hand) |
 
+| Greg Pictures scripts (2026-12-28) | `pack()` was one function of 589 lines with about 35 themes in it. Each theme now has its own file with a `place(p)`, the steps they shared are the class `Pack` in `files.py`, and drawings nothing used are gone. No picture changed: all 9,285 files of the pack are the same to the last byte. What was in `CLAUDE.md` about the pack is in `dev/features/pack.md` |
+
 Mod code went from 143,527 to 132,942 lines. Tests went from 55,338 to 52,363. Personal boards are stored as before.
 
 Things that look or act differently on purpose:
@@ -86,6 +88,18 @@ The `ClientWeb*` files and `assets/gregsheet/web` belong to the browser board wo
   - Looked at and left: `CompatSteam` as a subclass of `CompatThermal` (they differ on purpose in five places), and the input / output pairs that look alike but follow different rules.
   - Not to remove: Create, New Age, Diesel Generators and Star Technology support (about 1,600 lines). Monifactory has none of those mods, but the user will play Star Technology (2026-12-21).
 - The JEI `getSlotName` and EMI `getWidgets` were kept on purpose: other mods may call them. Our own events went: since the rename to `com.gregsheet` nothing outside knows them.
+
+### Pieces that still look alike (looked for on 2026-12-28)
+Written down on a PC that cannot compile the mod; each needs a look before it is merged. Near-copies are few, so expect order more than fewer lines.
+- `ClientSearchDialog`: `renderMachineRow`, `renderModuleRow`, `renderProductRow` and `renderFamilyRow` start with the same click and hover lines. The comment about a recipe that repeats per material stands above `renderProductRow`, but belongs to `renderFamilyRow`.
+- `ClientDialogEdit`: the Set and Balance buttons of `TargetRate` and `InsideCount`.
+- `ClientDialogJunction`: `downstreamDemand` and the function after it, which does the same for the producers.
+- `ClientRenderCard`: `inputView` and `outputView`, and `renderTile` and `renderSupplyTile`.
+- `ClientRender`: the ends of `computeItem` and `computeFluid`.
+- `ClientTutorial`: the `setup...` functions of the steps, and the text of its two pop-ups.
+- `CompatGregtechPower.buildEnergyTooltip`: the lines for a turbine and for an engine.
+- Files over the limit of about 1,200 lines: `ClientCheck` (2,352, with checks of up to 198 lines), `ClientRenderTooltips` (1,617), `ClientSearchDialog` (1,363) and `ClientRender` (1,291).
+- Left on purpose: `copy()` in `CompatCreate` and `CompatNewAge`.
 
 ### Kotlin tightening: what is left (2026-12-21)
 `core` and the nulls in `compat` are done. Left, in this order:
