@@ -1,6 +1,6 @@
 """The model files: what glows and how bright, which picture a machine shows when, and the layers that GregTech's own models lack. Drawn last, since it looks at which pictures the pack has."""
 import json,re
-import goods
+import microverse
 from files import P,at
 from machines import ALIVE,FRONTS,MULTIS,SIDES,TOP,WINDOWS
 from tiers import METALS,SHINING,TIERS
@@ -206,7 +206,7 @@ def tiered(m):
             q.update(top=top,overlay_top=f,overlay_top_emissive=f+'_emissive' if run else VOID); v['model']['parent']=m.light(ROOT+body,RUN if run else IDLE)
             if run: m.item(n,v['model'],overlay_top_emissive=f+'_icon')
         p.model(n,j)
-    for t in goods.UNIVERSES:
+    for t in microverse.UNIVERSES:
         n=f'monilabs:block/machine/{t}_microverse_projector'; j=p.read(n,p.monilabs); f='monilabs:block/machines/projectors/'+t
         for k,v in j['variants'].items():
             q='_active' if 'working' in k else '_waiting' if 'waiting' in k else '_paused' if 'suspend' in k else ''; v=v['model']

@@ -12,11 +12,13 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 | `casings.py`, `pipes.py`, `hatches.py` | casings, coils and glass of multiblocks; pipes, cables and wires; hatches, covers and the rotor of turbines |
 | `parts.py`, `circuits.py`, `electronics.py` | motors to sensors; circuits and boards; resistors, wafers, chips |
 | `materials.py`, `buckets.py`, `tools.py`, `suits.py` | ingots, dusts, ores and blocks; buckets; tools and molds; suits and jetpacks |
-| `goods.py` | all other things with tiers, and other mods: a function for each mod or kind |
+| `gregtech.py`, `monifactory.py`, `microverse.py` | what else GregTech and its add-ons have (Fluid Cells, jetpacks, Super Chests, a computer's parts, credits); Monifactory's and MoniLabs' things; the Microverse with its projectors and Micro Miners |
+| `crafting.py`, `storage.py`, `drawers.py`, `mods.py` | Extended Crafting, Package Crafters and Packaged Auto; Sophisticated Storage and Backpacks; Functional Storage; and the mods with only a few things (Ender IO, Ad Astra, Iron Furnaces, Pipez, Thermal, Rehooked, Construction Wand, LaserIO) |
 | `screens.py` | windows of machines |
 | `models.py` | the model files: what glows, and which picture is shown when. It comes last, since it looks at which pictures there are |
-| `files.py`, `basics.py` | the pack while it is drawn (`Pack`); colours and small helpers |
+| `files.py`, `basics.py`, `shapes.py` | the pack while it is drawn (`Pack`); colours and small helpers; what the files of the mods share |
 
+- In the files of the mods each part stands together: its drawings, and right below them the function that puts them in the pack. A new mod goes in `mods.py`, or gets its own file when it brings a lot.
 - `p` is the `Pack` of `files.py`: `p.put(name, picture)`, `p.glow(name, picture, what shines of it)`, `p.casing(...)` for a multiblock's casing, `p.read` and `p.model` for model files, `p.hull(tier)` for a tier's colour. Names are as the game writes them (`gtceu:item/battery`), or short for GregTech's blocks (`casings/pipe`).
 - Drafts can import every file but `pack.py` by itself, without the game's files (`import parts`); `pack.py` needs its four arguments first.
 - Drawing twice gives the same files to the last byte. So a cleanup that should change no picture is proved by comparing every file of the zip before and after (apart from `source/`).
@@ -78,6 +80,7 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - Turned down: a motor that grows or is built differently at every tier, a block, a disc and a magnet as motor; a piston from an engine with its rod, a big head, a pair and one in its cylinder; a pump with a window, a dial or a wheel, a hand pump, a fuel pump and a jet. So start from GregTech's shape or a photo, never from an invented one, and look at a drawing large beside it before showing it.
 - The conveyor is a belt of that metal over two copper rollers, with a copper arrow that gets wider; the field generator GregTech's ball of it with thicker copper knobs; the fluid regulator an upright valve, with a copper pipe through it and a wheel on top.
 - The robot arm, emitter and sensor are the ones with more on them at every tier: the user saw them simple too and kept these (no crystal with waves or radar either).
+- The ULV parts, from the mod `ulvcovm`, are drawn by `parts.py` too.
 
 ## Electronics and circuits
 - What else circuits are made of is in `electronics.py`: resistor to transistor, boules, wafers, chips, crystals and data. They lie or stand there as real parts do, like GregTech's: the user called flat signs seen from the front a downgrade.
@@ -101,14 +104,21 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 ## Other things with tiers
 - A battery has the colour of its tier, a band for what is inside and a bar with its charge.
 - Crates and drums are two layers, greys that the game tints (so paint still works) and parts in their own colour; in the world the glass of a drum shows the fluid that is in it, as high as it is full (`CompatGregtechDrums`), in the inventory a level that stands for its size. Solar Panels get more cells and Voltage Coils more turns.
-- What is no single machine but comes in tiers is in `goods.py`: the four Microverse Projectors (a window with rocks, a planet, a galaxy or a black hole) and the Micro Miners with their lasers, drilling kits, navigators and warp engines (`MINERS` gives each its plating, lights and extras; a damaged one hangs askew).
-- There too: the sides of Super and Quantum Chests and Tanks (`vault`; their front is a window), the radar on Item Collectors, Fluid Cells (their model has a `cover` for the light on the glass), jetpacks, prospectors, magnets, the Moni coins and the upgrades of drawers. Suits and jetpacks as they are worn, and the suits as items, are in `suits.py`.
+- Suits and jetpacks as they are worn, and the suits as items, are in `suits.py`.
+
+## GregTech's other things (`gregtech.py`)
+- The sides of Super and Quantum Chests and Tanks (`vault`; their front is a window), the radar on Item Collectors, Fluid Cells (their model has a `cover` for the light on the glass), jetpacks, prospectors, magnets and the parts of the HPCA (also in its window). From its add-ons: GregTech's credits (from `gtmutils`) and Exoskeleton Legs.
+
+## Monifactory (`monifactory.py`, `microverse.py`)
+- The four Microverse Projectors (a window with rocks, a planet, a galaxy or a black hole) and the Micro Miners with their lasers, drilling kits, navigators and warp engines (`MINERS` gives each its plating, lights and extras; a damaged one hangs askew), warp cores and jetpack thrusters.
+- The Moni coins, the stars (Quantum, Gravi, Neutron, Heart Of A Universe), heavy plating (a plate more for every step), sculk energy cores (`core`: the light of a charged one is its own picture, `_lit`), naquadah fuel, Prismatic Cores and Chromatic Capacitors.
+- The sensor hatches of MoniLabs show a dial with what they read.
 
 ## Other mods
-- From other mods, in `goods.py`: the tables of Extended Crafting, whose top shows their real grid (3 by 3 up to 11 by 11) and whose parts match them, the parts of the HPCA (also in its window), Ender IO capacitors, heavy plating (a plate more for every step), sculk energy cores (`core`: the light of a charged one is its own picture, `_lit`), rocket engines and tanks (Monifactory calls desh, ostrum and calorite signalum, HSS-S and cryolobus), and the upgrades of Pipez, Sophisticated Backpacks and Storage and Thermal. So do Package Crafters, the barrels, chests and shulker boxes of Sophisticated Storage (`METALS`: bronze, steel, aluminium and stainless steel lie as their own layer over any wood or dye; a chest is drawn unfolded and upside down, `chest_sides`) with their Tier Upgrades, Iron Furnaces, warp cores, GregTech's credits (from `gtmutils`), Exoskeleton Legs, naquadah fuel, jetpack thrusters, Prismatic Cores and Chromatic Capacitors.
-- Drawers of Functional Storage have the same boards as the barrels; the compacting ones have copper trays whose dark middle the item covers, and the fluid ones real holes, since the game shows the fluid through them. The machines of Packaged Auto show what goes in and comes out, and the sensor hatches of MoniLabs a dial with what they read.
-- A backpack gets more metal with every step: `backpack_model` adds pieces to its model, whose pictures lie in the empty right half of its clips and stay clear until their step (`PIECES`, `fitting`).
-- A hook has as many hooks as it throws, a Construction Wand more blocks the more it places, a card of LaserIO the colour of what it moves, a sign for what it does and a bar the game colours by its channel. The upgrades of Sophisticated Storage and Backpacks have a sign in colour each (`SIGNS`), with a gold frame when they are Advanced or work by themselves. Ad Astra's space suits and gas tanks (as items), the ULV parts and the stars (Quantum, Gravi, Neutron, Heart Of A Universe) are there too.
+- `crafting.py`: the tables of Extended Crafting, whose top shows their real grid (3 by 3 up to 11 by 11) and whose parts match them, and Package Crafters like them. The machines of Packaged Auto show what goes in and comes out.
+- `storage.py`: the barrels, chests and shulker boxes of Sophisticated Storage (`METALS`: bronze, steel, aluminium and stainless steel lie as their own layer over any wood or dye; a chest is drawn unfolded and upside down, `chest_sides`) with their Tier Upgrades. A backpack gets more metal with every step: `backpack_model` adds pieces to its model, whose pictures lie in the empty right half of its clips and stay clear until their step (`PIECES`, `fitting`). The upgrades of Sophisticated Storage and Backpacks have a sign in colour each (`SIGNS`), with a gold frame when they are Advanced or work by themselves.
+- `drawers.py`: drawers of Functional Storage have the same boards as the barrels; the compacting ones have copper trays whose dark middle the item covers, and the fluid ones real holes, since the game shows the fluid through them. Their upgrades are there too.
+- `mods.py`: Ender IO capacitors, Ad Astra's rocket engines and tanks (Monifactory calls desh, ostrum and calorite signalum, HSS-S and cryolobus), space suits and gas tanks (as items), Iron Furnaces, and the upgrades of Pipez and Thermal. A hook has as many hooks as it throws, a Construction Wand more blocks the more it places, a card of LaserIO the colour of what it moves, a sign for what it does and a bar the game colours by its channel.
 
 ## Into the game
 - It is not part of the mod. Git has only the scripts: the finished zip is ignored, since every version added 2 MB. The game has it once, as the folder `resourcepacks\Greg Pictures` in the Monifactory folder: never put a zip or a second copy there (the user had five and lost track). Change the scripts, never the zip or that folder by hand.
