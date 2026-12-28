@@ -1,6 +1,6 @@
 # Greg Pictures, the resource pack
 
-How the user's own resource pack works now and why. `CLAUDE.md` has the rules for all code and the list of these files.
+How the user's own resource pack works now and why. `CLAUDE.md` has the rules for all code and the list of these files. `pack-style.md` has the idea behind the look, the tiers and what to ask before drawing something new.
 
 ## The scripts
 - All in `resourcepack/`. `pack.py` starts the drawing and holds the order of the themes, the icon and the credits. Each theme is a file with a `place(p)` at its end, which draws its pictures and puts them in the pack: a new picture goes in the `place` of its theme.
@@ -24,6 +24,7 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - Drawing twice gives the same files to the last byte. So a cleanup that should change no picture is proved by comparing every file of the zip before and after (apart from `source/`).
 
 ## For every drawing
+- Something new starts with the six questions in `pack-style.md`.
 - The user likes looks that get better with every tier and picked these from pictures of all tiers side by side.
 - What is metal or stone, and every tool, gets a clean tone for each side and a thin light edge, no gradients, stamps or glare (`flat`, `TONES`; a long fade falls apart into stripes there, so give a shape real sides): the user found the soft light "too pretty" and picked this flat look from a page, with few, big faces. Ingots, nuggets, plates, gears and rods are the exception: three plain tones looked bland to the user, who asked for shading, glare and darkness that is still easy to see. One clear glare with sharp edges slants over the top of an ingot, and its sides have none, only get darker downwards (`SHEEN`); the others have the same (`SHEET`, `gear`, `rod`). The user picked it over a soft glare, bands that run on down the side and two bands side by side, which looked "whack".
 - GregTech still has pictures of things that are no items any more (its metal credits): look for a model that uses one before drawing it.
