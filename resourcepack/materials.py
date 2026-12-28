@@ -314,22 +314,57 @@ HEAPS=dict(dust="""
 ................
 ................""",crushed="""
 ................
-.....ooo........
-....o554xoo.....
-...o54443x54x...
-...o444325443x..
-..oo222214432x..
-.o55422113221x..
-o5444315421154x.
-o44432544315443x
-o22221444324432x
-.x2111332213321x
-..xxxx2211x211x.
-......xxxx.xxx..
+.....oooo.......
+....o5544x.ooo..
+...o554444x444x.
+..o544444234442x
+..o334442123421x
+..o333221112111x
+..o23222114441x.
+.o441111444442x.
+o444244x334421x.
+o3321442232211x.
+.x21x321x2211x..
+..xx.xxx.xxxx...
 ................
 ................
 ................""")
 HEAPS={k:v.split() for k,v in HEAPS.items()}; HEAPS|=dict(dust_impure=HEAPS['dust'],dust_pure=HEAPS['dust'],crushed_purified=HEAPS['crushed'],crushed_refined=HEAPS['crushed'])
+#  crushed ore breaks like its raw ore: lumps, but what is fine or sand into sharp pieces, and a gem, whose raw ore is a ball, into split halves
+SHARP="""
+................
+.......o........
+......o4x.o.....
+.....o542x4x....
+....o5442132xo..
+...o5442213421x.
+..o54422111221x.
+..o23221114111x.
+..o4121414421x..
+.o442144224421x.
+o4421442123221x.
+o32113211x3211x.
+.x21xx21xo321x..
+..xx..xx..xxx...
+................
+................""".split()
+STONES=dict(fine=SHARP,sand=SHARP,diamond="""
+................
+.....oooo.oo....
+....o5544x44xo..
+...o5544423442x.
+..o554442134421x
+..o544442134321x
+..o444421112111x
+.oox3422144441x.
+o444x211444442x.
+o444244x333211x.
+o3321442222111x.
+.x211321x2211x..
+..xxxxxx.xxxx...
+................
+................
+................""".split())
 #  the rock at the bottom of what is not washed yet: broken as small as the ore on it, so in dust it is dust too
 DIRT=dict(dust_impure="""
 ................
@@ -358,10 +393,10 @@ DIRT=dict(dust_impure="""
 ................
 ................
 ......oo........
-.oo..o54o....oo.
-o54oo5443oooo54o
-o33244332544333x
-.xxx3322x3322xx.
+.oo..o44o...oo..
+o54oo4432oo.32o.
+o33244332133221x
+.xxx3322x2211xx.
 ....xxxx.xxxx...
 ................""")
 #  for each of those: the grey of the first layer, the grey and strength of the second, and how white
@@ -371,11 +406,12 @@ SOIL={'5':(222,194,152),'4':(206,174,132),'3':(172,138,100),'2':(134,102,72),'1'
 DROP=('..o..','.oao.','.oabo','oabbo','obbbo','.ooo.'); WATER=dict(o=(18,52,120,255),a=(214,242,255,255),b=(66,156,246,255))
 def powder(name,look):
     """The layers of a dust or a crushed ore: with rock at the bottom it is not washed yet, with a drop of water it is, and with neither it is finished."""
-    a,b,c=(Image.new('RGBA',(16,16)) for _ in range(3)); kind=dict(rough='dull',sand='dull',bright='shiny',quartz='shiny').get(look,look if look in GRAINS else 'metallic'); pure=name in ('dust_impure','dust_pure')
-    for y,l in enumerate(HEAPS[name]):
+    a,b,c=(Image.new('RGBA',(16,16)) for _ in range(3)); kind=dict(rough='dull',sand='dull',bright='shiny',quartz='shiny').get(look,look if look in GRAINS else 'metallic'); pure=name in ('dust_impure','dust_pure'); stones=name.startswith('crushed')
+    if stones and look=='fine': kind='dull'
+    for y,l in enumerate(STONES.get(look,HEAPS[name]) if stones else HEAPS[name]):
         for x,k in enumerate(l):
             if k=='.': continue
-            v,w,q,g=GRAINS[kind][k]; a.putpixel((x,y),(v,v,v,255)); b.putpixel((x,y),(w,w,w,round(q*255))); c.putpixel((x,y),(255,255,255,round(255*(max(g,GRAINS['metallic'][k][3]) if pure else g))))   # all sets share the third layer of these two
+            v,w,q,g=GRAINS[kind][k]; g=min(g,GRAINS['dull'][k][3]) if stones else g; a.putpixel((x,y),(v,v,v,255)); b.putpixel((x,y),(w,w,w,round(q*255))); c.putpixel((x,y),(255,255,255,round(255*(max(g,GRAINS['metallic'][k][3]) if pure else g))))   # all sets share the third layer of these two
     for y,l in enumerate(DIRT.get(name,'').split()): [c.putpixel((x,y),SOIL[k]+(255,)) for x,k in enumerate(l) if k!='.']
     if name in ('crushed_purified','dust_pure'): [c.putpixel((11+x,y),WATER[k]) for y,l in enumerate(DROP) for x,k in enumerate(l) if k!='.']
     a,b,c=(i.resize((N,N),Image.NEAREST) for i in (a,b,c))
@@ -438,9 +474,10 @@ def items(p):
         m=re.fullmatch(r'assets/gtceu/textures/item/material_sets/(\w+)/(\w+)\.png',n)
         if not m or m[1] not in SETS or not has(m[2]): continue
         i=material(m[1],lies(m[1],m[2])); p.put(n,*(swell(i),moves(5,True)) if m[1]=='radioactive' and '_secondary' in m[2] else (i,))
-    # GregTech gives these no third layer, for the lightest grains and the drop of water, and one crushed ore for all sets, which is dull on gold
+    # GregTech gives these no third layer, for the lightest grains and the drop of water, and one crushed ore for all sets, which is dull on gold and no lump in STONES
     dusts=[(s,n) for s in ('dull','metallic','fine','rough','quartz') for n in ('dust','dust_small','dust_tiny')]
-    for s,n in (*dusts,('dull','crushed_purified'),('sand','crushed_purified'),('shiny','crushed'),('shiny','crushed_purified'),('shiny','crushed_refined')):
+    ores=[(s,n) for s in ('shiny',*STONES) for n in ('crushed','crushed_purified','crushed_refined')]
+    for s,n in (*dusts,('dull','crushed_purified'),*ores):
         f=f'{I}{s}/{n}'; p.model(f,{'parent':'item/generated','textures':{f'layer{k}':f+l for k,l in enumerate(LAYERS)}})
         for l in LAYERS:
             if not p.has(f+l): p.put(f+l,material(s,n+l))
