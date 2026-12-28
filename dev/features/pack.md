@@ -8,9 +8,9 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 | File | What is in it |
 |---|---|
 | `machines.py`, `insides.py` | the fronts, sides and tops of machines and multiblocks, signs of stuck ones, everything for power; and what moves behind their windows |
-| `tiers.py` | what grows with the tier: casings of machines, roofs, World Accelerators, solar panels, crates and drums, batteries |
+| `tiers.py` | what grows with the tier: casings of machines, roofs, World Accelerators, crates and drums, energy crystals and orbs |
 | `casings.py`, `pipes.py`, `hatches.py` | casings, coils and glass of multiblocks; pipes, cables and wires; hatches, covers and the rotor of turbines |
-| `parts.py`, `circuits.py`, `electronics.py` | motors to sensors; circuits and boards; resistors, wafers, chips |
+| `parts.py`, `circuits.py`, `electronics.py` | motors to sensors, Voltage Coils, batteries and Solar Panels; circuits and boards; resistors, wafers, chips |
 | `materials.py`, `buckets.py`, `tools.py`, `suits.py` | ingots, dusts, ores and blocks; buckets; tools and molds; suits and jetpacks |
 | `gregtech.py`, `monifactory.py`, `microverse.py` | what else GregTech and its add-ons have (Fluid Cells, jetpacks, Super Chests, a computer's parts, credits); Monifactory's and MoniLabs' things; the Microverse with its projectors and Micro Miners |
 | `crafting.py`, `storage.py`, `drawers.py`, `mods.py` | Extended Crafting, Package Crafters and Packaged Auto; Sophisticated Storage and Backpacks; Functional Storage; and the mods with only a few things (Ender IO, Ad Astra, Iron Furnaces, Pipez, Thermal, Rehooked, Construction Wand, LaserIO) |
@@ -86,6 +86,10 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - The conveyor is a belt of that metal over two copper rollers, with a copper arrow that gets wider; the field generator GregTech's ball of it with thicker copper knobs; the fluid regulator an upright valve, with a copper pipe through it and a wheel on top.
 - The robot arm, emitter and sensor are the ones with more on them at every tier: the user saw them simple too and kept these (no crystal with waves or radar either).
 - The ULV parts, from the mod `ulvcovm`, are drawn by `parts.py` too.
+- Voltage Coils, batteries and Solar Panels are solid and stand beside the motor in the same metals (`coil`, `battery` and `panel` in `parts.py`): the ones before were flat, seen from the front, and showed their tier by growing or on a thin edge. The user picked each from a page of versions beside GregTech's.
+- A coil is GregTech's leaning rod through two thick plates of the tier's metal; the winding between them covers more of the rod with every tier, and the coil itself stays the same size. Turned down: one seen from the side and one that stands.
+- A battery is a flat pack in three sizes, as GregTech's: the case is the tier, the band what is inside, and the bar in its narrow window the charge. Turned down: a round one that stands, and GregTech's leaning can, which looks like the pump and the piston.
+- A Solar Panel is GregTech's leaning plate: nine blue cells in a wide frame of the tier's metal, with silver lines between them, gold at LuV and light from ZPM. The plain one, without a tier, has a darker frame and darker cells, as GregTech's has. Turned down: one on a foot, and more cells for higher tiers. The cover on a machine lies flat and is still in `tiers.py`.
 
 ## Electronics and circuits
 - What else circuits are made of is in `electronics.py`: resistor to transistor, boules, wafers, chips, crystals and data. They lie or stand there as real parts do, like GregTech's: the user called flat signs seen from the front a downgrade.
@@ -99,7 +103,7 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - A Programmed Circuit (`display`) is GregTech's little green display, sharper and with a bigger number: the user liked the original far more than our number on a coloured square.
 
 ## Tools
-- Tools are in `tools.py`, drawn upright and then leaned the way GregTech's point: what counts is an outline that tells each tool at a glance (the user called the first ones, blobs on sticks, bad, and picked these from eight versions side by side). Each hand tool has a handle in a clear colour of its own, so it is easy to find in a tool belt; axe, pickaxe, hoe and mallet share handles in GregTech, so the pack gives them models of their own (`POLES`). Electric ones have a battery in the colour of their tier.
+- Tools are in `tools.py`, drawn upright and then leaned the way GregTech's point: what counts is an outline that tells each tool at a glance (the user called the first ones, blobs on sticks, bad, and picked these from eight versions side by side). Each hand tool has a handle in a clear colour of its own, so it is easy to find in a tool belt; axe, pickaxe, hoe and mallet share handles in GregTech, so the pack gives them models of their own (`POLES`). Electric ones have a body and a battery in the colour of their tier: this is the power unit (`power_unit_...`), which is also an item, and with a grey body its tiers looked alike.
 
 ## Windows of machines
 - The windows of machines are in the dark metal of their tier with a line in the tier's colour (`screens.py`; the user picked this over a steel plate, a plain dark one and a blueprint). GregTech has one background for all, so Gregsheet lays them out when a window opens (`Windows.paint`), a multiblock's by its energy hatches; without a tier it is plain dark. GregTech writes black on the title and the buttons, so those are steel.
@@ -107,8 +111,8 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - The check is `windows`. The user called these ideas really cool and wanted all of them.
 
 ## Other things with tiers
-- A battery has the colour of its tier, a band for what is inside and a bar with its charge.
-- Crates and drums are two layers, greys that the game tints (so paint still works) and parts in their own colour; in the world the glass of a drum shows the fluid that is in it, as high as it is full (`CompatGregtechDrums`), in the inventory a level that stands for its size. Solar Panels get more cells and Voltage Coils more turns.
+- Energy crystals, orbs and clusters have a frame in the colour of their tier and a bar with their charge (`crystal`); batteries are with the machine parts.
+- Crates and drums are two layers, greys that the game tints (so paint still works) and parts in their own colour; in the world the glass of a drum shows the fluid that is in it, as high as it is full (`CompatGregtechDrums`), in the inventory a level that stands for its size.
 - Suits and jetpacks as they are worn, and the suits as items, are in `suits.py`.
 
 ## GregTech's other things (`gregtech.py`)

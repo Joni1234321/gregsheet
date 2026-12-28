@@ -2,7 +2,7 @@
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
 Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. What tells the tiers apart is the metal of the tier's machine, with less of its pattern (calm) as a strong one hides its colour, and copper that gets wider. Start from GregTech's shape or a photo of the real thing: for the motor, piston and pump the user turned down every shape that was made up. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from basics import *
-from tiers import LABEL,TIERS,shine
+from tiers import LABEL,TIERS,charge_colour,shine
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
 COPPER,GOLD,STEEL,IRON,RUBBER,ITEM,FLUID,NIGHT,GREY=(232,120,58),(246,200,80),(176,183,196),(84,90,104),(50,53,62),(255,150,50),(56,150,255),(10,11,20),(150,156,170)
 LAMP,HALF=(-.46,.70,.546),(-.262,.398,.879)
@@ -248,12 +248,53 @@ def regulator(n,c,h,m):
     for g in (-1,1): s.rod((15*g,-4.4,0),(5*g,-4.4,0),v,h,hole=v-1.3,inside=WATER)
     s.rod((0,-11,0),(0,3.4,0),R,c,skin=facing(s,M,(0,1,0),(0,.1,1))); s.rod((0,-11.8,0),(0,-10.4,0),R+.3,IRON); s.rod((0,2.2,0),(0,3.6,0),R+.3,IRON,end=lambda q,t:c if q<R-1 else None)
     s.rod((0,3,0),(0,8.4,0),1.6,GREY); wheel(s,(0,9.6,0),(0,1,0),6.8,RED if n<7 else h,1.25); return s
+# ---- Voltage Coils, batteries and Solar Panels: the metal of the tier on a wide surface, and the same outline at every tier. The flat ones before them grew with the tier or showed it only on a thin edge
+def coil(n,c,h,m):
+    """GregTech's shape: a rod that leans through two thick plates of the metal, with a winding between them that covers more of the rod at every tier. The user picked it over one seen from the side and one that stands."""
+    s=Scene(step=.3); at=line((.66,.66,.36)); R=8.6; W=2.56+.384*min(n,10); k=max(2,round(W/1.3))
+    s.rod(at(-17.6),at(17.6),2.1,STEEL,end=lambda q,t:mix(STEEL,NIGHT,.3) if q>1.5 else None); s.rod(at(-7),at(7),4.6,IRON)
+    s.rod(at(-W),at(W),6.5,h,skin=lambda l,t:mix(tuple(h),NIGHT,.55) if l/W/2*k%1<.186 else None)
+    for g in (-7,7): s.rod(at(g-1.5),at(g+1.5),R,c,end=lambda q,t:mix(c,WHITE,.18) if q>R-1.4 else None)
+    return s
+PALE=(206,211,220); SIZES=((5.4,9,3.8),(7,10,4.6),(9,10.6,5.2))
+BATTERIES={f'{t.lower()}_{m}_battery':(t,k,c) for m,l,c in (('cadmium','LV MV HV',(236,140,60)),('lithium','LV MV HV',(230,232,240)),('sodium','LV MV HV',(60,90,220)),('vanadium','EV IV LuV',(170,62,74)),('naquadria','- ZPM UV',(80,190,110))) for k,t in enumerate(l.split()) if t!='-'}
+def battery(n,c,h,size,inner=None,charge=0):
+    """A flat pack, small, medium or large as GregTech's are, with one or two poles: the case is the metal of the tier, the band what is inside, and the bar in its window the charge, of 7: from red over yellow to green, from ZPM in the light of the tier. Without a colour inside it is the empty hull.
+    The window is narrow, or the tier does not show. The user picked it over a round one that stands and GregTech's that leans, which looks like the pump and the piston."""
+    s=Scene(yaw=-28,pitch=22,y=-.6,size=.98,step=.3); X,Y,Z=SIZES[size]; M=calm(metal(n,c,h,1/TAU),c,.35); w=Glow(mix(h,BLACK,.05) if n>6 else charge_colour(charge/7))
+    def skin(g,u,v):
+        if g in (1,4): return PALE
+        if v>Y-3.8: return inner or IRON
+        if g!=2 or abs(u)>=X*.52+.7 or not 1.7-Y<=v<=Y-4.7: return M(v+6,u+11.5)
+        k=(v+Y-2.4)/(2*Y-7.8)*7; return w if abs(u)<X*.52 and 0<=k<charge and k%1>=.22 else NIGHT
+    s.box((0,0,0),(X,Y,Z),c,skin=skin)
+    for g in ((0,) if size<2 else (-X/2,X/2)): s.box((g,Y+1.2,0),(1.9,1.3,1.9),PALE)
+    return s
+def panel(n,c,h,m,q=(36,84,190)):
+    """GregTech's leaning plate: blue cells in a wide frame of the metal; the lines between them are silver, gold at LuV and light from ZPM. The user picked it over one on a foot and one with more cells for higher tiers."""
+    s=Scene(yaw=-36,pitch=54,y=.3,size=.95,step=.3); L,H=10.8,7.2; M=flat(n,c,h)
+    def skin(g,u,v):
+        if g!=1: return
+        if (e:=max(abs(u),abs(v)))>=H: return NIGHT if e<H+.6 else M(u,v)
+        x,y=(u+H)/H*1.5,(v+H)/H*1.5
+        if any(abs(z-round(z))<.6/H and 0<round(z)<3 for z in (x,y)): return h if n>5 else (196,204,218)
+        return mix(q,WHITE,.16) if (d:=x%1-y%1)>.34 else mix(q,NIGHT,.22) if d<-.34 else q
+    s.box((0,0,0),(L,1.8,L),c,skin=skin); s.what=[(q[0],q[1]*.12,q[2]) if q and q[2]==9 else q for q in s.what]; return s   # less light on its top, or the blue goes pale
 DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyor_module=conveyor,robot_arm=arm,emitter=emitter,sensor=sensor,field_generator=field,fluid_regulator=regulator)
-def part(k,c,t,q):
+THINGS=dict(voltage_coil=(coil,11),solar_panel=(panel,9))   # and up to which tier there are
+def light(n,q): return Glow(shine(q)) if n>6 else GOLD if n==6 else COPPER
+def part(f,c,t,q):
     """This part in the colour c of its tier's casing; q is the colour of the tier's label."""
-    n=TIERS.index(t); return DRAW[k](n,c,Glow(shine(q)) if n>6 else GOLD if n==6 else COPPER,IRON if sum(c)>230 else (132,138,152)).picture()
+    n=TIERS.index(t); return f(n,c,light(n,q),IRON if sum(c)>230 else (132,138,152)).picture()
 def place(p):
     for t in TIERS[1:]:   # MoniLabs makes the MAX parts
-        for k in DRAW: p.put(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}",part(k,p.hull(t),t,LABEL[t]))
+        for k in DRAW: p.put(f"{'monilabs' if t=='MAX' else 'gtceu'}:item/{t.lower()}_{k}",part(DRAW[k],p.hull(t),t,LABEL[t]))
     for k in DRAW:
-        if k not in ('emitter','sensor','field_generator'): p.put(f'ulvcovm:item/ulv_{k}',part(k,p.hull('ULV'),'ULV',LABEL['ULV']))
+        if k not in ('emitter','sensor','field_generator'): p.put(f'ulvcovm:item/ulv_{k}',part(DRAW[k],p.hull('ULV'),'ULV',LABEL['ULV']))
+    for k,(f,l) in THINGS.items():
+        for n,t in enumerate(TIERS[:l]): p.put(f"{'gtceu' if n<9 else 'kubejs'}:item/{t.lower()}_{k}",part(f,p.hull(t),t,LABEL[t]))   # Monifactory makes the coils from UHV on
+    p.put('gtceu:item/solar_panel',panel(1,(96,101,112),COPPER,IRON,(28,56,120)).picture())   # the plain one is dull, as GregTech's is
+    cell=lambda t,*how:(lambda n:battery(n,p.hull(t),light(n,LABEL[t]),*how).picture())(TIERS.index(t))
+    for n,(t,*how) in BATTERIES.items():
+        for k in range(8): p.put(f'gtceu:item/{n}/{k+1}',cell(t,*how,k))
+    for t,size in zip(TIERS[1:9],(0,1,2,0,1,2,1,2)): p.put(f'gtceu:item/{t.lower()}_battery_hull',cell(t,size))

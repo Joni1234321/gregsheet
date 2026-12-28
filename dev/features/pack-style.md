@@ -67,8 +67,10 @@ Use what is there: `TIER` (colour of the box), `p.hull(tier)` (the same for ever
 | Wafers and chips | the sign in the window, and its colour | the colour of what it is cut from | `electronics.py` |
 | Materials | shape | the game's tint; the set is the look | `materials.py` |
 | Steps of a process | the same thing, with one sign for its state | what is finished has no sign | `HEAPS` in `materials.py` |
-| Batteries | the band is what is inside, the bar its charge | colour of the case | `tiers.py` |
-| Coils, transformers, solar panels | outline | more turns or cells; copper or silver, then gold, then light | `tiers.py` |
+| Batteries | the band is what is inside, the bar its charge | metal of the case | `parts.py` |
+| Voltage Coils, Solar Panels | outline | metal of the plates or the frame; the winding covers more of the rod, the lines between the cells are silver, then gold, then light | `parts.py` |
+| Transformers | outline | more turns; copper, then gold, then light | `tiers.py` |
+| Power units, and the drills, chainsaws and wrenches with one | outline | colour of the body and the battery | `tools.py` |
 | Hatches and covers | a sign in one colour, arrows for in or out | more slots, a wider tank, a number of amps | `hatches.py`, `tiers.py` |
 | Upgrades of other mods | a sign in colour | a gold frame when it is Advanced | `SIGNS` in `storage.py` |
 

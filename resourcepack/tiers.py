@@ -188,30 +188,22 @@ def socket_square(i=None,x=16,y=16,u=47,v=47):
     i=i or Image.new('RGBA',(64,64)); d=ImageDraw.Draw(i); d.rectangle((x-1,y-1,u+1,v+1),fill=(58,63,71)); d.rectangle((x,y,u,v),fill=(196,203,212)); d.line((x,y,u,y),fill=(232,237,243)); d.line((x,y,x,v),fill=(220,226,233)); d.line((x,v,u,v),fill=(140,147,158)); d.rectangle((x+1,y+1,u-1,v-1),fill=(22,24,30)); return i
 def edged(i): o=Image.new('RGBA',i.size); o.paste((16,18,22,255),(0,0),i.getchannel('A').point(lambda v:255*(v>0)).filter(ImageFilter.MaxFilter(3))); o.alpha_composite(i); return o   # a dark edge, as items have
 # batteries: the tier, the shape, how large, and the colour of what is inside
-BATTERIES={**{f'{t.lower()}_{m}_battery':(t,'cell',k,c) for m,l,c in (('cadmium','LV MV HV',(236,140,60)),('lithium','LV MV HV',(230,232,240)),('sodium','LV MV HV',(60,90,220)),('vanadium','EV IV LuV',(170,62,74)),('naquadria','- ZPM UV',(80,190,110))) for k,t in enumerate(l.split()) if t!='-'},
-    'energy_crystal':('HV','crystal',1,(230,60,50)),'lapotron_crystal':('EV','crystal',1,(60,90,230)),'lapotronic_energy_orb':('IV','orb',1,(70,110,240)),'lapotronic_energy_orb_cluster':('LuV','cluster',1,(90,130,250)),'energy_module':('ZPM','orb',1,(70,200,200)),'energy_cluster':('UV','cluster',1,(60,190,90)),
-    'zero_point_module':('ZPM','crystal',1,(120,220,236)),'max_battery':('UHV','cluster',1,(200,90,240))}
+# what holds power and is no can; the batteries themselves are in parts.py
+CRYSTALS=dict(energy_crystal=('HV','crystal',(230,60,50)),lapotron_crystal=('EV','crystal',(60,90,230)),lapotronic_energy_orb=('IV','orb',(70,110,240)),lapotronic_energy_orb_cluster=('LuV','cluster',(90,130,250)),
+    energy_module=('ZPM','orb',(70,200,200)),energy_cluster=('UV','cluster',(60,190,90)),zero_point_module=('ZPM','crystal',(120,220,236)),max_battery=('UHV','cluster',(200,90,240)))
 charge_colour=lambda k:mix((255,70,60),(255,206,60),k*2) if k<.5 else mix((255,206,60),(84,226,104),k*2-1)   # from empty to full
-def battery(c,t,q,shape,size,inner,charge):
-    """The case has the colour of the tier, the band on it that of what is inside, and the bar is the charge, of 7: from red over yellow to green, from ZPM in the colour the tier glows in. Without a colour inside it is only the hull."""
-    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); k=charge/7; case=(88,92,102) if n==7 else c; glow=mix(shine(q),BLACK,.1) if n>6 else charge_colour(k)
-    if shape=='cell':
-        h,y=(7,9,11)[size],(9,7,5)[size]; round_=lambda x,f:lit(f,.5*math.cos(((x-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.15)+(255,)
-        for x in (14,) if size<2 else (9,19): d.rectangle((x,y-3,x+3,y),fill=(200,206,216)); d.line((x+3,y-3,x+3,y),fill=(120,126,138))
-        for x in range(16-h,16+h): d.line((x,y,x,29),fill=round_(x,case)); d.line((x,y,x,y+3),fill=round_(x,inner or (128,134,146)))
-        a,b,u,v=16-h+3+size//2,y+6,12+h-size//2,26
-    else:
-        if shape=='crystal': d.polygon(((15.5,2),(24,10),(24,21),(15.5,30),(7,21),(7,10)),fill=lit(inner,-.25)); d.polygon(((15.5,2),(15.5,30),(7,21),(7,10)),fill=inner); d.polygon(((15.5,2),(15.5,12),(7,10)),fill=lit(inner,.45)); d.polygon(((15.5,2),(24,10),(15.5,12)),fill=lit(inner,.15))
-        r={'crystal':0,'orb':10,'cluster':12}[shape]
-        for y in range(32) if r else ():
-            for x in range(32):
-                m=math.hypot(x-15.5,y-15.5)
-                if m<r+3: i.putpixel((x,y),(lit(case,-.25*(x+y-31)/(m+1)) if m>r else lit(inner,.5-m/r*.7))+(255,))
-        if shape=='cluster': [d.ellipse((x,y,x+7,y+7),fill=lit(inner,.35),outline=lit(inner,-.5)) for x in (6,18) for y in (6,18)]
-        a,b,u,v=12,6,19,26
-    d.rectangle((a-1,b-1,u+1,v+1),fill=(24,26,31)); s=(v-b+1)/7
-    for z in range(7):
-        y,e=round(v+1-(z+1)*s),round(v-z*s)-(s>2.2); d.rectangle((a,y,u,max(y,e)),fill=glow if z<charge else (36,39,46) if inner else (18,20,24)); z<charge and d.line((a,y,u-1,y),fill=lit(glow,.4))
+def crystal(c,t,q,shape,inner,charge):
+    """The case has the colour of the tier, around what is inside, and the bar is the charge, of 7: from red over yellow to green, from ZPM in the colour the tier glows in."""
+    n=TIERS.index(t); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); case=(88,92,102) if n==7 else c; glow=mix(shine(q),BLACK,.1) if n>6 else charge_colour(charge/7)
+    if shape=='crystal': d.polygon(((15.5,2),(24,10),(24,21),(15.5,30),(7,21),(7,10)),fill=lit(inner,-.25)); d.polygon(((15.5,2),(15.5,30),(7,21),(7,10)),fill=inner); d.polygon(((15.5,2),(15.5,12),(7,10)),fill=lit(inner,.45)); d.polygon(((15.5,2),(24,10),(15.5,12)),fill=lit(inner,.15))
+    r={'crystal':0,'orb':10,'cluster':12}[shape]
+    for y in range(32) if r else ():
+        for x in range(32):
+            m=math.hypot(x-15.5,y-15.5)
+            if m<r+3: i.putpixel((x,y),(lit(case,-.25*(x+y-31)/(m+1)) if m>r else lit(inner,.5-m/r*.7))+(255,))
+    if shape=='cluster': [d.ellipse((x,y,x+7,y+7),fill=lit(inner,.35),outline=lit(inner,-.5)) for x in (6,18) for y in (6,18)]
+    d.rectangle((11,5,20,27),fill=(24,26,31))
+    for z in range(7): y,e=27-(z+1)*3,26-z*3; d.rectangle((12,y,19,e-1),fill=glow if z<charge else (36,39,46)); z<charge and d.line((12,y,18,y),fill=lit(glow,.4))
     return edged(i)
 GOLD=(246,204,90)
 # transformers, battery buffers and chargers: their moving inside is the same for every tier, and this lies still on top of it. Its corner stays free for the amps
@@ -308,29 +300,15 @@ def clock(t,q,k=None,leaf=False):
         if leaf: d.polygon(((27,45),(27,40),(31,37),(37,37),(37,41),(33,45)),fill=(90,200,90)); d.line((27,46,34,39),fill=(40,110,50))
         else: d.rectangle((28,38,36,46),fill=(150,156,168)); d.line((28,38,36,38),fill=WHITE); d.line((28,38,28,46),fill=(206,212,222)); d.rectangle((31,41,33,43),fill=(60,64,74))
     d.line((31.5,31.5,31.5+17*math.sin(a),31.5-17*math.cos(a)),fill=(150,156,168) if k is None else WHITE,width=2); d.rectangle((30,30,33,33),fill=(110,116,128) if k is None else s); return i
-def solar(c,t,q):
-    """More cells, and better ones: silver lines, then gold at LuV, then light. Without a tier it is the first, simple one."""
-    n=TIERS.index(t)+1 if t else 0; i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); m=(1,1,2,2,3,3,4,4,5,6)[n]; rbox(d,1,1,30,30,c); d.rectangle((3,3,28,28),fill=(20,22,28)); p=26/m
-    b=((92,98,112),(70,92,130),(52,104,190),(44,92,200),(40,76,204),(48,58,190),(62,48,176),(36,44,120),(24,70,96),(20,90,62))[n]; edge=None if n<7 else GOLD if n==7 else shine(q)
-    for y in range(m):
-        for x in range(m):
-            x0,y0,x1,y1=[round(3+z*p) for z in (x,y,x+1,y+1)]; x1-=2 if x<m-1 else 1; y1-=2 if y<m-1 else 1
-            for Y in range(y0,y1+1):
-                for X in range(x0,x1+1): i.putpixel((X,Y),lit(b,.34-.5*((X-x0)+(Y-y0))/(x1-x0+y1-y0+1)+(.22 if (X+Y+x*5+y*3)%17<2 else 0))+(255,))
-            if 0<n<5: [d.line((z,y0,z,y1),fill=lit(b,.45)) for z in range(x0+3,x1,5)]
-            if edge: d.line((x0,y0,x1,y0),fill=edge); d.line((x0,y0,x0,y1),fill=edge)
-    if n>4: [bolt(i,x,y,c) for x in (1,29) for y in (1,29)]
+def solar(c):
+    """The cover: a panel that lies flat on a machine. The items lean and are in parts.py."""
+    i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); rbox(d,1,1,30,30,c); d.rectangle((3,3,28,28),fill=(20,22,28)); b=(44,92,200)
+    for y,x in ((y,x) for y in (0,1) for x in (0,1)):
+        x0,y0,x1,y1=3+13*x,3+13*y,14+14*x,14+14*y
+        for Y in range(y0,y1+1):
+            for X in range(x0,x1+1): i.putpixel((X,Y),lit(b,.34-.5*((X-x0)+(Y-y0))/(x1-x0+y1-y0+1)+(.22 if (X+Y+x*5+y*3)%17<2 else 0))+(255,))
+        [d.line((z,y0,z,y1),fill=lit(b,.45)) for z in range(x0+3,x1,5)]
     return i
-def voltage_coil(c,t,q):
-    """More turns of thinner wire around the rod, of gold at LuV and glowing from ZPM."""
-    n=min(10,TIERS.index(t)); i=Image.new('RGBA',(32,32)); d=ImageDraw.Draw(i); w=wire(n,q); h=(5,6,6,7,8,8,9,9,10,10,11)[n]; m=(3,4,5,6,7,8,9,10,11,11,11)[n]; l=(7,6,6,5,5,4,4,3,3,3,3)[n]; s=(32-2*l)/m
-    for y in range(14,18): d.line((1,y,30,y),fill=lit(STEEL,.4-.25*(y-14)))
-    for k in range(m):
-        x=l+k*s
-        for y in range(16-h,16+h):
-            for X in range(round(x),max(round(x)+1,round(x+s)-(s>2.4))): i.putpixel((min(31,X),y),lit(w if n<7 or k%2==0 else mix(w,BLACK,.62),.62*math.cos(((y-16+h+.5)/(2*h)-.28)*math.pi*1.25)-.2+(.12 if X==round(x) else -.08))+(255,))
-    for x in (l-2,30-l): rbox(d,x,15-h,x+3,16+h,c if n!=7 else (88,92,102))
-    return edged(i)
 def panels(i,low=28,end=29):
     """The sides of a single machine around its window: three plates with seams, rivets and two scratches, all slightly speckled. The user picked this over speckles alone, brushed metal, wear, vents and a tread plate.
     low: where its lower bolts are, end: the last row of metal. Below it a steam machine has bricks, which are only speckled."""
@@ -371,11 +349,6 @@ def place(p):
     for n,k in METALS.items():
         i,o=crate(k); p.put(C+n,i); p.put(C+n+'_parts',o); p.put(C+n+'_taped',over(o,taped()))
         for q,i in zip(('side','side_parts','top','top_parts','side_glass'),drum(k)): p.put(f'{D}{n}/{q}',i)
-    # batteries by their charge, and their hulls
-    I='gtceu:item/'
-    for n,(t,*looks) in BATTERIES.items():
-        for k in range(8): p.put(f'{I}{n}/{k+1}',battery(p.hull(t),t,LABEL[t],*looks,k))
-    for k,t in enumerate(TIERS[1:9]): p.put(f'{I}{t.lower()}_battery_hull',battery(p.hull(t),t,LABEL[t],'cell',(0,1,2,0,1,2,1,2)[k],None,0))
-    for t in TIERS[:9]: p.put(f'{I}{t.lower()}_solar_panel',solar(p.hull(t),t,LABEL[t]))
-    p.put(I+'solar_panel',solar((120,126,138),'',None)); p.put('cover/solar_panel',solar(p.hull('MV'),'MV',None))
-    for n,t in enumerate(TIERS[:11]): p.put(f"{I if n<9 else 'kubejs:item/'}{t.lower()}_voltage_coil",voltage_coil(p.hull(t),t,LABEL[t]))
+    for n,(t,*looks) in CRYSTALS.items():
+        for k in range(8): p.put(f'gtceu:item/{n}/{k+1}',crystal(p.hull(t),t,LABEL[t],*looks,k))
+    p.put('cover/solar_panel',solar(p.hull('MV')))
