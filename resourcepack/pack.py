@@ -1025,8 +1025,8 @@ def pack(name,text):
         i=materials.material(m[1],materials.lies(m[1],m[2]))
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,swell(i),moves(5,True))
         else: put(n,i)
-    # GregTech gives these no third layer, for the lightest grains, and one crushed ore for all sets, which is dull on gold
-    for s,n in (*itertools.product(('dull','metallic','fine','rough','quartz'),('dust','dust_small','dust_tiny')),('dull','crushed_purified'),*itertools.product(('shiny',),('crushed','crushed_purified','crushed_refined'))):
+    # GregTech gives these no third layer, for the lightest grains and the drop of water, and one crushed ore for all sets, which is dull on gold
+    for s,n in (*itertools.product(('dull','metallic','fine','rough','quartz'),('dust','dust_small','dust_tiny')),('dull','crushed_purified'),('sand','crushed_purified'),*itertools.product(('shiny',),('crushed','crushed_purified','crushed_refined'))):
         at=f'gtceu:item/material_sets/{s}/{n}'; z.writestr(f'assets/gtceu/models/item/material_sets/{s}/{n}.json',json.dumps({'parent':'item/generated','textures':{f'layer{k}':at+l for k,l in enumerate(('','_secondary','_overlay'))}}))
         for l in ('','_secondary','_overlay'):
             if (f:=f'assets/gtceu/textures/item/material_sets/{s}/{n}{l}.png') not in have: put(f,materials.material(s,n+l))
