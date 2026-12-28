@@ -151,11 +151,12 @@ def side(s,f,high,low):
     """A whole side of a block: a dark joint around it, and an edge that is light above and on the left and dark below and on the right. f(across, down) is the light on the rest."""
     for i,x in PTS:
         for j,y in PTS: a,b=min(x,y),32-max(x,y); s[i,j]=-1.25 if min(a,b)<.9 else high if a<1.8 and a<=b else low if b<1.8 else f(x/32,y/32)
-def frame(s,top):
-    """A side of a frame: four beams and a cross, with holes between them; the glare is only on its top."""
+def top(s,icon): side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+(glare(.14,.38,u-.13*v,.008) if icon else 0),.95,-.2)   # the glare is only on the icon: in the world shaders make it
+def frame(s,icon):
+    """A side of a frame: four beams and a cross, with holes between them; the glare is only on the top of its icon."""
     for i,x in PTS:
         for j,y in PTS:
-            e,a,b=min(x,y,32-x,32-y),abs(x-y),abs(x+y-32); f=(-.3 if e<4.6 else -.2)*y/32+(.2 if e<4.6 else .1)+(glare(.52,.86,(x+y)/32,.01) if top else 0); q=((x-y if a<b else y-32+x)*(1 if a<b else -1))/1.42   # q: how far from the middle of its bar, towards the light
+            e,a,b=min(x,y,32-x,32-y),abs(x-y),abs(x+y-32); f=(-.3 if e<4.6 else -.2)*y/32+(.2 if e<4.6 else .1)+(glare(.52,.86,(x+y)/32,.01) if icon else 0); q=((x-y if a<b else y-32+x)*(1 if a<b else -1))/1.42   # q: how far from the middle of its bar, towards the light
             if e<4.6: s[i,j]=-1.25 if e<.9 else (.95 if min(x,y)<=32-max(x,y) else -.3) if e<1.7 else -.6 if e>3.8 else f
             elif abs(q)<1.9: s[i,j]=-1.1 if abs(q)>1.3 else .95 if q>.55 else f
 def gear(s,R,r,hole,x,y):
@@ -235,7 +236,7 @@ GEMS=dict(dull=lambda s:cut(s,6,11.6,.92,twist=0,table=.5),fine=lambda s:cut(s,1
 def shards(s,l,seed): rocks(s,l,seed,n=14,edge=.3,gem=.8)
 def spool(s): bar(s,15.5,23.5,15.5,8.5,20,False,lambda q,l:.5*math.sin(l*TAU/1.55)-.12,k=.24)
 def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875+.5)%1-.5)*TAU*m<3.1 else .16)
-SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top=lambda s:side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+glare(.14,.38,u-.13*v,.008),.95,-.2),frame_gt=lambda s:frame(s,False),frame_gt_top=lambda s:frame(s,True),
+SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top=lambda s:top(s,False),block_top_icon=lambda s:top(s,True),frame_gt=lambda s:frame(s,False),frame_gt_top_icon=lambda s:frame(s,True),
     rod=lambda s:rod(s,6.5,24.5,24,7,4.8),rod_long=lambda s:rod(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
@@ -637,23 +638,26 @@ def crusts(p):
             if item.endswith('raw_iron'): p.model('minecraft:item/raw_iron',{'parent':'item/generated','textures':{'layer0':'minecraft:item/raw_iron','layer1':f}})   # its picture is Minecraft's, in the shape of GregTech's
             else: p.model(item,{'parent':f'{I}{look}/{name}','textures':{f'layer{top}':f}})
 def blocks(p):
-    """Blocks and frames of metal, with a side of their own for the glare on top; gems and stones keep GregTech's."""
+    """Blocks and frames of metal, with a top of their own, which has the glare only in a slot: in the world shaders make it. Gems and stones keep GregTech's."""
     faces={d:{'texture':{'up':'#top','down':'#bottom'}.get(d,'#side'),'cullface':d,'tintindex':0} for d in ('down','up','north','south','west','east')}
-    plain='minecraft:block/cube_bottom_top'
+    plain='minecraft:block/cube_bottom_top'; sides=lambda f,top,l='':{'top':f+top+l,'bottom':f+l,'side':f+l}
+    def apart(f,top,model): p.model(f,{'parent':'block/block','loader':'forge:separate_transforms','textures':{'particle':f},'base':model(top),'perspectives':{'gui':model('_top_icon')}})
     p.model('gtceu:block/cube/tinted/bottom_top_0',{'parent':'block/cube_bottom_top','elements':[{'from':[0,0,0],'to':[16,16,16],'faces':faces}]})
     for s,look in (('dull','metallic'),('shiny','shiny'),('radioactive','radioactive'),('magic','metallic'),('crystal','shiny'),('wood','wood')):
         for n in ('block','frame_gt'):
             if s=='wood' and n=='block': continue
-            f=f'gtceu:block/material_sets/{s}/{n}'; tops='' if s=='wood' else '_top'
-            for top in {'',tops}:
+            f=f'gtceu:block/material_sets/{s}/{n}'
+            for top in ('',) if s=='wood' else ('','_top_icon') if n=='frame_gt' else ('','_top','_top_icon'):
                 for l in LAYERS:
                     i=material('metallic' if (s,n)==('radioactive','frame_gt') else look,n+top+l)
                     p.put(f+top+l,*(swell(i),moves(5,True)) if (s,n,l)==('radioactive','block','_secondary') else (i,))
             below=('base','gtceu:block/cube/tinted/bottom_top_0','solid' if n=='block' else 'cutout',''), \
                 ('secondary','gtceu:block/cube/tinted/bottom_top','translucent','_secondary'),('overlay',plain,'translucent','_overlay')
-            p.model(f,{'parent':'block/block','loader':'forge:composite','textures':{'particle':f},'item_render_order':['base','secondary','overlay'],
-                'children':{k:{'parent':q,'render_type':r,'textures':{'top':f+tops+l,'bottom':f+l,'side':f+l}} for k,q,r,l in below}})
+            model=lambda top:{'parent':'block/block','loader':'forge:composite','textures':{'particle':f},'item_render_order':['base','secondary','overlay'],
+                'children':{k:{'parent':q,'render_type':r,'textures':sides(f,top,l)} for k,q,r,l in below}}
+            if s=='wood': p.model(f,model(''))
+            else: apart(f,'_top' if n=='block' else '',model)
     for n,(look,c1,c2) in BLOCKS.items():
-        f='minecraft:block/'+n; p.model(f,{'parent':plain,'textures':{'top':f+'_top','bottom':f,'side':f}})
-        for t in ('','_top'): p.put(f+t,tint([material(look,'block'+t+l) for l in LAYERS],c1,c2))
+        f='minecraft:block/'+n; apart(f,'_top',lambda top:{'parent':plain,'textures':{'particle':f,**sides(f,top)}})
+        for t in ('','_top','_top_icon'): p.put(f+t,tint([material(look,'block'+t+l) for l in LAYERS],c1,c2))
 def place(p): items(p); crusts(p); blocks(p)

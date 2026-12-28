@@ -89,6 +89,7 @@ The robot arm, emitter and sensor get more pieces with every tier. The user like
 - A solid thing that lies or stands at an angle, as GregTech's do, and fills its slot. No flat sign seen from the front, and nothing thin.
 - One big surface for the tier, the rest grey or dark, and copper in one or two places, which gets wider.
 - A clean tone for each side, a thin light edge, light from the upper left and a dark outline.
+- A streak of light (`glare`) is for items only. A block that also stands in the world has it on its icon at most: there shaders make the shine.
 - Part of a series: first write down what each machine in it does. Every step must show where it comes from.
 
 ## A new machine

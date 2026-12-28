@@ -229,6 +229,7 @@ export class Assets {
             const children = await Promise.all(Object.values(special.children).filter((c) => c.parent || c.elements).map((c) => this.withParents(c)));
             return (await Promise.all(children.map((c) => this.quads({ ...c, textures: { ...model.textures, ...c.textures } }, props, state)))).flat();
         }
+        if (special?.loader === "forge:separate_transforms") { return this.quads(await this.withParents(state.icon && special.perspectives.gui || special.base), props, state); }
         if (special?.loader === "sophisticatedstorage:simple_composite") { return (await Promise.all(Object.values(special.parts).map(async (c) => this.quads(await this.withParents({ ...c, textures: model.textures }), props, state)))).flat(); }
         if (special?.loader === "sophisticatedbackpacks:backpack") {
             const bag = await this.model("sophisticatedbackpacks:block/backpack_base");
@@ -285,9 +286,9 @@ export class Assets {
         return out;
     }
 
-    /** The quads of a block as it stands in the world, a machine or coil at work or not. */
-    block(text, running = false) {
-        return this.keep(`block ${running} ${text}`, async () => {
+    /** The quads of a block as it stands in the world, a machine or coil at work or not; or as an icon in a slot, for which a model may have another look. */
+    block(text, running = false, icon = false) {
+        return this.keep(`block ${running} ${icon} ${text}`, async () => {
             const { id, props: given } = parseBlock(text);
             const props = { ...running && { recipe_logic_status: "working", active: "true", lit: "true" }, ...given };
             if (/^minecraft:(water|lava)$/.test(id)) { return fluid(await this.image(id.replace(":", ":block/") + "_still")); }
@@ -297,7 +298,7 @@ export class Assets {
             if (material && !states) {
                 const model = await this.materialModel(material, "block/material_sets");
                 const base = material.icon === "ore" ? await this.quads(await this.model("block/" + (id.includes("deepslate_") ? "deepslate" : "stone"))) : [];
-                return this.tinted([...base, ...await this.quads(model)], material.material);
+                return this.tinted([...base, ...await this.quads(model, props, { icon })], material.material);
             }
             // Machines that Monifactory's scripts add have no list of states in any pack, but Greg Pictures has their models.
             const machine = states ? null : await this.model(id.replace(":", ":block/machine/"));
@@ -355,7 +356,7 @@ export class Assets {
             if (!model && made?.tool) { return { layers: await this.layersOf(await this.model("gtceu:item/tools/" + made.tool), [null, ...colours]) }; }
             if (!model && /^(liquid|gas|molten|plasma)$/.test(made?.icon)) { return { layers: await this.bucket(await this.model("gtceu:item/bucket/bucket"), full(id).replace(/_bucket$/, "")) }; }
             if (!model && made && !materialBlock(full(id))) { return { layers: await this.layersOf(await this.materialModel(made, "item/material_sets"), colours) }; }
-            if (!model && materialBlock(full(id))) { return { quads: await this.block(full(id)), display: (await this.model("block/block")).display.gui, light: "side" }; }
+            if (!model && materialBlock(full(id))) { return { quads: await this.block(full(id), false, true), display: (await this.model("block/block")).display.gui, light: "side" }; }
             const block = (await this.model("block/block")).display.gui;
             // KubeJS makes an item's model from its picture alone, and a block's from one for all its sides.
             const own = kubejs[full(id)];
@@ -370,7 +371,7 @@ export class Assets {
                 return quads.length > 0 ? { quads, display: block, light: "side" } : { layers: [{ image: await this.image(this.textureId(model, "#particle")) }] };
             }
             const display = /backpack$/.test(model.special?.loader) ? { rotation: [30, 225, 0], translation: [0, 1.25, 0], scale: [0.9, 0.9, 0.9] } : model.display.gui ?? (model.parts && block);
-            return { quads: await this.tintedBlock(full(id), await this.quads(model)), display, light: model.guiLight ?? "side" };
+            return { quads: await this.tintedBlock(full(id), await this.quads(model, {}, { icon: true })), display, light: model.guiLight ?? "side" };
         });
     }
 
