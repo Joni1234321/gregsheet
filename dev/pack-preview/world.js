@@ -24,6 +24,9 @@ function lookAt(eye, target) {
 
 // ---- WebGL ----
 
+/** What the game draws first: ore lies on the stone, not under it. */
+const ORDER = ["solid", "cutout", "blend"];
+
 export class Painter {
     textures = new WeakMap();
 
@@ -70,7 +73,7 @@ export class Painter {
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
             gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW);
             return { image, buffer, count: list.length / 8 };
-        }).sort((a, b) => (a.image.kind === "blend") - (b.image.kind === "blend"));
+        }).sort((a, b) => ORDER.indexOf(a.image.kind) - ORDER.indexOf(b.image.kind));
     }
 
     free(mesh) { mesh.forEach((group) => this.gl.deleteBuffer(group.buffer)); }

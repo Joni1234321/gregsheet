@@ -1025,8 +1025,11 @@ def pack(name,text):
         i=materials.material(m[1],materials.lies(m[1],m[2]))
         if m[1]=='radioactive' and '_secondary' in m[2]: put(n,swell(i),moves(5,True))
         else: put(n,i)
-    for s,n in itertools.product(('dull','metallic','fine','rough','quartz'),('dust','dust_small','dust_tiny')):   # GregTech gives the dust of these no third layer, for the lightest grains
-        at=f'gtceu:item/material_sets/{s}/{n}'; put(f'assets/gtceu/textures/item/material_sets/{s}/{n}_overlay.png',materials.material(s,n+'_overlay')); z.writestr(f'assets/gtceu/models/item/material_sets/{s}/{n}.json',json.dumps({'parent':'item/generated','textures':{'layer0':at,'layer1':at+'_secondary','layer2':at+'_overlay'}}))
+    # GregTech gives these no third layer, for the lightest grains, and one crushed ore for all sets, which is dull on gold
+    for s,n in (*itertools.product(('dull','metallic','fine','rough','quartz'),('dust','dust_small','dust_tiny')),('dull','crushed_purified'),*itertools.product(('shiny',),('crushed','crushed_purified','crushed_refined'))):
+        at=f'gtceu:item/material_sets/{s}/{n}'; z.writestr(f'assets/gtceu/models/item/material_sets/{s}/{n}.json',json.dumps({'parent':'item/generated','textures':{f'layer{k}':at+l for k,l in enumerate(('','_secondary','_overlay'))}}))
+        for l in ('','_secondary','_overlay'):
+            if (f:=f'assets/gtceu/textures/item/material_sets/{s}/{n}{l}.png') not in have: put(f,materials.material(s,n+l))
     for n,i in (materials.own()|buckets.buckets()).items(): put(n,*(film(i),moves(2,True)) if isinstance(i,list) else (i,))
     f='assets/gtceu/models/item/bucket/bucket.json'; z.writestr(f,json.dumps({**json.loads(G.read(f)),'textures':{'cover':'forge:item/mask/bucket_light'},'cover_is_mask':False}))
     put('assets/ae2/textures/item/certus_quartz_crystal_charged.png',film(materials.charged()),{'animation':{'interpolate':True,'frames':[{'index':k,'time':3 if k else 50} for k in range(11)]}})
@@ -1057,16 +1060,10 @@ def pack(name,text):
     for n,i in {**tools.handles(hull),**tools.heads()}.items():
         if f'{I_}tools/{n}.png' in have or n[7:] in tools.POLES: put(f'{I_}tools/{n}.png',i)
     for n in tools.POLES: f=f'assets/gtceu/models/item/tools/{n}.json'; z.writestr(f,re.sub(r'tools/handle\w*',f'tools/handle_{n}',G.read(f).decode()))
-    # ores shine a little in the dark, and every other side is mirrored, so a vein does not repeat itself: turned, its light would come from below
-    for k,(s,kind) in enumerate(materials.ORES.items()):
-        o=materials.ore(kind,k+3)
-        for i,l in zip(o,('','_layer2')): put(f'material_sets/{s}/ore{l}.png',i); put(f'material_sets/{s}/ore_emissive{l}.png',i)
-        for n in ('ore','ore_emissive'):
-            f=f'assets/gtceu/models/block/material_sets/{s}/{n}.json'; j=json.loads(G.read(f))
-            for e in j['children']['ore_texture']['elements']:
-                if n=='ore': e['forge_data']={'block_light':ORE_LIGHT,'sky_light':0}
-                for a,q in e['faces'].items(): q.update({'up':{'rotation':90},'west':{'uv':[16,0,0,16]},'east':{'uv':[16,0,0,16]}}.get(a,{}))
-            z.writestr(f,json.dumps(j))
+    # ores in the ground are GregTech's, but shine a little in the dark
+    for f in ns:
+        if not re.fullmatch(r'assets/gtceu/models/block/material_sets/\w+/ore\.json',f): continue
+        j=json.loads(G.read(f)); [e.update(forge_data={'block_light':ORE_LIGHT,'sky_light':0}) for e in j['children']['ore_texture']['elements']]; z.writestr(f,json.dumps(j))
     # the number of a programmed circuit, and the shapes of molds
     for n in range(33): put(f'{I_}programmed_circuit/{n+1}.png',circuits.display(n))   # GregTech's file 1 is circuit 0
     for n in ns:

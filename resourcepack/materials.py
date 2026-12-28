@@ -1,5 +1,5 @@
-"""What is made of a material: ingots, plates, dusts, gems, rods and gears, and the ores in the ground. The game tints them, so one drawing does for every material.
-Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge. Dusts are the exception: pixel art, 16 x 16.
+"""What is made of a material: ingots, plates, dusts, gems, rods, gears and crushed ores. The game tints them, so one drawing does for every material.
+Items are 80 x 80, the size an item has on the screen at GUI Scale 5: at 32 x 32 the game made some of their pixels wider than others, which spoiled every slanted edge. Dusts and crushed ores are the exception: pixel art, 16 x 16.
 A shape is a dict of fine points, 160 x 160, -> how light each is, from -1 to 1, and is drawn once; places and sizes are in units, 32 to a picture. A set (dull, shiny, radioactive...) is a look of it, and layers() makes the three pictures GregTech lays over each other: in the material's first colour, in its second ("_secondary"), and as drawn ("_overlay")."""
 from PIL import Image,ImageChops,ImageDraw,ImageEnhance,ImageFilter
 import math,random,colorsys,functools
@@ -235,11 +235,9 @@ GEMS=dict(dull=lambda s:cut(s,6,11.6,.92,twist=0,table=.5),fine=lambda s:cut(s,1
 def shards(s,l,seed): rocks(s,l,seed,n=14,edge=.3,gem=.8)
 def spool(s): bar(s,15.5,23.5,15.5,8.5,20,False,lambda q,l:.5*math.sin(l*TAU/1.55)-.12,k=.24)
 def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875+.5)%1-.5)*TAU*m<3.1 else .16)
-STONES=((17,10.6,6.2),(10.2,20,6.6),(22.4,20.4,6.4))
 SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top=lambda s:side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+glare(.14,.38,u-.13*v,.008),.95,-.2),frame_gt=lambda s:frame(s,False),frame_gt_top=lambda s:frame(s,True),
     rod=lambda s:rod(s,6.5,24.5,24,7,4.8),rod_long=lambda s:rod(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
-    crushed=lambda s:rocks(s,STONES,12,edge=.4),crushed_purified=lambda s:rocks(s,STONES,12,edge=.2),crushed_refined=lambda s:rocks(s,((16,11.4,4.8),(9.8,19.8,5),(22.4,19.8,5),(16.2,23.2,4.4)),9,edge=.2),raw_ore=lambda s:(rock(s,17.4,14.6,11,7,12,.9,.8),rock(s,8.6,23.4,5.4,9,10,.9,.6)),
     lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
     gem_flawed=lambda s:(cut(s,7,11.6),line(s,[(13,5),(16,13),(13,18),(19,26)],-.8,.5),line(s,[(16,13),(22,16)],-.7,.4)),gem_flawless=lambda s:brilliant(s,12,12.4),gem_exquisite=lambda s:brilliant(s,14.8,11.4,.28),wire_fine=spool,
     tool_head_buzz_saw=lambda s:saw(s,16,14.4,11.8,2.6),tool_head_chainsaw=lambda s:(bar(s,8,24,25,7,lambda l:11+1.3*(l%3<1.4),False,lambda q,l:-.5 if abs(q)>.7 else 0),bar(s,10,22,23,9,1.6,False,lambda q,l:-.9)),tool_head_drill=lambda s:(bar(s,6,26,12,20,7,False),bar(s,11,21,29.5,2.5,lambda l:max(.5,15-l*.56),False,lambda q,l:.75*math.sin((l+q*2.4)*TAU/4.6)-.1)),
@@ -257,17 +255,6 @@ def looks(name,look):
     s=shape(name,'ruby' if look=='opal' else look)
     if name in ('lens','wire_fine') or name.startswith('gem') and (name!='gem' or look in GEMS and look!='dull'): return layers(s,look)
     return flat(s,look,not name.startswith(('ingot','nugget','plate','gear','foil','rod','block','frame')),edge=(1.6,215) if name.startswith('frame') else (3,215))   # a heavy outline, as GregTech's have: from far it is what tells them apart
-def dirt(s,seed):
-    """The rock that still sticks to an ore, in its own brown: patches, more of them towards the ground."""
-    r=random.Random(seed); n=[sum(q) for q in zip(*(Image.frombytes('L',(k,k),r.randbytes(k*k)).resize((ALL,ALL),Image.BICUBIC).tobytes() for k in (9,20)))]; low=max(y for _,y in s)/K
-    return over(s,lambda x,y,f:lit((118,86,58),.5*f-.1)+(238,) if n[round(y*K)*ALL+round(x*K)]>395-9*max(0,y-low+13) else None)
-def sparkle(o,x,y,r,c=(170,240,255)):
-    """A star of light, with four thin points."""
-    i=canvas(); p=i.load()
-    for b,v in PTS:
-        for a,u in PTS:
-            if (d:=(math.sqrt(abs(u-x))+math.sqrt(abs(v-y)))/math.sqrt(r))<1: p[a,b]=mix(WHITE,c,d)+(round(255*min(1,(1-d)*2.6)),)
-    o.alpha_composite(small(i))
 def glint(o,x,y,size):
     """A star of light in pixels, for dust."""
     for k in range(size,-1,-1): [o.paste((WHITE if k<size else (170,240,255))+(255 if k<size else 200,),(a*5,b*5,a*5+5,b*5+5)) for a,b in ((x+k,y),(x-k,y),(x,y+k),(x,y-k))]
@@ -280,7 +267,7 @@ def reel(o,s):
     """The dark spool of a fine wire: its lower rim behind the wire, its upper one before it."""
     e={}; bar(e,15.5,27,15.5,24.5,27,k=.24,face=lambda m,a:.05); [e.pop(q) for q in s if q in e]; t={}; bar(t,15.5,8.5,15.5,6,27,k=.24,face=lambda m,a:-.8 if m<.3 else .1 if m<.9 else .5)
     for i in (e,t): o.alpha_composite(tint(layers(i),(98,104,118),(40,44,54)))
-#  Dust, as pixel art on Minecraft's own grid of 16 x 16, drawn by hand: 5 is the lightest grain and 1 the darkest, o and x are the outline in the light and in the shadow
+#  Dust and crushed ore, as pixel art on Minecraft's own grid of 16 x 16, drawn by hand: 5 is the lightest grain and 1 the darkest, o and x are the outline in the light and in the shadow
 HEAPS=dict(dust="""
 ................
 ................
@@ -329,24 +316,75 @@ HEAPS=dict(dust="""
 ......xxxx......
 ................
 ................
+................""",crushed="""
+................
+................
+........ooo.....
+....oooo443x....
+...o443o432xxx..
+...o544oooo221x.
+...oo1o4433x21xx
+..o43x44443xxxxx
+.o44oxo4ooox221x
+.o1o443o332x21xx
+..x4443o4332xxxx
+..o5443oxx21xxx.
+..o11321xxxx....
+...xxxxx........
+................
 ................""")
-HEAPS={k:v.split() for k,v in HEAPS.items()}; HEAPS|=dict(dust_impure=HEAPS['dust'],dust_pure=HEAPS['dust'])
+HEAPS={k:v.split() for k,v in HEAPS.items()}; HEAPS|=dict(dust_impure=HEAPS['dust'],dust_pure=HEAPS['dust'],crushed_purified=HEAPS['crushed'],crushed_refined=HEAPS['crushed'])
+#  the rock that still sticks to them, most of it at the bottom
+DIRT=dict(dust_impure="""
+................
+................
+................
+.......oo.......
+......o..x......
+.....o....x.....
+....o.4..3.x....
+...o........x...
+..o..4..3..3.x..
+..o.oo.4..o..x..
+..oo44xo.o3oox..
+.o44xoo3ooo44x..
+.o12o3o3o44x2x..
+..xo432xo12xx...
+....xxx..xx.....
+................""",crushed="""
+................
+................
+........ooo.....
+....oooo...x....
+...o...o...xxx..
+...o...oooo...x.
+...oo.o....x..xx
+..o..x.....xxxxx
+.o..oxo.ooox...x
+.o.oo..o.oox..xx
+.ooo3o.oo44xxoxx
+o44x3oo43xoxo3o.
+o12xo3o43o3o432x
+.xxo432xo432xxx.
+....xxxxxxxx....
+................""")
 #  for each of those: the grey of the first layer, the grey and strength of the second, and how white
 GRAINS=dict(dull={'5':(240,0,0,.12),'4':(215,0,0,0),'3':(188,195,.35,0),'2':(142,160,.55,0),'1':(110,128,.65,0),'o':(90,106,.6,0),'x':(62,66,.75,0)},metallic={'5':(255,0,0,.45),'4':(232,0,0,0),'3':(196,205,.35,0),'2':(146,165,.55,0),'1':(106,124,.65,0),'o':(92,112,.6,0),'x':(58,62,.75,0)},
     shiny={'5':(255,0,0,.8),'4':(255,0,0,.08),'3':(248,255,.3,0),'2':(215,205,.7,0),'1':(180,170,.8,0),'o':(150,140,.8,0),'x':(110,100,.85,0)})
-SOIL={'5':(176,140,104),'4':(158,122,88),'3':(136,102,72),'2':(112,82,58),'1':(90,65,46),'o':(82,58,40),'x':(58,40,28)}
+SOIL={'5':(222,194,152),'4':(206,174,132),'3':(172,138,100),'2':(134,102,72),'1':(104,76,52),'o':(112,80,54),'x':(74,50,34)}
 def powder(name,look):
-    """The layers of a dust, with rock in it while it is impure and stars when it is pure."""
-    a,b,c=(Image.new('RGBA',(16,16)) for _ in range(3)); kind=dict(rough='dull',sand='dull',bright='shiny',quartz='shiny').get(look,look if look in GRAINS else 'metallic'); pure=name in ('dust_impure','dust_pure'); r=random.Random(8); rock=[(r.uniform(.1,.9),r.uniform(.25,.86),r.uniform(.03,.1)) for _ in range(24)]*(name=='dust_impure')
+    """The layers of a dust or a crushed ore, with dirt on it while it is impure and stars when it is pure."""
+    a,b,c=(Image.new('RGBA',(16,16)) for _ in range(3)); kind=dict(rough='dull',sand='dull',bright='shiny',quartz='shiny').get(look,look if look in GRAINS else 'metallic'); pure=name in ('dust_impure','dust_pure')
     for y,l in enumerate(HEAPS[name]):
         for x,k in enumerate(l):
             if k=='.': continue
             v,w,q,g=GRAINS[kind][k]; a.putpixel((x,y),(v,v,v,255)); b.putpixel((x,y),(w,w,w,round(q*255))); c.putpixel((x,y),(255,255,255,round(255*(max(g,GRAINS['metallic'][k][3]) if pure else g))))   # all sets share the third layer of these two
-            if any(math.hypot((x+.5)/16-i,((y+.5)/16-j)*1.3)<R for i,j,R in rock): c.putpixel((x,y),SOIL[k]+(255,))
+    for y,l in enumerate(DIRT.get(name,'').split()): [c.putpixel((x,y),SOIL[k]+(255,)) for x,k in enumerate(l) if k!='.']
     a,b,c=(i.resize((N,N),Image.NEAREST) for i in (a,b,c))
     if look=='radioactive': m=a.getchannel('A'); g=Image.new('RGBA',(N,N),WHITE+(255,)); g.putalpha(m.filter(ImageFilter.GaussianBlur(3.5)).point(lambda v:min(235,round(v*2.1)) if v>6 else 0)); g.paste(b,mask=m); b=g
     if look=='magnetic': magnet(c)
     elif name=='dust_pure': glint(c,11,4,2); glint(c,4,9,1)
+    elif name=='crushed_refined': glint(c,12,4,2)
     return a,b,c
 def material(look,name):
     """One picture of a set, by its name in GregTech: a shape, or its _secondary or _overlay."""
@@ -358,37 +396,15 @@ def material(look,name):
     if look=='radioactive' and name.startswith('block'): e=canvas(); p=e.load(); [p.__setitem__((i,j),(255,255,255,round(235*(1-d/4)**1.5))) for i,x in PTS for j,y in PTS if (d:=min(x,y,32-x,32-y))<4]; b.alpha_composite(small(e))   # a block has nothing around it, so its joint glows
     if not upper: return b if part else a
     if look=='opal': c.alpha_composite(over(s,lambda x,y,f:tuple(round(v*255) for v in colorsys.hsv_to_rgb((x*.7+y+4*math.sin(x*.4))/30%1,.75,1))+(150 if f>0 else 110,)))   # goes round the rainbow
-    if name=='crushed': c.alpha_composite(dirt(s,4))
-    if name=='crushed_refined' and look!='magnetic': sparkle(c,23,9,5.4); sparkle(c,9.6,17,3.2)
     if name=='wire_fine': reel(c,s)
     if name.endswith('_hot'): c.alpha_composite(hot(s,*BARS[name[:-4]]))
     if look=='magnetic': magnet(c)
     return c
-def ore(kind,seed):
-    """An ore in its rock, for any kind of stone: lumps of metal, cut gems, crystals, seams of coal or clusters of grains. As its first and second layer, with a shadow around it. What leaves on one side comes back on the other."""
-    s={}; r=random.Random(seed); at=[(x+r.uniform(-1.6,1.6),y+r.uniform(-1.6,1.6),k*r.uniform(.9,1.1)) for x,y,k in ((7,7,1),(22,5,.75),(15,16.5,1.1),(27,17,.85),(4.5,21.5,.75),(20,27,1),(29.5,28,.55),(10.5,29,.6),(30.5,8,.5))]
-    def lay(f): t={}; f(t); s.update({(i%ALL,j%ALL):v for (i,j),v in t.items()})
-    for n,(x,y,k) in enumerate(at):
-        if kind=='metal': lay(lambda t:rock(t,x,y,4.3*k,seed*31+n,20,.85,1.1))
-        elif kind=='gem': lay(lambda t:cut(t,(6,8,5)[n%3],3.9*k,turn=r.random(),x=x,y=y))
-        elif kind=='shard' and n<8: a=-TAU/4+r.uniform(-.75,.75); lay(lambda t:[crystal(t,x-q*math.cos(a+d),y-q*math.sin(a+d),x+q*math.cos(a+d),y+q*math.sin(a+d),1.75*k) for d,q in ((.7*(-1)**n,3.4*k),(0,5.4*k))])
-        elif kind=='dust': lay(lambda t:[ball(t,x+q*math.cos(b)*1.15,y+q*math.sin(b),R*k,.1+f,.55) for q,b,R,f in sorted(((3.7*k*r.random()**.6,r.uniform(0,TAU),r.uniform(1,1.6),r.uniform(-.2,.2)) for _ in range(20)),reverse=True)+[(0,0,2,0)]])
-    if kind=='seam':
-        for y,x,l in ((5,8,3),(6,25,2),(14.5,17,4),(22.5,4,3),(24,25,3)): lay(lambda t:[rock(t,x+(q-l/2)*3.7,y+r.uniform(-.6,.6),r.uniform(2.3,3),seed*31+round(y)*9+q,14,.8,.3) for q in range(l+1)])
-    a,b=canvas(),canvas(); A,B=a.load(),b.load(); m=mask(s); w=Image.new('L',(ALL*3,ALL*3)); [w.paste(m,(x*ALL,y*ALL)) for x in range(3) for y in range(3)]
-    rim,fall=(w.filter(ImageFilter.GaussianBlur(q)).crop((ALL-d,ALL-d,2*ALL-d,2*ALL-d)).load() for q,d in ((2.2,0),(5,5)))
-    for i in range(ALL):
-        for j in range(ALL):
-            if (f:=s.get((i,j))) is None: B[i,j]=(0,0,0,min(190,round(rim[i,j]*1.1+fall[i,j]*.7))); continue
-            v=round(255*max(0,min(1,.8+(.2 if f>0 else .55)*f))); A[i,j]=(v,v,v,255)
-            if f<.1: B[i,j]=(140,140,140,round(255*min(.62,(.1-f)*.7)))
-    return small(a),small(b)
-ORES=dict(dull='metal',rough='metal',diamond='gem',quartz='shard',lignite='seam',flint='shard',lapis='dust',fine='dust',powder='dust',paper='dust')
 SETS={*LOOK,*GEMS,'opal'}
 def has(n): return n.replace('_secondary','').removesuffix('_overlay') in ('gem','magnetic',*SHAPES,*HEAPS)
 #  Minecraft's and AE2's own of these, which stand beside GregTech's in every chest: a shape, its look and the two colours GregTech gives the material
 OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)),gold_ingot=('ingot','shiny',(253,228,82),(224,96,34)),copper_ingot=('ingot','shiny',(236,128,88),(206,84,48)),netherite_ingot=('ingot','dull',(94,84,88),(46,38,46)),brick=('ingot','rough',(196,98,76),(120,44,34)),nether_brick=('ingot','rough',(98,48,56),(40,14,22)),
-        iron_nugget=('nugget','metallic',(232,234,238),(120,126,142)),gold_nugget=('nugget','shiny',(253,228,82),(224,96,34)),raw_iron=('raw_ore','rough',(222,180,150),(140,90,66)),raw_gold=('raw_ore','shiny',(250,206,74),(206,104,30)),raw_copper=('raw_ore','rough',(222,122,88),(74,132,104)),
+        iron_nugget=('nugget','metallic',(232,234,238),(120,126,142)),gold_nugget=('nugget','shiny',(253,228,82),(224,96,34)),
         redstone=('dust','shiny',(232,22,14),(92,0,4)),glowstone_dust=('dust','shiny',(255,204,96),(206,117,51)),gunpowder=('dust','dull',(126,126,130),(56,56,62)),sugar=('dust','fine',(246,248,252),(170,178,196)),blaze_powder=('dust','shiny',(255,190,40),(226,90,10)),bone_meal=('dust','fine',(240,238,222),(168,160,136)),
         diamond=('gem','diamond',(150,244,236),(30,150,170)),emerald=('gem','emerald',(40,226,106),(0,96,40)),quartz=('gem','quartz',(244,236,228),(196,160,150)),amethyst_shard=('gem','certus',(192,140,244),(104,60,170)),lapis_lazuli=('gem','lapis',(62,104,226),(20,44,140)),coal=('gem','lignite',(76,80,90),(18,18,24)),charcoal=('gem','lignite',(104,92,76),(34,28,20)),flint=('gem','flint',(88,90,96),(30,30,36)),
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
