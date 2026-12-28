@@ -1,6 +1,6 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
-Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, so far all but the pump: the metal of its tier's machine, and more copper. The last three have less of the metal's pattern (calm), as a strong one hides its colour. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
+Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. What tells the tiers apart is the metal of the tier's machine, with less of its pattern (calm) as a strong one hides its colour, and copper that gets wider. Start from GregTech's shape or a photo of the real thing: for the motor, piston and pump the user turned down every shape that was made up. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from basics import *
 from tiers import LABEL,TIERS,shine
 N,K,ALL=80,5,160   # pixels across, fine points to a unit, fine points across
@@ -157,26 +157,32 @@ def flat(n,c,h,l0=6,a0=11.5):
     """The metal, calm, on a flat side, by how far up and across; l0 and a0 are what lies in its middle, where the circuits, stars and rings are."""
     M=calm(metal(n,c,h,1/TAU),c); return lambda up,across:M(up+l0,across+a0)
 def line(d): d=unit(d); return lambda l:(d[0]*l,d[1]*l,d[2]*l)
+def facing(s,M,d,z):
+    """The skin M of a rod along d, turned so that its middle, where the circuits, stars and rings are, lies on the side towards z, which one sees."""
+    d=s.turn(unit(d)); e,f=beside(d); o=math.atan2(dot(z,f),dot(z,e))/TAU; return lambda l,t:M(l,(t-o+.5)%1)
 def wheel(s,m,d,R,c,r):
     """A wheel with four spokes that one turns by hand, which faces d."""
     e,f=beside(d); s.ring(m,d,R,r,c,n=40)
     for q in range(4): a=TAU*(q+.5)/4; s.rod(m,add(add(m,e,R*math.cos(a)),f,R*math.sin(a)),r*.8,c)
     s.rod(add(m,d,-r),add(m,d,r+.5),r*1.9,IRON)
 def motor(n,c,h,m):
-    """GregTech's own motor from the same side, with a body of the metal of its tier's machine and a band of copper that gets wider with every tier, and nearly all else grey. The user found windings, bolts and ribs too busy, a motor that grows worse and another build for every tier too weird."""
-    s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=pick(n,(6.9,7,7.1,7.2,7.3,7.4,7.5,7.6,7.7)); w=9.8-pick(n,(1.9,2.2,2.5,2.8,3.1,3.5,3.8,4.1,4.4,4.6,4.8,5,5.2,5.4))
-    s.box((2.8,-R-.9,0),(9.6,1.2,R*.7),IRON); s.rod((-5.4,0,0),(w,0,0),R,c,skin=metal(n,c,h,R)); s.rod((w,0,0),(9.8,0,0),R-.45,h); s.rod((9.8,0,0),(12.6,0,0),R+.35,IRON); s.rod((-7,0,0),(-5.4,0,0),R+.3,IRON); s.rod((-14.8,0,0),(-7,0,0),3.7,STEEL); return s
+    """Built like the real one in the user's photo: from the front a shaft with its key, a wide plate, the body with a few wide ribs, a box on top and a foot below, a band of copper that gets wider with every tier, and the cover of the fan. The user picked it over a plain barrel, one with a cable, and a block, a disc and a magnet, and found windings, bolts and thin ribs too busy."""
+    s=Scene(yaw=32,pitch=17,x=.5,y=-2,size=.95,step=.3); R=7; X=lambda x:(x,0,0); b=6.2-pick(n,WIDE)*.95; M=facing(s,calm(metal(n,c,h,R,3.1-b/2,11.5-math.pi*R),c),X(1),(0,.15,1))
+    s.box((.8,-R-1.4,0),(5.4,1.7,4.6),IRON); s.box((.8,-R-3,0),(6.8,.9,6.8),IRON)
+    s.rod(X(-5.8),X(b),R,c,skin=lambda l,t:mix(c,NIGHT,.42) if (t*13)%1<.34 and .8<l<b+5.2 else M(l,t))
+    s.rod(X(b),X(7.2),R+.15,h); s.rod(X(7.2),X(12.2),R+1.1,c); s.rod(X(12.2),X(13.8),R+1.1,c,r2=R-.6)
+    s.rod(X(-8.2),X(-5.8),R+1.3,c,end=lambda q,t:mix(c,NIGHT,.3) if 4<q<4.9 else None); s.rod(X(-9.4),X(-8.2),3.1,GREY); s.rod(X(-16.4),X(-9.4),2.2,STEEL); s.box((-13.6,1.9,.9),(2,.7,.6),IRON)
+    s.box((-.6,R+2,0),(4.5,2.6,4.2),c); s.box((-.6,R+5,0),(5.3,.8,5),c); return s
 def piston(n,c,h,m):
-    """As it is in an engine: a head of the metal of its tier's machine, with a steel edge at both ends as on the motor, and copper that runs down its rod and around the eye, wider with every tier. The user picked an engine's over a bar with a plate, which looked like a dumbbell, and over Minecraft's own piston."""
-    s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.95,step=.3); R=pick(n,(7,7.1,7.2,7.3,7.4,7.5,7.6,7.7,7.8)); w=pick(n,(1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.7,2.8,2.9,3,3.1))/2
-    s.rod((0,2.4,0),(0,12.6,0),R,c,skin=metal(n,c,h,R,0,(4 if n in (10,14) else 1)-.25*TAU*R)); s.rod((0,10.9,0),(0,12.8,0),R+.35,IRON,end=lambda r,t:c if r<R-1.1 else None); s.rod((0,1.4,0),(0,3.1,0),R+.3,IRON)
-    s.box((0,-4,0),(max(2.1,w+1.1),6,1.6),GREY); s.box((0,-3.4,1.5),(w,4.6,.35),h); s.ring((0,-11.2,0),(0,0,1),3.7,1.9,GREY,n=40); s.ring((0,-11.2,.9),(0,0,1),2.35,pick(n,(.8,.85,.9,.95,1,1.05,1.1,1.15,1.2)),h,n=40); return s
+    """GregTech's shape: a long thick body, a dark neck and a round head, both of the metal, which looks up to the right. The body stays longer and wider than the head, or it is a dumbbell. The user liked GregTech's more than an engine's piston with its rod, and turned down a big head, a pair and one in its cylinder."""
+    s=Scene(x=-.5,y=-.5,step=.3); d=(.61,.61,.50); at=line(d); R,r=8.2,6.8
+    s.rod(at(-11.4),at(1.4),R,c,skin=facing(s,calm(metal(n,c,h,R,-.4,11.5-math.pi*R),c),d,(-.4,.4,1)),end=lambda q,t:mix(c,WHITE,.2) if q>R-1.6 else mix(IRON,NIGHT,.3))
+    s.rod(at(.8),at(8.4),3.9,IRON); s.rod(at(8.2),at(12.4),r,c,end=lambda q,t:mix(c,NIGHT,.2) if q<r-1.7 else mix(c,WHITE,.2)); return s
 def pump(n,c,h,m):
-    """A plain barrel with a grey pipe at both ends and one small window."""
-    s=Scene(size=.98,step=.3); at=line((-.74,-.54,.36)); R=pick(n,(7.2,7.3,7.4,7.5,7.6,7.7,7.8))
-    for g in (-1,1): s.rod(at(14.2*g),at(6*g),4,GREY,hole=2.8,inside=WATER)
-    s.rod(at(-8.4),at(8.4),R,c); z=unit((.10,.16,1)); u=lambda k:(z[0]*(R+k)+.4,z[1]*(R+k)+.3,z[2]*(R+k))
-    s.rod(u(-3),u(1.6),3.7,IRON if n<7 else h,hole=2.7,inside=lambda q,t:mix(FLUID,WHITE,.75) if abs(q-1.6)<.5 and .06<t<.24 else WATER); return s
+    """GregTech's shape: a short thick body of the metal between two dark rings that stick out, and on both sides a big round pipe with a copper end that gets longer with every tier. The user found a barrel with a window unclear, and a hand pump, a fuel pump and a jet weird."""
+    s=Scene(x=.1,y=.1,size=1.03,step=.3); d=(-.7,-.7,.14); at=line(d); R=7.8
+    for g in (-1,1): s.rod(at(6*g),at(14.4*g),4.7,GREY); s.rod(at(7*g),at(8.8*g),R+1.8,mix(IRON,NIGHT,.3)); s.rod(at((13-pick(n,WIDE)*1.3)*g),at(14.5*g),4.85,h)
+    s.rod(at(-7.2),at(7.2),R,c,skin=facing(s,calm(metal(n,c,h,R,-1.2,11.5-math.pi*R),c),d,(-.2,.25,1))); return s
 def conveyor(n,c,h,m):
     """A belt of the metal of its tier's machine over two copper rollers, with a copper arrow that gets wider with every tier. The user picked it over one with sides of the metal, one that climbs and one with a big crate."""
     s=Scene(yaw=-30,pitch=40,y=.6,size=.95,step=.3); L,H,w=8.8,3.7,7.8; M=flat(n,c,h); v=1+pick(n,WIDE)*.62
@@ -239,9 +245,8 @@ def field(n,c,h,m):
 def regulator(n,c,h,m):
     """A valve, upright so it is not taken for the pump: a body of the metal of its tier's machine, a copper pipe through it that gets wider with every tier, and a wheel on top. The user picked it over pumps with a dial or a wheel; it has no needle that climbs any more."""
     s=Scene(yaw=-16,pitch=20,y=-.9,size=.91,step=.3); R=9.1; v=3.5+pick(n,WIDE)*.38; M=calm(metal(n,c,h,R,-2.5 if n in (10,14) else -1,12-math.pi*R),c)
-    e,f=beside(s.turn((0,1,0))); front=math.atan2(dot((0,.1,1),f),dot((0,.1,1),e))/TAU   # which way round it the side is that one sees, where the middle of the metal goes
     for g in (-1,1): s.rod((15*g,-4.4,0),(5*g,-4.4,0),v,h,hole=v-1.3,inside=WATER)
-    s.rod((0,-11,0),(0,3.4,0),R,c,skin=lambda l,t:M(l,(t-front+.5)%1)); s.rod((0,-11.8,0),(0,-10.4,0),R+.3,IRON); s.rod((0,2.2,0),(0,3.6,0),R+.3,IRON,end=lambda q,t:c if q<R-1 else None)
+    s.rod((0,-11,0),(0,3.4,0),R,c,skin=facing(s,M,(0,1,0),(0,.1,1))); s.rod((0,-11.8,0),(0,-10.4,0),R+.3,IRON); s.rod((0,2.2,0),(0,3.6,0),R+.3,IRON,end=lambda q,t:c if q<R-1 else None)
     s.rod((0,3,0),(0,8.4,0),1.6,GREY); wheel(s,(0,9.6,0),(0,1,0),6.8,RED if n<7 else h,1.25); return s
 DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyor_module=conveyor,robot_arm=arm,emitter=emitter,sensor=sensor,field_generator=field,fluid_regulator=regulator)
 def part(k,c,t,q):
