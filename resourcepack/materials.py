@@ -151,27 +151,12 @@ def side(s,f,high,low):
     """A whole side of a block: a dark joint around it, and an edge that is light above and on the left and dark below and on the right. f(across, down) is the light on the rest."""
     for i,x in PTS:
         for j,y in PTS: a,b=min(x,y),32-max(x,y); s[i,j]=-1.25 if min(a,b)<.9 else high if a<1.8 and a<=b else low if b<1.8 else f(x/32,y/32)
-def surface(skin):
-    """The three layers of a block of metal in the world, the same on every side: even, since the shine is for shaders, which take a lighter spot for a smoother one, and a layer over it would dull it. rolled has fine straight lines, long and short, as sheets
-    from a mill, polished only a hint of them, and cast a fine grain and faint clouds."""
-    r=random.Random(5); g=[[0]*N for _ in range(N)]; tone=.86 if skin=='cast' else .92
-    if skin=='cast':
-        cloud=Image.frombytes('L',(9,9),bytes(r.randrange(256) for _ in range(81))).resize((N,N),Image.BICUBIC).load(); g=[[.03*(cloud[x,y]/127.5-1)+r.uniform(-.035,.035) for x in range(N)] for y in range(N)]
-    else:
-        for y in [*range(N),*(r.randrange(N) for _ in range(3*N))]:
-            n=r.randrange(12,48); x=r.randrange(-n,N); f=r.uniform(-.035,.035)*(1 if skin=='rolled' else .4); g[y][max(0,x):x+n]=[v+f for v in g[y][max(0,x):x+n]]
-    a,b,c=(Image.new('RGBA',(N,N)) for _ in range(3)); A,B=a.load(),b.load()
-    for x in range(N):
-        for y in range(N):
-            e=min(x,y,N-1-x,N-1-y); v=round(255*max(0,min(1,tone+g[y][x]+(.07 if e in (2,3) else 0))))
-            if e<2: v=(90,150)[e]; B[x,y]=(80,80,80,(190,90)[e])
-            A[x,y]=(v,v,v,255)
-    return a,b,c
+def top(s,icon): side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+(glare(.14,.38,u-.13*v,.008) if icon else 0),.95,-.2)   # the glare is only on the icon: in the world shaders make it
 def frame(s,icon):
-    """A side of a frame: four beams and a cross, with holes between them. Only an icon has shade, and glare on its top (icon says which side it is)."""
+    """A side of a frame: four beams and a cross, with holes between them; the glare is only on the top of its icon."""
     for i,x in PTS:
         for j,y in PTS:
-            e,a,b=min(x,y,32-x,32-y),abs(x-y),abs(x+y-32); f=((-.3 if e<4.6 else -.2)*y/32+(.2 if e<4.6 else .1)+(glare(.52,.86,(x+y)/32,.01) if icon=='top' else 0) if icon else .25 if e<4.6 else .18); q=((x-y if a<b else y-32+x)*(1 if a<b else -1))/1.42   # q: how far from the middle of its bar, towards the light
+            e,a,b=min(x,y,32-x,32-y),abs(x-y),abs(x+y-32); f=(-.3 if e<4.6 else -.2)*y/32+(.2 if e<4.6 else .1)+(glare(.52,.86,(x+y)/32,.01) if icon else 0); q=((x-y if a<b else y-32+x)*(1 if a<b else -1))/1.42   # q: how far from the middle of its bar, towards the light
             if e<4.6: s[i,j]=-1.25 if e<.9 else (.95 if min(x,y)<=32-max(x,y) else -.3) if e<1.7 else -.6 if e>3.8 else f
             elif abs(q)<1.9: s[i,j]=-1.1 if abs(q)>1.3 else .95 if q>.55 else f
 def gear(s,R,r,hole,x,y):
@@ -251,7 +236,7 @@ GEMS=dict(dull=lambda s:cut(s,6,11.6,.92,twist=0,table=.5),fine=lambda s:cut(s,1
 def shards(s,l,seed): rocks(s,l,seed,n=14,edge=.3,gem=.8)
 def spool(s): bar(s,15.5,23.5,15.5,8.5,20,False,lambda q,l:.5*math.sin(l*TAU/1.55)-.12,k=.24)
 def crescent(s): disc(s,20.6,10.8,8.6,lambda m,a,w:None if m>1.2 and abs((a-.875+.5)%1-.5)*TAU*m<3.1 else .16)
-SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block_icon=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top_icon=lambda s:side(s,lambda u,v:.26-.38*ease(.3,1.1,(u+v)/2+.1)+glare(.14,.38,u-.13*v,.008),.95,-.2),frame_gt=lambda s:frame(s,''),frame_gt_icon=lambda s:frame(s,'side'),frame_gt_top_icon=lambda s:frame(s,'top'),
+SHAPES=dict(ingot=ingot,ingot_hot=ingot,ingot_double=ingots,ingot_side=ingot_side,ingot_side_hot=ingot_side,ingot_side_double=ingots,nugget=lambda s:brick(s,10.5,7.6,5.8),plate=lambda s:plates(s,17.6,2.2,0),plate_double=lambda s:plates(s,19.4,2.6,0,3.5),plate_dense=plate_dense,foil=foil,block=lambda s:side(s,lambda u,v:.2-.5*v,.75,-.55),block_top=lambda s:top(s,False),block_top_icon=lambda s:top(s,True),frame_gt=lambda s:frame(s,False),frame_gt_top_icon=lambda s:frame(s,True),
     rod=lambda s:rod(s,6.5,24.5,24,7,4.8),rod_long=lambda s:rod(s,2.5,28.5,28,3,4),bolt=bolt,screw=screw,ring=lambda s:disc(s,16,16,9.8,lambda m,a,w:light(math.cos(a*TAU)*(q:=(m-7)/2.8),-math.sin(a*TAU)*q,math.sqrt(max(0,1-q*q))),4.2),
     spring=lambda s:spring(s,5,6.4,7.6,24.4,3.7),spring_small=lambda s:spring(s,4,4.4,10.4,21.6,3.2,.9),gear=lambda s:gear(s,13.6,9.8,3.6,1.4,1.8),gear_small=lambda s:gear(s,9.6,6.7,2.4,1.1,1.4),rotor=rotor,round=lambda s:disc(s,16,16,7,lambda m,a,w:light(m/7*math.cos(a*TAU),-m/7*math.sin(a*TAU),math.sqrt(1-m*m/49))),turbine_blade=blade,
     lens=lambda s:(disc(s,16,16,13,lambda m,a,w:.16-.3*w*(m/13)**2+(.4 if .02<((m*math.cos(a*TAU)+m*math.sin(a*TAU)+9)%30/8)<.42 else 0)),relief(s,.8,1.2)),gem_chipped=lambda s:shards(s,((9.4,10.4,4.9),(22,9.6,4.4),(8.8,22.6,3.9),(20.4,21.4,5.6)),14),
@@ -579,13 +564,12 @@ def powder(name,look,crust=None):
     if look=='radioactive': m=a.getchannel('A'); g=Image.new('RGBA',(N,N),WHITE+(255,)); g.putalpha(m.filter(ImageFilter.GaussianBlur(3.5)).point(lambda v:min(235,round(v*2.1)) if v>6 else 0)); g.paste(b,mask=m); b=g
     if look=='magnetic': magnet(c)
     return a,b,c
-def material(look,name,skin=None):
+def material(look,name):
     """One picture of a set, by its name in GregTech: a shape, or its _secondary or _overlay."""
     name,_,part=name.partition('_secondary'); part='secondary' if _ else ''; upper=name.endswith('_overlay'); name=name.removesuffix('_overlay')
     if name=='magnetic': o=Image.new('RGBA',(N,N)); magnet(o); return o
     if name in HEAPS: return powder(name,look)[2 if upper else 1 if part else 0]
-    if name=='block': a,b,c=surface(skin)
-    else: s=shape(name,'ruby' if look=='opal' else look); a,b,c=(i.copy() for i in looks(name,look))
+    s=shape(name,'ruby' if look=='opal' else look); a,b,c=(i.copy() for i in looks(name,look))
     if name=='lens': a.putalpha(a.getchannel('A').point(lambda v:v*200//255))
     if look=='radioactive' and name.startswith('block'): e=canvas(); p=e.load(); [p.__setitem__((i,j),(255,255,255,round(235*(1-d/4)**1.5))) for i,x in PTS for j,y in PTS if (d:=min(x,y,32-x,32-y))<4]; b.alpha_composite(small(e))   # a block has nothing around it, so its joint glows
     if not upper: return b if part else a
@@ -604,8 +588,8 @@ OWN={'minecraft':dict(iron_ingot=('ingot','metallic',(232,234,238),(120,126,142)
         blaze_rod=('rod_long','shiny',(255,196,44),(224,92,8))),
     'ae2':dict(certus_quartz_crystal=('gem','certus',(190,224,252),(92,140,204)),certus_quartz_dust=('dust','quartz',(190,222,250),(98,142,200)),fluix_crystal=('gem','certus',(150,104,206),(62,36,110)),fluix_dust=('dust','quartz',(146,102,200),(60,36,108)))}
 #  Minecraft's own blocks of these metals: a look and two colours; copper gets greener with age
-BLOCKS=dict(iron_block=(*OWN['minecraft']['iron_ingot'][1:],'rolled'),gold_block=(*OWN['minecraft']['gold_ingot'][1:],'polished'),netherite_block=(*OWN['minecraft']['netherite_ingot'][1:],'cast'),
-    copper_block=(*OWN['minecraft']['copper_ingot'][1:],'polished'),exposed_copper=('shiny',(184,142,120),(124,92,80),'cast'),weathered_copper=('metallic',(112,166,120),(58,106,88),'cast'),oxidized_copper=('dull',(88,176,146),(34,102,94),'cast'))
+BLOCKS=dict(iron_block=OWN['minecraft']['iron_ingot'][1:],gold_block=OWN['minecraft']['gold_ingot'][1:],netherite_block=OWN['minecraft']['netherite_ingot'][1:],
+    copper_block=OWN['minecraft']['copper_ingot'][1:],exposed_copper=('shiny',(184,142,120),(124,92,80)),weathered_copper=('metallic',(112,166,120),(58,106,88)),oxidized_copper=('dull',(88,176,146),(34,102,94)))
 def shimmer(frames,name):
     """A shape in the moving colours of a picture that is no grey to tint, as Monifactory's rarest ingots have: each of its frames, 16 x 16, without its own light and dark edges."""
     a,b,c=looks(name,'metallic'); o=[]
@@ -672,27 +656,26 @@ def crusts(p):
             if vanilla: p.model(f'minecraft:item/raw_{n}',{'parent':'item/generated','textures':{'layer0':f'minecraft:item/raw_{n}','layer1':f}})
             else: p.model('gtceu:item/'+item.replace('%',n),{'parent':f'{I}{look}/{name}','textures':{f'layer{top}':f}})
 def blocks(p):
-    """Blocks and frames of metal: even in the world, where shaders make light and shine, and with shade and glare on their icon in a slot. Gems and stones keep GregTech's."""
+    """Blocks and frames of metal, with a top of their own, which has the glare only in a slot: in the world shaders make it. Gems and stones keep GregTech's."""
     faces={d:{'texture':{'up':'#top','down':'#bottom'}.get(d,'#side'),'cullface':d,'tintindex':0} for d in ('down','up','north','south','west','east')}
-    plain='minecraft:block/cube_bottom_top'; sides=lambda f,l='':{'top':f+l,'bottom':f+l,'side':f+l}; icon=lambda f,l='':{'top':f+'_top_icon'+l,'bottom':f+'_icon'+l,'side':f+'_icon'+l}
-    def apart(f,model,small): p.model(f,{'parent':'block/block','loader':'forge:separate_transforms','textures':{'particle':f},'base':model(sides,f),'perspectives':{'gui':model(icon,small)}})
+    plain='minecraft:block/cube_bottom_top'; sides=lambda f,top,l='':{'top':f+top+l,'bottom':f+l,'side':f+l}
+    def apart(f,top,model): p.model(f,{'parent':'block/block','loader':'forge:separate_transforms','textures':{'particle':f},'base':model(top),'perspectives':{'gui':model('_top_icon')}})
     p.model('gtceu:block/cube/tinted/bottom_top_0',{'parent':'block/cube_bottom_top','elements':[{'from':[0,0,0],'to':[16,16,16],'faces':faces}]})
-    for s,look,skin in (('dull','metallic','cast'),('metallic','metallic','rolled'),('shiny','shiny','polished'),('radioactive','radioactive','cast'),('magic','metallic','polished'),('crystal','shiny','polished'),('wood','wood','')):
+    for s,look in (('dull','metallic'),('shiny','shiny'),('radioactive','radioactive'),('magic','metallic'),('crystal','shiny'),('wood','wood')):
         for n in ('block','frame_gt'):
-            if (s,n) in (('wood','block'),('metallic','frame_gt')): continue
-            f=f'gtceu:block/material_sets/{s}/{n}'; below=('base','gtceu:block/cube/tinted/bottom_top_0','solid' if n=='block' else 'cutout',''), \
+            if s=='wood' and n=='block': continue
+            f=f'gtceu:block/material_sets/{s}/{n}'
+            for top in ('',) if s=='wood' else ('','_top_icon') if n=='frame_gt' else ('','_top','_top_icon'):
+                for l in LAYERS:
+                    i=material('metallic' if (s,n)==('radioactive','frame_gt') else look,n+top+l)
+                    p.put(f+top+l,*(swell(i),moves(5,True)) if (s,n,l)==('radioactive','block','_secondary') else (i,))
+            below=('base','gtceu:block/cube/tinted/bottom_top_0','solid' if n=='block' else 'cutout',''), \
                 ('secondary','gtceu:block/cube/tinted/bottom_top','translucent','_secondary'),('overlay',plain,'translucent','_overlay')
-            for t in ('',) if s in ('wood','metallic') else ('','_icon','_top_icon'):
-                for l in LAYERS[:3 if t or n!='block' else 2]:   # a block in the world has nothing in the third
-                    i=material('metallic' if (s,n)==('radioactive','frame_gt') else look,n+('_icon' if s=='wood' else t)+l,skin)   # wood keeps its shade
-                    p.put(f+t+l,*(swell(i),moves(5,True)) if (s,n,l)==('radioactive','block','_secondary') else (i,))
-            def model(of,f):
-                seen=below[:2] if n=='block' and of is sides else below
-                return {'parent':'block/block','loader':'forge:composite','textures':{'particle':f},'item_render_order':[k for k,*_ in seen],
-                    'children':{k:{'parent':q,'render_type':r,'textures':of(f,l)} for k,q,r,l in seen}}
-            if s=='wood': p.model(f,model(sides,f))
-            else: apart(f,model,f.replace('/metallic/','/dull/'))   # its icon is that of dull
-    for n,(look,c1,c2,skin) in BLOCKS.items():
-        f='minecraft:block/'+n; apart(f,lambda of,f:{'parent':plain,'textures':{'particle':f,**of(f)}},f)
-        for t in ('','_icon','_top_icon'): p.put(f+t,tint([material(look,'block'+t+l,skin) for l in LAYERS],c1,c2))
+            model=lambda top:{'parent':'block/block','loader':'forge:composite','textures':{'particle':f},'item_render_order':['base','secondary','overlay'],
+                'children':{k:{'parent':q,'render_type':r,'textures':sides(f,top,l)} for k,q,r,l in below}}
+            if s=='wood': p.model(f,model(''))
+            else: apart(f,'_top' if n=='block' else '',model)
+    for n,(look,c1,c2) in BLOCKS.items():
+        f='minecraft:block/'+n; apart(f,'_top',lambda top:{'parent':plain,'textures':{'particle':f,**sides(f,top)}})
+        for t in ('','_top','_top_icon'): p.put(f+t,tint([material(look,'block'+t+l) for l in LAYERS],c1,c2))
 def place(p): items(p); crusts(p); blocks(p)
