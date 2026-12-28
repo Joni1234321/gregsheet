@@ -1,6 +1,6 @@
 """The parts machines are made of, motor to field generator, and the fluid regulator: solid bodies seen from the same side as GregTech's, which fill their slot. The user found flat drawings from the front, small and thin, a downgrade from GregTech.
 A part is put together from cylinders, boxes, balls and cables in space, right, up and towards you, in units of which 32 make a picture. Every fine point keeps what lies nearest; then light falls on it in clear steps, bodies throw a shadow on what is behind them, and a dark line runs where one ends in front of another.
-Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, so far the motor and piston: the metal of its tier's machine, and more copper. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
+Motor, piston, pump, conveyor, field generator and regulator are simple: one big surface in the colour of the tier, the rest grey, and hardly a detail, as the user wants space that makes the tiers easy to spot. On top of that they get better one by one, so far all but the pump: the metal of its tier's machine, and more copper. The last three have less of the metal's pattern (calm), as a strong one hides its colour. The arm, emitter and sensor get more rods and rings with every tier, which the user likes as they are. From ZPM on what was copper glows in the colour of the tier's label."""
 from PIL import Image,ImageDraw,ImageFilter
 import math,random
 from insides import mix,lit,WHITE,BLACK,TAU
@@ -152,6 +152,20 @@ def metal(n,c,h,R,l0=0,a0=0):
             return mix((26,10,46),(168,44,160),max(0,.75-abs(l*.7+a-17+1.6*math.sin(l*.6))/9))
         if n==14: k=(math.hypot(l-6,a-12)-1)%4.2; return h if k<.8 else mix(c,h,.28) if k<1.7 else d(-.3)
     return skin
+WIDE=(1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.7,2.8,2.9,3,3.1)   # how much copper a tier has
+RED,WATER=(214,58,50),mix(FLUID,WHITE,.12)
+def calm(M,c,k=.5):
+    """The same metal with less of its pattern: k from 0, none, to 1."""
+    return lambda l,t:None if (q:=M(l,t)) is None else mix(c,tuple(q),k)
+def flat(n,c,h,l0=6,a0=11.5):
+    """The metal, calm, on a flat side, by how far up and across; l0 and a0 are what lies in its middle, where the circuits, stars and rings are."""
+    M=calm(metal(n,c,h,1/TAU),c); return lambda up,across:M(up+l0,across+a0)
+def line(d): d=unit(d); return lambda l:(d[0]*l,d[1]*l,d[2]*l)
+def wheel(s,m,d,R,c,r):
+    """A wheel with four spokes that one turns by hand, which faces d."""
+    e,f=beside(d); s.ring(m,d,R,r,c,n=40)
+    for q in range(4): a=TAU*(q+.5)/4; s.rod(m,add(add(m,e,R*math.cos(a)),f,R*math.sin(a)),r*.8,c)
+    s.rod(add(m,d,-r),add(m,d,r+.5),r*1.9,IRON)
 def motor(n,c,h,m):
     """GregTech's own motor from the same side, with a body of the metal of its tier's machine and a band of copper that gets wider with every tier, and nearly all else grey. The user found windings, bolts and ribs too busy, a motor that grows worse and another build for every tier too weird."""
     s=Scene(yaw=17,pitch=10,x=.3,y=.2,size=.97,step=.3); R=pick(n,(6.9,7,7.1,7.2,7.3,7.4,7.5,7.6,7.7)); w=9.8-pick(n,(1.9,2.2,2.5,2.8,3.1,3.5,3.8,4.1,4.4,4.6,4.8,5,5.2,5.4))
@@ -161,22 +175,20 @@ def piston(n,c,h,m):
     s=Scene(yaw=-14,pitch=27,roll=-33,x=-.4,y=-1,size=.95,step=.3); R=pick(n,(7,7.1,7.2,7.3,7.4,7.5,7.6,7.7,7.8)); w=pick(n,(1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.7,2.8,2.9,3,3.1))/2
     s.rod((0,2.4,0),(0,12.6,0),R,c,skin=metal(n,c,h,R,0,(4 if n in (10,14) else 1)-.25*TAU*R)); s.rod((0,10.9,0),(0,12.8,0),R+.35,IRON,end=lambda r,t:c if r<R-1.1 else None); s.rod((0,1.4,0),(0,3.1,0),R+.3,IRON)
     s.box((0,-4,0),(max(2.1,w+1.1),6,1.6),GREY); s.box((0,-3.4,1.5),(w,4.6,.35),h); s.ring((0,-11.2,0),(0,0,1),3.7,1.9,GREY,n=40); s.ring((0,-11.2,.9),(0,0,1),2.35,pick(n,(.8,.85,.9,.95,1,1.05,1.1,1.15,1.2)),h,n=40); return s
-def pump(n,c,h,m,dial=False):
+def pump(n,c,h,m):
     """A plain barrel with a grey pipe at both ends and one small window."""
-    s=Scene(size=.98,step=.3); d=unit((-.74,-.54,.36)); at=lambda l:(d[0]*l,d[1]*l,d[2]*l); R=pick(n,(7.2,7.3,7.4,7.5,7.6,7.7,7.8)); blue=mix(FLUID,WHITE,.12)
-    for g in (-1,1): s.rod(at(14.2*g),at(6*g),4,GREY,hole=2.8,inside=blue)
-    s.rod(at(-8.4),at(8.4),R,c)
-    if not dial:
-        z=unit((.10,.16,1)); u=lambda k:(z[0]*(R+k)+.4,z[1]*(R+k)+.3,z[2]*(R+k))
-        s.rod(u(-3),u(1.6),3.7,IRON if n<7 else h,hole=2.7,inside=lambda q,t:mix(FLUID,WHITE,.75) if abs(q-1.6)<.5 and .06<t<.24 else blue)
-    return s
+    s=Scene(size=.98,step=.3); at=line((-.74,-.54,.36)); R=pick(n,(7.2,7.3,7.4,7.5,7.6,7.7,7.8))
+    for g in (-1,1): s.rod(at(14.2*g),at(6*g),4,GREY,hole=2.8,inside=WATER)
+    s.rod(at(-8.4),at(8.4),R,c); z=unit((.10,.16,1)); u=lambda k:(z[0]*(R+k)+.4,z[1]*(R+k)+.3,z[2]*(R+k))
+    s.rod(u(-3),u(1.6),3.7,IRON if n<7 else h,hole=2.7,inside=lambda q,t:mix(FLUID,WHITE,.75) if abs(q-1.6)<.5 and .06<t<.24 else WATER); return s
 def conveyor(n,c,h,m):
-    """A belt between two plain sides, with one box on it."""
-    s=Scene(yaw=-24,pitch=25,x=.2,y=-1,size=.95,step=.3); W=pick(n,(5.6,5.7,5.8,5.9,6,6.1)); L=9.6; g=3.3
-    s.box((0,0,0),(L,3.4,W),RUBBER); [s.rod((x,0,-W),(x,0,W),3.4,RUBBER) for x in (-L,L)]
-    for z in (W,-W-1.6): s.box((0,-.3,z+.8),(L,3.7,.8),c); [s.rod((x,-.3,z),(x,-.3,z+1.6),3.7,c) for x in (L,-L)]
-    for x in (-L,L): s.rod((x,-.3,W+1.4),(x,-.3,W+2.4),1.7,GREY if n<7 else h)
-    s.box((0,3.4+g,0),(g,g,g),ITEM); return s
+    """A belt of the metal of its tier's machine over two copper rollers, with a copper arrow that gets wider with every tier. The user picked it over one with sides of the metal, one that climbs and one with a big crate."""
+    s=Scene(yaw=-30,pitch=40,y=.6,size=.95,step=.3); L,H,w=8.8,3.7,7.8; M=flat(n,c,h); v=1+pick(n,WIDE)*.62
+    s.box((0,H-.45,0),(L,.5,w),c,skin=lambda f,x,z:IRON if f!=1 else h if abs(z)<w-2 and abs(x+abs(z)*.95-3.4)<v else M(-z,x)); top=s.n*8+1
+    s.what=[(q[0],q[1]*.35,top) if q and q[2]==top else q for q in s.what]   # less light on it, or its colour goes pale
+    s.box((0,-H+.5,0),(L,.5,w),IRON); s.box((0,0,0),(L-1,H-1,w-1.2),NIGHT)
+    for x in (-L,L): s.rod((x,0,-w),(x,0,w),H,c,end=lambda r,t:IRON if r>H-1 else h); s.rod((x,0,w-.2),(x,0,w+1.5),1.7+pick(n,WIDE)*.28,h)
+    return s
 def arm(n,c,h,m):
     n=n or 1
     s=Scene(yaw=18,pitch=16,x=.9,y=.6,size=.92); r=(1.7,1.8,1.9,2.1,2.2,2.3,2.4)[min(n,7)-1]; J=(3,3.1,3.2,3.4,3.5,3.6,3.7)[min(n,7)-1]; A,B,C=(1,-9,0),(9,5.6,0),(-4,9,0)
@@ -223,19 +235,18 @@ def sensor(n,c,h,m):
     if 1<n<7: s.cable([(1.6,-13,0),(5.6,-13.4,1),(7.4,-9,1),(4,-6.6,0)],.85,h)
     return s
 def field(n,c,h,m):
-    """A plain ball with one eye and two knobs."""
-    ray=h if n>6 else Glow((90,214,240)); s=Scene(yaw=-10,pitch=8,y=-1.4,size=1.02,step=.3); R=pick(n,(9.6,9.7,9.8,9.9,10,10.1,10.2)); r=pick(n,(3.4,3.5,3.6,3.7,3.8,3.9,4.1,4.3,4.5))
-    s.ball((0,0,0),R,c); s.rod((0,0,R*.6),(0,0,R+.8),r+1.7,IRON,hole=r,inside=lambda a,t:Glow(mix(ray,WHITE,.85)) if a<r*.45 else ray)
-    for x in (-1,1): d=unit((x*.62,.76,.1)); q=lambda l:(d[0]*l,d[1]*l,d[2]*l); s.rod(q(R-1),q(R+1.6),2.7,IRON); s.rod(q(R+1.6),q(R+4.6),3.2,h)
+    """GregTech's ball with one eye and two knobs, of the metal of its tier's machine; the copper knobs get thicker with every tier. The metal lies on it as seen from the front, so its pattern is not squeezed at the poles."""
+    ray=h if n>6 else Glow((90,214,240)); s=Scene(yaw=-10,pitch=8,y=-2.4,step=.3); R=11.2; M=flat(n,c,h,*{10:(1,8),13:(5,8)}.get(n,(6,12))); f=lambda v:math.asin(max(-1,min(1,v)))*R*.8; w=2.2+pick(n,WIDE)*.55
+    s.ball((0,0,0),R,c,skin=lambda d:M(f(d[1]),f(d[0]))); s.rod((0,0,R*.6),(0,0,R+.9),4.8,IRON,hole=3.3,inside=lambda a,t:Glow(mix(ray,WHITE,.85)) if a<1.485 else ray)
+    for x in (-1,1): at=line((x*.66,.76,.1)); s.rod(at(R-1.2),at(R+1.2),w*.9,IRON); s.rod(at(R+1.2),at(R+4),w,h)
     return s
 def regulator(n,c,h,m):
-    """The pump with a dial for a window, whose needle climbs with the tier, and the wheel that turns it."""
-    s=pump(n,c,h,m,dial=True); z=unit((.05,.1,1)); r=4.2; u=lambda k:(z[0]*k,z[1]*k,z[2]*k); w=min(.95,.08+n*.068)*.5
-    def face_(q,t):
-        t=(.25-t)%1   # 0 on the left, .25 on top, .5 on the right
-        if abs((t-w+.5)%1-.5)*TAU*q<.75 and q<r-.9 or q<1.2: return (24,26,34)
-        return Glow((240,74,62) if q>r-1.5 and .36<t<.5 else (240,241,236))
-    s.rod(u(3),u(9.4),r+1,IRON,hole=r,inside=face_); s.rod((-1,5,-1),(-1,11,-1),1.4,GREY); s.rod((-1,11,-1),(-1,13.2,-.2),4.4,(214,58,50) if n<7 else h); return s
+    """A valve, upright so it is not taken for the pump: a body of the metal of its tier's machine, a copper pipe through it that gets wider with every tier, and a wheel on top. The user picked it over pumps with a dial or a wheel; it has no needle that climbs any more."""
+    s=Scene(yaw=-16,pitch=20,y=-.9,size=.91,step=.3); R=9.1; v=3.5+pick(n,WIDE)*.38; M=calm(metal(n,c,h,R,-2.5 if n in (10,14) else -1,12-math.pi*R),c)
+    e,f=beside(s.turn((0,1,0))); front=math.atan2(dot((0,.1,1),f),dot((0,.1,1),e))/TAU   # which way round it the side is that one sees, where the middle of the metal goes
+    for g in (-1,1): s.rod((15*g,-4.4,0),(5*g,-4.4,0),v,h,hole=v-1.3,inside=WATER)
+    s.rod((0,-11,0),(0,3.4,0),R,c,skin=lambda l,t:M(l,(t-front+.5)%1)); s.rod((0,-11.8,0),(0,-10.4,0),R+.3,IRON); s.rod((0,2.2,0),(0,3.6,0),R+.3,IRON,end=lambda q,t:c if q<R-1 else None)
+    s.rod((0,3,0),(0,8.4,0),1.6,GREY); wheel(s,(0,9.6,0),(0,1,0),6.8,RED if n<7 else h,1.25); return s
 DRAW=dict(electric_motor=motor,electric_piston=piston,electric_pump=pump,conveyor_module=conveyor,robot_arm=arm,emitter=emitter,sensor=sensor,field_generator=field,fluid_regulator=regulator)
 def part(k,c,t,q):
     """This part in the colour c of its tier's casing; q is the colour of the tier's label."""
