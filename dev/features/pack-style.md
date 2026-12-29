@@ -83,7 +83,7 @@ The robot arm, emitter and sensor get more pieces with every tier. The user like
 - Stuck (`STUCK`): amber for no power or steam, red-orange for no room, pale blue for paused, green for a generator whose power nobody takes.
 - Copper, then gold at LuV, then light from ZPM: the detail that shows the tier.
 - Brown rock is not washed yet, a blue drop is washed.
-- A patch in another colour on an ore is the crust the real one gets (rust, verdigris...): less of it at every step, none on what is finished, and none on an ore that has none in real life.
+- A patch in another colour on an ore is the crust the real one gets (rust, verdigris...): less of it at every step, none on what is finished, and none on an ore that has none in real life. A line, bands or specks are what the real ore sits in or is mixed with (quartz in gold, pyrite in lapis), and get less the same way.
 - Take the numbers from the code (`basics.py`, `tiers.py`, `machines.py`), and never use one of these colours for something else.
 
 ## A new component

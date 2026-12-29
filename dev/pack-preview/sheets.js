@@ -12,6 +12,8 @@ const steps = (...rows) => rows.map((row) => row.replace(/\S+(?=\*)/, (name) => 
 const boards = "resin phenolic plastic epoxy fiber_reinforced multilayer_fiber_reinforced wetware".split(" ");
 const small = (name) => ["resistor", "capacitor", "diode", "transistor", "inductor"].map((part) => name + part).join(" ");
 
+const ORE_STEPS = "%_ore raw_% crushed_%_ore purified_%_ore refined_%_ore impure_%_dust pure_%_dust %_dust -";
+
 /** Nine slots to a row, - is an empty one, and gtceu: goes without saying. */
 const CHESTS = [
     { title: "From Ore to Ingot", name: "Ores", text: "One metal per row: ore, raw ore, crushed, purified, refined, impure dust, pure dust, dust, ingot. Under it three gems: ore, raw, crushed, purified, refined, dust, gem, flawless, exquisite. Last row: other ingots.", rows: [
@@ -21,7 +23,12 @@ const CHESTS = [
         "ruby_ore raw_ruby crushed_ruby_ore purified_ruby_ore refined_ruby_ore ruby_dust ruby_gem flawless_ruby_gem exquisite_ruby_gem",
         "bronze_ingot steel_ingot stainless_steel_ingot hot_titanium_ingot titanium_ingot hot_tungsten_steel_ingot tungsten_steel_ingot platinum_ingot naquadah_ingot"] },
     { title: "Ores That Rust", name: "Ore crusts", text: "One ore per row: ore, raw ore, crushed, purified, refined, impure dust, pure dust, dust. The crust gets less from step to step.", rows:
-        each(["nickel", "silver", "lead", "molybdenum", "thorium", "pyrite", "magnetite", "bornite", "galena", "uraninite"], "%_ore raw_% crushed_%_ore purified_%_ore refined_%_ore impure_%_dust pure_%_dust %_dust -") },
+        each(["nickel", "silver", "lead", "thorium", "magnetite", "bornite", "azurite", "realgar", "olivine", "chromite"], ORE_STEPS) },
+    { title: "How Ores Break", name: "Ore shapes", text: "The same steps. Cubes: galena, pyrite. Blocks: salt, rock salt. Flakes: mica, graphite, molybdenite. Needles: stibnite, asbestos, zeolite.", rows:
+        each(["galena", "pyrite", "salt", "rock_salt", "mica", "graphite", "molybdenite", "stibnite", "asbestos", "zeolite"], ORE_STEPS) },
+    { title: "Veins and Specks", name: "Ore veins", text: "The same steps: what the real ore sits in or is mixed with, less of it from step to step.", rows: [
+        ...each(["gold"], ORE_STEPS.replace("%_ore raw_%", "minecraft:%_ore minecraft:raw_%")), ...each(["lapis"], ORE_STEPS.replace("%_ore", "minecraft:%_ore")),
+        ...each(["sodalite", "cinnabar", "zincite", "bauxite", "malachite", "hematite"], ORE_STEPS)] },
     { title: "What an Ingot Becomes", name: "Ingots", text: "Two rows per metal: copper, steel and tungsten steel, with aluminium under them. A slot is empty where GregTech has no such part. Then wires, cables and pipes, and tools.", rows: [
         "minecraft:copper_ingot copper_nugget minecraft:copper_block - copper_plate double_copper_plate - copper_foil copper_rod", "long_copper_rod copper_bolt copper_screw copper_ring - - copper_spring fine_copper_wire copper_rotor",
         ...each(["steel", "tungsten_steel"], "%_ingot %_nugget %_block %_frame %_plate double_%_plate dense_%_plate %_foil %_rod / long_%_rod %_bolt %_screw %_ring %_gear small_%_gear %_spring fine_%_wire %_rotor"),
