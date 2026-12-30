@@ -186,11 +186,11 @@ class ClientCheck(val name: String, val out: Path) {
             node.walls = walls
             val all = CoreCatalogParts.calculateBOM(g, OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM).aggregatedItems
             say("$walls: " + all.joinToString { "${it.totalAmount}× ${it.itemId.path}" })
-            "${all.sumOf { it.totalAmount }}, coils ${all.filter { it.category == CoreCatalogParts.Category.COIL }.sumOf { it.totalAmount }}"
+            CoreCatalogParts.Category.entries.take(3).joinToString { c -> "${all.filter { it.category == c }.sumOf { it.totalAmount }}" }
         }
-        expect("Blocks of four apart", counted(null), "136, coils 64")
-        expect("Blocks of four in a row", counted(Walls.ONE_ROW), "100, coils 46")
-        expect("Blocks of four in two rows", counted(Walls.TWO_ROWS), "92, coils 42")
+        expect("Casings, coils and hatches of four apart", counted(null), "36, 64, 32")
+        expect("In a row", counted(Walls.ONE_ROW), "21, 46, 29")
+        expect("In two rows", counted(Walls.TWO_ROWS), "16, 42, 30")
         try {
             shot("task-blocks") {
                 dialog.close()

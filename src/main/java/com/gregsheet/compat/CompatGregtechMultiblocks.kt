@@ -677,21 +677,33 @@ object CompatGregtechMultiblocks {
     /** Several of one multiblock with one wall between neighbours: a casing, a coil and most hatches may belong to two at once ([IMultiPart.canShared]). */
     object SharedWalls {
         /** Where one of them stands: its left corner at the back, and whether it looks the other way. */
-        class Spot(val x: Int, val z: Int, val facing: Facing)
+        class Spot(val x: Int, val z: Int, val facing: Facing) {
+            /** The letter of that layer at a place counted from the corner. */
+            fun of(layer: List<String>, x: Int, z: Int) = if (facing == Facing.NORMAL) layer[z][x] else layer[layer.size - 1 - z][layer[0].length - 1 - x]
+        }
 
-        /** Every way to build [count] of the card's machine that shares walls, as one plan; none for a machine whose walls cannot be shared. */
-        fun choices(node: CoreModelNode, count: Int): Map<Walls, Patterns.Plan> {
+        /** The card's machines built together: all layers as one plan, how many blocks that saves, and how many buses and hatches two of them must share ([double]). */
+        class Joined(val plan: Patterns.Plan, val saves: Int, val double: Int)
+
+        /** Every way to build [count] of the card's machine that shares walls; none for a machine whose walls cannot be shared. */
+        fun choices(node: CoreModelNode, count: Int): Map<Walls, Joined> {
             if (count < 2) return mapOf()
-            val one = written(Patterns.plan(node.machineIcon) ?: return mapOf(), node.adapter.resolveStructureParts(node, OFF).sumOf { it.amount })
-            return Walls.entries.associateWith { join(one, it, count) }.filterValues { blocks(it.layers) < blocks(one.layers) * count }
+            val parts = node.adapter.resolveStructureParts(node, OFF)
+            val one = written(Patterns.plan(node.machineIcon) ?: return mapOf(), parts.sumOf { it.amount })
+            return Walls.entries.associateWith {
+                val all = join(one, it, count)
+                Joined(all, blocks(one.layers) * count - blocks(all.layers), double(one, spots(one, it, count), hatches(one, parts)))
+            }.filterValues { it.saves > 0 }
         }
 
         /** How many of each block the card's shared walls save: the casings and coils first, and a hatch only where nothing else may stand. */
         fun saved(node: CoreModelNode, parts: List<StructurePart>, count: Int): Map<ResourceLocation, Int> {
             val plan = Patterns.plan(node.machineIcon) ?: return mapOf()
             val one = written(plan, parts.sumOf { it.amount })
+            val spots = spots(one, node.walls!!, count)
             val all = join(one, node.walls!!, count).legend.associate { it.letter to it.count }
             val saved = HashMap<ResourceLocation, Int>()
+            var casing: ResourceLocation? = null
             for (l in one.legend) {
                 var spare = l.count * count - all.getValue(l.letter)
                 if (spare == 0) continue
@@ -701,10 +713,46 @@ object CompatGregtechMultiblocks {
                     if (part.itemId !in fits || (part.category == Category.HATCH_BUS) != (l.role == Patterns.Role.PART)) continue
                     val n = minOf(spare, part.amount * count - (saved[part.itemId!!] ?: 0))
                     if (n > 0) saved.merge(part.itemId, n, Int::plus)
+                    if (casing == null && l.role == Patterns.Role.HATCH) casing = part.itemId
                     spare -= n
                 }
             }
+            // One bus or hatch for two machines: a casing stands where the second one would have been
+            var double = double(one, spots, hatches(one, parts))
+            for (part in parts) {
+                val path = part.itemId!!.path
+                if (casing == null || part.category != Category.HATCH_BUS || !has(path, "input", "output") || has(path, "energy", "laser")) continue
+                val n = minOf(double, part.amount * count / 2)
+                saved.merge(part.itemId, n, Int::plus)
+                saved.merge(casing, -n, Int::plus)
+                double -= n
+            }
             return saved
+        }
+
+        /** How many of one machine's parts are hatches that stand among its casings, and not in a place of their own like the muffler. */
+        fun hatches(one: Patterns.Plan, parts: List<StructurePart>) =
+            parts.filter { it.category == Category.HATCH_BUS }.sumOf { it.amount } - one.legend.filter { it.role == Patterns.Role.PART }.sumOf { it.count }
+
+        /**
+         * How many buses and hatches must stand in a shared wall and work for both machines, when each needs [hatches] of them. Every machine has to keep a number
+         * of casings, and one in a shared wall takes a casing's place in both, so with many hatches there is no room for all.
+         */
+        fun double(one: Patterns.Plan, spots: List<Spot>, hatches: Int): Int {
+            val places = one.legend.filter { it.role == Patterns.Role.HATCH }
+            val room = places.sumOf { l -> l.count - l.choices.filter { it.names.isNotEmpty() }.sumOf { it.min } }
+            val each = minOf(hatches, room)
+            val letters = places.map { it.letter }
+            val (wide, deep) = one.layers[0][0].length to one.layers[0].size
+            // The hatches that find room where no other machine is
+            val own = spots.sumOf { s ->
+                val others = spots.filter { it !== s }
+                val alone = (0 until deep).flatMap { z -> (0 until wide).map { x -> x to z } }.filter { (x, z) ->
+                    others.none { s.x + x - it.x in 0 until wide && s.z + z - it.z in 0 until deep }
+                }
+                minOf(each, alone.sumOf { (x, z) -> one.layers.count { s.of(it, x, z) in letters } })
+            }
+            return maxOf(0, (2 * spots.size * each - own - spots.size * room + 1) / 2)
         }
 
         fun blocks(layers: List<List<String>>) = layers.sumOf { layer -> layer.sumOf { row -> row.count { it != ' ' && it != '·' } } }
@@ -726,16 +774,19 @@ object CompatGregtechMultiblocks {
             return with(plan, layers { if (it == at) (often.first + (total - blocks(least)) / maxOf(1, more)).coerceIn(often) else 1 })
         }
 
-        /** [count] of them as one plan. Where a side or a back has something of its own (its controller, a hatch for one machine only), the walls stay apart. */
-        fun join(plan: Patterns.Plan, walls: Walls, count: Int): Patterns.Plan {
+        /** [count] of them as one plan. */
+        fun join(plan: Patterns.Plan, walls: Walls, count: Int) = with(plan, place(plan, spots(plan, walls, count))!!)
+
+        /** Where [count] of them stand. If a side or a back has something of its own (its controller, a hatch for one machine only), those walls stay apart. */
+        fun spots(plan: Patterns.Plan, walls: Walls, count: Int): List<Spot> {
             val (wide, deep) = plan.layers[0][0].length to plan.layers[0].size
             val front = if (walls == Walls.TWO_ROWS) (count + 1) / 2 else count
-            return with(plan, listOf(1 to 1, 1 to 0, 0 to 1, 0 to 0).firstNotNullOf { (side, back) ->
-                place(plan, List(count) { i ->
+            return sequenceOf(1 to 1, 1 to 0, 0 to 1, 0 to 0).map { (side, back) ->
+                List(count) { i ->
                     if (i < front) Spot(i * (wide - side), if (walls == Walls.TWO_ROWS) deep - back else 0, Facing.NORMAL)
                     else Spot((i - front) * (wide - side), 0, Facing.FLIPPED)
-                })
-            })
+                }
+            }.first { place(plan, it) != null }
         }
 
         /** The layers with a machine on every spot, or null when two of them want something else in the same place. */
@@ -751,7 +802,7 @@ object CompatGregtechMultiblocks {
             return plan.layers.map { layer ->
                 val all = Array(spots.maxOf { it.z } + deep) { CharArray(spots.maxOf { it.x } + wide) { ' ' } }
                 for (s in spots) for (z in 0 until deep) for (x in 0 until wide) {
-                    val here = if (s.facing == Facing.NORMAL) layer[z][x] else layer[deep - 1 - z][wide - 1 - x]
+                    val here = s.of(layer, x, z)
                     val there = all[s.z + z][s.x + x]
                     all[s.z + z][s.x + x] = when { there == ' ' -> here; here == ' ' -> there; here == there && here in shared -> here; else -> return null }
                 }

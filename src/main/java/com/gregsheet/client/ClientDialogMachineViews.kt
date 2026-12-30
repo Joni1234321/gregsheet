@@ -189,11 +189,11 @@ object ClientDialogMachineViews {
         /** Whether the mouse holds the model, to turn it. */
         var held = OFF
         /** The card's machines with shared walls, for each way to share them, and what that was worked out from. */
-        var joined = mapOf<Walls, CompatGregtechMultiblocks.Patterns.Plan>()
+        var joined = mapOf<Walls, CompatGregtechMultiblocks.SharedWalls.Joined>()
         var joinedOf = listOf<Any?>()
 
-        /** Separate, One Row, Two Rows, and how many blocks the one under the mouse, or else the picked one, saves. */
-        fun drawWalls(k: Kit, node: CoreModelNode, single: CompatGregtechMultiblocks.Patterns.Plan, count: Int, x: Int, y: Int) {
+        /** Separate, One Row, Two Rows, and what the one under the mouse, or else the picked one, saves and asks for. */
+        fun drawWalls(k: Kit, node: CoreModelNode, x: Int, y: Int, w: Int) {
             var cx = k.text(tr("structure.walls"), x, y + 4, Theme.MUTED) + 6
             var told = node.walls
             for (way in listOf(null) + joined.keys) {
@@ -208,8 +208,8 @@ object ClientDialogMachineViews {
                 cx += cw + 2
             }
             val all = joined[told] ?: return
-            val blocks = CompatGregtechMultiblocks.SharedWalls::blocks
-            k.text(tr("structure.walls_save", count * blocks(single.layers) - blocks(all.layers)), cx + 6, y + 4, Theme.POWER)
+            cx = k.text(tr("structure.walls_save", all.saves), cx + 6, y + 4, Theme.POWER) + 12
+            if (all.double > 0) k.text(k.fit(tr("structure.walls_double", all.double), x + w - cx), cx, y + 4, Theme.CAUTION)
         }
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
@@ -220,8 +220,8 @@ object ClientDialogMachineViews {
                 joinedOf = from
                 joined = CompatGregtechMultiblocks.SharedWalls.choices(node, count)
             }
-            if (joined.isNotEmpty()) drawWalls(k, node, single, count, b.x, b.y)
-            val plan = joined[node.walls] ?: single
+            if (joined.isNotEmpty()) drawWalls(k, node, b.x, b.y, b.width)
+            val plan = joined[node.walls]?.plan ?: single
             val (x, y, w, h) = if (joined.isEmpty()) b else Box(b.x, b.y + 22, b.width, b.height - 22)
             val roles = plan.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
