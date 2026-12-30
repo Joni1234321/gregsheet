@@ -22,6 +22,7 @@ import com.gregsheet.core.CoreCatalogParts.StructurePart
 import com.gregsheet.viewer.ViewerEmi
 import com.lowdragmc.lowdraglib.client.model.custommodel.ICTMPredicate
 import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
+import com.lowdragmc.lowdraglib.utils.DummyWorld
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.*
 import com.mojang.math.Axis
@@ -64,15 +65,16 @@ object CompatGregtechMultiblocks {
         /** Whether GregTech alone decides how a block joins. */
         fun untouched(state: BlockState) = !Minecraft.getInstance().hasSingleplayerServer() || !state.canOcclude() || state.block is LampBlock
 
-        fun together(state: BlockState, a: BlockPos, b: BlockPos): Boolean {
-            if (untouched(state)) { return true }
+        /** In a 3D preview, which has a small world of its own, a multiblock is always assembled. */
+        fun together(level: BlockAndTintGetter, state: BlockState, a: BlockPos, b: BlockPos): Boolean {
+            if (level is DummyWorld || untouched(state)) { return true }
             val here = Minecraft.getInstance().level?.dimension()
             return blocks.any { (controller, all) -> controller.dimension() == here && a in all && b in all }
         }
 
         fun join(same: ICTMPredicate, level: BlockAndTintGetter, state: BlockState, pos: BlockPos, other: BlockState, otherPos: BlockPos,
             side: Direction): Boolean {
-            if (!together(state, pos, otherPos)) { return false }
+            if (!together(level, state, pos, otherPos)) { return false }
             if (same.isConnected(level, state, pos, other, otherPos, side)) { return true }
             if (untouched(state) || !other.isCollisionShapeFullBlock(level, otherPos)) { return false }
             val looks = keyOf(state.getAppearance(level, pos, side, other, otherPos).block)?.path ?: return false
