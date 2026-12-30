@@ -245,8 +245,6 @@ class CoreSolverOres(val graph: CoreModelGraph, val recipes: RecipeSource) {
         val material = Items.changeBetween(change.from.id!!, newId)
         val recipe = chooseRecipe(node, change.inputIndex, newId, material) ?: return
         remember(node)
-        node.circuitNumber = recipe.circuitNumber
-        node.recipeTemperature = recipe.recipeTemperature
         graph.switchNodeRecipe(node, withSelected(recipe, newId))
         if (node.genericMaterial.isNotEmpty()) { node.genericMaterial = Items.rename(node.genericMaterial, material) }
         val inputs = matchSlots(oldInputs, node.inputs, material)

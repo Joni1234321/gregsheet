@@ -399,7 +399,9 @@ object Presets {
             if (steamMode.isSteam) node.steamMode = steamMode
             node.clearAddons()
             for (a in addons) node.addAddon(a.copy())
+            val recipe = node.properties.copy()
             node.properties.copyFrom(properties)
+            node.properties.takeRecipe(recipe)
             node.autoCalculateTurbineParallel()
         }
 
@@ -574,6 +576,17 @@ object CoreModelProps {
         fun copyFrom(other: Store) {
             values.clear()
             values.putAll(other.values)
+            notifyChanged()
+        }
+
+        /** Takes over what the recipe itself says, such as its circuit, and leaves the player's own settings alone. */
+        fun takeRecipe(recipe: Store) {
+            for (id in listOf("circuit_number", "ebf_temperature", "cleanroom_type", "fusion_start_eu", "required_reflector_tier", "thermal_base_energy_rf",
+                "is_generic_unsupported")) {
+                val key = CoreModelProps.getById(id) ?: continue
+                if (recipe.values.containsKey(key)) { values[key] = recipe.values[key] }
+                else { values.remove(key) }
+            }
             notifyChanged()
         }
 

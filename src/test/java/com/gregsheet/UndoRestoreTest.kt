@@ -55,14 +55,18 @@ class UndoRestoreTest {
         graph.addNode(user)
         graph.addConnection(source.id, 0, user.id, 1)
         val wiresBefore = graph.connections.toList()
+        user.circuitNumber = 9
         val other = CoreModelNode.create("Other", 40.0, 30.0, Voltage.LV)
+        other.circuitNumber = 10
         /** Takes Coal or Iron: the wire keeps bringing Iron. */
         other.addInput(Stack.item(COAL, "Coal", 2.0).also { it.addAlternative(IRON) })
         val step = graph.switchNodeRecipe(user, other)
         assertEquals(listOf(IRON), user.inputs.map { it.id })
+        assertEquals(10, user.circuitNumber)
         assertEquals(0, graph.connections[0].inputIndex)
         step.undo(graph)
         assertEquals(listOf(COAL, IRON), user.inputs.map { it.id })
+        assertEquals(9, user.circuitNumber)
         assertEquals(20.0, user.baseDurationTicks)
         assertEquals(wiresBefore, graph.connections)
         step.redo(graph)

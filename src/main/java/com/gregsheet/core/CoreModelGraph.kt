@@ -384,6 +384,7 @@ class CoreModelGraph {
         targetNode.baseEUt = newRecipeTemplate.baseEUt
         targetNode.recipeTier = newRecipeTemplate.recipeTier
         targetNode.recipeCategoryId = newRecipeTemplate.recipeCategoryId
+        targetNode.properties.takeRecipe(newRecipeTemplate.properties)
         var incomingSpec = newRecipeTemplate.baseSpec
         if (incomingSpec.baseInputs.isEmpty() && incomingSpec.baseOutputs.isEmpty()) {
             incomingSpec = CoreModelRecipe.Spec(targetNode.id, newRecipeTemplate.recipeCategoryId, newRecipeTemplate.baseDurationTicks,
