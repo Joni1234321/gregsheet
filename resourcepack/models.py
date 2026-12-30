@@ -255,8 +255,10 @@ def place(p):
     for n in p.names:
         if not n.startswith('assets/gtceu/models/block/machine/') or not n.endswith('.json') or '/template/' in n: continue
         text=p.gregtech.read(n).decode()
+        if n.endswith('/pyrolyse_oven.json'): text=text.replace('voltage/ulv/side','voltage/ulv/wall')   # its hatches take the picture from here once it is formed
         if any(f in text for f in shown): m.machine(n,json.loads(text),items)
     for n,j in more.items(): m.machine(n,j,items)
+    n=ROOT+'ulv_machine_casing'; j=p.read(n); j['textures']=dict.fromkeys(j['textures'],ROOT+'casings/voltage/ulv/wall'); p.model(n,j)
     low=[t.lower() for t in TIERS]
     for jar in (p.gregtech,p.monilabs,*p.mutils):   # what is left: the lines of high tiers, and how many slots a bus and how large a tank a hatch has
         for n in jar.namelist():

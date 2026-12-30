@@ -104,7 +104,7 @@ def solid(c,n,on=ALL):
     """A plain casing of tier n. Bronze ones are bricks."""
     i=skin(c,.24,.05,on); metal(i,n,on); return frame(i,rim(c),n,on)
 def scrap(on):
-    """The ULV machine casing, of which a Pyrolyse Oven is built: plates of different sizes riveted together, a small one rustier, in an edge of the same brown with steel corners and straps. The user picked it over flat sheets in a thin edge and over an iron edge with copper corners."""
+    """The ULV machine casing as a block, of which a Pyrolyse Oven is built (hulls, hatches and the like keep the plain picture of their tier, see place() in models.py): plates of different sizes riveted together, a small one rustier, in an edge of the same brown with steel corners and straps. The user picked it over flat sheets in a thin edge and over an iron edge with copper corners."""
     c=TIER['ULV']; i=skin(c,.24,.05,on); free=lambda x,y,e: side(x,y,on)[0]>e
     for x0,y0,x1,y1,f in ((0,0,20,14,.05),(20,0,32,20,-.12),(0,14,20,32,-.05),(20,20,32,32,0)):
         for x,y in ROOM:
@@ -454,7 +454,7 @@ def plain(p):
             if m[1]=='steam/': p.put(n,wall(c,'b',inner))
             else: p.casing(n,lambda on:[solid(c,SOLID[m[2]],on) if m[2] in SOLID else wall(c,WALL[m[2]],inner,on=on)])
         if (m:=re.fullmatch(r'(casings/coils/machine_coil_(\w+?))(_bloom)?',n)) and p.has(m[1]): heating(p,n,COILS[m[2]],m[2],m[3])
-    for s in ('side','top','bottom'): p.casing('casings/voltage/ulv/'+s,lambda on:[scrap(on)])
+    p.casing('casings/voltage/ulv/wall',lambda on:[scrap(on)])
     for q in ('','_bloom'): heating(p,'kubejs:block/coil/omnic_matrix/coil'+q,[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],'omnic',q)
     for m in ('bronze','steel'):
         f=f'casings/steam/bricked_{m}/'; b=wall(p.colour('casings/solid/machine_coke_bricks'),'n',DARK); c=p.colour(f'casings/steam/{m}/side')

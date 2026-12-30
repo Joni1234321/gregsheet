@@ -190,7 +190,7 @@ function cube(b, x, y, z, controller, block, casing, parts) {
 
 /** Two rows of coils between a front and a back of casings, which are the ULV Machine Casing. */
 function pyrolyseOven(b, x, y, z) {
-    const part = (id) => `gtceu:${id}[facing=south,is_formed=true,casing=gtceu:block/casings/voltage/ulv/side]`;
+    const part = (id) => `gtceu:${id}[facing=south,is_formed=true,casing=gtceu:block/casings/voltage/ulv/wall]`;
     b.fill([x - 1, y, z - 3], [x + 1, y + 2, z], "gtceu:ulv_machine_casing").fill([x - 1, y, z - 2], [x + 1, y + 2, z - 1], "gtceu:cupronickel_coil_block").fill([x, y + 1, z - 2], [x, y + 1, z - 1], null);
     b.row(x - 1, y, z, [part("lv_input_bus"), "gtceu:ulv_machine_casing", part("lv_output_bus")]).put(x, y + 1, z, front("pyrolyse_oven", ",is_formed=true"));
     b.row(x - 1, y + 2, z, [part("lv_input_hatch"), part("maintenance_hatch"), part("lv_output_hatch")]).assemble([x - 1, y, z - 3], [x + 1, y + 2, z]);

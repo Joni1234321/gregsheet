@@ -336,8 +336,7 @@ def place(p):
         if not p.has(f+'side') and not p.monifactory(f+'top'): continue
         w=p.hull(t); n=TIERS.index(t); i,l=armour(skin(w),w,t,c); m=panels(skin(w)) if n<4 else skin(w); g=surface(m,w,t,c); m,h=armour(m,w,t,c); g=over(g,h)
         tops=[roof(*((m,g) if n<4 else (i,l)),w,t,c,k/8) for k in range(8)] if n>2 else [roof(m,g,w,t,c)]
-        x=front(m,g,t,c); shown=dict(side_machine=m,bottom_machine=m,front_machine=x[0],top_machine=tops[0][0])
-        if n: shown.update(side=i,top=i,bottom=i)   # ULV's is the wall of a multiblock too: scrap() in casings.py
+        x=front(m,g,t,c); shown=dict(side=i,top=i,bottom=i,side_machine=m,bottom_machine=m,front_machine=x[0],top_machine=tops[0][0])
         if t in SHINING: shown.update(lines=l,lines_side=g,lines_front=x[1],lines_top=tops[0][1])
         for k,q in shown.items(): p.put(f+k,q)
         if t in SHINING: p.put(f+'lines_top_active',film([l for _,l in tops]),moves(3,True))
