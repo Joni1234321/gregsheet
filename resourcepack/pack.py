@@ -2,13 +2,13 @@
 import sys,site; sys.path.append(site.getusersitepackages())
 import glob,os,warnings,zipfile
 import buckets,casings,circuits,crafting,drawers,electronics,fluids,gregtech,hatches,insides,machines,materials,microverse,models,mods,monifactory,parts,pipes,\
-    screens,storage,suits,tiers,tools
+    scenes,screens,storage,suits,tiers,tools
 from files import *
 from tiers import *
 warnings.filterwarnings('error','Duplicate name')   # Windows does not unpack a zip that holds a file twice
 OUT,G,KUBE,MONI=sys.argv[1],zipfile.ZipFile(sys.argv[2]),sys.argv[3],zipfile.ZipFile(sys.argv[4])
 # models last: it looks at which pictures there are
-THEMES=machines,tiers,casings,pipes,hatches,parts,circuits,electronics,gregtech,monifactory,microverse,crafting,storage,drawers,mods, \
+THEMES=machines,tiers,casings,scenes,pipes,hatches,parts,circuits,electronics,gregtech,monifactory,microverse,crafting,storage,drawers,mods, \
     suits,materials,buckets,fluids,tools,screens,models
 if __name__=='__main__':
     p=Pack(OUT+'/Greg Pictures.zip',G,KUBE,MONI)

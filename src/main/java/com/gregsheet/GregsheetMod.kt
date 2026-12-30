@@ -208,6 +208,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             CompatGregtechMultiblocks.Reports.apart.clear()
             CompatGregtechMultiblocks.Reports.latest.clear()
             CompatGregtechWatch.all.forEach { it.answers.clear() }
+            CompatGregtechScenes.forget()
         }
 
         @SubscribeEvent @JvmStatic

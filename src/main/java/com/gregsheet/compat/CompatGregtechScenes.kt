@@ -3,20 +3,25 @@ import com.gregsheet.client.ClientRender
 import com.gregsheet.compat.CompatGregtechMultiblocks.Assembled
 import com.gregsheet.core.*
 import com.gregtechceu.gtceu.api.capability.IEnergyInfoProvider
-import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability
+import com.gregtechceu.gtceu.api.capability.recipe.*
 import com.gregtechceu.gtceu.api.machine.*
 import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IRotorHolderMachine
+import com.gregtechceu.gtceu.api.recipe.GTRecipe
+import com.gregtechceu.gtceu.api.recipe.content.Content
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient
 import com.gregtechceu.gtceu.common.block.BatteryBlock
 import com.mojang.blaze3d.vertex.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.*
 import kotlin.random.Random
+import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.*
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.core.*
 import net.minecraft.util.FastColor.ARGB32
+import net.minecraft.world.item.crafting.Ingredient
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.*
 import net.minecraftforge.client.event.RenderLevelStageEvent
@@ -24,8 +29,10 @@ import org.joml.*
 
 /**
  * Big machines that show their work from outside, drawn in the world over their blocks: an assembly line that builds something step by step behind its glass,
- * a power substation whose batteries are one tank of power, a vacuum freezer that freezes over, and a distillation tower with a sight glass. The user picked
- * each of them from pictures. Which blocks belong to a machine is known only in a world of your own (`Assembled`), so there is nothing of this on a server.
+ * a power substation whose batteries are one tank of power, a vacuum freezer that freezes over, a distillation tower with a sight glass, a cleanroom with light
+ * and air from its filters, a chemical reactor with a round window, an implosion compressor that counts down, and turbines whose rotors wear out. The user
+ * picked each of them from pictures. Which blocks belong to a machine is known only in a world of your own (`Assembled`), so there is nothing of this on a
+ * server.
  */
 object CompatGregtechScenes {
     const val FAR = 64.0
@@ -36,8 +43,38 @@ object CompatGregtechScenes {
     val SOLID: RenderType = RenderType.entityCutoutNoCull(id("textures/misc/white.png")!!)
     val FROST = id("gregsheet:textures/scene/frost.png")!!
     val ICE: RenderType = RenderType.entityTranslucentCull(FROST)
+    val HAZE: RenderType = RenderType.entityTranslucentCull(id("textures/misc/white.png")!!)
     /** Adds its colour to what is behind it, so black is nothing. */
     val GLOW: RenderType = RenderType.eyes(id("textures/misc/white.png")!!)
+
+    /** A picture of `scenes.py` in the resource pack: so many beside and below each other, each this big, for a side of three by three blocks. */
+    enum class Cells(val across: Int, val down: Int, val size: Int) {
+        MIXER(5, 1, 288), ROTOR(6, 2, 192);
+        val picture = id("gregsheet:textures/scene/${lower(name)}.png")!!
+        val type: RenderType = RenderType.entityTranslucentCull(picture)
+        fun missing() = Minecraft.getInstance().resourceManager.getResource(picture).isEmpty
+    }
+
+    /** Another world has other machines at the same places. */
+    fun forget() { for (all in listOf(Substation.charge, Cleanroom.clean, Turbine.left)) { all.known.clear(); all.asked.clear() } }
+
+    /** What only the machine on the server knows, asked again once a second; null until the first answer. */
+    class Asked(val answer: (MetaMachine) -> Float?) {
+        val known = ConcurrentHashMap<GlobalPos, Float>()
+        val asked = ConcurrentHashMap<GlobalPos, Long>()
+
+        fun of(at: GlobalPos): Float? {
+            val now = Util.getMillis()
+            if (now - (asked[at] ?: 0) > 1000) Minecraft.getInstance().singleplayerServer?.let { server ->
+                asked[at] = now
+                server.execute {
+                    val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) }
+                    (level?.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine?.let(answer)?.let { known[at] = it }
+                }
+            }
+            return known[at]
+        }
+    }
 
     /** One machine, and when its blocks were last looked at. */
     class Seen {
@@ -47,6 +84,8 @@ object CompatGregtechScenes {
         /** Turns of what repeats, which stops with the machine, and how far a slow change has come, from 0 to 1. */
         var clock = 0f
         var grown = 0f
+        /** How much is left of a flash. */
+        var flash = 0f
     }
     val seen = HashMap<GlobalPos, Seen>()
 
@@ -81,7 +120,7 @@ object CompatGregtechScenes {
             scene.draw(brush, now, Work(at, machine, works, if (game.isPaused) 0f else game.deltaFrameTime / 20))
         }
         brush.glow()
-        for (type in listOf(SOLID, ICE, GLOW)) { buffers.endBatch(type) }
+        for (type in listOf(SOLID, ICE, HAZE, Cells.MIXER.type, Cells.ROTOR.type, GLOW)) { buffers.endBatch(type) }
     }
 
     fun scene(machine: MetaMachine, level: Level, blocks: Set<BlockPos>): Scene? = when (machine.definition.id.path) {
@@ -89,8 +128,18 @@ object CompatGregtechScenes {
         "power_substation" -> Substation.of(level, blocks)
         "vacuum_freezer" -> Freezer.of(level, blocks)
         "distillation_tower" -> Tower.of(machine.pos, level, blocks)
-        else -> null
+        "cleanroom" -> Cleanroom.of(level, blocks)
+        "large_chemical_reactor" -> Reactor.of(machine, level, blocks)
+        "implosion_compressor", "implosion_collider" -> Implosion.of(machine, blocks)
+        else -> if (machine.definition.id.path.contains("turbine")) Turbine.of(level, blocks) else null
     }
+
+    fun along(side: Direction) = if (side.axis == Direction.Axis.Y) Direction.EAST else side.counterClockWise
+    fun down(side: Direction) = when (side) { Direction.UP -> Direction.SOUTH; Direction.DOWN -> Direction.NORTH; else -> Direction.DOWN }
+    /** How far this way a block lies. */
+    fun far(at: BlockPos, way: Direction) = at.x * way.stepX + at.y * way.stepY + at.z * way.stepZ
+    /** Three by three blocks around this one, row by row from the top left, as seen from this side. */
+    fun around(middle: BlockPos, side: Direction) = List(9) { middle.relative(along(side), it % 3 - 1).relative(down(side), it / 3 - 1) }
 
     fun mix(a: Int, b: Int, part: Float) = ARGB32.lerp(part.coerceIn(0f, 1f), a, b)
     fun lit(color: Int, by: Float) = if (by > 0) mix(color, WHITE, by) else mix(color, BLACK, -by)
@@ -98,15 +147,13 @@ object CompatGregtechScenes {
     fun wave(turns: Float) = sin(ROUND * turns)
 
     /** A side of a machine as a sheet to draw on: from its top left corner, x along it, y down it and z out of it, all in 64ths of a block. */
-    class Sheet(val corner: Vec3, val along: Vector3f, val down: Vector3f, side: Direction, val lightAt: BlockPos) {
-        val out: Vector3f = side.step()
-
+    class Sheet(val corner: Vec3, val along: Vector3f, val down: Vector3f, val out: Vector3f, val lightAt: BlockPos) {
         companion object {
             /** The side of these blocks that looks this way, of which `first` is the one at its top left. */
-            fun of(first: BlockPos, side: Direction, along: Direction = if (side == Direction.UP) Direction.EAST else side.counterClockWise): Sheet {
-                val down = if (side == Direction.UP) Direction.SOUTH else Direction.DOWN
+            fun of(first: BlockPos, side: Direction, along: Direction = along(side)): Sheet {
+                val down = down(side)
                 val corner = Vec3.atCenterOf(first).add(Vec3(side.step().sub(along.step()).sub(down.step()).mul(.5f)))
-                return Sheet(corner, along.step(), down.step(), side, first.relative(side))
+                return Sheet(corner, along.step(), down.step(), side.step(), first.relative(side))
             }
         }
     }
@@ -149,14 +196,30 @@ object CompatGregtechScenes {
         }
 
         /** A flat piece that looks out of the sheet. */
-        fun flat(x: Float, y: Float, right: Float, bottom: Float, z: Float, color: Int, glow: Toggle = OFF, below: Int = color) {
+        fun flat(x: Float, y: Float, right: Float, bottom: Float, z: Float, color: Int, glow: Toggle = OFF, below: Int = color, to: RenderType = SOLID) {
             if (right <= x || bottom <= y) return
-            val to = to(SOLID)
+            val to = to(to)
             normal.set(sheet.out)
             point(to, x, y, z * off, color, glow)
             point(to, x, bottom, z * off, below, glow)
             point(to, right, bottom, z * off, below, glow)
             point(to, right, y, z * off, color, glow)
+        }
+
+        /** A picture over three by three blocks, or the part of it over some of them, turned around its middle by so much of a circle. */
+        fun picture(cells: Cells, number: Int, z: Float, color: Int = WHITE, turn: Float = 0f, glow: Toggle = OFF, x: Float = 0f, y: Float = 0f,
+            wide: Float = 192f) {
+            val to = to(cells.type)
+            val (cos, sin) = cos(ROUND * turn) to sin(ROUND * turn)
+            val half = cells.size / 2f
+            fun corner(x: Float, y: Float) = point(to, x, y, z * off, color, glow,
+                (number % cells.across * cells.size + half + (x - 96) * cos + (y - 96) * sin) / (cells.across * cells.size),
+                (number / cells.across * cells.size + half + (y - 96) * cos - (x - 96) * sin) / (cells.down * cells.size))
+            normal.set(sheet.out)
+            corner(x, y)
+            corner(x, y + wide)
+            corner(x + wide, y + wide)
+            corner(x + wide, y)
         }
 
         /** A bar between two points with a flat front, this thick to each side, or a box when it is upright. */
@@ -185,18 +248,41 @@ object CompatGregtechScenes {
             bar((x + right) / 2, y, (x + right) / 2, bottom, (right - x) / 2, z, front, color, glow)
 
         /** Light around a point, fading outward. */
-        fun halo(x: Float, y: Float, z: Float, radius: Float, color: Int, strong: Float) {
+        fun halo(x: Float, y: Float, z: Float, radius: Float, color: Int, strong: Float, corners: Int = 12) {
             val here = sheet
             glows += { to ->
                 open(here)
-                fun rim(n: Int) = point(to, x + radius * cos(ROUND * n / 12), y + radius * sin(ROUND * n / 12), z, BLACK, ON)
-                for (n in 0 until 12) for (turn in 0..1) {
+                fun rim(n: Int) = point(to, x + radius * cos(ROUND * n / corners), y + radius * sin(ROUND * n / corners), z, BLACK, ON)
+                for (n in 0 until corners) for (turn in 0..1) {
                     // Only one of the two can be seen, from the front or from the back.
                     repeat(2) { point(to, x, y, z, mix(BLACK, color, strong), ON) }
                     rim(n + turn)
                     rim(n + 1 - turn)
                 }
             }
+        }
+
+        /** A beam of light from the top of this sheet to so far below: strongest along its middle, fading to its sides and downward. */
+        fun beam(top: Float, bottom: Float, long: Float, color: Int, strong: Float) {
+            val here = sheet
+            glows += { to ->
+                open(here)
+                val (from, end) = mix(BLACK, color, strong) to mix(BLACK, color, strong * .3f)
+                for (side in listOf(-1, 1)) {
+                    for (n in if (side == 1) 0..3 else 3 downTo 0) when (n) {
+                        0 -> point(to, 0f, 0f, 0f, from, ON)
+                        1 -> point(to, 0f, long, 0f, end, ON)
+                        2 -> point(to, side * bottom, long, 0f, BLACK, ON)
+                        else -> point(to, side * top, 0f, 0f, BLACK, ON)
+                    }
+                }
+            }
+        }
+
+        /** An upright sheet at this point that looks at the player, whichever way that is. */
+        fun toPlayer(at: Vec3): Sheet {
+            val out = Vector3f((camera.x - at.x).toFloat(), 0f, (camera.z - at.z).toFloat()).normalize()
+            return Sheet(at, Vector3f(out.z, 0f, -out.x), Vector3f(0f, -1f, 0f), out, BlockPos.containing(at))
         }
 
         fun glow() { if (glows.isNotEmpty()) { to(GLOW).let { to -> glows.forEach { it(to) } } } }
@@ -340,7 +426,11 @@ object CompatGregtechScenes {
             const val LEFT = 12f
             const val RIGHT = 52f
             val EMPTY = 0xFF12151E.toInt()
-            val charge = ConcurrentHashMap<GlobalPos, Float>()
+            val charge = Asked { machine ->
+                (machine as? IEnergyInfoProvider)?.energyInfo?.let {
+                    if (it.capacity.signum() > 0) (it.stored.toDouble() / it.capacity.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+                }
+            }
 
             fun of(level: Level, blocks: Set<BlockPos>): Scene? {
                 val batteries = blocks.mapNotNull { at ->
@@ -354,22 +444,12 @@ object CompatGregtechScenes {
                     }
                 return if (tanks.isEmpty()) null else Substation(batteries.keys, tanks)
             }
-
-            fun ask(at: GlobalPos) {
-                val server = Minecraft.getInstance().singleplayerServer ?: return
-                server.execute {
-                    val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) }
-                    val info = ((level?.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine as? IEnergyInfoProvider)?.energyInfo ?: return@execute
-                    charge[at] = if (info.capacity.signum() > 0) (info.stored.toDouble() / info.capacity.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
-                }
-            }
         }
 
         override fun draw(brush: Brush, seen: Seen, work: Work) {
+            val full = charge.of(work.at) ?: return
             val before = seen.clock
             seen.clock += work.seconds / 4
-            if (floor(seen.clock * 4) > floor(before * 4) || !charge.containsKey(work.at)) ask(work.at)
-            val full = charge[work.at] ?: return
             // The first time it is there at once, later it follows slowly.
             seen.grown = if (before == 0f) full else seen.grown + (full - seen.grown) * min(1f, work.seconds * 2)
             for (tank in tanks) brush.on(tank.sheet) { tank(brush, tank, seen.grown, seen.clock) }
@@ -418,14 +498,12 @@ object CompatGregtechScenes {
             fun of(level: Level, blocks: Set<BlockPos>): Scene? {
                 if (Minecraft.getInstance().resourceManager.getResource(FROST).isEmpty) return null
                 return Freezer(blocks, Direction.entries.filter { it != Direction.DOWN }.associate { side ->
-                    val along = if (side == Direction.UP) Direction.EAST else side.counterClockWise
-                    val down = if (side == Direction.UP) Direction.SOUTH else Direction.DOWN
-                    fun of(at: BlockPos, way: Direction) = at.x * way.stepX + at.y * way.stepY + at.z * way.stepZ
-                    val face = blocks.filter { at -> of(at, side) == blocks.maxOf { of(it, side) } }
-                    val first = face.minBy { of(it, along) + of(it, down) }
+                    val (along, down) = along(side) to down(side)
+                    val face = blocks.filter { at -> far(at, side) == blocks.maxOf { far(it, side) } }
+                    val first = face.minBy { far(it, along) + far(it, down) }
                     val open = face.filter { !level.getBlockState(it.relative(side)).isSolidRender(level, it.relative(side)) }
                     Sheet.of(first, side) to open.map {
-                        Piece(of(it, along) - of(first, along), of(it, down) - of(first, down), it.relative(side),
+                        Piece(far(it, along) - far(first, along), far(it, down) - far(first, down), it.relative(side),
                             toggle(level.getBlockEntity(it) is IMachineBlockEntity))
                     }
                 })
@@ -494,8 +572,7 @@ object CompatGregtechScenes {
                 val levels = top - controller.y
                 if (levels < 1) return null
                 val sheets = Direction.Plane.HORIZONTAL.mapNotNull { side ->
-                    val along = side.counterClockWise
-                    fun across(at: BlockPos) = at.x * along.stepX + at.z * along.stepZ
+                    fun across(at: BlockPos) = far(at, along(side))
                     val face = blocks.filter { it.y == top && it.relative(side) !in blocks }.sortedBy(::across)
                     // From the middle outwards.
                     face.sortedBy { abs(across(it) - across(face[face.size / 2])) }.firstOrNull { at ->
@@ -565,6 +642,241 @@ object CompatGregtechScenes {
                 }
             }
             for (y in listOf(0f, levels * 64f - 5)) { brush.box(LEFT - 6, y, RIGHT + 6, y + 5, 0f, 5f, STEEL) }
+        }
+    }
+
+    /**
+     * Light and air come down from the filters of a clean room. The dirtier it is, the darker are the filters and walls and the more dust drifts around; the
+     * last of it is gone when machines can work in it (95%). How clean it is only the server knows.
+     */
+    class Cleanroom(blocks: Collection<BlockPos>, val filters: List<Vec3>, val walls: List<Strip>) : Scene(blocks) {
+        /** Blocks beside each other in a wall, the floor or the ceiling, seen from inside. */
+        class Strip(val sheet: Sheet, val count: Int)
+        val room: AABB = bounds.deflate(1.0)
+        /** The more filters stand behind each other, the less each one shines, or they would add up to plain white. */
+        val strong = .5f / (1 + .15f * (max(room.xsize, room.zsize).toFloat() - 1))
+
+        companion object {
+            val AIR = 0xFFC4E2FF.toInt()
+            val DUST = listOf(0xFF967C58, 0xFF7E6848, 0xFFAA9068).map { it.toInt() }
+            val clean = Asked { machine -> (Reflect.get(machine, "cleanAmount") as? Int)?.let { it / 100f } }
+
+            fun of(level: Level, blocks: Set<BlockPos>): Scene {
+                fun solid(at: BlockPos) = level.getBlockState(at).isSolidRender(level, at)
+                val walls = Direction.entries.flatMap { side ->
+                    val back = blocks.minOf { far(it, side) }
+                    val edges = listOf(along(side), along(side).opposite, down(side), down(side).opposite).map { way -> way to blocks.maxOf { far(it, way) } }
+                    val wall = blocks.filter { at -> far(at, side) == back && edges.none { (way, most) -> far(at, way) == most } && solid(at) }.toSet()
+                    wall.filter { it.relative(along(side), -1) !in wall }.map { first ->
+                        Strip(Sheet.of(first, side), generateSequence(first) { it.relative(along(side)) }.takeWhile { it in wall }.count())
+                    }
+                }
+                val top = blocks.maxOf { it.y }
+                val filters = blocks.filter { it.y == top && keyOf(level.getBlockState(it).block)?.path?.contains("filter") == true }
+                return Cleanroom(blocks, filters.map { Vec3.atBottomCenterOf(it) }, walls)
+            }
+        }
+
+        override fun draw(brush: Brush, seen: Seen, work: Work) {
+            val now = smooth(((clean.of(work.at) ?: return) - .6f) / .35f)
+            seen.grown = if (seen.clock == 0f) now else seen.grown + (now - seen.grown) * min(1f, work.seconds)
+            seen.clock += work.seconds / 4
+            draw(brush, seen.grown, seen.clock)
+        }
+
+        fun draw(brush: Brush, clean: Float, clock: Float) {
+            // Through a wall of glass only the beams are seen.
+            val inside = bounds.contains(brush.camera)
+            if (inside && clean < .99f) dirt(brush, 1 - clean, clock)
+            if (clean < .01f) return
+            val long = room.ysize.toFloat() * 64
+            filters.forEachIndexed { n, at ->
+                if (inside) brush.on(Sheet.of(BlockPos.containing(at.add(0.0, .5, 0.0)), Direction.DOWN)) {
+                    brush.halo(32f, 32f, .6f * brush.off, 40f, AIR, .4f * clean, 8)
+                }
+                // From every other one, or they would run together.
+                if (floor(at.x + at.z).toInt() % 2 != 0) return@forEachIndexed
+                brush.open(brush.toPlayer(at))
+                // Right in front of the player's eyes a beam would fill the screen.
+                val near = smooth((hypot(brush.corner.x, brush.corner.z) - .4f) / 1.2f)
+                brush.beam(20f, 30f, long, AIR, strong * clean * near * (.88f + .12f * wave(clock * 2 + n * .17f)))
+                val random = Random(n)
+                repeat(2) {
+                    val y = (clock * 1.4f + random.nextFloat()) % 1 * long
+                    val x = random.nextInt(-18, 18) + 0f
+                    if (near > .5f && random.nextFloat() < clean) brush.flat(x, y, x + .8f, y + 3, 0f, lit(AIR, .4f), ON)
+                }
+            }
+        }
+
+        fun dirt(brush: Brush, dirt: Float, clock: Float) {
+            val haze = mix(0x3C3020, 0xFF3C3020.toInt(), .42f * dirt)
+            for (wall in walls) brush.on(wall.sheet) { brush.flat(0f, 0f, wall.count * 64f, 64f, .3f, haze, to = HAZE) }
+            val random = Random(1)
+            repeat((room.xsize * room.ysize * room.zsize * 1.5).toInt().coerceIn(40, 160)) { n ->
+                val (turn, half) = random.nextFloat() to random.nextInt(2, 4) * .5f
+                /** A place that drifts to and fro. */
+                fun drift(speed: Float) = (random.nextFloat() + .06 * wave(clock * speed + turn * speed * 40) + 1) % 1
+                val at = Vec3(room.minX + drift(.2f) * room.xsize, room.minY + drift(.13f) * room.ysize, room.minZ + drift(.17f) * room.zsize)
+                // As it gets cleaner there is less of it.
+                if (random.nextFloat() > dirt || at.closerThan(brush.camera, 1.2)) return@repeat
+                brush.open(brush.toPlayer(at))
+                brush.shine(brush.sheet.lightAt)
+                brush.flat(-half, -half, half, half, 0f, DUST[n % DUST.size])
+            }
+        }
+    }
+
+    /**
+     * A round window in the front of a chemical reactor, and in every other side without a hatch in the way: the first two things that go in swirl around each
+     * other and turn into what comes out where they meet. A hatch in the front stays as it is, in a frame that cuts the window. `mixer()` in the pack draws it.
+     */
+    class Reactor(blocks: Collection<BlockPos>, val windows: List<Window>) : Scene(blocks) {
+        /** Which of its nine blocks are a hatch, row by row. */
+        class Window(val sheet: Sheet, val busy: Set<Int>)
+        /** Of what goes in, twice, and of what comes out. None before the first recipe. */
+        var colors = listOf<Int>()
+        var recipe: Any? = null
+
+        companion object {
+            fun of(machine: MetaMachine, level: Level, blocks: Set<BlockPos>): Scene? {
+                if (Cells.MIXER.missing()) return null
+                val middle = machine.pos.relative(machine.frontFacing, -1)
+                return Reactor(blocks, (Direction.Plane.HORIZONTAL + machine.frontFacing).distinct().mapNotNull { side ->
+                    val face = around(middle.relative(side), side)
+                    // One in the middle is not in the way.
+                    val busy = (face.indices - 4).filter { level.getBlockEntity(face[it]) != null }.toSet()
+                    if (face.any { it !in blocks } || busy.size > (if (side == machine.frontFacing) 4 else 0)) null else Window(Sheet.of(face[0], side), busy)
+                })
+            }
+
+            /** Its fluids before its items. */
+            fun colors(recipe: GTRecipe): List<Int> {
+                val kinds = listOf(FluidRecipeCapability.CAP, ItemRecipeCapability.CAP)
+                fun of(contents: (RecipeCapability<*>) -> List<Content>) = kinds.flatMap(contents).mapNotNull {
+                    val first = when (val thing = it.content) {
+                        is FluidIngredient -> thing.stacks.firstOrNull()?.let { fluid -> Stack.fluid(keyOf(fluid.fluid), null, 1.0) }
+                        is Ingredient -> thing.items.firstOrNull()?.let { item -> Stack.item(keyOf(item.item), null, 1.0) }
+                        else -> null
+                    }
+                    first?.let { stack -> (ClientRender.Ingredients.color(stack) ?: 0xB0B8C4) or BLACK }
+                }
+                val into = of(recipe::getInputContents)
+                val first = into.firstOrNull() ?: STEEL
+                return listOf(first, into.firstOrNull { it != first } ?: lit(first, .35f), of(recipe::getOutputContents).firstOrNull() ?: lit(first, .6f))
+            }
+        }
+
+        override fun draw(brush: Brush, seen: Seen, work: Work) {
+            seen.grown = (seen.grown + work.seconds / if (work.works == ON) 1.5f else -3f).coerceIn(0f, 1f)
+            seen.clock += work.seconds / 4 * seen.grown
+            val now = (work.machine as? IRecipeLogicMachine)?.recipeLogic?.lastRecipe
+            // At rest it keeps the colours of the last one.
+            if (now != null && now.id != recipe) {
+                recipe = now.id
+                colors = colors(now)
+            }
+            for (window in windows) brush.on(window.sheet, if (work.works == ON) 12 else 0) { window(brush, window.busy, seen.grown, seen.clock) }
+        }
+
+        fun window(brush: Brush, busy: Set<Int>, works: Float, clock: Float) {
+            for (n in 0..8) {
+                if (n in busy) continue
+                fun part(cell: Int, color: Int, turn: Float = clock) =
+                    brush.picture(Cells.MIXER, cell, .3f + .08f * cell, color, turn, x = n % 3 * 64f, y = n / 3 * 64f, wide = 64f)
+                if (colors.isEmpty()) part(0, 0xFF1C2028.toInt()) else colors.forEachIndexed { cell, color -> part(cell, lit(color, -.3f + .3f * works)) }
+                if (works > 0) part(3, mix(0x00FFFFFF, WHITE, works), clock * 2)
+                part(4, WHITE, 0f)
+            }
+            for (n in busy) {
+                val (x, y) = n % 3 * 64f to n / 3 * 64f
+                if (n % 3 > 0) brush.box(x - 3, y, x, y + 64, 0f, 2f, STEEL)
+                if (n % 3 < 2) brush.box(x + 64, y, x + 67, y + 64, 0f, 2f, STEEL)
+                if (n / 3 > 0) brush.box(x, y - 3, x + 64, y, 0f, 2f, STEEL)
+                if (n / 3 < 2) brush.box(x, y + 64, x + 64, y + 67, 0f, 2f, STEEL)
+            }
+        }
+    }
+
+    /** Lamps around the sides of an implosion compressor fill up from green to red while the recipe runs. When it goes off they turn white and it flashes. */
+    class Implosion(blocks: Collection<BlockPos>, val sheets: List<Sheet>) : Scene(blocks) {
+        companion object {
+            /** From the top left around the side, in 64ths of a block. */
+            val LAMPS = List(4) { 10 + it * 57f to 8f } + List(3) { 184f to 65 + it * 57f } + List(3) { 127 - it * 57f to 184f } +
+                List(2) { 8f to 127 - it * 57f }
+            val FIRST = 0xFF5AE682.toInt()
+            val LAST = 0xFFFF463C.toInt()
+
+            fun of(machine: MetaMachine, blocks: Set<BlockPos>): Scene {
+                val middle = machine.pos.relative(machine.frontFacing, -1)
+                return Implosion(blocks, (Direction.Plane.HORIZONTAL + machine.frontFacing).distinct().map { it to around(middle.relative(it), it) }
+                    .filter { (side, face) -> face.all { it in blocks && it.relative(side) !in blocks } }.map { (side, face) -> Sheet.of(face[0], side) })
+            }
+        }
+
+        override fun draw(brush: Brush, seen: Seen, work: Work) {
+            val before = seen.grown
+            seen.grown = if (work.works == ON) (work.machine as IRecipeLogicMachine).recipeLogic.progressPercent.toFloat() else 0f
+            seen.flash = if (before > .7f && seen.grown < before) 1f else max(0f, seen.flash - work.seconds / .8f)
+            for (sheet in sheets) brush.on(sheet) { side(brush, seen.grown, seen.flash) }
+        }
+
+        fun side(brush: Brush, done: Float, flash: Float) {
+            LAMPS.forEachIndexed { n, (x, y) ->
+                val on = max(flash, (done * 1.04f * LAMPS.size - n).coerceIn(0f, 1f))
+                val color = mix(mix(FIRST, LAST, n / (LAMPS.size - 1f)), 0xFFFFFAEC.toInt(), flash * 1.5f)
+                brush.flat(x - 5, y - 5, x + 5, y + 5, .3f, 0xFF14161A.toInt())
+                brush.flat(x - 3, y - 3, x + 3, y + 3, .4f, mix(0xFF383C44.toInt(), lit(color, .25f), on), toggle(on > .3f))
+                if (on > .05f) brush.halo(x, y, .6f * brush.off, 17f, color, on * .7f, 8)
+            }
+            if (flash > 0) for (radius in listOf(70f, 130f)) { brush.halo(96f, 96f, .8f * brush.off, radius, 0xFFFFF0D6.toInt(), flash * .75f) }
+        }
+    }
+
+    /**
+     * The rotors of a large turbine: real blades in the colour of their metal that get faster with the rotor, then rust and lose pieces as it wears out, with a
+     * ring of lamps for how much is left of it, green, then orange below half and red from a fifth. `rotor()` in the pack draws it, over GregTech's own rotor.
+     */
+    class Turbine(blocks: Collection<BlockPos>, val rotors: Map<GlobalPos, Sheet>) : Scene(blocks) {
+        companion object {
+            const val LAMPS = 24
+            val left = Asked { machine -> (machine as? IRotorHolderMachine)?.rotorDurabilityPercent?.let { it / 100f } }
+
+            fun of(level: Level, blocks: Set<BlockPos>): Scene? {
+                val rotors = blocks.mapNotNull { at -> (level.getBlockEntity(at) as? IMachineBlockEntity)?.metaMachine?.takeIf { it is IRotorHolderMachine } }
+                if (rotors.isEmpty() || Cells.ROTOR.missing()) return null
+                return Turbine(blocks, rotors.associate {
+                    GlobalPos.of(level.dimension(), it.pos) to Sheet.of(around(it.pos, it.frontFacing)[0], it.frontFacing)
+                })
+            }
+        }
+
+        override fun draw(brush: Brush, seen: Seen, work: Work) {
+            seen.clock += work.seconds / 4
+            rotors.entries.forEachIndexed { n, (at, sheet) ->
+                val machine = (work.machine.level?.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine ?: return@forEachIndexed
+                val holder = machine as? IRotorHolderMachine ?: return@forEachIndexed
+                val left = left.of(at)?.takeIf { it >= 0 && !holder.rotorMaterial.isNull } ?: return@forEachIndexed
+                if (n == 0) seen.grown = (seen.grown + work.seconds * holder.rotorSpeed / holder.maxRotorHolderSpeed.coerceAtLeast(1)) % 1
+                brush.on(sheet) { rotor(brush, machine.tintColor(2) or BLACK, seen.grown, left, seen.clock) }
+            }
+        }
+
+        fun rotor(brush: Brush, color: Int, turn: Float, left: Float, clock: Float) {
+            val worn = (4 - ceil(left * 4).toInt()).coerceIn(0, 3)
+            brush.picture(Cells.ROTOR, 0, .3f)
+            brush.picture(Cells.ROTOR, 1 + worn, .38f, color, turn)
+            brush.picture(Cells.ROTOR, 7 + worn, .46f, WHITE, turn)
+            brush.picture(Cells.ROTOR, 5, .54f, WHITE, turn)
+            val light = when { left > .5f -> 0xFF60EC8C; left > .2f -> 0xFFFFB03C; else -> 0xFFFF5438 }.toInt()
+            // The last ones blink.
+            val strong = if (left > .2f) 1f else .55f + .45f * wave(clock * 4)
+            for (n in 0 until ceil(left * LAMPS).toInt()) {
+                val (x, y) = ROUND * (n + .5f) / LAMPS to 89.5f
+                val (across, down) = 96 + y * sin(x) to 96 - y * cos(x)
+                brush.flat(across - 2.4f, down - 2.4f, across + 2.4f, down + 2.4f, .6f, lit(light, .35f * strong), ON)
+                brush.halo(across, down, .7f * brush.off, 11f, light, .55f * strong, 6)
+            }
         }
     }
 }

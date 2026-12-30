@@ -9,7 +9,7 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 |---|---|
 | `machines.py`, `insides.py` | the fronts, sides and tops of machines and multiblocks, signs of stuck ones, everything for power; and what moves behind their windows |
 | `tiers.py` | what grows with the tier: casings of machines, roofs, World Accelerators, crates and drums, energy crystals and orbs |
-| `casings.py`, `pipes.py`, `hatches.py` | casings, coils and glass of multiblocks; pipes, cables and wires; hatches, covers and the rotor of turbines |
+| `casings.py`, `scenes.py`, `pipes.py`, `hatches.py` | casings, coils and glass of multiblocks; what Gregsheet lays over assembled ones (frost, the round window of a chemical reactor, the rotors of turbines); pipes, cables and wires; hatches, covers and the rotor of turbines |
 | `parts.py`, `circuits.py`, `electronics.py` | motors to sensors, Voltage Coils, batteries and Solar Panels; circuits and boards; resistors, wafers, chips |
 | `materials.py`, `buckets.py`, `fluids.py`, `tools.py`, `suits.py` | ingots, dusts, ores and blocks; buckets; the fluids themselves; tools and molds; suits and jetpacks |
 | `gregtech.py`, `monifactory.py`, `microverse.py` | what else GregTech and its add-ons have (Fluid Cells, jetpacks, Super Chests, a computer's parts, credits); Monifactory's and MoniLabs' things; the Microverse with its projectors and Micro Miners |

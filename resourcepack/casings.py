@@ -250,32 +250,6 @@ def panel_light(c,on,burns=True):
             d=min([v for s,v in (('L',x),('R',31-x),('T',y),('B',31-y)) if s in on]+[math.hypot(min(x,31-x)+1,min(y,31-y)+1) if on=='C' else 40]); f=min(1,(d-4)/11)
             if d>=3: i.putpixel((x,y),(lit(c,-.42 if burns else -.8) if d<4 else mix(a,b,f*f*(3-2*f)))+(255,))
     return i
-def frost():
-    """Frost that grows over a side of the vacuum freezer (three by three blocks, 192 x 192) while it runs: 32 moments, eight beside each other. It comes in from the edges with ferns of ice and stays thin in the middle.
-    Gregsheet draws it over the machine (CompatGregtechScenes.Freezer). The user picked it over snow with icicles and glowing seams."""
-    r=random.Random(12); o=Image.new('RGBA',(1536,768)); ice=(214,240,255); ferns=[]
-    def noise(seed,step):
-        q=random.Random(seed); g=[[q.random() for _ in range(192//step+2)] for _ in range(192//step+2)]; soft=lambda t:t*t*(3-2*t)
-        def at(x,y): i,j,u,v=x//step,y//step,soft(x%step/step),soft(y%step/step); return (g[j][i]*(1-u)+g[j][i+1]*u)*(1-v)+(g[j+1][i]*(1-u)+g[j+1][i+1]*u)*v
-        return [[at(x,y) for x in range(192)] for y in range(192)]
-    big,small=noise(4,22),noise(9,7)
-    for n in range(28):
-        p,size=r.uniform(6,186),r.randint(22,58); x,y,a=((p,0,math.pi/2),(p,191,-math.pi/2),(0,p,0),(191,p,math.pi))[r.choice((0,1,1,2,3))]; a+=r.uniform(-.7,.7); f=[]
-        for m in range(size):
-            x+=math.cos(a); y+=math.sin(a); a+=r.uniform(-.06,.06); f.append((round(x),round(y),.85*(1-.5*m/size)))
-            if m%5==3: f+=[(round(x+math.cos(a+s)*j),round(y+math.sin(a+s)*j),.62*(1-m/size)+.12) for s in (-.95,.95) for j in range(1,round((size-m)*.26)+2)]
-        ferns.append(f)
-    for k in range(32):
-        g=(k+1)/32; i=Image.new('RGBA',(192,192),ice+(0,)); p=i.load()
-        for y in range(192):
-            for x in range(192):
-                v=g*1.32-min(x,191-x,y*1.1,191-y)/96*1.02-.42*big[y][x]-.10*small[y][x]
-                if v>0: p[x,y]=lit(ice,.75*small[y][x]+.25*big[y][x])+(round(255*min(.72,.08+v)),)
-        for f in ferns:
-            for x,y,s in f[:round(len(f)*min(1,g*1.15))]:
-                if 0<=x<192 and 0<=y<192: c=p[x,y]; p[x,y]=mix(c[:3],(255,255,255),s)+(max(c[3],round(255*s)),)
-        o.paste(i,(k%8*192,k//8*192))
-    return o
 def flames(k):
     """Fire behind the bars of a heat vent (fireboxes have their own below), k from 0 to 1 and round again."""
     i=none(); T=2*math.pi
@@ -533,4 +507,4 @@ def others(p):
         p.put(n,film([i for i,_ in l]),{**moves(10,True),'ldlib':{'connection':n+'_ctm'}}); p.put(n+'_ctm',film([o for _,o in l]),moves(10,True))
     for m in WARN: p.put('casings/signs/machine_casing_'+m,warn(m,METAL['steel']))
     for k,q in dict(a=(True,8),b=(False,8),c=(True,24),d=(False,24)).items(): p.put('casings/signs/machine_casing_stripes_'+k,stripes(*q))
-def place(p): plain(p); working(p); fusing(p); others(p); p.put('gregsheet:scene/frost',frost())
+def place(p): plain(p); working(p); fusing(p); others(p)
