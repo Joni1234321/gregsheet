@@ -43,7 +43,7 @@ object CompatGregtechScenes {
     val SOLID: RenderType = RenderType.entityCutoutNoCull(id("textures/misc/white.png")!!)
     val FROST = id("gregsheet:textures/scene/frost.png")!!
     val ICE: RenderType = RenderType.entityTranslucentCull(FROST)
-    val HAZE: RenderType = RenderType.entityTranslucentCull(id("textures/misc/white.png")!!)
+    val HAZE: RenderType get() = RenderType.entityTranslucentCull(id("textures/misc/white.png")!!)
     /** Adds its colour to what is behind it, so black is nothing. */
     val GLOW: RenderType = RenderType.eyes(id("textures/misc/white.png")!!)
 
