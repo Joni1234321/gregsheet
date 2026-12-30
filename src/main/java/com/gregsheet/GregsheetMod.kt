@@ -110,6 +110,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
                 ClientItemMarks.pictures.clear()
                 if (ModCompat.isGTLoaded()) {
                     CompatGregtechGui.Working.models.clear()
+                    CompatGregtechGui.Metals.paint()
                     CompatGregtechGui.Windows.dress()
                     CompatGregtechPipes.reload()
                 }

@@ -1,4 +1,5 @@
 package com.gregsheet.compat
+import com.google.gson.JsonParser
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientDialogAddons
 import com.gregsheet.client.ClientDialogMachine.ChipRow.Chip
@@ -13,6 +14,8 @@ import com.gregsheet.compat.CompatGui.Header
 import com.gregsheet.compat.CompatStarTech.HellForge
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogAddon.Category
+import com.gregtechceu.gtceu.api.GTCEuAPI
+import com.gregtechceu.gtceu.api.data.chemical.material.Material
 import com.gregtechceu.gtceu.api.gui.GuiTextures
 import com.gregtechceu.gtceu.api.gui.factory.MachineUIFactory
 import com.gregtechceu.gtceu.api.gui.widget.TankWidget
@@ -118,6 +121,24 @@ class CompatGregtechGui : CompatGui.Handler {
             override fun isCustomRenderer() = false
             override fun getRenderPasses(stack: ItemStack, fabulous: Boolean) = listOf<BakedModel>(this)
             override fun applyTransform(place: ItemDisplayContext, pose: PoseStack, leftHand: Boolean) = also { super.applyTransform(place, pose, leftHand) }
+        }
+    }
+
+    /** The colours Greg Pictures has for metals that look too much alike, for all that is made of them. GregTech's own are kept, and come back without the pack. */
+    object Metals {
+        val plain = HashMap<Material, Int>()
+
+        fun paint() {
+            plain.forEach { (metal, color) -> metal.setMaterialARGB(color) }
+            attempt {
+                Minecraft.getInstance().resourceManager.getResource(id("gregsheet:look/metals.json")!!).orElse(null)?.openAsReader()?.use { file ->
+                    for ((name, color) in JsonParser.parseReader(file).asJsonObject.entrySet()) {
+                        val metal = GTCEuAPI.materialManager.getMaterial(name) ?: continue
+                        plain.putIfAbsent(metal, metal.materialARGB)
+                        metal.setMaterialARGB(Integer.decode(color.asString))
+                    }
+                }
+            }
         }
     }
 

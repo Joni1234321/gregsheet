@@ -927,4 +927,6 @@ def blocks(p):
     for n,(look,c1,c2) in BLOCKS.items():
         f='minecraft:block/'+n; apart(f,'_top',lambda top:{'parent':plain,'textures':{'particle':f,**sides(f,top)}})
         for t in ('','_top','_top_icon'): p.put(f+t,tint([material(look,'block'+t+l) for l in LAYERS],c1,c2))
-def place(p): items(p); ores(p); blocks(p)
+#  The main colour of metals that GregTech has in almost the same grey: iron stays bright, wrought iron is brown and steel blue. The mod gives it to all that is made of them (CompatGregtechGui.Metals)
+METALS=dict(wrought_iron='#b08672',steel='#7890a4',magnetic_steel='#7890a4')
+def place(p): items(p); ores(p); blocks(p); p.zip.writestr('assets/gregsheet/look/metals.json',json.dumps(METALS))

@@ -235,7 +235,7 @@ export class Assets {
         if (special?.loader === "sophisticatedstorage:simple_composite") { return (await Promise.all(Object.values(special.parts).map(async (c) => this.quads(await this.withParents({ ...c, textures: model.textures }), props, state)))).flat(); }
         if (special?.loader === "sophisticatedbackpacks:backpack") {
             const bag = await this.model("sophisticatedbackpacks:block/backpack_base");
-            return this.tinted(await this.quads({ ...bag, textures: { ...bag.textures, clips: special.clipsTexture } }, props, state), [null, "#cc613a", "#622e1a"]);
+            return this.tinted(await this.quads({ ...bag, textures: { ...bag.textures, clips: special.clipsTexture } }, props, state), ["#cc613a", "#622e1a"]);
         }
         if (model.parts) { return (await Promise.all([model.parts.base, model.parts.tier].map(async (part) => this.quads(await this.withParents({ parent: part.model, textures: part.textures }), props, state)))).flat(); }
         const out = [];
@@ -300,7 +300,7 @@ export class Assets {
             if (material && !states) {
                 const model = await this.materialModel(material, "block/material_sets");
                 const base = material.icon === "ore" ? await this.quads(await this.model("block/" + (id.includes("deepslate_") ? "deepslate" : "stone"))) : [];
-                return this.tinted([...base, ...await this.quads(model, props, { icon })], material.material);
+                return this.tinted([...base, ...await this.quads(model, props, { icon })], await this.coloursOf(material));
             }
             // Machines that Monifactory's scripts add have no list of states in any pack, but Greg Pictures has their models.
             const machine = states ? null : await this.model(id.replace(":", ":block/machine/"));
@@ -321,7 +321,10 @@ export class Assets {
         return null;
     }
 
-    tinted(quads, [, main, second]) { return quads.map((q) => ({ ...q, colour: q.tint === 0 ? rgb(main) : q.tint === 1 ? rgb(second) : q.colour })); }
+    /** The two colours of what is made of a material. The pack may bring the first, as CompatGregtechGui.Metals does it; molten metal keeps its own. */
+    async coloursOf({ name, material: [, main, second] }) { return [(await this.json("gregsheet:metals", "look"))?.[name] ?? main, second]; }
+
+    tinted(quads, [main, second]) { return quads.map((q) => ({ ...q, colour: q.tint === 0 ? rgb(main) : q.tint === 1 ? rgb(second) : q.colour })); }
 
     /** The colours the game gives grass, leaves and water: those of a plains biome. */
     async tintedBlock(id, quads) {
@@ -354,7 +357,7 @@ export class Assets {
             const [space, name] = full(id).split(":");
             const made = MADE.get(full(id));
             const model = await this.model(`${space}:item/${name}`);
-            const colours = made?.material.slice(1, 3);
+            const colours = made && await this.coloursOf(made);
             if (!model && made?.tool) { return { layers: await this.layersOf(await this.model("gtceu:item/tools/" + made.tool), [null, ...colours]) }; }
             if (!model && /^(liquid|gas|molten|plasma)$/.test(made?.icon)) { return { layers: await this.bucket(await this.model("gtceu:item/bucket/bucket"), full(id).replace(/_bucket$/, "")) }; }
             if (!model && made && !materialBlock(full(id))) { return { layers: await this.layersOf(await this.materialModel(made, "item/material_sets"), colours) }; }

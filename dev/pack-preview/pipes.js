@@ -10,8 +10,8 @@ const CABLE = { single: 8, double: 12, quadruple: 16, octal: 20, hex: 28 };
 const [DRY, WHITE, YELLOW, INSULATION] = ["#2a2e36", "#ffffff", "#ffd040", "#404040"].map(rgb);
 
 /** Every pipe, cable and wire: its material, kind, width in the pack's pixels, light, and what it joins with. */
-const PIPES = new Map(Object.entries(materials).flatMap(([name, [, colour, , words]]) => {
-    const has = new Set(words.split(" "));
+const PIPES = new Map(Object.entries(materials).flatMap(([name, material]) => {
+    const has = new Set(material[3].split(" "));
     const wood = name.includes("wood") ? "_wood" : "";
     const all = (sizes, make) => Object.entries(sizes).map(([size, pixels]) => make(size, pixels));
     return [
@@ -19,7 +19,7 @@ const PIPES = new Map(Object.entries(materials).flatMap(([name, [, colour, , wor
         ...has.has("itempipe") ? ["", "_restrictive"].flatMap((more) => all(ITEM, (size, pixels) => [`${name}_${size}${more}_item_pipe`, { kind: "item" + wood, pixels, light: more ? "restrictive" : "item", mark: "ring", joins: "item", plain: size }])) : [],
         ...has.has("wire") ? all(WIRE, (size, pixels) => [`${name}_${size}_wire`, { kind: "wire", pixels, light: "metal", mark: "none", joins: "power" }]) : [],
         ...has.has("cable") ? all(CABLE, (size, pixels) => [`${name}_${size}_cable`, { kind: "cable", pixels, light: "metal", mark: "line", joins: "power" }]) : []
-    ].map(([id, pipe]) => ["gtceu:" + id, { ...pipe, name, metal: rgb(colour) }]);
+    ].map(([id, pipe]) => ["gtceu:" + id, { ...pipe, name, material }]);
 }));
 export const pipeItems = () => [...PIPES.keys()];
 export const pipeOf = (id) => PIPES.get(id);
@@ -132,7 +132,8 @@ class Look {
 
 /** A pipe with the ticked packs' pictures. load and fluid say what it carries, as Gregsheet shows it. */
 async function lookOf(assets, id, load, fluid) {
-    const pipe = PIPES.get(id);
+    const known = PIPES.get(id);
+    const pipe = { ...known, metal: rgb((await assets.coloursOf(known))[0]) };
     const own = (name) => assets.image(`gregsheet:block/pipe/${name}`);
     const pictures = await Promise.all([own(`${pipe.kind}_${pipe.pixels}`), own(`${pipe.kind}_${pipe.pixels}_joint`), own(`${pipe.kind}_${pipe.pixels}_end`), own("light_" + pipe.light), own("light_metal")]);
     if (!pictures[0].missing) { return new Look(pipe, pictures, pipe.joins === "item" ? null : shineOf(pipe.mark, load, rgb(fluid ?? "#3f76e4"))); }
