@@ -62,7 +62,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables, ::windows, ::structure)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables, ::windows, ::structure, ::walls)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -167,6 +167,42 @@ class ClientCheck(val name: String, val out: Path) {
             part.found.asked.remove(at)
             mc.player!!.yRot = turn
             mc.player!!.xRot = tilt
+        }
+    }
+
+    /** Four Electric Blast Furnaces in two rows back to back: their layers, the blocks the Parts List then counts, and the same blocks in a task. */
+    fun walls() = onPage({ searchDialog.show("ebf") }) {
+        onGame { openFirst() }
+        val dialog = get { dialogs.machineConfigDialog!! }
+        val node = get { dialog.node!! }
+        waitFor { CoreCatalogParts.Structures.load.state == Load.DONE }
+        shot("two-rows") {
+            node.machineCount = 4.0
+            node.walls = Walls.TWO_ROWS
+            dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
+            dialog.changed()
+        }
+        fun counted(walls: Walls?) = get {
+            node.walls = walls
+            val all = CoreCatalogParts.calculateBOM(g, OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM).aggregatedItems
+            say("$walls: " + all.joinToString { "${it.totalAmount}× ${it.itemId.path}" })
+            "${all.sumOf { it.totalAmount }}, coils ${all.filter { it.category == CoreCatalogParts.Category.COIL }.sumOf { it.totalAmount }}"
+        }
+        expect("Blocks of four apart", counted(null), "136, coils 64")
+        expect("Blocks of four in a row", counted(Walls.ONE_ROW), "100, coils 46")
+        expect("Blocks of four in two rows", counted(Walls.TWO_ROWS), "92, coils 42")
+        try {
+            shot("task-blocks") {
+                dialog.close()
+                ClientDialogTasks.make(board, node.machineDisplayName, CoreTasks.cards(listOf(node)))
+                dialogs.tasksDialog!!.tab = ClientDialogTasks.Companion.Tab.BLOCKS
+                CoreTasks.tickBlock(CoreTasks.tasks.last(), CoreTasks.blocks(CoreTasks.tasks.last()).first())
+            }
+        } finally {
+            onGame {
+                CoreTasks.tasks.filter { t -> t.things.any { node.id in it.nodeIds } }.forEach(CoreTasks::delete)
+                CoreStorage.saveForCurrentContext()
+            }
         }
     }
 

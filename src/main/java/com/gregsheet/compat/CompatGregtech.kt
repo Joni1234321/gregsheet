@@ -173,6 +173,9 @@ open class CompatGregtech : CoreMods.Adapter, CoreMods.EnergySimulation by Compa
         return super.resolveStructureParts(node, dualLowerTierEnergyHatches, hatchTierMode)
     }
 
+    override fun savedByWalls(node: CoreModelNode, parts: List<CoreCatalogParts.StructurePart>, count: Int) =
+        CompatGregtechMultiblocks.SharedWalls.saved(node, parts, count)
+
     /** A Modular Combustion Frame counts as itself plus one multiblock per docked module. */
     override fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) = if (!CompatGregtechCombustion.isModularCombustionFrame(node)) baseMachineCount
         else baseMachineCount * (1 + CompatGregtechMultiblocks.Mcf.SlotConfig.readFromNode(node).activeSlotCount)

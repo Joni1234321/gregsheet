@@ -1,4 +1,5 @@
 package com.gregsheet.core
+import com.gregsheet.core.CoreCatalogParts.Summary.BOMItemEntry
 import java.util.UUID
 import net.minecraft.nbt.*
 import net.minecraft.resources.ResourceLocation
@@ -342,6 +343,8 @@ object CoreTasks {
         var pageId = ""
         /** Listed on the game screen while you play. */
         var pinned = OFF
+        /** How many of each block for its multiblocks are ticked off ([blocks]), by the block's id; null before the first. */
+        var ready: Map<String, Int>? = null
     }
 
     /** What a tick stands for when the count is not known. */
@@ -384,6 +387,23 @@ object CoreTasks {
         }
         thing.built = count(thing) ?: ALL
         if (ticked(task) == task.things.size) move(task, Status.DONE)
+    }
+
+    // ---------------------------------------------------------------- the blocks of a task's multiblocks
+    /** Every block its multiblocks are made of, shared walls counted once, with the lowest buses and hatches that fit, as on the Parts tab. */
+    fun blocks(task: Task) = CoreCatalogParts.Summary.merge(task.things.filter { gone(it) == null }.map { thing ->
+        val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
+        CoreCatalogParts.calculateBOM(thing.nodeIds.mapNotNull(graph::findNodeById), OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM) {
+            it.machineDisplayName == thing.machine && (it.isMultiblock || CoreCatalogMultiblocks.isMultiblock(it.machineIcon))
+        }
+    }).aggregatedItems
+
+    fun ready(task: Task, block: BOMItemEntry) = task.ready.orEmpty()[block.itemId.toString()] ?: 0
+    fun isReady(task: Task, block: BOMItemEntry) = ready(task, block) >= block.totalAmount
+    /** All of that block, or none. A page that grows asks for the extra ones. */
+    fun tickBlock(task: Task, block: BOMItemEntry) {
+        val id = block.itemId.toString()
+        task.ready = task.ready.orEmpty().let { if (isReady(task, block)) it - id else it + (id to block.totalAmount) }
     }
 
     // ---------------------------------------------------------------- tasks of a page, on the game screen, and placed machines
@@ -532,6 +552,7 @@ object CoreTasks {
                 putLong("statusSince", t.statusSince)
                 putString("wholePage", t.pageId)
                 putBoolean("pinned", t.pinned == ON)
+                t.ready?.let { put("ready", CompoundTag().apply { for ((block, n) in it) putInt(block, n) }) }
             }
         }
     }
@@ -563,6 +584,7 @@ object CoreTasks {
                 things, strings(t, "waitingOn"), made, t.getLong("statusSince").takeIf { it > 0 } ?: made).also {
                 it.pageId = t.getString("wholePage")
                 it.pinned = toggle(t.getBoolean("pinned"))
+                it.ready = t.getCompound("ready").let { ready -> ready.allKeys.associateWith(ready::getInt) }
             })
         }
         for (pin in board.getList("pins", Tag.TAG_COMPOUND.toInt())) {

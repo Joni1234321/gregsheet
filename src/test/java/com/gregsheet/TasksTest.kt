@@ -31,6 +31,7 @@ class TasksTest {
         assertEquals(3, CoreTasks.count(built.things[0]), "a Centrifuge that is not in the task is not counted")
         built.notes = "two lines\nof notes"
         built.priority = Priority.HIGH
+        built.ready = mapOf("gtceu:cupronickel_coil_block" to 42)
         assertTrue(CoreTasks.waitOn(built, ore))
         assertFalse(CoreTasks.waitOn(ore, built), "no loops: ore may not wait on what waits on it")
         assertTrue(CoreTasks.waiting(built))
@@ -43,6 +44,7 @@ class TasksTest {
         val th = t.things[0]
         assertEquals(listOf(built.id, "Build Centrifuge", Status.DONE, Priority.HIGH, "two lines\nof notes", listOf(ore.id), built.made, built.statusSince), listOf(t.id, t.title, t.status, t.priority, t.notes, t.waitingOn, t.made, t.statusSince))
         assertEquals(listOf(1, "p1", a.machineDisplayName, listOf(a.id), ON), listOf(t.things.size, th.pageId, th.machine, th.nodeIds, th.ticked))
+        assertEquals(built.ready, t.ready)
         val first = CoreTasks.tasks[0]
         assertEquals(listOf("Find ore", Status.BLOCKED, Priority.MEDIUM, 0), listOf(first.title, first.status, first.priority, first.things.size))
         val old = CompoundTag()

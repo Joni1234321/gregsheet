@@ -276,6 +276,9 @@ object CoreModelRoles {
         /** The tier picked for its power when that is below its own ([CoreModelNode.powerTier]). */
         var powerLimit: Voltage? = null
 
+        /** How its machines share walls when there are several; null when each stands by itself. */
+        var walls: Walls? = null
+
         /** Set by a recipe or a mod; null goes by the mod adapter ([energyType]). */
         var energyTypeOverride: Energy? = null
             set(value) { field = value; markDirty() }
@@ -293,7 +296,7 @@ object CoreModelRoles {
         /** Saved also when they are as in a new machine. */
         val alwaysSaved get() = fields(::recipeTier, ::overclockMode)
         val copied get() = saved + alwaysSaved + fields(::machineIcon, ::recipeCategoryId, ::targetTier, ::machineCount, ::powerLimit, ::powerFlow, ::efficiency,
-            ::energyTypeOverride, ::build)
+            ::energyTypeOverride, ::build, ::walls)
         override val roleType get() = Type.MACHINE
 
         override fun attach(owner: CoreModelNode) {
@@ -383,6 +386,7 @@ object CoreModelRoles {
             targetTier?.let { if (it != recipeTier) tag.putString("targetTier", it.name) }
             if (Math.abs(machineCount - 1.0) > EPS) tag.putDouble("machineCount", machineCount)
             powerLimit?.let { tag.putString("powerTier", it.name) }
+            walls?.let { tag.putString("walls", it.name) }
             if (powerFlow == PowerFlow.GENERATOR) tag.putBoolean("isGenerator", true)
             if (build == Build.MULTIBLOCK) tag.putBoolean("isMultiblock", true)
             energyTypeOverride?.let { tag.putString("energyType", it.name) }
@@ -402,6 +406,7 @@ object CoreModelRoles {
             tag.readFields(saved + alwaysSaved + fields(::machineCount))
             targetTier = if (tag.contains("targetTier")) readEnum(tag, "targetTier", Voltage::class.java, targetTier) else recipeTier
             powerLimit = readEnum(tag, "powerTier", Voltage::class.java, powerLimit)
+            walls = readEnum(tag, "walls", Walls::class.java, walls)
             if (tag.contains("isGenerator")) powerFlow = if (tag.getBoolean("isGenerator")) PowerFlow.GENERATOR else PowerFlow.CONSUMER
             if (tag.contains("isMultiblock")) build = if (tag.getBoolean("isMultiblock")) Build.MULTIBLOCK else Build.SINGLEBLOCK
             energyTypeOverride = readEnum(tag, "energyType", Energy::class.java, energyTypeOverride)

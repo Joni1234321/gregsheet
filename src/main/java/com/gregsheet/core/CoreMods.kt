@@ -313,6 +313,8 @@ object CoreMods {
             if (blank(availableWorkstations)) null
             else availableWorkstations[0]
         fun getMultiblockCount(node: CoreModelNode, baseMachineCount: Int) = baseMachineCount
+        /** How many of each block [CoreModelNode.walls] saves over that many machines that stand apart, each made of [parts]. */
+        fun savedByWalls(node: CoreModelNode, parts: List<CoreCatalogParts.StructurePart>, count: Int): Map<ResourceLocation, Int> = mapOf()
     }
 
     /** The ports a node shows, made from its base recipe and its hardware. By default the recipe's own ports. */

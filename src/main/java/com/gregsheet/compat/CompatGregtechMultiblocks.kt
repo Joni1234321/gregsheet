@@ -674,6 +674,92 @@ object CompatGregtechMultiblocks {
         }
     }
 
+    /** Several of one multiblock with one wall between neighbours: a casing, a coil and most hatches may belong to two at once ([IMultiPart.canShared]). */
+    object SharedWalls {
+        /** Where one of them stands: its left corner at the back, and whether it looks the other way. */
+        class Spot(val x: Int, val z: Int, val facing: Facing)
+
+        /** Every way to build [count] of the card's machine that shares walls, as one plan; none for a machine whose walls cannot be shared. */
+        fun choices(node: CoreModelNode, count: Int): Map<Walls, Patterns.Plan> {
+            if (count < 2) return mapOf()
+            val one = written(Patterns.plan(node.machineIcon) ?: return mapOf(), node.adapter.resolveStructureParts(node, OFF).sumOf { it.amount })
+            return Walls.entries.associateWith { join(one, it, count) }.filterValues { blocks(it.layers) < blocks(one.layers) * count }
+        }
+
+        /** How many of each block the card's shared walls save: the casings and coils first, and a hatch only where nothing else may stand. */
+        fun saved(node: CoreModelNode, parts: List<StructurePart>, count: Int): Map<ResourceLocation, Int> {
+            val plan = Patterns.plan(node.machineIcon) ?: return mapOf()
+            val one = written(plan, parts.sumOf { it.amount })
+            val all = join(one, node.walls!!, count).legend.associate { it.letter to it.count }
+            val saved = HashMap<ResourceLocation, Int>()
+            for (l in one.legend) {
+                var spare = l.count * count - all.getValue(l.letter)
+                if (spare == 0) continue
+                val rules = plan.letters.filterValues { it == l.letter }.keys.flatMap { it.common + it.limited }
+                val fits = rules.flatMap { Patterns.collectPredicateBlocks(it) }.mapTo(HashSet()) { keyOf(it) }
+                for (part in parts.sortedByDescending { it.amount }) {
+                    if (part.itemId !in fits || (part.category == Category.HATCH_BUS) != (l.role == Patterns.Role.PART)) continue
+                    val n = minOf(spare, part.amount * count - (saved[part.itemId!!] ?: 0))
+                    if (n > 0) saved.merge(part.itemId, n, Int::plus)
+                    spare -= n
+                }
+            }
+            return saved
+        }
+
+        fun blocks(layers: List<List<String>>) = layers.sumOf { layer -> layer.sumOf { row -> row.count { it != ' ' && it != '·' } } }
+
+        /** The plan with other layers, and its letters counted in them. */
+        fun with(plan: Patterns.Plan, layers: List<List<String>>) = plan.copy(layers = layers, repeats = mapOf(),
+            legend = plan.legend.map { l -> l.copy(count = layers.sumOf { layer -> layer.sumOf { row -> row.count { it == l.letter } } }) })
+
+        /** The plan with the part that repeats written out, as often as it takes to come to [total] blocks. */
+        fun written(plan: Patterns.Plan, total: Int): Patterns.Plan {
+            fun layers(times: (Int) -> Int) = when (plan.grows) {
+                Patterns.Grows.LAYERS -> plan.layers.flatMapIndexed { i, layer -> List(times(i)) { layer } }
+                Patterns.Grows.ROWS -> plan.layers.map { it.flatMapIndexed { i, row -> List(times(i)) { row } } }
+                Patterns.Grows.COLUMNS -> plan.layers.map { layer -> layer.map { row -> row.mapIndexed { i, c -> "$c".repeat(times(i)) }.joinToString("") } }
+            }
+            val least = layers { plan.repeats[it]?.first ?: 1 }
+            val (at, often) = plan.repeats.entries.singleOrNull() ?: return with(plan, least)
+            val more = blocks(layers { if (it == at) often.first + 1 else 1 }) - blocks(least)
+            return with(plan, layers { if (it == at) (often.first + (total - blocks(least)) / maxOf(1, more)).coerceIn(often) else 1 })
+        }
+
+        /** [count] of them as one plan. Where a side or a back has something of its own (its controller, a hatch for one machine only), the walls stay apart. */
+        fun join(plan: Patterns.Plan, walls: Walls, count: Int): Patterns.Plan {
+            val (wide, deep) = plan.layers[0][0].length to plan.layers[0].size
+            val front = if (walls == Walls.TWO_ROWS) (count + 1) / 2 else count
+            return with(plan, listOf(1 to 1, 1 to 0, 0 to 1, 0 to 0).firstNotNullOf { (side, back) ->
+                place(plan, List(count) { i ->
+                    if (i < front) Spot(i * (wide - side), if (walls == Walls.TWO_ROWS) deep - back else 0, Facing.NORMAL)
+                    else Spot((i - front) * (wide - side), 0, Facing.FLIPPED)
+                })
+            })
+        }
+
+        /** The layers with a machine on every spot, or null when two of them want something else in the same place. */
+        fun place(plan: Patterns.Plan, spots: List<Spot>): List<List<String>>? {
+            val shared = plan.legend.filter { l ->
+                when {
+                    l.role == Patterns.Role.CONTROLLER -> false
+                    l.role == Patterns.Role.PART -> l.choices.any { c -> c.abilities.any { has(it, "IMPORT", "EXPORT", "ENERGY", "MUFFLER", "STEAM") } }
+                    else -> true
+                }
+            }.map { it.letter }
+            val (wide, deep) = plan.layers[0][0].length to plan.layers[0].size
+            return plan.layers.map { layer ->
+                val all = Array(spots.maxOf { it.z } + deep) { CharArray(spots.maxOf { it.x } + wide) { ' ' } }
+                for (s in spots) for (z in 0 until deep) for (x in 0 until wide) {
+                    val here = if (s.facing == Facing.NORMAL) layer[z][x] else layer[deep - 1 - z][wide - 1 - x]
+                    val there = all[s.z + z][s.x + x]
+                    all[s.z + z][s.x + x] = when { there == ' ' -> here; here == ' ' -> there; here == there && here in shared -> here; else -> return null }
+                }
+                all.map { String(it) }
+            }
+        }
+    }
+
     /** A built multiblock in 3D: the picture out of GregTech's own preview in the recipe viewer, turned and placed by us. */
     class Model(preview: PatternPreviewWidget, plan: Patterns.Plan) {
         val scene = Reflect.get(preview, "sceneWidget") as SceneWidget

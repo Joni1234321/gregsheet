@@ -2,6 +2,7 @@ package com.gregsheet.client
 import com.gregsheet.client.ClientDialog.Kit
 import com.gregsheet.client.ClientGui.Theme
 import com.gregsheet.core.*
+import com.gregsheet.core.CoreCatalogParts.Summary.BOMItemEntry
 import com.gregsheet.core.CoreTasks.Priority
 import com.gregsheet.core.CoreTasks.Status
 import com.gregsheet.core.CoreTasks.Task
@@ -23,6 +24,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         const val SIDE_W = 160
         const val NOTES_H = 56
         const val THING_H = 26
+        /** What the list on a task page shows. */
+        enum class Tab { MACHINES, BLOCKS }
 
         /** Makes a task for machines on the open page ([CoreTasks.cards]) and opens its page, with the name ready to type when there are several kinds. */
         fun make(screen: ClientGuiScreen, name: String, cards: Map<String, List<String>>) {
@@ -77,6 +80,10 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
 
     val scrolls = EnumMap<Status, ClientDialog.Scroll>(Status::class.java).apply { for (s in Status.entries) put(s, ClientDialog.Scroll()) }
     val thingScroll = ClientDialog.Scroll()
+    var tab = Tab.MACHINES
+    /** The blocks for the open task's multiblocks, worked out when its page opens and again while more structures get known: those load in the background. */
+    var blocks = listOf<BOMItemEntry>()
+    var structures = -1
     val sideScroll = ClientDialog.Scroll()
     val titleBox = ClientGuiDock.newField(label("tasks.title_hint"), 80)
     /** The task whose page is open, or null for the board. */
@@ -198,16 +205,52 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
         box.x = lx
         box.y = top + 38
         box.render(k.g, k.mouseX, k.mouseY, 0f)
-        val ticked = CoreTasks.ticked(t)
+        val known = CoreCatalogParts.Structures.STRUCTURES.size
+        if (structures != known) {
+            structures = known
+            blocks = CoreTasks.blocks(t)
+        }
+        val ofBlocks = tab == Tab.BLOCKS && blocks.isNotEmpty()
+        val ready = blocks.count { CoreTasks.isReady(t, it) }
+        val (ticked, all) = if (ofBlocks) ready to blocks.size else CoreTasks.ticked(t) to t.things.size
         val ty = top + 38 + NOTES_H + 10
-        k.text(tr("tasks.things", ticked, t.things.size), lx, ty, Theme.MUTED)
+        if (blocks.isEmpty()) { k.text(tr("tasks.things", ticked, all), lx, ty, Theme.MUTED) }
+        else {
+            var cx = lx
+            for (shows in Tab.entries) {
+                val name = if (shows == Tab.BLOCKS) tr("tasks.blocks", ready, blocks.size) else tr("tasks.machines", CoreTasks.ticked(t), t.things.size)
+                val cw = font.width(name) + 12
+                k.choice(name, cx, ty - 6, cw, 15, toggle(ofBlocks == (shows == Tab.BLOCKS))) {
+                    tab = shows
+                    thingScroll.toTop()
+                }
+                cx += cw + 2
+            }
+        }
         k.g.fill(lx, ty + 11, lx + lw, ty + 13, Theme.SLOT)
-        if (t.things.isNotEmpty()) k.g.fill(lx, ty + 11, lx + lw * ticked / t.things.size, ty + 13, Theme.POWER)
+        if (all > 0) k.g.fill(lx, ty + 11, lx + lw * ticked / all, ty + 13, Theme.POWER)
         val listY = ty + 18
         val listH = Math.max(THING_H, y + h - 26 - listY)
-        k.list(thingScroll, t.things, lx, listY, lw, listH, THING_H) { th, _, rx, ry, rw -> drawThing(k, t, th, rx, ry, rw) }
-        k.hint(tr("tasks.add_hint"), lx, listY + listH + 6, lw)
+        if (ofBlocks) { k.list(thingScroll, blocks, lx, listY, lw, listH, THING_H) { b, _, rx, ry, rw -> drawBlock(k, t, b, rx, ry, rw) } }
+        else { k.list(thingScroll, t.things, lx, listY, lw, listH, THING_H) { th, _, rx, ry, rw -> drawThing(k, t, th, rx, ry, rw) } }
+        k.hint(tr(if (ofBlocks) "tasks.blocks_hint" else "tasks.add_hint"), lx, listY + listH + 6, lw)
         drawSide(k, t, sx, top - 2, SIDE_W, y + h - 8 - top)
+    }
+
+    /** A tick box, the block with how many it takes, and in how many stacks and for which multiblocks. */
+    fun drawBlock(k: Kit, t: Task, b: BOMItemEntry, x: Int, y: Int, w: Int) {
+        val done = CoreTasks.isReady(t, b)
+        val some = CoreTasks.ready(t, b)
+        k.row(x, y, w, THING_H, OFF) {
+            CoreTasks.tickBlock(t, b)
+            save()
+        }
+        k.checkbox("", x + 2, y, 20, THING_H, toggle(done), null)
+        k.g.renderItem(b.resolveItemStack(), x + 24, y + (THING_H - 16) / 2)
+        val amount = if (some in 1 until b.totalAmount) "$some/${b.totalAmount}" else "${b.totalAmount}×"
+        k.text(k.fit("$amount ${b.displayName}", w - 50), x + 44, y + 3, if (done) Theme.MUTED else Theme.TEXT)
+        val stacks = if (b.stackCount == 0) "" else "${b.stackCount}×64" + (if (b.remainder > 0) " + ${b.remainder}" else "") + " · "
+        k.text(k.fit(stacks + b.usedByMachines.joinToString(", "), w - 50), x + 44, y + 14, Theme.FAINT)
     }
 
     /** A tick box, the machine with the count its cards need, the page (or why it is gone), and Show. */
@@ -345,6 +388,8 @@ class ClientDialogTasks(parent: ClientGuiScreen) : ClientDialog.Popup(parent, 60
     fun openTask(t: Task) {
         leaveTask()
         shown = t
+        tab = Tab.MACHINES
+        structures = -1
         thingScroll.toTop()
         sideScroll.toTop()
     }

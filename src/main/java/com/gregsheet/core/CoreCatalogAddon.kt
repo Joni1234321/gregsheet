@@ -362,9 +362,14 @@ object CoreCatalogParts {
     val EMPTY = Summary(listOf(), listOf(), 0, 0)
     const val MAX_MODULE_DEPTH = 16
 
-    fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle, hatchTierMode: HatchTierMode): Summary {
+    fun calculateBOM(graph: CoreModelGraph, dualLowerTierEnergyHatches: Toggle, hatchTierMode: HatchTierMode) =
+        calculateBOM(graph.nodes, dualLowerTierEnergyHatches, hatchTierMode) { true }
+
+    /** The parts for the [wanted] machines of these cards, the ones inside modules too. */
+    fun calculateBOM(cards: List<CoreModelNode>, dualLowerTierEnergyHatches: Toggle, hatchTierMode: HatchTierMode, wanted: (CoreModelNode) -> Boolean): Summary {
         val nodes = ArrayList<CoreModelNode>()
-        flatten(graph.nodes, 1.0, "", nodes, 0, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()))
+        flatten(cards, 1.0, "", nodes, 0, Collections.newSetFromMap(IdentityHashMap<CoreModelGraph, Boolean>()))
+        nodes.removeIf { !wanted(it) }
         if (nodes.isEmpty()) return EMPTY
         // Recipes sharing a machine count it once: the first carries the total, the rest are skipped.
         val sharedMasterCounts = HashMap<String, Int>()
@@ -388,18 +393,22 @@ object CoreCatalogParts {
             val machineId = firstMachineId(node)
             val machineName = node.name?.takeIf { !it.isBlank() } ?: if (machineId != null) Names.resolve(machineId, "") else "Machine"
             machineContributions.add(Summary.MachineBOMContribution(node, machineName, machineCount, resolvedParts))
-            val machineUsage = fmt("%s (x%d)", machineName, machineCount)
+            val saved = if (node.walls == null || machineCount == 1) mapOf() else adapter.savedByWalls(node, resolvedParts, machineCount)
+            val machineUsage = fmt(if (saved.isEmpty()) "%s (x%d)" else "%s (x%d, %s)", machineName, machineCount, tr("bom.shared_walls"))
             for (part in resolvedParts) {
                 if (part.itemId == null || part.itemId.path == "air") continue
                 itemMap.computeIfAbsent(part.itemId) { ItemTotal(part.itemId, part.displayName, part.category) }.add(part.amount * machineCount,
                     listOf(machineUsage))
             }
+            saved.forEach { (block, amount) -> itemMap.getValue(block).add(-amount, listOf()) }
         }
-        // Controllers, casings, coils, hatches, other; then most needed first.
-        val aggregatedItems =
-            itemMap.values.map { it.toEntry() }.sortedWith(compareBy<Summary.BOMItemEntry> { it.category.ordinal }.thenByDescending { it.totalAmount })
+        val aggregatedItems = sorted(itemMap)
         return Summary(aggregatedItems, machineContributions, totalMultiblocks, aggregatedItems.size)
     }
+
+    /** Casings, coils, hatches, controllers, other; then most needed first. */
+    fun sorted(items: Map<ResourceLocation, ItemTotal>) =
+        items.values.map { it.toEntry() }.sortedWith(compareBy<Summary.BOMItemEntry> { it.category.ordinal }.thenByDescending { it.totalAmount })
 
     fun firstMachineId(node: CoreModelNode) = node.machineIcon ?: node.availableWorkstations.firstOrNull()
 
@@ -548,7 +557,7 @@ object CoreCatalogParts {
                             item.category) }.add(item.totalAmount, item.usedByMachines)
                     }
                 }
-                val aggregated = itemMap.values.map { it.toEntry() }
+                val aggregated = sorted(itemMap)
                 return Summary(aggregated, Collections.unmodifiableList(contributions), totalMultiblocks, aggregated.size)
             }
         }

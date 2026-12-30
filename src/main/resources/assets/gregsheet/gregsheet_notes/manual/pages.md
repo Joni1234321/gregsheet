@@ -50,6 +50,7 @@ position: 5
 
 - **Tasks** on the top bar, or **K**: A board of what is left to build, in four columns: Blocked, To do, Doing and Done. A card shows its priority and how many of its things are ticked.
 - **Click a Task**: Its page. Click the title to rename it, write notes, and tick each machine once it is built; its count follows the cards it was made from. The last tick moves the task to Done. **Show** opens the page with those machines selected.
+- **Blocks** on a task with multiblocks: every casing, coil and hatch they take, to tick off as you gather them.
 - On the right of a task page: Status and Priority, the tasks it waits on (**+ Add**, or x to remove), the tasks waiting on it, and **Delete task**. A card that waits on an unfinished task says waiting.
 - **Drag**: Move a task to another column. **Right-Click**: Move, pin or delete it. **+** on a column: A task of your own. **Esc**: Back to the board.
 - A machine whose page or cards were deleted stays, greyed, until you delete the task.

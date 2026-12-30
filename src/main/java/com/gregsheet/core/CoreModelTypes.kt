@@ -252,6 +252,9 @@ enum class Toggle {
 /** One machine block, or a multiblock structure. */
 enum class Build { SINGLEBLOCK, MULTIBLOCK }
 
+/** How several of one multiblock share walls: side by side, or also back to back. */
+enum class Walls { ONE_ROW, TWO_ROWS }
+
 /** Whether a machine uses power or makes it. */
 enum class PowerFlow { CONSUMER, GENERATOR }
 

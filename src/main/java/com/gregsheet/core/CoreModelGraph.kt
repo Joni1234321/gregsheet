@@ -118,6 +118,9 @@ class CoreModelGraph {
     /** How busy the one shared machine is: the machine counts of the working recipes added up. */
     fun sharedBusy(group: List<CoreModelNode>) = group.filter { it.role.isOperational(this) }.sumOf { it.machineCount }
 
+    /** Whole machines to build for that card; recipes that share a machine count together. */
+    fun toBuild(node: CoreModelNode) = machinesToBuild(sharedGroup(node).let { if (it.size > 1) sharedBusy(it) else node.machineCount })
+
     /** Copies the source's machine, tier and settings to its shared group (circuits stay). */
     fun syncSharedHardware(source: CoreModelNode) { for (target in sharedGroup(source)) { if (target !== source) { copyHardware(source, target) } } }
 
@@ -466,6 +469,7 @@ class CoreModelGraph {
             to.rotorEfficiency = from.rotorEfficiency
             to.rotorPower = from.rotorPower
             to.boilerThrottle = from.boilerThrottle
+            to.walls = from.walls
             to.markOverclockDirty()
         }
 

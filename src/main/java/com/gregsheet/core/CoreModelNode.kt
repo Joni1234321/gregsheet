@@ -277,6 +277,10 @@ class CoreModelNode {
         get() = machine?.customParallel ?: 0
         set(customParallel) { machine?.customParallel = customParallel }
 
+    var walls: Walls?
+        get() = machine?.walls
+        set(walls) { machine?.walls = walls }
+
     fun bindJunctionIngredient(stack: Stack?) { junction?.bindIngredient(stack) }
     fun unbindJunctionIngredient() { junction?.unbindIngredient() }
     val junctionIngredient: Stack? get() = junction?.boundIngredient ?: outputs.firstOrNull()

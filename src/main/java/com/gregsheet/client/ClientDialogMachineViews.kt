@@ -177,6 +177,7 @@ object ClientDialogMachineViews {
     /**
      * The multiblock the way it is built: a block of letters per layer, the lowest first, and what each letter may be. Hovering a letter or its legend row
      * lights both. Beside the pop-up, where the window has room, stands the same in 3D: its blocks light up with their letter, and the other way round.
+     * A card with several machines has a choice above the layers: with shared walls all of them are drawn as one.
      */
     class Structure(val dialog: ClientDialogMachine) {
         val scroll = ClientDialog.Scroll()
@@ -187,14 +188,44 @@ object ClientDialogMachineViews {
         var modelOf: ResourceLocation? = null
         /** Whether the mouse holds the model, to turn it. */
         var held = OFF
+        /** The card's machines with shared walls, for each way to share them, and what that was worked out from. */
+        var joined = mapOf<Walls, CompatGregtechMultiblocks.Patterns.Plan>()
+        var joinedOf = listOf<Any?>()
+
+        /** Separate, One Row, Two Rows, and how many blocks the one under the mouse, or else the picked one, saves. */
+        fun drawWalls(k: Kit, node: CoreModelNode, single: CompatGregtechMultiblocks.Patterns.Plan, count: Int, x: Int, y: Int) {
+            var cx = k.text(tr("structure.walls"), x, y + 4, Theme.MUTED) + 6
+            var told = node.walls
+            for (way in listOf(null) + joined.keys) {
+                val name = tr("structure.walls_" + (way?.let { lower(it.name) } ?: "separate"))
+                val cw = font.width(name) + 12
+                val hover = k.choice(name, cx, y, cw, 16, toggle(node.walls == way)) {
+                    node.walls = way
+                    scroll.toTop()
+                    dialog.changed()
+                }
+                if (hover) told = way
+                cx += cw + 2
+            }
+            val all = joined[told] ?: return
+            val blocks = CompatGregtechMultiblocks.SharedWalls::blocks
+            k.text(tr("structure.walls_save", count * blocks(single.layers) - blocks(all.layers)), cx + 6, y + 4, Theme.POWER)
+        }
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
-            val (x, y, w, h) = b
-            val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) ?: return
+            val single = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon) ?: return
+            val count = dialog.parent.graph.toBuild(node)
+            val from = listOf(node.machineIcon, count, node.addons.map { it.id }, CoreCatalogParts.Structures.STRUCTURES.size)
+            if (from != joinedOf) {
+                joinedOf = from
+                joined = CompatGregtechMultiblocks.SharedWalls.choices(node, count)
+            }
+            if (joined.isNotEmpty()) drawWalls(k, node, single, count, b.x, b.y)
+            val plan = joined[node.walls] ?: single
+            val (x, y, w, h) = if (joined.isEmpty()) b else Box(b.x, b.y + 22, b.width, b.height - 22)
             val roles = plan.legend.associate { it.letter to it.role }
             val legendW = Math.min(300, w / 2)
-            val lx = x + w - legendW - 8
-            var hovered = drawModel(k, node.machineIcon!!, plan)
+            var hovered = drawModel(k, node.machineIcon!!, single)
             val rows = plan.layers[0].size
             val columns = plan.layers[0][0].length
             val repeats = plan.repeats.mapValues { (_, times) -> "×${times.first}–${times.last}" }
@@ -202,13 +233,17 @@ object ClientDialogMachineViews {
             // A layer's width and height with its number above it, and how many stand side by side
             fun layerW(size: Int) = if (plan.grows == Grows.ROWS) columns * CELL_W * size + repeatW else Math.max(columns * CELL_W * size, repeatW)
             fun layerH(size: Int) = 11 + rows * CELL_H * size + if (plan.grows == Grows.COLUMNS && repeats.isNotEmpty()) 10 else 0
-            fun perRow(size: Int) = (lx - 8 - x + 12) / (layerW(size) + 12)
+            // A long row of machines takes the whole width, with the legend under it
+            val beside = layerW(1) <= w - legendW - 16
+            val room = if (beside) w - legendW - 16 else w - 8
+            fun perRow(size: Int) = (room + 12) / (layerW(size) + 12)
             // Twice as big when all layers then fit without scrolling
             val size = if (perRow(2) > 0 && 14 + (plan.layers.size + perRow(2) - 1) / perRow(2) * (layerH(2) + 8) <= h) 2 else 1
             val cellW = CELL_W * size
             val cellH = CELL_H * size
             k.area(scroll, x, y, w, h, 12) { top ->
-                k.text(ClientDialogAddons.ellipsize(tr("structure.order"), lx - 8 - x), x, top, Theme.FAINT)
+                val order = tr(if (node.walls == Walls.TWO_ROWS && plan !== single) "structure.order_two_rows" else "structure.order")
+                k.text(ClientDialogAddons.ellipsize(order, room), x, top, Theme.FAINT)
                 val side = Math.max(1, perRow(size))
                 for ((i, layer) in plan.layers.withIndex()) {
                     val sx = x + i % side * (layerW(size) + 12)
@@ -229,7 +264,9 @@ object ClientDialogMachineViews {
                         if (plan.grows == Grows.COLUMNS) k.textCenter(times, sx + n * cellW + cellW / 2, sy + 12 + rows * cellH, Theme.FAINT)
                     }
                 }
-                var ly = top
+                val end = top + 14 + (plan.layers.size + side - 1) / side * (layerH(size) + 8)
+                val lx = if (beside) x + room + 8 else x
+                var ly = if (beside) top else end
                 for (l in plan.legend) {
                     val lines = describe(l)
                     val lh = Math.max(20, lines.size * 10 + 6)
@@ -245,7 +282,7 @@ object ClientDialogMachineViews {
                     }
                     ly += lh + 2
                 }
-                Math.max(top + 14 + (plan.layers.size + side - 1) / side * (layerH(size) + 8), ly)
+                Math.max(end, ly)
             }
             lit = hovered
         }
