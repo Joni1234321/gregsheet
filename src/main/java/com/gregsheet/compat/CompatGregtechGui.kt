@@ -246,13 +246,14 @@ class CompatGregtechGui : CompatGui.Handler {
                 val right = left + fillDirection.getDrawnWidth(progress).toFloat()
                 val bottom = top + fillDirection.getDrawnHeight(progress).toFloat()
                 RenderSystem.enableBlend()
-                RenderSystem.setShader(GameRenderer::getPositionTexColorShader)
+                /** Not getPositionTexColorShader, which Dark Mode Everywhere swaps for one that draws half as bright. */
+                RenderSystem.setShader(GameRenderer::getPositionColorTexShader)
                 RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS)
                 val quads = Tesselator.getInstance().builder
-                quads.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR)
+                quads.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX)
                 /** The window is the middle 40 of the picture's 64 pixels, and a sprite is 16 long whatever its size. */
                 fun corner(sprite: TextureAtlasSprite, u: Float, v: Float, light: Float) = quads.vertex(graphics.pose().last().pose(), x + u * width, y + v * height, 0f)
-                    .uv(sprite.getU(3.0 + 10 * u), sprite.getV(3.0 + 10 * v)).color(light, light, light, 1f).endVertex()
+                    .color(light, light, light, 1f).uv(sprite.getU(3.0 + 10 * u), sprite.getV(3.0 + 10 * v)).endVertex()
                 fun draw(sprites: List<TextureAtlasSprite>, u: Float, v: Float, r: Float, b: Float, light: Float) {
                     for (sprite in sprites) { corner(sprite, u, v, light); corner(sprite, u, b, light); corner(sprite, r, b, light); corner(sprite, r, v, light) }
                 }

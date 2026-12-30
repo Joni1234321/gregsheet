@@ -140,8 +140,9 @@ export async function drawRecipes(context, assets, painter, list, page, width, h
     const hits = [];
     await Promise.all(pages[now].map(async ({ recipe: r, x, y, w, h, layout }) => {
         const box = gui.at(x, y);
-        box.fill(0, 0, w, h, "#c6c6c6");
-        for (const [bx, by, bw, bh, colour] of [[0, 0, w, 1, "#ffffff"], [0, 0, 1, h, "#ffffff"], [0, h - 1, w, 1, "#555555"], [w - 1, 0, 1, h, "#555555"]]) { box.fill(bx, by, bw, bh, colour); }
+        // EMI's greys, half as light with Dark Mode Everywhere.
+        box.fill(0, 0, w, h, "#636363");
+        for (const [bx, by, bw, bh, colour] of [[0, 0, w, 1, "#7f7f7f"], [0, 0, 1, h, "#7f7f7f"], [0, h - 1, w, 1, "#2a2a2a"], [w - 1, 0, 1, h, "#2a2a2a"]]) { box.fill(bx, by, bw, bh, colour); }
         // Monifactory's own machines have a model only in Greg Pictures.
         const icon = await assets.model(kinds[r.type].icon.replace(/^(?!.*:)/, "minecraft:").replace(":", ":item/")) ? kinds[r.type].icon : "gtceu:lv_machine_hull";
         await box.at(PAD, 3).item(icon, 0, 0, 1, 10);

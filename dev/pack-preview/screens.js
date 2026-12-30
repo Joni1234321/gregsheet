@@ -5,14 +5,36 @@ import { icon, player, coloured } from "./world.js";
 export const machines = await (await fetch("machines.json")).json();
 
 const COLOURS = { 0: "#000000", 1: "#0000aa", 2: "#00aa00", 3: "#00aaaa", 4: "#aa0000", 5: "#aa00aa", 6: "#ffaa00", 7: "#aaaaaa", 8: "#555555", 9: "#5555ff", a: "#55ff55", b: "#55ffff", c: "#ff5555", d: "#ff55ff", e: "#ffff55", f: "#ffffff" };
-const GREY = "#404040";
+/** Titles, which are dark grey without Dark Mode Everywhere. */
+const LABEL = "#ffffff";
+const dimmed = new WeakMap();
+
+/**
+ * A picture of a window as Monifactory's Dark Mode Everywhere shows it at its setting Toasted Light, which the user plays with: greys half as bright, strong
+ * colours nearly as they are (its dark_position_tex.fsh). Items, fluids and text stay as they are.
+ */
+function toasted(image) {
+    if (dimmed.get(image)?.version === image.version) { return dimmed.get(image).picture; }
+    const { data } = image.data;
+    const pixels = new ImageData(new Uint8ClampedArray(data), image.width, image.height);
+    for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255];
+        const grey = 0.299 * r + 0.587 * g + 0.114 * b;
+        const by = 2 - Math.hypot(Math.abs(r - grey) ** 0.701, Math.abs(g - grey) ** 0.413, Math.abs(b - grey) ** 0.886) ** 0.35;
+        for (let k = 0; k < 3; k++) { pixels.data[i + k] = data[i + k] / by; }
+    }
+    const picture = new OffscreenCanvas(image.width, image.height);
+    picture.getContext("2d").putImageData(pixels, 0, 0);
+    dimmed.set(image, { version: image.version, picture });
+    return picture;
+}
 
 /** Draws on one canvas in GUI pixels, each of them scale screen pixels wide. */
 export class Gui {
-    /** moving takes the pictures that change with time. */
-    constructor(context, assets, painter, scale, x, y, moving = new Set()) { Object.assign(this, { context, assets, painter, scale, x, y, moving }); }
+    /** moving takes the pictures that change with time; look gives a window's picture as the game shows it. */
+    constructor(context, assets, painter, scale, x, y, moving = new Set(), look = toasted) { Object.assign(this, { context, assets, painter, scale, x, y, moving, look }); }
 
-    at(x, y) { return new Gui(this.context, this.assets, this.painter, this.scale, this.x + x, this.y + y, this.moving); }
+    at(x, y) { return new Gui(this.context, this.assets, this.painter, this.scale, this.x + x, this.y + y, this.moving, this.look); }
 
     fill(x, y, w, h, colour) {
         const s = this.scale;
@@ -28,20 +50,20 @@ export class Gui {
 
     /** A piece of a 256 x 256 sheet, as Minecraft cuts its screens. */
     async sheet(name, u, v, w, h, x, y) {
-        const { picture } = await this.assets.image(name);
+        const picture = this.look(await this.assets.image(name));
         const [a, b] = [picture.width / 256, picture.height / 256];
         this.paint(picture, u * a, v * b, w * a, h * b, x, y, w, h);
     }
 
     /** A picture, or the part of it from (u0, v0) to (u1, v1) counted 0 to 1. */
     async image(name, x, y, w, h, [u0, v0, u1, v1] = [0, 0, 1, 1]) {
-        const { picture } = await this.assets.image(name);
+        const picture = this.look(await this.assets.image(name));
         this.paint(picture, u0 * picture.width, v0 * picture.height, (u1 - u0) * picture.width, (v1 - v0) * picture.height, x, y, w, h);
     }
 
     /** A stretched picture whose border keeps its width. size is how big the picture counts as, whatever its resolution. */
     async frame(name, x, y, w, h, size = 16, border = 4) {
-        const { picture } = await this.assets.image(name);
+        const picture = this.look(await this.assets.image(name));
         const [a, b] = [picture.width / size, picture.height / size];
         const cuts = (length, at) => [[0, border, at, border], [border, size - 2 * border, at + border, length - 2 * border], [size - border, border, at + length - border, border]];
         for (const [u, uw, dx, dw] of cuts(w, x)) { for (const [v, vh, dy, dh] of cuts(h, y)) { this.paint(picture, u * a, v * b, uw * a, vh * b, dx, dy, dw, dh); } }
@@ -91,7 +113,7 @@ export class Gui {
         return [...text.replace(/§./g, "")].reduce((sum, c) => sum + (widths[c.charCodeAt(0)] ?? 6), 0);
     }
 
-    async text(text, x, y, colour = GREY, shadow = false) {
+    async text(text, x, y, colour = LABEL, shadow = false) {
         if (shadow) { await this.text(text.replace(/§./g, ""), x + 1, y + 1, "#" + [1, 3, 5].map((i) => (parseInt(colour.slice(i, i + 2), 16) >> 2).toString(16).padStart(2, "0")).join("")); }
         const { image, cell, widths, sheets } = await this.glyphs();
         for (let i = 0, now = colour; i < text.length; i++) {
@@ -227,8 +249,9 @@ const gt = (name) => "gtceu:gui/" + name;
 
 /** The panel in the metal of the machine's tier, where the pack has one: twice as sharp as the screen, a rim of 5 pixels around a middle of 40 that repeats. */
 async function panel(gui, tier, w, h) {
-    const { picture, missing } = await gui.assets.image(gt("base/tier_" + tier));
-    if (missing) { return gui.frame(gt("base/background"), 0, 0, w, h); }
+    const image = await gui.assets.image(gt("base/tier_" + tier));
+    const picture = gui.look(image);
+    if (image.missing) { return gui.frame(gt("base/background"), 0, 0, w, h); }
     const parts = (size) => [[0, 5, 0], ...Array.from({ length: Math.ceil((size - 10) / 40) }, (_, i) => [5 + i * 40, Math.min(40, size - 10 - i * 40), 5]), [size - 5, 5, 45]];
     for (const [x, wide, u] of parts(2 * w)) { for (const [y, high, v] of parts(2 * h)) { gui.paint(picture, u, v, wide, high, x / 2, y / 2, wide / 2, high / 2); } }
 }
@@ -246,7 +269,7 @@ const inside = (assets, id) => assets.keep("inside " + id, async () => {
     return null;
 });
 
-/** The machine's inside as its progress bar: dark, and at work up to where the recipe is. */
+/** The machine's inside as its progress bar: dark, and at work up to where the recipe is. Dark Mode Everywhere leaves it alone. */
 function insideBar(gui, [rest, work], fill, x, y, w, h, done) {
     const draw = (picture, [u0, v0, u1, v1]) => gui.paint(picture, 12 + 40 * u0, 12 + 40 * v0, 40 * (u1 - u0), 40 * (v1 - v0), x + w * u0, y + h * v0, w * (u1 - u0), h * (v1 - v0));
     for (const image of rest) { draw(coloured(image.picture, "#808080"), [0, 0, 1, 1]); }
@@ -333,7 +356,7 @@ async function machineWindow(gui, id, tier, page, buttons, drawPage) {
     }
     await drawPage(gui.at(Math.floor((w - page.w) / 2), Math.floor((upper - page.h) / 2)));
     const x = Math.floor((w - 172) / 2) + 5;
-    for (let i = 0; i < 36; i++) { await gui.image(gt("base/slot"), x + i % 9 * 18, upper + 5 + (i < 27 ? Math.floor(i / 9) * 18 : 58), 18, 18); }
+    for (let i = 0; i < 36; i++) { await gui.image("ldlib:gui/slot", x + i % 9 * 18, upper + 5 + (i < 27 ? Math.floor(i / 9) * 18 : 58), 18, 18); }
     await items(gui, BAG, x + 1, upper + 6);
     await items(gui, HOTBAR, x + 1, upper + 64);
     return { w, h };
@@ -513,7 +536,7 @@ export async function drawItem(context, sides, painter, id, width, height) {
 export async function drawHotbar(context, assets, painter, width, height, scale) {
     const s = scale || autoScale(width, height);
     context.imageSmoothingEnabled = false;
-    const gui = new Gui(context, assets, painter, s, 0, 0);
+    const gui = new Gui(context, assets, painter, s, 0, 0, new Set(), (image) => image.picture);
     const [w, h] = [Math.floor(width / s), Math.floor(height / s)];
     const middle = Math.floor(w / 2);
     await gui.sheet("gui/widgets", 0, 0, 182, 22, middle - 91, h - 22);
