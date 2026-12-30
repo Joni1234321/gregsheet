@@ -358,13 +358,7 @@ class CompatGregtechWatch<T : Any>(val first: T, val ask: (MetaMachine) -> T?) {
     val added = ConcurrentHashMap.newKeySet<GlobalPos>()
 
     /** For the block that is being drawn. Null also in a preview, whose level is not the player's. */
-    fun at(data: ModelData): T? {
-        val game = Minecraft.getInstance()
-        val level = data.get(CompatGregtechPipes.LEVEL)
-        if (!game.hasSingleplayerServer() || level is Level && level !== game.level) return null
-        val at = GlobalPos.of(game.level?.dimension() ?: return null, data.get(CompatGregtechPipes.POS)?.immutable() ?: return null)
-        return answers.getOrPut(at) { first.also { added.add(at) } }
-    }
+    fun at(data: ModelData): T? = place(data)?.let { at -> answers.getOrPut(at) { first.also { added.add(at) } } }
 
     fun tick(server: MinecraftServer) {
         for ((at, old) in answers) {
@@ -382,6 +376,14 @@ class CompatGregtechWatch<T : Any>(val first: T, val ask: (MetaMachine) -> T?) {
     }
 
     companion object {
+        /** Where the block that is being drawn stands. Null where the server cannot be asked. */
+        fun place(data: ModelData): GlobalPos? {
+            val game = Minecraft.getInstance()
+            val level = data.get(CompatGregtechPipes.LEVEL)
+            if (!game.hasSingleplayerServer() || level is Level && level !== game.level) return null
+            return GlobalPos.of(game.level?.dimension() ?: return null, data.get(CompatGregtechPipes.POS)?.immutable() ?: return null)
+        }
+
         /** By slot: NONE, 0 for an empty battery, or 1 to 4 for each quarter it holds. No slots until the first look. */
         val batteries = CompatGregtechWatch(listOf<Int>()) { buffer ->
             (buffer as? BatteryBufferMachine)?.let { List(it.inventorySize) { slot -> CompatGregtechBatteries.level(it.batteryInventory.getStackInSlot(slot)) } }
@@ -425,6 +427,7 @@ object CompatGregtechBatteries {
 
     /** `MixinBatteryBuffers` calls it with the faces of every machine. */
     fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        CompatGregtechGenerators.draw(faces, data)
         CompatGregtechFull.draw(faces, data)
         CompatGregtechDrums.draw(faces, data)
         if (faces.none { it.sprite.contents().name().path.startsWith(PICTURE) }) return
@@ -487,8 +490,53 @@ object CompatGregtechFull {
         faces.replaceAll { face ->
             val name = face.sprite.contents().name()
             val (window, glow) = IDLE.matchEntire(name.path)?.destructured ?: return@replaceAll face
-            val sign = CompatGregtechPipes.blockPicture("${name.namespace}:${window}_full$glow") ?: return@replaceAll face
-            CompatGregtechBatteries.part(face, sign, 0, 0, 64, 64).also { if (glow.isNotEmpty()) { QuadTransformers.settingEmissivity(LIGHT).processInPlace(it) } }
+            // A single generator throws away everything but its power, so only that can be too much.
+            val why = if (window.startsWith("block/generators/")) "waiting" else "full"
+            show(face, "${name.namespace}:${window}_$why$glow")
+        }
+    }
+
+    /** This face with another picture, which shines when it is a glowing one; the same face when the pack has no such picture. */
+    fun show(face: BakedQuad, picture: String): BakedQuad {
+        val shown = CompatGregtechPipes.blockPicture(picture) ?: return face
+        return CompatGregtechBatteries.part(face, shown, 0, 0, 64, 64)
+            .also { if (picture.endsWith("_emissive")) { QuadTransformers.settingEmissivity(LIGHT).processInPlace(it) } }
+    }
+}
+
+/**
+ * A generator stops whenever its own store is full and goes on as soon as a little of its power is taken, up to ten times a second, and each stop has a picture
+ * of its own: the battery, the machine at rest, or boxes. So one that made power a moment ago looks as if it still runs, unless it is switched off.
+ */
+object CompatGregtechGenerators {
+    val STOPPED = Regex("(block/(?:generators|multiblock/generator)/.+/overlay_(?:front|side|top))(_active|_waiting|)(_emissive)?")
+    /** The fans on the roof of the higher tiers. */
+    val ROOF = Regex("(block/casings/voltage/[a-z]+/top_machine)()()")
+    /** How long it still looks as if it runs, in ticks. */
+    const val AFTER = 60
+    /** The server's tick in which each that is drawn last made power. */
+    val ran = ConcurrentHashMap<GlobalPos, Int>()
+
+    fun draw(faces: MutableList<BakedQuad>, data: ModelData) {
+        if (faces.none { STOPPED.matches(it.sprite.contents().name().path) }) return
+        val now = Minecraft.getInstance().singleplayerServer?.tickCount ?: return
+        if (now - ran.getOrPut(CompatGregtechWatch.place(data) ?: return) { now - AFTER - 1 } >= AFTER) return
+        faces.replaceAll { face ->
+            val name = face.sprite.contents().name()
+            val (window, state, glow) = (STOPPED.matchEntire(name.path) ?: ROOF.matchEntire(name.path))?.destructured ?: return@replaceAll face
+            if (state == "_active") face else CompatGregtechFull.show(face, "${name.namespace}:${window}_active$glow")
+        }
+    }
+
+    fun tick(server: MinecraftServer) {
+        for ((at, last) in ran) {
+            val level = server.getLevel(at.dimension())?.takeIf { it.isLoaded(at.pos()) } ?: continue
+            val logic = ((level.getBlockEntity(at.pos()) as? IMachineBlockEntity)?.metaMachine as? IRecipeLogicMachine)?.recipeLogic
+            when {
+                logic == null -> ran.remove(at)
+                logic.isWorking -> ran[at] = server.tickCount
+                server.tickCount - last == AFTER -> CompatGregtechMultiblocks.Assembled.redraw(setOf(at.pos()))
+            }
         }
     }
 }
