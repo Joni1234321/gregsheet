@@ -188,6 +188,14 @@ function cube(b, x, y, z, controller, block, casing, parts) {
     b.assemble([x - 1, y, z - 2], [x + 1, y + 2, z]);
 }
 
+/** Two rows of coils between a front and a back of casings, which are the ULV Machine Casing. */
+function pyrolyseOven(b, x, y, z) {
+    const part = (id) => `gtceu:${id}[facing=south,is_formed=true,casing=gtceu:block/casings/voltage/ulv/side]`;
+    b.fill([x - 1, y, z - 3], [x + 1, y + 2, z], "gtceu:ulv_machine_casing").fill([x - 1, y, z - 2], [x + 1, y + 2, z - 1], "gtceu:cupronickel_coil_block").fill([x, y + 1, z - 2], [x, y + 1, z - 1], null);
+    b.row(x - 1, y, z, [part("lv_input_bus"), "gtceu:ulv_machine_casing", part("lv_output_bus")]).put(x, y + 1, z, front("pyrolyse_oven", ",is_formed=true"));
+    b.row(x - 1, y + 2, z, [part("lv_input_hatch"), part("maintenance_hatch"), part("lv_output_hatch")]).assemble([x - 1, y, z - 3], [x + 1, y + 2, z]);
+}
+
 const SCENES = {
     outside: {
         name: "Outside", target: [7.5, 2.2, 7.5], distance: 19, yaw: 28, pitch: 24,
@@ -238,7 +246,7 @@ const SCENES = {
         }
     },
     multiblocks: {
-        name: "Multiblocks", target: [7, 2.6, 6], distance: 22, yaw: 14, pitch: 24,
+        name: "Multiblocks", target: [9, 2.6, 6], distance: 25, yaw: 14, pitch: 24,
         make: (b) => {
             const own = (id) => `${id.includes(":") ? id : "gtceu:" + id}[facing=south,is_formed=true]`;
             const rows = [
@@ -248,11 +256,12 @@ const SCENES = {
                 ["simulation_supercomputer", "omnic_synthesizer", "naquadah_reactor", "helical_fusion_reactor", "antimatter_manipulator", "atmospheric_accumulator", "dimensional_superassembler", "quintessence_infuser", "rock_cycle_simulator", "loot_superfabricator", "monilabs:sculk_vat", "monilabs:prismatic_crucible", "monilabs:basic_microverse_projector", "monilabs:hyperbolic_microverse_projector"]
             ];
             rows.forEach((ids, z) => b.fill([0, 0, z], [13, 6 - z, z], "gtceu:light_concrete").row(0, 7 - z, z, ids.map(own)));
-            b.fill([0, 0, 4], [14, 0, 10], "gtceu:light_concrete");
+            b.fill([0, 0, 4], [18, 0, 10], "gtceu:light_concrete");
             blastFurnace(b, 1, 1, 9, "kanthal");
             cube(b, 5, 1, 9, "vacuum_freezer", "frostproof_machine_casing", "frost_proof", ["mv_input_hatch", "mv_energy_input_hatch", "mv_output_hatch"]);
             cube(b, 9, 1, 9, "large_chemical_reactor", "inert_machine_casing", "inert_ptfe", ["mv_input_bus", "maintenance_hatch", "mv_output_hatch"]);
             cube(b, 13, 1, 9, "implosion_compressor", "solid_machine_casing", "solid_steel", ["lv_input_bus", "lv_energy_input_hatch", "lv_output_bus"]);
+            pyrolyseOven(b, 17, 1, 9);
         }
     },
     pipes: {

@@ -49,6 +49,7 @@ How the user's own resource pack works now and why. `CLAUDE.md` has the rules fo
 - Gearboxes, pipes, fireboxes and turbines show a painted inside, more of it at every step (`STEPS`), and each firebox has a fire of its own, where GregTech has one for all.
 - Coils keep one tube, get more clamps, and carry the edge on as posts at the corners of the multiblock, with the tube running behind them: the user found more tubes or pipes in one block weird.
 - Fusion casings follow GregTech's own look (`fusion()`): a pale woven sheet in a wide frame, with a knob of four parts where four casings meet, and at work light from the middle of each knob along the seams to the next (`seams()`); the user liked that far more than a round lamp on every block.
+- The ULV machine casing is the wall of the Pyrolyse Oven, so it has a joined picture too (`scrap()`): plates of different sizes riveted together, in a heavy brown edge with steel corners. The user picked it over flat sheets in a thin edge and an iron edge with copper corners. ULV hulls and loose ULV buses and hatches use the same picture. The machine casings of other tiers are in no multiblock and have none.
 - Firebricks, coke oven bricks and the plascrete of a cleanroom stay calm.
 
 ## Pipes, cables and wires

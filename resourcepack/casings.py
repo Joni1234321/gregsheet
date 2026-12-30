@@ -103,6 +103,17 @@ STEPS=dict(gear=('gearbox/machine_casing_gearbox','bronze steel stainless_steel 
 def solid(c,n,on=ALL):
     """A plain casing of tier n. Bronze ones are bricks."""
     i=skin(c,.24,.05,on); metal(i,n,on); return frame(i,rim(c),n,on)
+def scrap(on):
+    """The ULV machine casing, of which a Pyrolyse Oven is built: plates of different sizes riveted together, a small one rustier, in an edge of the same brown with steel corners and straps. The user picked it over flat sheets in a thin edge and over an iron edge with copper corners."""
+    c=TIER['ULV']; i=skin(c,.24,.05,on); free=lambda x,y,e: side(x,y,on)[0]>e
+    for x0,y0,x1,y1,f in ((0,0,20,14,.05),(20,0,32,20,-.12),(0,14,20,32,-.05),(20,20,32,32,0)):
+        for x,y in ROOM:
+            if not (x0<=x<x1 and y0<=y<y1 and free(x,y,EDGE[0])): continue
+            if f==0: i.putpixel((x,y),(120,78,56,255))
+            tone(i,x,y,-.34 if x==x1-1 or y==y1-1 else f+.17 if x==x0 or y==y0 else f)
+    for x,y in ((2,2),(16,2),(2,10),(16,10),(22,2),(28,16),(2,17),(16,28),(22,22),(28,28)):
+        if free(x,y,EDGE[0]+1) and free(x+1,y+1,EDGE[0]+1): tone(i,x,y,.42); tone(i,x+1,y+1,-.3)
+    return frame(i,(lit(c,-.2),(150,148,146)),0,on)
 def view(draw,run):
     """What is inside a casing, 64 x 64, through a hole larger than that of a machine: it uses the same tools, so their edges move for a moment."""
     old=[getattr(insides,k) for k in ('X0','Y0','X1','Y1','x0','y0','x1','y1','REST')]; new=(12,12,51,51,18,18,45,45,False)
@@ -443,6 +454,7 @@ def plain(p):
             if m[1]=='steam/': p.put(n,wall(c,'b',inner))
             else: p.casing(n,lambda on:[solid(c,SOLID[m[2]],on) if m[2] in SOLID else wall(c,WALL[m[2]],inner,on=on)])
         if (m:=re.fullmatch(r'(casings/coils/machine_coil_(\w+?))(_bloom)?',n)) and p.has(m[1]): heating(p,n,COILS[m[2]],m[2],m[3])
+    for s in ('side','top','bottom'): p.casing('casings/voltage/ulv/'+s,lambda on:[scrap(on)])
     for q in ('','_bloom'): heating(p,'kubejs:block/coil/omnic_matrix/coil'+q,[COILS[k] for k in ('tritanium','kanthal','hssg','rtm_alloy')],'omnic',q)
     for m in ('bronze','steel'):
         f=f'casings/steam/bricked_{m}/'; b=wall(p.colour('casings/solid/machine_coke_bricks'),'n',DARK); c=p.colour(f'casings/steam/{m}/side')
