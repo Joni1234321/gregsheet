@@ -170,7 +170,7 @@ class ClientCheck(val name: String, val out: Path) {
         }
     }
 
-    /** Four Electric Blast Furnaces in two rows back to back: their layers, the blocks the Parts List then counts, and the same blocks in a task. */
+    /** Four Electric Blast Furnaces sharing walls: their layers and 3D picture, the blocks the Parts List then counts, and the same in a task and on the game screen. */
     fun walls() = onPage({ searchDialog.show("ebf") }) {
         onGame { openFirst() }
         val dialog = get { dialogs.machineConfigDialog!! }
@@ -182,6 +182,12 @@ class ClientCheck(val name: String, val out: Path) {
             dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
             dialog.changed()
         }
+        expect("Assembled in 3D, two rows", get { dialog.structureView.picture?.assembled?.size }, 4)
+        shot("one-row") {
+            node.walls = Walls.ONE_ROW
+            dialog.changed()
+        }
+        expect("Assembled in 3D, one row", get { dialog.structureView.picture?.assembled?.size }, 4)
         fun counted(walls: Walls?) = get {
             node.walls = walls
             val all = CoreCatalogParts.calculateBOM(g, OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM).aggregatedItems
@@ -198,6 +204,16 @@ class ClientCheck(val name: String, val out: Path) {
                 dialogs.tasksDialog!!.tab = ClientDialogTasks.Companion.Tab.BLOCKS
                 CoreTasks.tickBlock(CoreTasks.tasks.last(), CoreTasks.blocks(CoreTasks.tasks.last()).first())
             }
+            shot("game", 1500) { Minecraft.getInstance().setScreen(null) }
+            fun rows() = ClientPinned.lists.flatMap { it.rows }.filter { row -> row.task?.things.orEmpty().any { node.id in it.nodeIds } }
+            expect("On the game screen: furnaces, coils and hatches", get { rows().run { "${first().text}, ${sumOf { it.left }}" } }, "4× ${node.machineDisplayName}, 76")
+            val coils = get {
+                ClientPinned.hovered = rows()[1]
+                ClientPinned.click()
+                rows().sumOf { it.left }
+            }
+            expect("Without the coils, clicked", coils, 34)
+            say("The list takes ${get { System.nanoTime().let { ClientPinned.refresh(); (System.nanoTime() - it) / 1000 } }} us, once a second")
         } finally {
             onGame {
                 CoreTasks.tasks.filter { t -> t.things.any { node.id in it.nodeIds } }.forEach(CoreTasks::delete)

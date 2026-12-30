@@ -183,13 +183,14 @@ object ClientDialogMachineViews {
         val scroll = ClientDialog.Scroll()
         /** The letter under the mouse last frame, or null. */
         var lit: Char? = null
-        /** The machine in 3D, made once for each machine shown ([modelOf]); null when there is none. */
+        /** The machine in 3D, or all of them with shared walls ([picture]), made once for each machine or build shown ([modelOf]); null when there is none. */
         var model: CompatGregtechMultiblocks.Model? = null
-        var modelOf: ResourceLocation? = null
+        var picture: CompatGregtechWalls.Picture? = null
+        var modelOf: Any? = null
         /** Whether the mouse holds the model, to turn it. */
         var held = OFF
         /** The card's machines with shared walls, for each way to share them, and what that was worked out from. */
-        var joined = mapOf<Walls, CompatGregtechMultiblocks.SharedWalls.Joined>()
+        var joined = mapOf<Walls, CompatGregtechWalls.Joined>()
         var joinedOf = listOf<Any?>()
 
         /** Separate, One Row, Two Rows, and what the one under the mouse, or else the picked one, saves and asks for. */
@@ -209,7 +210,8 @@ object ClientDialogMachineViews {
             }
             val all = joined[told] ?: return
             cx = k.text(tr("structure.walls_save", all.saves), cx + 6, y + 4, Theme.POWER) + 12
-            if (all.double > 0) k.text(k.fit(tr("structure.walls_double", all.double), x + w - cx), cx, y + 4, Theme.CAUTION)
+            val double = all.hatches.double.values.sum()
+            if (double > 0) k.text(k.fit(tr("structure.walls_double", double), x + w - cx), cx, y + 4, Theme.CAUTION)
         }
 
         fun draw(k: Kit, node: CoreModelNode, b: Box) {
@@ -218,7 +220,7 @@ object ClientDialogMachineViews {
             val from = listOf(node.machineIcon, count, node.addons.map { it.id }, CoreCatalogParts.Structures.STRUCTURES.size)
             if (from != joinedOf) {
                 joinedOf = from
-                joined = CompatGregtechMultiblocks.SharedWalls.choices(node, count)
+                joined = CompatGregtechWalls.choices(node, count)
             }
             if (joined.isNotEmpty()) drawWalls(k, node, b.x, b.y, b.width)
             val plan = joined[node.walls]?.plan ?: single
@@ -293,10 +295,19 @@ object ClientDialogMachineViews {
             val x = f.x + f.w + 8
             val size = Math.min(MODEL_SIZE, dialog.parent.width - 8 - x)
             if (size < MODEL_MIN) return null
-            if (modelOf != machine) {
+            val all = joined[dialog.node!!.walls]
+            if (modelOf != (all ?: machine)) {
+                val before = model
                 closeModel()
-                modelOf = machine
-                model = CompatGregtechMultiblocks.Model.of(machine, plan)
+                modelOf = all ?: machine
+                // GregTech's preview may lack this size of it: then one machine is shown
+                picture = all?.let { attempt { CompatGregtechWalls.Picture(it) } }
+                model = picture?.model ?: CompatGregtechMultiblocks.Model.of(machine, plan)
+                if (before != null) model?.run {
+                    turn = before.turn
+                    tilt = before.tilt
+                    zoom = before.zoom
+                }
             }
             val shown = model ?: return null
             k.panel(x, f.y, size, size + 12)
@@ -319,7 +330,8 @@ object ClientDialogMachineViews {
         }
 
         fun closeModel() {
-            model?.close()
+            picture?.close() ?: model?.close()
+            picture = null
             model = null
             modelOf = null
         }

@@ -390,8 +390,8 @@ object CoreTasks {
     }
 
     // ---------------------------------------------------------------- the blocks of a task's multiblocks
-    /** Every block its multiblocks are made of, shared walls counted once, with the lowest buses and hatches that fit, as on the Parts tab. */
-    fun blocks(task: Task) = CoreCatalogParts.Summary.merge(task.things.filter { gone(it) == null }.map { thing ->
+    /** Every block its multiblocks (those among [things]) are made of, shared walls counted once, with the lowest buses and hatches that fit, as on the Parts tab. */
+    fun blocks(task: Task, things: List<Thing> = task.things) = CoreCatalogParts.Summary.merge(things.filter { gone(it) == null }.map { thing ->
         val graph = CoreStorage.PageRegistry.resolvePage(thing.pageId)!!.graph
         CoreCatalogParts.calculateBOM(thing.nodeIds.mapNotNull(graph::findNodeById), OFF, CoreCatalogParts.HatchTierMode.AUTO_MINIMUM) {
             it.machineDisplayName == thing.machine && (it.isMultiblock || CoreCatalogMultiblocks.isMultiblock(it.machineIcon))
@@ -404,6 +404,13 @@ object CoreTasks {
     fun tickBlock(task: Task, block: BOMItemEntry) {
         val id = block.itemId.toString()
         task.ready = task.ready.orEmpty().let { if (isReady(task, block)) it - id else it + (id to block.totalAmount) }
+    }
+
+    /** The blocks still to get and how many: none for machines that are built, and no controllers, since those are its machines. */
+    fun missing(task: Task): List<Pair<BOMItemEntry, Int>> {
+        val open = blocks(task, task.things.filter { it.ticked == OFF }).associate { it.itemId to it.totalAmount }
+        return blocks(task).filter { it.category != CoreCatalogParts.Category.CONTROLLER }
+            .map { it to Math.min(it.totalAmount - ready(task, it), open[it.itemId] ?: 0) }.filter { it.second > 0 }
     }
 
     // ---------------------------------------------------------------- tasks of a page, on the game screen, and placed machines
