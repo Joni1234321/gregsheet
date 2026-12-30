@@ -56,14 +56,14 @@ object CompatGregtechScenes {
     }
 
     /** Another world has other machines at the same places. */
-    fun forget() { for (all in listOf(Substation.charge, Cleanroom.clean, Turbine.left)) { all.known.clear(); all.asked.clear() } }
+    fun forget() { for (all in listOf(Substation.charge, Cleanroom.clean, Turbine.left, CompatGregtechStructure.found)) { all.known.clear(); all.asked.clear() } }
 
     /** What only the machine on the server knows, asked again once a second; null until the first answer. */
-    class Asked(val answer: (MetaMachine) -> Float?) {
-        val known = ConcurrentHashMap<GlobalPos, Float>()
+    class Asked<T : Any>(val answer: (MetaMachine) -> T?) {
+        val known = ConcurrentHashMap<GlobalPos, T>()
         val asked = ConcurrentHashMap<GlobalPos, Long>()
 
-        fun of(at: GlobalPos): Float? {
+        fun of(at: GlobalPos): T? {
             val now = Util.getMillis()
             if (now - (asked[at] ?: 0) > 1000) Minecraft.getInstance().singleplayerServer?.let { server ->
                 asked[at] = now

@@ -148,7 +148,11 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             }
         }
 
-        @SubscribeEvent @JvmStatic fun onDrawWorld(event: RenderLevelStageEvent) { if (ModCompat.isGTLoaded()) CompatGregtechScenes.draw(event) }
+        @SubscribeEvent @JvmStatic fun onDrawWorld(event: RenderLevelStageEvent) {
+            if (!ModCompat.isGTLoaded()) return
+            CompatGregtechScenes.draw(event)
+            CompatGregtechStructure.drawLights(event)
+        }
 
         fun openBoardLater() {
             Minecraft.getInstance().tell {
@@ -211,6 +215,7 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
             CompatGregtechWatch.all.forEach { it.answers.clear() }
             CompatGregtechGenerators.ran.clear()
             CompatGregtechScenes.forget()
+            CompatGregtechStructure.shown = null
         }
 
         @SubscribeEvent @JvmStatic
@@ -237,7 +242,10 @@ class GregsheetMod(context: FMLJavaModLoadingContext) {
         @SubscribeEvent @JvmStatic
         fun onScreenOpening(event: ScreenEvent.Opening) {
             Compat.NotEnoughCrashes.onScreenOpening(event.newScreen)
-            if (ModCompat.isGTLoaded()) { CompatGregtechGui.Windows.paint(event.newScreen) }
+            if (ModCompat.isGTLoaded()) {
+                CompatGregtechGui.Windows.paint(event.newScreen)
+                CompatGregtechStructure.signUp()
+            }
             ClientFormulas.InInventories.signUp()
             ClientRenderTooltips.Cables.signUp()
             ClientRenderTooltips.Names.signUp()

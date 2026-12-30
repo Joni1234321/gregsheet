@@ -62,7 +62,7 @@ class ClientCheck(val name: String, val out: Path) {
     val checks: List<KFunction0<Unit>> get() = listOf(::screenshot, ::shared, ::module, ::modulemain, ::inputrate, ::fuels, ::moduleInside, ::moduleNested, ::wires, ::power, ::notes,
         ::noteFolders, ::chart, ::reasons, ::buildTier, ::drag, ::routing, ::tasks, ::typing, ::backups, ::tiles, ::formulas, ::icons, ::nonrecipe, ::details, ::slow, ::export, ::gregtech,
         ::recipes, ::search, ::families, ::generic, ::products, ::multiblock, ::oreRoutes, ::powerOptions, ::veins,
-        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables, ::windows)
+        ::templates, ::pins, ::push, ::crash, ::water, ::molecules, ::cost, ::overlap, ::orePage, ::settings, ::cables, ::windows, ::structure)
 
     fun run(): String {
         val check = checks.firstOrNull { lower(it.name) == name } ?: return "FAILED: no check called '$name'. Checks: ${checks.joinToString { lower(it.name) }}"
@@ -138,6 +138,36 @@ class ClientCheck(val name: String, val out: Path) {
         say("Recipes with GregTech's own bar: ${get { CompatGregtechGui.Windows.plain() }}")
         CompatGregtechWatch.room.answers.let { all -> say("${all.size} idle machines, no room for what they make: ${all.filterValues { it == OFF }.keys.joinToString { it.pos().toShortString() }}") }
         say("drums: " + CompatGregtechWatch.drums.answers.entries.joinToString { (at, held) -> "${at.pos().toShortString()} ${keyOf(held.fluid)} ${held.height}" })
+    }
+
+    /** Why multiblocks are not assembled, on the assembled ones of the world, which stay as they are: nothing is wrong with them, and one block is when it is taken as air or stone. */
+    fun structure() {
+        val mc = Minecraft.getInstance()
+        val part = CompatGregtechStructure
+        fun List<CompatGregtechStructure.Problem>.told() = joinToString { "${it.kind} ${it.name} at ${it.at?.toShortString()}" }
+        val trials = CompatGregtechMultiblocks.Assembled.blocks.keys.toList().mapNotNull { at -> part.trial(at)?.let { at to it } }
+        expect("problems of the ${trials.size} assembled ones", trials.filter { it.second.whole.problems.isNotEmpty() }.joinToString { (_, t) -> "${t.name}: ${t.whole.problems.told()}" }, "")
+        for ((_, t) in trials.distinctBy { it.second.name }) {
+            val place = t.place ?: continue
+            for ((found, kind) in listOf(t.air to CompatGregtechStructure.Kind.MISSING, t.stone to CompatGregtechStructure.Kind.WRONG)) {
+                val one = found!!.problems.singleOrNull()
+                expect("${t.name}, ${found.problems.take(3).told()}", "${one?.kind} ${one?.at} ${found.left}", "$kind $place 1")
+            }
+        }
+        trials.maxByOrNull { it.second.millis }?.let { (_, t) -> say("slowest: ${t.name}, ${t.millis} ms") }
+        val (at, near) = trials.filter { it.first.dimension() == mc.level!!.dimension() }.minByOrNull { it.first.pos().distSqr(mc.player!!.blockPosition()) } ?: return say("WRONG: no assembled multiblock near the player")
+        val (turn, tilt) = mc.player!!.yRot to mc.player!!.xRot
+        shot("panel", 1500) { part.open(at, near) }
+        shot("lights", 800) {
+            part.show(at)
+            mc.player!!.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(near.many.problems.first { it.at != null }.at!!))
+        }
+        step {
+            part.shown = null
+            part.found.asked.remove(at)
+            mc.player!!.yRot = turn
+            mc.player!!.xRot = tilt
+        }
     }
 
     /** Two cards on top of each other: no picture or formula of the Ore Washer shows through the Assembler over it. */
@@ -2002,7 +2032,7 @@ class ClientCheck(val name: String, val out: Path) {
                 dialog.setSelectedCategory(CoreCatalogAddon.Category.STRUCTURE)
                 val plan = CompatGregtechMultiblocks.Patterns.plan(node.machineIcon)
                 say("Layers: ${plan?.layers?.joinToString(" | ") { it.joinToString("/") }}")
-                for (l in plan?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${dialog.structureView.describe(l).joinToString("; ")}") }
+                for (l in plan?.legend.orEmpty()) { say("  ${l.letter} ${l.role} x${l.count}: ${ClientDialogMachineViews.Structure.describe(l).joinToString("; ")}") }
             }
             expect("Hovering the 3D model lights the letter of the coils", get { dialog.structureView.lit }, "B")
             val open = { name: String ->

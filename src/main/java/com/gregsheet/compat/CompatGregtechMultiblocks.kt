@@ -532,25 +532,7 @@ object CompatGregtechMultiblocks {
                         listOf(Choice(listOf(def.descriptionId?.let { net.minecraft.network.chat.Component.translatable(it).string } ?: controllerId.path), listOf(), 0, 0))))
                     continue
                 }
-                val choices = ArrayList<Choice>()
-                var icon = ItemStack.EMPTY
-                var coil = OFF
-                // The plain blocks (casings) first, then the hatches that may stand in for them
-                for ((sp,
-                    blocks) in (p.common + p.limited).map { it to collectPredicateBlocks(it).distinct() }.filter { it.second.isNotEmpty() }.sortedBy { (_, blocks) -> partAbilitiesOf(blocks[0]).isNotEmpty() }) {
-                    if (blocks.any { it is CoilBlock }) coil = ON
-                    // A hatch predicate lists every tier: the kinds all its blocks share name it
-                    val kinds = blocks.map { partAbilitiesOf(it) }.reduce { a, b -> a.intersect(b).toHashSet() }
-                    if (icon.isEmpty) icon = ItemStack(blocks[0].asItem())
-                    choices.add(Choice(if (kinds.isEmpty()) blocks.map { it.name.string }.distinct() else listOf(), kinds.sorted(), sp.minCount, sp.maxCount))
-                }
-                val role = when {
-                    coil == ON -> Role.COIL
-                    choices.all { it.names.isEmpty() } -> Role.PART
-                    choices.any { it.names.isEmpty() } -> Role.HATCH
-                    else -> Role.CASING
-                }
-                legend.add(Legend(c, counts[c] ?: 0, role, icon, choices))
+                legend.add(legend(c, counts[c] ?: 0, p.common + p.limited))
             }
             if (counts.containsKey('·')) legend.add(Legend('·', counts['·'] ?: 0, Role.AIR, ItemStack.EMPTY, listOf()))
             val grows = when {
@@ -560,6 +542,28 @@ object CompatGregtechMultiblocks {
             }
             val slices = along(2, RelativeDirection.UP, RelativeDirection.FRONT, RelativeDirection.LEFT)
             return Plan(layers, grows, slices.indices.associateWith { times[slices[it]] }.filterValues { it.first != it.last }, legend).also { it.letters = letters }
+        }
+
+        /** What any of these rules allows: the plain blocks (casings) first, then the hatches that may stand in for them. */
+        fun legend(letter: Char, count: Int, rules: List<SimplePredicate>): Legend {
+            val choices = ArrayList<Choice>()
+            var icon = ItemStack.EMPTY
+            var coil = OFF
+            for ((rule, blocks) in rules.map { it to collectPredicateBlocks(it).distinct() }.filter { it.second.isNotEmpty() }
+                .sortedBy { (_, blocks) -> partAbilitiesOf(blocks[0]).isNotEmpty() }) {
+                if (blocks.any { it is CoilBlock }) coil = ON
+                // A hatch predicate lists every tier: the kinds all its blocks share name it
+                val kinds = blocks.map { partAbilitiesOf(it) }.reduce { a, b -> a.intersect(b).toHashSet() }
+                if (icon.isEmpty) icon = ItemStack(blocks[0].asItem())
+                choices.add(Choice(if (kinds.isEmpty()) blocks.map { it.name.string }.distinct() else listOf(), kinds.sorted(), rule.minCount, rule.maxCount))
+            }
+            val role = when {
+                coil == ON -> Role.COIL
+                choices.all { it.names.isEmpty() } -> Role.PART
+                choices.any { it.names.isEmpty() } -> Role.HATCH
+                else -> Role.CASING
+            }
+            return Legend(letter, count, role, icon, choices)
         }
 
         data class PatternScanResult(val allowedAbilities: Set<String>, val candidateBlocks: Set<ResourceLocation>, val maxEnergyHatches: Int,

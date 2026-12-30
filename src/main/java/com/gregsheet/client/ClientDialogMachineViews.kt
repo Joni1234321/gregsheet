@@ -295,39 +295,40 @@ object ClientDialogMachineViews {
             else -> Theme.FAINT
         }
 
-        /** One line per choice: block names, or hatch kinds, with GregTech's limits; the first choice of a coil letter reads "Heating coil". */
-        fun describe(l: CompatGregtechMultiblocks.Patterns.Legend): List<String> {
-            if (l.role == CompatGregtechMultiblocks.Patterns.Role.AIR) return listOf(tr("structure.air"))
-            if (l.role == CompatGregtechMultiblocks.Patterns.Role.CONTROLLER) {
-                return listOf(l.choices.firstOrNull()?.names?.firstOrNull().orEmpty(), tr("structure.controller"))
-            }
-            return l.choices.mapIndexed { i, c ->
-                val what = when {
-                    l.role == CompatGregtechMultiblocks.Patterns.Role.COIL && c.names.size > 1 -> tr("structure.coil")
-                    c.names.isEmpty() -> c.abilities.joinToString(" / ") { ability(it) }
-                    else -> c.names.take(2).joinToString(", ") + if (c.names.size > 2) " +${c.names.size - 2}" else ""
-                }
-                val limit = when {
-                    c.min > 0 && c.min == c.max -> tr("structure.exactly", c.min)
-                    c.min > 0 && c.max > 0 -> tr("structure.range", c.min, c.max)
-                    c.max > 0 -> tr("structure.max", c.max)
-                    c.min > 0 -> tr("structure.at_least", c.min)
-                    else -> ""
-                }
-                (if (i > 0) tr("structure.or") + " " else "") + what + (if (limit.isEmpty()) "" else " ($limit)")
-            }
-        }
-
-        /** "IMPORT_ITEMS" reads "Input bus"; kinds without a name of ours are written out. */
-        fun ability(name: String) = ("gui.gregsheet.structure.ability." + lower(name)).let { key ->
-            if (net.minecraft.client.resources.language.I18n.exists(key)) text(key) else CoreCatalogParts.Structures.formatMachineName(lower(name))
-        }
-
         companion object {
             const val CELL_W = 7
             const val CELL_H = 9
             const val MODEL_SIZE = 240
             const val MODEL_MIN = 80
+
+            /** One line per choice: block names, or hatch kinds, with GregTech's limits; the first choice of a coil letter reads "Heating coil". */
+            fun describe(l: CompatGregtechMultiblocks.Patterns.Legend): List<String> {
+                if (l.role == CompatGregtechMultiblocks.Patterns.Role.AIR) return listOf(tr("structure.air"))
+                if (l.role == CompatGregtechMultiblocks.Patterns.Role.CONTROLLER) {
+                    return listOf(l.choices.firstOrNull()?.names?.firstOrNull().orEmpty(), tr("structure.controller"))
+                }
+                return l.choices.mapIndexed { i, c ->
+                    val limit = when {
+                        c.min > 0 && c.min == c.max -> tr("structure.exactly", c.min)
+                        c.min > 0 && c.max > 0 -> tr("structure.range", c.min, c.max)
+                        c.max > 0 -> tr("structure.max", c.max)
+                        c.min > 0 -> tr("structure.at_least", c.min)
+                        else -> ""
+                    }
+                    (if (i > 0) tr("structure.or") + " " else "") + name(l, c) + (if (limit.isEmpty()) "" else " ($limit)")
+                }
+            }
+
+            fun name(l: CompatGregtechMultiblocks.Patterns.Legend, c: CompatGregtechMultiblocks.Patterns.Choice) = when {
+                l.role == CompatGregtechMultiblocks.Patterns.Role.COIL && c.names.size > 1 -> tr("structure.coil")
+                c.names.isEmpty() -> c.abilities.joinToString(" / ") { ability(it) }
+                else -> c.names.take(2).joinToString(", ") + if (c.names.size > 2) " +${c.names.size - 2}" else ""
+            }
+
+            /** "IMPORT_ITEMS" reads "Input bus"; kinds without a name of ours are written out. */
+            fun ability(name: String) = ("gui.gregsheet.structure.ability." + lower(name)).let { key ->
+                if (net.minecraft.client.resources.language.I18n.exists(key)) text(key) else CoreCatalogParts.Structures.formatMachineName(lower(name))
+            }
         }
     }
 
