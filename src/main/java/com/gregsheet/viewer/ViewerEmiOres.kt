@@ -229,7 +229,8 @@ class ViewerEmiOres(val material: Material) : EmiRecipe {
         init { drawBack(false) }
 
         override fun drawOverlay(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-            if (shouldDrawSlotHighlight(mouseX, mouseY)) { drawSlotHighlight(graphics, bounds) }
+            // Not `bounds`: in here that is SlotWidget's own field, which EMI never fills.
+            if (shouldDrawSlotHighlight(mouseX, mouseY)) { drawSlotHighlight(graphics, getBounds()) }
         }
     }
 
