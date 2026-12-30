@@ -3,7 +3,7 @@ import com.gregsheet.client.ClientGui;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
-/** GregTech's "Producing 1 A @ LV (32 EU/t)" in Jade's box, without the tier when the machine's name above it has the label ({@link MixinJadeName}). */
+/** GregTech's "Using 2 A @ LV (64 EU/t)" in Jade's box, shorter when the machine's name above it has a tier label ({@link MixinJadeName}). */
 @Pseudo
 @Mixin(targets = "com.gregtechceu.gtceu.integration.jade.provider.RecipeLogicProvider", remap = false)
 public abstract class MixinGregtechJade {

@@ -523,11 +523,17 @@ object ClientGui {
                 jadeTier = (running ?: if (shown === name) null else tier(name))?.let(::coloured)
                 return if (running == null) shown else Component.empty().append(Letters.of(running)).append(" ").append(name)
             }
-            /** "Producing 1 A @ LV (32 EU/t)" without "@ LV", when that is the tier in the name. */
+            /** "Using 2 A @ LV (64 EU/t)" without "@ LV" when that is the tier in the name, and "Using 64 EU/t" when the name has another: two LV hatches make MV. */
             fun jadeLine(line: Component) = line.also {
-                for (parts in line.siblings.map { it.siblings }) {
+                for ((i, amps) in line.siblings.withIndex()) {
+                    val parts = amps.siblings
                     val at = parts.indexOfFirst { (it.contents as? TranslatableContents)?.key == "gtceu.jade.at" }
-                    if (at >= 0 && parts[at + 1].string == jadeTier) { parts.subList(at, at + 2).clear() }
+                    when {
+                        at < 0 || jadeTier == null -> {}
+                        parts[at + 1].string == jadeTier -> parts.subList(at, at + 2).clear()
+                        // The last part is " (64 EU/t) ", in white; what stands between its brackets is a text of its own.
+                        else -> line.siblings[i] = ((parts.last().contents as TranslatableContents).args[0] as Component).copy().withStyle(parts.last().style)
+                    }
                 }
             }
 
