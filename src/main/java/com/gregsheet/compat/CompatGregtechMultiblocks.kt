@@ -750,13 +750,12 @@ object CompatGregtechMultiblocks {
 
             fun preview(controllerId: ResourceLocation): PatternPreviewWidget =
                 PatternPreviewWidget.getPatternWidget(CompatGregtechReflection.getMachineDefinition(controllerId) as MultiblockMachineDefinition)
-            fun scene(preview: PatternPreviewWidget) = Reflect.get(preview, "sceneWidget") as SceneWidget
 
             /** Null when GregTech has no preview of it, or there is no world yet (the title screen). The letters are found by the rule GregTech checked each block with. */
             fun of(controllerId: ResourceLocation, plan: Patterns.Plan) = attempt {
                 val preview = preview(controllerId)
                 val rules = Reflect.get(preview.patterns[0], "predicateMap") as? Map<BlockPos, TraceabilityPredicate>
-                Model(scene(preview), rules.orEmpty().mapNotNull { (pos, rule) -> plan.letters[rule]?.let { pos to it } }.toMap())
+                Model(Reflect.get(preview, "sceneWidget") as SceneWidget, rules.orEmpty().mapNotNull { (pos, rule) -> plan.letters[rule]?.let { pos to it } }.toMap())
             }
         }
     }

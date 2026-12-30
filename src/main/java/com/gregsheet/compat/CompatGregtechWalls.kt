@@ -1,6 +1,5 @@
 package com.gregsheet.compat
 import com.gregtechceu.gtceu.api.block.IMachineBlock
-import com.gregtechceu.gtceu.api.gui.widget.PatternPreviewWidget
 import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.*
 import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate
@@ -12,7 +11,9 @@ import com.gregsheet.compat.CompatGregtechMultiblocks.Patterns.Role
 import com.gregsheet.core.*
 import com.gregsheet.core.CoreCatalogParts.Category
 import com.gregsheet.core.CoreCatalogParts.StructurePart
+import com.lowdragmc.lowdraglib.gui.widget.SceneWidget
 import com.lowdragmc.lowdraglib.utils.BlockInfo
+import com.lowdragmc.lowdraglib.utils.TrackedDummyWorld
 import it.unimi.dsi.fastutil.longs.LongSet
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -228,17 +229,15 @@ object CompatGregtechWalls {
         }
     }
 
-    /** All machines in 3D, built in the little world of GregTech's preview, with the coils, buses and hatches of the parts list. */
+    /** All machines in 3D, built in a little world of their own after the one in GregTech's preview, with the coils, buses and hatches of the parts list. */
     class Picture(val all: Joined) {
-        val preview: PatternPreviewWidget = Model.preview(all.machine)
-        val scene = Model.scene(preview)
-        val world = scene.getDummyWorld()
+        val world = TrackedDummyWorld()
         /** Which way the preview's machine looks, and its right for a player before it. */
         lateinit var front: Direction
         lateinit var right: Direction
         /** The preview's machine by the places of [Joined.one]. */
-        val single = preview.patterns.firstNotNullOf(::read)
-        val corner: BlockPos = PatternPreviewWidget.locateNextRegion()
+        val single = Model.preview(all.machine).patterns.firstNotNullOf(::read)
+        val corner = BlockPos(0, 50, 0)
         val blocks = build().mapKeys { (p, _) -> corner.relative(right, p.x).above(p.y).relative(front, p.z) }
         /** The machines GregTech itself calls assembled. */
         val assembled: List<IMultiController>
@@ -250,6 +249,7 @@ object CompatGregtechWalls {
                 it.pattern.checkPatternAt(it.multiblockState, true).also { ok -> if (ok) it.onStructureFormed() }
             }
             val hidden = assembled.mapNotNull { it.multiblockState.matchContext.get<Any?>("renderMask") as? LongSet }
+            val scene = SceneWidget(0, 0, 1, 1, world).useCacheBuffer()
             scene.setRenderedCore(blocks.keys.filter { pos -> hidden.none { it.contains(pos.asLong()) } }, null)
             model = Model(scene, blocks.keys.associateWith { pos ->
                 val d = pos.subtract(corner)
@@ -313,10 +313,5 @@ object CompatGregtechWalls {
         fun property(state: BlockState) = state.properties.firstOrNull { it is DirectionProperty && it.name == "facing" } as DirectionProperty?
         fun facing(state: BlockState) = property(state)?.let { state.getValue(it) }
         fun facing(state: BlockState, to: Direction): BlockState = property(state)?.takeIf { to in it.possibleValues }?.let { state.setValue(it, to) } ?: state
-
-        fun close() {
-            model.close()
-            blocks.keys.forEach { world.removeBlock(it) }
-        }
     }
 }

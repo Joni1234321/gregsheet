@@ -330,7 +330,7 @@ object ClientDialogMachineViews {
         }
 
         fun closeModel() {
-            picture?.close() ?: model?.close()
+            model?.close()
             picture = null
             model = null
             modelOf = null
