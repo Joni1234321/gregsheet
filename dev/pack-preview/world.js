@@ -1,6 +1,6 @@
 // Draws blocks: the scenes of the World tab, and items as they stand in a slot.
 
-import { turn, parseBlock, cuboid, DIRECTIONS } from "./models.js";
+import { turn, parseBlock, cuboid, rgb, DIRECTIONS } from "./models.js";
 import { pipeOf, pipeBlock, pipeIcon } from "./pipes.js";
 
 // ---- Matrices (column by column, as WebGL takes them) ----
@@ -426,16 +426,15 @@ export async function icon(painter, assets, id, size) {
     });
 }
 
-/** A picture multiplied with a colour. */
+/** A picture multiplied with a colour, pixel by pixel as the game does it: the canvas's own "multiply" makes half clear pixels lighter. */
 export function coloured(picture, colour) {
     const canvas = new OffscreenCanvas(picture.width, picture.height);
-    const context = canvas.getContext("2d");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     context.drawImage(picture, 0, 0);
-    context.globalCompositeOperation = "multiply";
-    context.fillStyle = colour;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.globalCompositeOperation = "destination-in";
-    context.drawImage(picture, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    const tint = [...rgb(colour), 1];
+    pixels.data.forEach((value, i) => { pixels.data[i] = value * tint[i % 4]; });
+    context.putImageData(pixels, 0, 0);
     return canvas;
 }
 

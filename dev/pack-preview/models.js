@@ -4,6 +4,8 @@
 export const full = (id) => id.includes(":") ? id : "minecraft:" + id;
 /** kubejs has the items and blocks Monifactory's scripts make: a name, and the layers (picture and colour) or the cube's picture, where they are not what the id says. */
 export const { parents, materials, kubejs } = await (await fetch("materials.json")).json();
+/** A white second colour means the material has none, and the game then takes its first: GregTech's Material.getLayerARGB, and IGTTool for tools. */
+for (const material of Object.values(materials)) { if (material[2] === "#ffffff") { material[2] = material[1]; } }
 
 export const DIRECTIONS = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
 /** The corners of each face in the game's order: 0 takes the element's "from", 1 its "to". */
